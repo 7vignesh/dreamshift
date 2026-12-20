@@ -86,3 +86,13 @@ test('scatter charts do not invent an x coordinate for an uncached point', () =>
   assert.deepEqual(chart.groups[0]?.series[0]?.xs, [10, null, 30]);
   assert.equal([...chartSvg(chart, 16, 9, []).matchAll(/<circle /g)].length, 2);
 });
+
+test('scatter axes use only complete pairs, even when all x values are missing', () => {
+  const draw = (xs: (number | null)[], vals: (number | null)[]) =>
+    chartSvg({ groups: [{ kind: 'scatter', horizontal: false, grouping: 'standard', series: [
+      { name: 'S', cats: ['A', 'B', 'C', 'D'], xs, vals, points: new Map() },
+    ] }] }, 16, 9, []);
+  assert.equal(draw([10, null, 20, 1000], [2, 1000, 4, null]), draw([10, null, 20, null], [2, null, 4, null]));
+  const empty = draw([null, null, null, null], [2, 3, 4, 5]);
+  assert.doesNotMatch(empty, /<circle |NaN|Infinity/);
+});

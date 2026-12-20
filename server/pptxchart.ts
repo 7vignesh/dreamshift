@@ -224,7 +224,7 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
     return g.series.map((s) =>
       Array.from({ length: n }, (_, i) => {
         let v = s.vals[i];
-        if (v == null) return null;
+        if (v == null || (g.kind === 'scatter' && s.xs?.[i] == null)) return null;
         if (g.grouping === 'percentStacked') v = totals[i] ? (v / totals[i]!) * 100 : 0;
         if (!stacked) return { lo: 0, hi: v };
         const base = v >= 0 ? pos[i] : neg[i];
@@ -237,10 +237,10 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
   const values = drawn.flat(2).flatMap((d) => (d ? [d.lo, d.hi] : []));
   let lo = Math.min(0, ...values);
   let hi = Math.max(0, ...values);
-  if (scatter || first.kind === 'line') {
-    const vs = values.length ? values : [0];
-    lo = Math.min(...vs.filter((_, i) => i % 2 === 1));
-    hi = Math.max(...vs.filter((_, i) => i % 2 === 1));
+  if (values.length && (scatter || first.kind === 'line')) {
+    const highs = values.filter((_, i) => i % 2 === 1);
+    lo = Math.min(...highs);
+    hi = Math.max(...highs);
     if (lo > 0 && lo < hi * 0.5) lo = 0;
   }
   const ticks = niceTicks(lo, hi);
@@ -259,8 +259,8 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
   const band = (horizontal ? B - T : R - L) / n;
   const cPos = (i: number) => (horizontal ? T + band * (i + 0.5) : L + band * (i + 0.5));
   // Scatter: x values on their own axis.
-  const xsAll = scatter ? first.series.flatMap((s) => (s.xs ?? []).filter((x): x is number => x != null)) : [];
-  const xTicks = scatter && xsAll.length && xsAll.every((x) => x != null) ? niceTicks(Math.min(...xsAll), Math.max(...xsAll)) : undefined;
+  const xsAll = scatter ? first.series.flatMap((s) => (s.xs ?? []).filter((x, i): x is number => x != null && s.vals[i] != null)) : [];
+  const xTicks = xsAll.length ? niceTicks(Math.min(...xsAll), Math.max(...xsAll)) : undefined;
   const xStep = xTicks && xTicks.length > 1 ? Math.abs(xTicks[1]! - xTicks[0]!) : 0;
   const xPos = (x: number) => L + ((x - xTicks![0]!) / (xTicks![xTicks!.length - 1]! - xTicks![0]!)) * (R - L);
 
@@ -313,7 +313,7 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
       const samples = d.map((v, i) => {
         if (!v) return null;
         const x = s.xs?.[i];
-        if (scatter && xTicks && x == null) return null;
+        if (scatter && (!xTicks || x == null)) return null;
         return [scatter && xTicks && x != null ? xPos(x) : cPos(i), vPos(v.hi)];
       });
       const pts = samples.filter((p): p is number[] => !!p);
