@@ -1150,7 +1150,7 @@ function recipients(v, seen) {
     if (seen.has(e)) continue
     seen.add(e)
     // The name as typed, quoted when it has specials, as an RFC 2047 word when it is not plain ASCII.
-    const n = /</.test(a) && name && name.toLowerCase() !== e ? name.replace(/["\\]/g, '').slice(0, 200) : ''
+    const n = /</.test(a) && name && name.toLowerCase() !== e ? cutText(name.replace(/["\\]/g, ''), 200) : ''
     out.push(!n ? e : /^[\x20-\x7e]*$/.test(n) ? `${/[(),.:;<>@[\]]/.test(n) ? `"${n}"` : n} <${e}>` : `${mimeWord(n)} <${e}>`)
   }
   return out
@@ -1483,7 +1483,7 @@ export function slackHit(m) {
 export async function searchMail(a, { fetcher = fetch, dir = CONFIG_DIR, clock = Date.now, sleep } = {}) {
   const c = a?.connector ? connectorsOf(dir)[a.connector] : null
   const kind = adapterOf(a ?? {}, c)
-  const q = String(a?.q ?? '').trim().slice(0, 500)
+  const q = cutText(String(a?.q ?? '').trim(), 500)
   if (!kind) return { ok: false, unsupported: true }
   if (!q) return { ok: true, hits: [] }
   try {

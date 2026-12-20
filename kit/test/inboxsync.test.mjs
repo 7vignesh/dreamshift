@@ -1299,3 +1299,9 @@ test('slackHit: a snippet cut at its limit keeps an emoji whole', () => {
   const hit = s.slackHit({ ts: '1', channel: { id: 'C1', name: 'general' }, user: 'U1', text: 'a'.repeat(299) + '🚀' })
   assert.equal(hit.snippet, 'a'.repeat(299))
 })
+test('searchMail: a query cut at 500 units keeps emojis whole instead of throwing URIError', async () => {
+  const src = gmailSetup()
+  const { fetcher } = quotaGmail({ recent: [] })
+  const r = await s.searchMail({ ...src, q: 'a'.repeat(499) + '🚀tail' }, { fetcher, dir, ...fakeTime() })
+  assert.equal(r.ok, true)
+})  
