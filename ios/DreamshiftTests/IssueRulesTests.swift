@@ -169,4 +169,24 @@ final class IssueRulesTests: XCTestCase {
             XCTAssertEqual(ids.map { $0.sorted() }, c["expect"] as? [String], "group chips \(c)")
         }
     }
+
+    /// web/issues.cases.json `blockers`: waiting, ready and Won't do, the keys it waits for, loops and the picker's
+    /// choices, shared with the web (web/issues.test.ts) and Android (IssueRulesTest).
+    func testSharedBlockerCases() throws {
+        let url = try XCTUnwrap(Bundle(for: IssueRulesTests.self).url(forResource: "issues.cases", withExtension: "json"))
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let c = try XCTUnwrap(root["blockers"] as? [String: Any])
+        let rows = try XCTUnwrap(c["rows"] as? [[String: Any]]).map { r in
+            Issue(id: r["id"] as! String, key: r["key"] as! String, text: r["id"] as! String, status: r["status"] as! String, priority: 0,
+                  labels: [], assignee: nil, creator: "me", due: nil, order: 0, doneAt: nil, at: 0, updatedAt: 0, blockedBy: r["blockedBy"] as? [String])
+        }
+        let by = IssueRules.byId(rows)
+        for (id, s) in try XCTUnwrap(c["state"] as? [String: String]) { XCTAssertEqual(IssueRules.blockState(by[id]!, by).rawValue, s, "state of \(id)") }
+        for (id, keys) in try XCTUnwrap(c["waitsFor"] as? [String: [String]]) { XCTAssertEqual(IssueRules.waitsFor(by[id]!, by), keys, "waits for, \(id)") }
+        for (id, keys) in try XCTUnwrap(c["canceled"] as? [String: [String]]) { XCTAssertEqual(IssueRules.canceledBlockers(by[id]!, by), keys, "won't do, \(id)") }
+        for l in try XCTUnwrap(c["loops"] as? [[String: Any]]) {
+            XCTAssertEqual(IssueRules.makesLoop(l["id"] as! String, l["set"] as! [String], by), l["loop"] as! Bool, "loop \(l)")
+        }
+        for (id, ids) in try XCTUnwrap(c["choices"] as? [String: [String]]) { XCTAssertEqual(IssueRules.blockerChoices(by[id]!, rows, by).map(\.id), ids, "choices for \(id)") }
+    }
 }

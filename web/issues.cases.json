@@ -1,5 +1,5 @@
 {
-  "about": "The To-dos page's Display rules (web/issues.ts orderSorter, groupIssues, doneLast, recentEnough, visibleGroupIds) and the board's lanes (boardLaneIds, peopleLaneName), run by web/issues.test.ts, Android IssueRulesTest and iOS IssueRulesTests. Change them together.",
+  "about": "The To-dos page's Display rules (web/issues.ts orderSorter, groupIssues, doneLast, recentEnough, visibleGroupIds) the blockers (blockState, waitsFor, canceledBlockers, makesLoop, blockerChoices) and the board's lanes (boardLaneIds, peopleLaneName), run by web/issues.test.ts, Android IssueRulesTest and iOS IssueRulesTests. Change them together.",
   "rows": [
     { "n": "a", "priority": 2, "order": 2, "at": 10, "updatedAt": 50, "due": "2026-12-20", "text": "banana", "status": "todo", "labels": ["bug", "ios"], "assignee": "me", "group": "g1" },
     { "n": "b", "priority": 2, "order": 3, "at": 30, "updatedAt": 20, "due": "2026-12-12", "text": "Apple", "status": "progress", "labels": ["Bug"], "assignee": "agent", "group": "g1" },
@@ -91,5 +91,31 @@
       { "who": "mine", "team": true, "simple": false, "windowDays": 14, "made": ["new", "work"], "expect": ["new", "recent", "work"] },
       { "who": "all", "team": true, "simple": false, "windowDays": 14, "expect": null },
       { "who": "mine", "team": false, "simple": false, "windowDays": 14, "expect": null }
-    ] }
+    ] },
+  "blockers": {
+    "why": "Waits for: a to-do waits while any blocker is open (waitsFor lists their keys), is ready once all are Done, and does not start when none is open and one is Won't do. A deleted blocker (an id not in rows) no longer blocks. A loop (itself, or a blocker that waits for it however far) is refused; the picker offers only open to-dos that make no loop.",
+    "rows": [
+      { "id": "a", "key": "TAS-1", "status": "done" },
+      { "id": "b", "key": "TAS-2", "status": "todo" },
+      { "id": "c", "key": "TAS-3", "status": "canceled" },
+      { "id": "d", "key": "TAS-4", "status": "todo", "blockedBy": ["a"] },
+      { "id": "e", "key": "TAS-5", "status": "todo", "blockedBy": ["a", "b"] },
+      { "id": "f", "key": "TAS-6", "status": "todo", "blockedBy": ["a", "c"] },
+      { "id": "g", "key": "TAS-7", "status": "todo", "blockedBy": ["gone"] },
+      { "id": "h", "key": "TAS-8", "status": "progress", "blockedBy": ["e"] },
+      { "id": "i", "key": "TAS-9", "status": "todo", "blockedBy": ["b", "c"] }
+    ],
+    "state": { "a": "free", "b": "free", "d": "ready", "e": "waiting", "f": "canceled", "g": "free", "h": "waiting", "i": "waiting" },
+    "waitsFor": { "d": [], "e": ["TAS-2"], "f": [], "h": ["TAS-5"], "i": ["TAS-2"] },
+    "canceled": { "e": [], "f": ["TAS-3"], "i": ["TAS-3"] },
+    "loops": [
+      { "id": "b", "set": ["b"], "loop": true },
+      { "id": "b", "set": ["e"], "loop": true },
+      { "id": "b", "set": ["h"], "loop": true },
+      { "id": "a", "set": ["d"], "loop": true },
+      { "id": "b", "set": ["a"], "loop": false },
+      { "id": "d", "set": ["b", "c"], "loop": false }
+    ],
+    "choices": { "b": ["d", "f", "g"], "d": ["b", "e", "f", "g", "h", "i"] }
+  }
 }

@@ -55,6 +55,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -381,6 +382,7 @@ private fun SimpleIssueRow(i: Issue, list: IssueList, ticked: Boolean, showGroup
                 highlighted(i.text, query, searchHitColor()), color = if (ticked) p.inkFaint else p.ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 textDecoration = if (ticked) TextDecoration.LineThrough else null,
             )
+            if (!ticked) IssueRules.waitLabel(i, IssueRules.byId(list.issues))?.let { (w, off) -> WaitChip(w, off) }
             val g = if (showGroup) list.groups.firstOrNull { it.id == i.group } else null
             val due = if (ticked) null else i.due
             if (due != null || g != null || others) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -399,7 +401,7 @@ private fun SimpleIssueRow(i: Issue, list: IssueList, ticked: Boolean, showGroup
             }
         }
         if (onAgent != null) IconButton(onClick = onAgent) {
-            if (i.agentTask == null) Icon(Icons.Filled.PlayArrow, tr("Let an agent do it"))
+            if (i.agentTask == null) Icon(Icons.Filled.PlayArrow, tr("Let an agent do it"), tint = if (i.agentWhenReady == true) p.live else LocalContentColor.current)
             else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Filled.PlayArrow, tr("Open the agent's chat"), tint = p.live)
                 Text(agentStatus ?: tr("Chat"), style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -577,6 +579,7 @@ fun IssueRow(i: Issue, list: IssueList, hidden: Set<String> = emptySet(), onStat
                     Text(g.name, style = MaterialTheme.typography.labelSmall, color = p.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            IssueRules.waitLabel(i, IssueRules.byId(list.issues))?.let { (w, off) -> WaitChip(w, off) }
         }
     }
 }
@@ -778,9 +781,23 @@ private fun IssueEditor(
                     }
                 }
 
+                // Waits for: saved at once, like the web's details; the picker offers open to-dos that make no loop.
+                val cur = issue?.let { x -> list.issues.firstOrNull { it.id == x.id } ?: x }
+                if (cur != null) WaitsFor(cur, list, offline) { ids -> actions.edit(cur, mapOf("blockedBy" to ids)) }
+                val waiting = cur != null && IssueRules.blockState(cur, IssueRules.byId(list.issues)) == IssueRules.BlockState.WAITING
                 if (issue != null && agent != null) {
                     HorizontalDivider(color = p.line)
                     TextButton(onClick = { onOpenTask(agent) }) { Text(tr("Open the agent's chat")) }
+                } else if (cur != null && !IssueRules.closed(cur) && waiting) {
+                    // Waits for: the agent starts by itself once every blocker is done.
+                    HorizontalDivider(color = p.line)
+                    val keys = IssueRules.waitsFor(cur, IssueRules.byId(list.issues)).joinToString(", ")
+                    val queued = cur.agentWhenReady == true
+                    TextButton(enabled = onHandOff != null && !offline, onClick = { onHandOff?.invoke(null) }) {
+                        Icon(if (queued) Icons.Filled.Close else Icons.Filled.PlayArrow, null, Modifier.padding(end = 4.dp).size(IconSize.inline))
+                        Text(if (queued) tr("Don't start it by itself") else tr("Let an agent do it when ready"))
+                    }
+                    Text(if (queued) tr("An agent starts it when {keys} is done", "keys" to keys) else tr("Waits for {keys}", "keys" to keys), style = MaterialTheme.typography.bodySmall, color = p.inkFaint)
                 } else if (issue != null && !IssueRules.closed(issue)) {
                     HorizontalDivider(color = p.line)
                     TextButton(enabled = onHandOff != null && !offline, onClick = { onHandOff?.invoke(notes.takeIf { it.trim() != issue.notes.orEmpty().trim() && it.isNotBlank() }) }) {
@@ -989,6 +1006,43 @@ private fun AdvancedIssues(columns: List<IssueColumn>, list: IssueList, view: St
         } else LazyColumn(Modifier.fillMaxSize()) {
             visible.forEach { section(it) }
             item { Spacer(Modifier.height(88.dp)) }
+        }
+    }
+}
+
+/** Waits for: "Waits for TAS-9" under a to-do's title (web `WaitChip`, web/IssueBlockers.tsx); `off`: a blocker is Won't do. */
+@Composable
+private fun WaitChip(text: String, off: Boolean) {
+    val p = LocalPalette.current
+    Text(text, style = MaterialTheme.typography.labelSmall, color = if (off) p.danger else p.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** The editor's Waits for: each blocker with × to take it off, and "Add a to-do it waits for" (IssueRules.blockerChoices). */
+@Composable
+private fun WaitsFor(i: Issue, list: IssueList, offline: Boolean, onChange: (List<String>) -> Unit) {
+    val p = LocalPalette.current
+    val by = IssueRules.byId(list.issues)
+    val ids = i.blockedBy.orEmpty()
+    var picking by remember { mutableStateOf(false) }
+    Text(tr("Waits for"), style = MaterialTheme.typography.labelLarge, color = p.inkMuted)
+    ids.forEach { id ->
+        val b = by[id]
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(b?.key ?: "…", fontWeight = FontWeight.SemiBold, textDecoration = if (b != null && IssueRules.closed(b)) TextDecoration.LineThrough else null)
+            Text(b?.text ?: tr("A to-do you don't see"), color = p.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            IconButton(enabled = !offline, onClick = { onChange(ids - id) }) { Icon(Icons.Filled.Close, tr("Stop waiting for {key}", "key" to (b?.key ?: ""))) }
+        }
+    }
+    val choices = IssueRules.blockerChoices(i, list.issues, by)
+    Box {
+        TextButton(enabled = !offline && choices.isNotEmpty(), onClick = { picking = true }) {
+            Icon(Icons.Filled.Add, null, Modifier.padding(end = 4.dp).size(IconSize.inline))
+            Text(tr("Add a to-do it waits for"))
+        }
+        DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+            choices.forEach { c ->
+                DropdownMenuItem(text = { Text("${c.key}  ${c.text}", maxLines = 1, overflow = TextOverflow.Ellipsis) }, onClick = { picking = false; onChange(ids + c.id) })
+            }
         }
     }
 }

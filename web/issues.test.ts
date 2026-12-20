@@ -267,3 +267,18 @@ test('Manage tags checks the name the server will save before offering Undo', ()
   assert.equal(duplicateLabel(labels, 'release notes', release), false);
   assert.equal(duplicateLabel(labels, 'New tag'), false);
 });
+
+test('waits for: the shared cases (web/issues.cases.json `blockers`, also run by the phone apps)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { blockState, waitsFor, canceledBlockers, makesLoop, blockerChoices, byIdOf } = await import('./issues.ts');
+  type B = { id: string; key: string; status: string; blockedBy?: string[] };
+  const c = (JSON.parse(readFileSync(new URL('./issues.cases.json', import.meta.url), 'utf8')) as {
+    blockers: { rows: B[]; state: Record<string, string>; waitsFor: Record<string, string[]>; canceled: Record<string, string[]>; loops: { id: string; set: string[]; loop: boolean }[]; choices: Record<string, string[]> };
+  }).blockers;
+  const by = byIdOf(c.rows);
+  for (const [id, s] of Object.entries(c.state)) assert.equal(blockState(by.get(id)!, by), s, `state of ${id}`);
+  for (const [id, keys] of Object.entries(c.waitsFor)) assert.deepEqual(waitsFor(by.get(id)!, by), keys, `waits for, ${id}`);
+  for (const [id, keys] of Object.entries(c.canceled)) assert.deepEqual(canceledBlockers(by.get(id)!, by), keys, `won't do, ${id}`);
+  for (const l of c.loops) assert.equal(makesLoop(l.id, l.set, by), l.loop, `loop ${JSON.stringify(l)}`);
+  for (const [id, ids] of Object.entries(c.choices)) assert.deepEqual(blockerChoices(by.get(id)!, c.rows, by).map((x) => x.id), ids, `choices for ${id}`);
+});

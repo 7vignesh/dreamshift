@@ -825,5 +825,14 @@
   "When the limit is reached, scheduled runs pause. You can still message the Bot.": "Lorsque la limite est atteinte, les exécutions planifiées se mettent en pause. Vous pouvez toujours écrire au Bot.",
   "Updating your server…": "Mise à jour de votre serveur…",
   "Dreamshift is restarting…": "Dreamshift redémarre…",
-  "It is back in a moment; nothing is lost.": "Il revient dans un instant ; rien n’est perdu."
+  "It is back in a moment; nothing is lost.": "Il revient dans un instant ; rien n’est perdu.",
+  "Waits for {keys}": "En attente de {keys}",
+  "{keys} won't be done": "{keys} ne sera pas faite",
+  "Waits for": "Attend",
+  "A to-do you don't see": "Une tâche que tu ne vois pas",
+  "Stop waiting for {key}": "Ne plus attendre {key}",
+  "Add a to-do it waits for": "Ajouter une tâche qu’elle attend",
+  "Don't start it by itself": "Ne pas la démarrer toute seule",
+  "Let an agent do it when ready": "Confier à un agent le moment venu",
+  "An agent starts it when {keys} is done": "Un agent la commence dès que {keys} est terminée"
 }

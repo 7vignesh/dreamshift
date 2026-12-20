@@ -1240,7 +1240,15 @@ class Store(app: Application) : AndroidViewModel(app) {
     }
 
     /** "Let an agent do it" for a to-do of the To-dos tab (an issue): the to-do stays the person's, a new task does it. */
-    fun issueToAgent(i: Issue, note: String? = null) = handTodo(i.id, mapOf("id" to i.id), note)
+    fun issueToAgent(i: Issue, note: String? = null) {
+        // Waits for: while it waits, an agent starts it by itself once every blocker is done (the server's
+        // `checkWaiting`); a second tap takes that back. No chat opens now.
+        val all = issues.value?.issues
+        if (all != null && IssueRules.blockState(i, IssueRules.byId(all)) == IssueRules.BlockState.WAITING) {
+            return editIssue(i, mapOf("agentWhenReady" to (i.agentWhenReady != true)))
+        }
+        handTodo(i.id, mapOf("id" to i.id), note)
+    }
 
     private fun handTodo(key: String, todo: Map<String, Any?>, note: String?) {
         val p = pairing.value ?: return
@@ -1312,6 +1320,9 @@ class Store(app: Application) : AndroidViewModel(app) {
             if ("due" in fields) n = n.copy(due = fields["due"] as String?)
             @Suppress("UNCHECKED_CAST")
             if ("remind" in fields) n = n.copy(remind = fields["remind"] as? List<Int>)
+            @Suppress("UNCHECKED_CAST")
+            if ("blockedBy" in fields) n = n.copy(blockedBy = (fields["blockedBy"] as? List<String>)?.ifEmpty { null })
+            if ("agentWhenReady" in fields) n = n.copy(agentWhenReady = (fields["agentWhenReady"] == true).takeIf { it })
             n
         }
         viewModelScope.launch {

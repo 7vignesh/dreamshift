@@ -12,9 +12,53 @@ enum IssueRules {
             "title": i.text, "notes": i.notes ?? "", "status": i.status, "priority": i.priority,
             "labels": i.labels, "group": i.group.map { $0 as Any } ?? NSNull(),
             "assignee": i.assignee.map { $0 as Any } ?? NSNull(), "due": i.due.map { $0 as Any } ?? NSNull(),
-            "remind": i.remind ?? [], "order": i.order ?? 0
+            "remind": i.remind ?? [], "order": i.order ?? 0,
+            "blockedBy": i.blockedBy ?? [], "agentWhenReady": i.agentWhenReady ?? false
         ]
         return values.filter { keys.contains($0.key) || ($0.key == "remind" && keys.contains("due")) }
+    }
+
+    // MARK: Waits for (web/issues.ts blockState, waitsFor, canceledBlockers, makesLoop, blockerChoices;
+    // web/issues.cases.json `blockers`)
+
+    enum BlockState: String { case free, waiting, ready, canceled }
+    private static func isClosed(_ s: String) -> Bool { s == "done" || s == "canceled" }
+    /// Its blockers that are still there (a deleted one no longer blocks).
+    private static func blockers(_ i: Issue, _ by: [String: Issue]) -> [Issue] { (i.blockedBy ?? []).compactMap { by[$0] } }
+    static func byId(_ all: [Issue]) -> [String: Issue] { Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+    static func blockState(_ i: Issue, _ by: [String: Issue]) -> BlockState {
+        let bs = blockers(i, by)
+        if bs.isEmpty { return .free }
+        if bs.contains(where: { !isClosed($0.status) }) { return .waiting }
+        return bs.contains { $0.status == "canceled" } ? .canceled : .ready
+    }
+    /// The keys it still waits for ("Waits for TAS-9").
+    static func waitsFor(_ i: Issue, _ by: [String: Issue]) -> [String] { blockers(i, by).filter { !isClosed($0.status) }.map(\.key) }
+    /// The keys of its blockers that are Won't do.
+    static func canceledBlockers(_ i: Issue, _ by: [String: Issue]) -> [String] { blockers(i, by).filter { $0.status == "canceled" }.map(\.key) }
+    /// Would `id` blocked by `set` make a loop (itself, or a blocker that waits for it, however far)?
+    static func makesLoop(_ id: String, _ set: [String], _ by: [String: Issue]) -> Bool {
+        var seen = Set<String>()
+        var stack = set
+        while let b = stack.popLast() {
+            if b == id { return true }
+            if !seen.insert(b).inserted { continue }
+            stack.append(contentsOf: by[b]?.blockedBy ?? [])
+        }
+        return false
+    }
+    /// What the picker offers: another open to-do, not yet a blocker, that makes no loop.
+    static func blockerChoices(_ i: Issue, _ all: [Issue], _ by: [String: Issue]) -> [Issue] {
+        all.filter { $0.id != i.id && !isClosed($0.status) && !(i.blockedBy ?? []).contains($0.id) && !makesLoop(i.id, [$0.id], by) }
+    }
+    /// The row's chip: "Waits for TAS-9", or "TAS-9 won't be done" (`off`); nil when it waits for nothing.
+    static func waitLabel(_ i: Issue, _ by: [String: Issue]) -> (text: String, off: Bool)? {
+        if closed(i) { return nil }
+        switch blockState(i, by) {
+        case .waiting: return (tr("Waits for {keys}", ["keys": waitsFor(i, by).joined(separator: ", ")]), false)
+        case .canceled: return (tr("{keys} won't be done", ["keys": canceledBlockers(i, by).joined(separator: ", ")]), true)
+        default: return nil
+        }
     }
 
     static let statuses = ["backlog", "todo", "progress", "review", "done", "canceled"]
@@ -385,12 +429,24 @@ extension Store {
     }
 
     /// The live task an agent does this to-do in: in the list and not archived.
+    /// Waits for: the row's chip for this to-do (IssueRules.waitLabel over the whole list).
+    func waitLabel(_ i: Issue) -> (text: String, off: Bool)? {
+        guard i.blockedBy?.isEmpty == false, let all = issueList?.issues else { return nil }
+        return IssueRules.waitLabel(i, IssueRules.byId(all))
+    }
+
     func agentTask(of i: Issue) -> TaskItem? { i.agentTask.flatMap { task($0) }.flatMap { $0.status == "archived" ? nil : $0 } }
 
     /// "Let an agent do it" (web/Todos.tsx): a new task does the to-do and ticks it when done; the to-do stays the
     /// person's. `note`: changed notes along with it. Returns the new task's id to open.
     func handIssueToAgent(_ i: Issue, note: String? = nil) async -> String? {
         guard let api else { return nil }
+        // Waits for: while it waits, an agent starts it by itself once every blocker is done (the server's
+        // `checkWaiting`); a second tap takes that back. No chat opens now.
+        if let list = issueList, IssueRules.blockState(i, IssueRules.byId(list.issues)) == .waiting {
+            _ = await editIssue(i, ["agentWhenReady": !(i.agentWhenReady ?? false)])
+            return nil
+        }
         do {
             let t = try await api.todoTask(["id": i.id], note: note)
             await refresh()
@@ -479,6 +535,8 @@ extension Store {
             if fields.keys.contains("group") { l.issues[n].group = fields["group"] as? String }
             if let x = fields["labels"] as? [String] { l.issues[n].labels = x }
             if fields.keys.contains("due") { l.issues[n].due = fields["due"] as? String }
+            if let x = fields["blockedBy"] as? [String] { l.issues[n].blockedBy = x.isEmpty ? nil : x }
+            if let x = fields["agentWhenReady"] as? Bool { l.issues[n].agentWhenReady = x ? true : nil }
             l.issues[n].updatedAt = Date().timeIntervalSince1970 * 1000
             issueList = l
         }
@@ -1061,6 +1119,7 @@ struct IssuesView: View {
                 .accessibilityLabel(ticked ? tr("Mark as not done") : tr("Mark as done"))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(i.text, highlighting: query).font(.body).foregroundStyle(ticked ? Palette.inkFaint : Palette.ink).strikethrough(ticked).multilineTextAlignment(.leading)
+                    if !ticked, let w = store.waitLabel(i) { WaitChip(text: w.text, off: w.off) }
                     let group = groupFilter == "all" ? store.issueGroup(i.group) : nil
                     let due = ticked ? nil : i.due.map { TodoRules.label($0) }
                     if group != nil || due != nil || others {
@@ -1084,7 +1143,7 @@ struct IssuesView: View {
                 } else if !ticked {
                     Button {
                         Task { if let id = await store.handIssueToAgent(i) { openTask(id) } }
-                    } label: { Label(tr("Let an agent do it"), systemImage: "play").labelStyle(.iconOnly).frame(width: 32, height: 32) }
+                    } label: { Label(tr("Let an agent do it"), systemImage: i.agentWhenReady == true ? "play.fill" : "play").labelStyle(.iconOnly).frame(width: 32, height: 32) }
                     .buttonStyle(.borderless)
                 }
             }
@@ -1141,6 +1200,9 @@ struct IssueRow: View, Equatable {
     let query: String
     /// The working agent's Now line, decided when the row is made. The row does not observe the Store.
     let agentNow: String?
+    /// Waits for: "Waits for TAS-9" or "TAS-9 won't be done" (`off`).
+    let wait: String?
+    let waitOff: Bool
 
     let hidden: Set<String>
 
@@ -1152,6 +1214,9 @@ struct IssueRow: View, Equatable {
         labels = issue.labels.prefix(3).map { LabelDot(name: $0, color: store.labelColor($0)) }
         groupName = store.issueGroup(issue.group)?.name
         due = issue.due.map { TodoRules.label($0) }
+        let w = store.waitLabel(issue)
+        wait = w?.text
+        waitOff = w?.off ?? false
         if let working = store.agentTask(of: issue), !IssueRules.closed(issue), working.busy || working.status == "working", let now = working.now?.shown(), !now.isEmpty {
             agentNow = now
         } else {
@@ -1162,6 +1227,7 @@ struct IssueRow: View, Equatable {
     static func == (a: IssueRow, b: IssueRow) -> Bool {
         a.hidden == b.hidden && a.issue == b.issue && a.assignee == b.assignee && a.labels == b.labels && a.groupName == b.groupName
             && a.due?.text == b.due?.text && a.due?.tone == b.due?.tone && a.query == b.query && a.agentNow == b.agentNow
+            && a.wait == b.wait && a.waitOff == b.waitOff
     }
 
     var body: some View {
@@ -1195,6 +1261,7 @@ struct IssueRow: View, Equatable {
                 }
                 .font(.caption)
                 .lineLimit(1)
+                if let wait { WaitChip(text: wait, off: waitOff) }
                 // A working agent's Now line (web: the card's `is-now`).
                 if let now = agentNow {
                     Text(now).font(.caption).foregroundStyle(Palette.inkFaint).lineLimit(1)
@@ -1243,6 +1310,8 @@ struct IssueEditor: View {
     @FocusState private var titleFocus: Bool
     /// The simple style: no status, priority or tags (web/Issues.tsx).
     private var simple: Bool { store.todoSimple }
+    /// The issue as the list has it now (Waits for changes at once, not with Save).
+    private func current(_ i: Issue) -> Issue { store.issueList?.issues.first { $0.id == i.id } ?? i }
 
     var body: some View {
         NavigationStack {
@@ -1269,7 +1338,8 @@ struct IssueEditor: View {
                             .raisedCard()
                     }
                     if let i = issue {
-                        agentPart(i)
+                        waitsPart(current(i))
+                        agentPart(current(i))
                         fromPart(i)
                         history(i)
                         Button(tr("Delete"), role: .destructive) {
@@ -1454,6 +1524,44 @@ struct IssueEditor: View {
         due = TodoRules.dueString(day, timed: withTime)
     }
 
+    // MARK: Waits for
+
+    /// The to-dos it waits for (× takes one off) and "Waits for…" to add one: only open ones that make no loop
+    /// (IssueRules.blockerChoices, the web's picker). Saved at once, like the web's details.
+    @ViewBuilder private func waitsPart(_ i: Issue) -> some View {
+        let all = store.issueList?.issues ?? []
+        let by = IssueRules.byId(all)
+        let ids = i.blockedBy ?? []
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tr("Waits for")).font(.footnote.weight(.medium)).foregroundStyle(Palette.inkFaint)
+            ForEach(ids, id: \.self) { id in
+                let b = by[id]
+                HStack(spacing: 8) {
+                    Text(b?.key ?? "…").font(.callout.weight(.semibold)).monospacedDigit()
+                        .strikethrough(b.map(IssueRules.closed) ?? false)
+                    Text(b?.text ?? tr("A to-do you don't see")).font(.callout).foregroundStyle(Palette.inkMuted).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button { Task { _ = await store.editIssue(i, ["blockedBy": ids.filter { $0 != id }]) } } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(tr("Stop waiting for {key}", ["key": b?.key ?? ""]))
+                }
+            }
+            let choices = IssueRules.blockerChoices(i, all, by)
+            Menu {
+                ForEach(choices) { c in
+                    Button("\(c.key)  \(c.text)") { Task { _ = await store.editIssue(i, ["blockedBy": ids + [c.id]]) } }
+                }
+            } label: {
+                Label(tr("Add a to-do it waits for"), systemImage: "plus").font(.callout)
+            }
+            .disabled(choices.isEmpty)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .raisedCard()
+        .padding(.top, 10)
+    }
+
     // MARK: Let an agent do it
 
     /// An open to-do: "Let an agent do it" (a new task does it and ticks it when done), or the agent's task while one
@@ -1463,6 +1571,17 @@ struct IssueEditor: View {
             actionRow("bubble.left.and.text.bubble.right", tr("Open the agent's chat")) { dismiss(); openTask(agent) }
                 .raisedCard()
                 .padding(.top, 10)
+        } else if !IssueRules.closed(i), let list = store.issueList, IssueRules.blockState(i, IssueRules.byId(list.issues)) == .waiting {
+            // Waits for: the agent starts by itself once every blocker is done.
+            let keys = IssueRules.waitsFor(i, IssueRules.byId(list.issues)).joined(separator: ", ")
+            VStack(alignment: .leading, spacing: 8) {
+                actionRow(i.agentWhenReady == true ? "xmark" : "play", i.agentWhenReady == true ? tr("Don't start it by itself") : tr("Let an agent do it when ready")) { Task { _ = await store.handIssueToAgent(i) } }
+                    .disabled(busy)
+                    .raisedCard()
+                Text(i.agentWhenReady == true ? tr("An agent starts it when {keys} is done", ["keys": keys]) : tr("Waits for {keys}", ["keys": keys]))
+                    .font(.footnote).foregroundStyle(Palette.inkFaint)
+            }
+            .padding(.top, 10)
         } else if !IssueRules.closed(i) {
             VStack(alignment: .leading, spacing: 8) {
                 actionRow("play", tr("Let an agent do it")) { Task { await handOff(i) } }
@@ -1631,5 +1750,21 @@ private struct IssueTags: View {
             do { try await store.changeTag(original, to: tag); dismiss() }
             catch { self.error = error.localizedDescription; busy = false }
         }
+    }
+}
+
+/// Waits for: "Waits for TAS-9" under a to-do's title (web `WaitChip`, web/IssueBlockers.tsx); `off`: a blocker is Won't do.
+struct WaitChip: View {
+    let text: String
+    let off: Bool
+    var body: some View {
+        // An HStack, not a Label: inside a row a Label gives its icon the list's wide icon column.
+        HStack(spacing: 4) {
+            Image(systemName: "clock")
+            Text(text)
+        }
+            .font(.caption)
+            .foregroundStyle(off ? Palette.danger : Palette.inkMuted)
+            .lineLimit(1)
     }
 }

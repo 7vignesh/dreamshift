@@ -423,7 +423,7 @@ export type OwnTodo = { id: string; text: string; notes?: string; group?: string
 export type IssueCard = { task: string; event: string; i: number };
 /** Issues (server/issues.ts, docs/todos.md): the to-dos grown into an issue tracker, shared with the team. */
 export type IssueStatus = 'backlog' | 'todo' | 'progress' | 'review' | 'done' | 'canceled';
-export type Issue = { id: string; key: string; aliases?: string[]; text: string; notes?: string; status: IssueStatus; priority: number; labels: string[]; group?: string; assignee: string | null; creator: string; due?: string; remind?: number[]; done?: boolean; doneAt?: number; taskId?: string; agentTask?: string; auto?: boolean; card?: IssueCard; order: number; ext?: { linear?: string; github?: string; csv?: string; url?: string; state?: IssueStatus }; activity?: { at: number; by: string; text: string }[]; at: number; updatedAt: number };
+export type Issue = { id: string; key: string; aliases?: string[]; text: string; notes?: string; status: IssueStatus; priority: number; labels: string[]; group?: string; assignee: string | null; creator: string; due?: string; remind?: number[]; done?: boolean; doneAt?: number; taskId?: string; agentTask?: string; auto?: boolean; card?: IssueCard; blockedBy?: string[]; agentWhenReady?: boolean; order: number; ext?: { linear?: string; github?: string; csv?: string; url?: string; state?: IssueStatus }; activity?: { at: number; by: string; text: string }[]; at: number; updatedAt: number };
 export type IssueGroup = { id: string; name: string; color: string; key: string; owner: string; shared: boolean };
 export type IssueLabel = { name: string; color: string };
 /** What an import did (server/issueimport.ts): new to-dos, ones that took the status they have there now, the rest. */
@@ -431,7 +431,7 @@ export type IssueImportResult = { added: number; updated: number; skipped: numbe
 /** What a CSV file would bring (the import dialog shows it first). */
 export type CsvPreview = { columns: Record<string, string>; rows: number; open: number; groups: string[]; sample: { key: string; text: string; status: IssueStatus; priority: number; labels: string[]; due?: string; assigned: boolean }[] };
 export type IssueList = { issues: Issue[]; groups: IssueGroup[]; labels: IssueLabel[]; people: { id: string; name: string }[]; me: string };
-export type IssueFields = { title?: string; notes?: string; status?: IssueStatus; priority?: number; labels?: string[]; group?: string | null; assignee?: string | null; due?: string | null; remind?: number[]; order?: number; taskId?: string | null; tidy?: boolean };
+export type IssueFields = { title?: string; notes?: string; status?: IssueStatus; priority?: number; labels?: string[]; group?: string | null; assignee?: string | null; due?: string | null; remind?: number[]; order?: number; taskId?: string | null; tidy?: boolean; blockedBy?: string[]; agentWhenReady?: boolean };
 export type TodoFields = { text?: string; notes?: string; group?: string | null; due?: string | null; remind?: number[]; done?: boolean; taskId?: string | null };
 /** 'coordinator': the removed Coordinator session wrote it (old chats only). */
 export type UserBy = 'person' | 'orchestrator' | 'system' | 'coordinator';

@@ -447,6 +447,8 @@ export function issueBack(i: Issue, f: IssueFields): IssueFields {
   if (f.remind !== undefined) b.remind = i.remind ?? [];
   if (f.order !== undefined) b.order = i.order;
   if (f.taskId !== undefined) b.taskId = i.taskId ?? null;
+  if (f.blockedBy !== undefined) b.blockedBy = i.blockedBy ?? [];
+  if (f.agentWhenReady !== undefined) b.agentWhenReady = !!i.agentWhenReady;
   return b;
 }
 
@@ -466,6 +468,52 @@ export function issueChangeText(i: Issue, f: IssueFields, tr: Tr = plain): strin
   if (f.group !== undefined) return tr('Moved {q} to another group', { q });
   if (f.due !== undefined) return tr('Changed the due date of {q}', { q });
   if (f.remind !== undefined) return tr('Changed the reminders of {q}', { q });
+  if (f.blockedBy !== undefined) return tr('Changed what {q} waits for', { q });
+  if (f.agentWhenReady !== undefined) return f.agentWhenReady ? tr('{q} starts with an agent when ready', { q }) : tr('{q} no longer starts by itself', { q });
   if (f.order !== undefined) return tr('Moved {q}', { q });
   return tr('Changed {q}', { q });
 }
+
+// ---------- waits for (docs/todos.md "Waits for") ----------
+// A to-do can wait for other to-dos (`blockedBy`: their ids). The rules are shared with the phone apps
+// (web/issues.cases.json `blockers`; iPhone `IssueRules.swift`, Android `IssueRules.kt`).
+
+export type Blocking = { id: string; key: string; status: string; blockedBy?: string[] };
+/** free: no blocker (left); waiting: one is still open; ready: all are done; canceled: none open, one is Won't do (it does not start). */
+export type BlockState = 'free' | 'waiting' | 'ready' | 'canceled';
+const isClosed = (s: string) => s === 'done' || s === 'canceled';
+/** Its blockers that are still there (a deleted one no longer blocks). */
+const blockersOf = <T extends Blocking>(i: Blocking, byId: Map<string, T>): T[] => (i.blockedBy ?? []).flatMap((id) => byId.get(id) ?? []);
+
+export function blockState(i: Blocking, byId: Map<string, Blocking>): BlockState {
+  const bs = blockersOf(i, byId);
+  if (!bs.length) return 'free';
+  if (bs.some((b) => !isClosed(b.status))) return 'waiting';
+  return bs.some((b) => b.status === 'canceled') ? 'canceled' : 'ready';
+}
+
+/** The keys it still waits for ("Waits for TAS-9"), in the order they were added. */
+export const waitsFor = (i: Blocking, byId: Map<string, Blocking>): string[] => blockersOf(i, byId).filter((b) => !isClosed(b.status)).map((b) => b.key);
+
+/** The keys of its blockers that are Won't do ("TAS-9 won't be done"). */
+export const canceledBlockers = (i: Blocking, byId: Map<string, Blocking>): string[] => blockersOf(i, byId).filter((b) => b.status === 'canceled').map((b) => b.key);
+
+/** Would `id` blocked by `blockers` make a loop (itself, or a blocker that waits for it, however far)? */
+export function makesLoop(id: string, blockers: string[], byId: Map<string, Blocking>): boolean {
+  const seen = new Set<string>();
+  const stack = [...blockers];
+  while (stack.length) {
+    const b = stack.pop()!;
+    if (b === id) return true;
+    if (seen.has(b)) continue;
+    seen.add(b);
+    stack.push(...(byId.get(b)?.blockedBy ?? []));
+  }
+  return false;
+}
+
+/** What a to-do can be blocked by in the picker: another one that is still open and would make no loop. */
+export const blockerChoices = <T extends Blocking>(i: Blocking, all: T[], byId: Map<string, Blocking>): T[] =>
+  all.filter((b) => b.id !== i.id && !isClosed(b.status) && !(i.blockedBy ?? []).includes(b.id) && !makesLoop(i.id, [b.id], byId));
+
+export const byIdOf = <T extends Blocking>(all: T[]): Map<string, T> => new Map(all.map((x) => [x.id, x]));

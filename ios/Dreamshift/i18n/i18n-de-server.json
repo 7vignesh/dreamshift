@@ -622,5 +622,10 @@
   "Sign in with your Copilot plan.": "Melde dich mit deinem Copilot-Tarif an.",
   "Sign in with your xAI account.": "Melde dich mit deinem xAI-Konto an.",
   "Sign in with your Meta account.": "Melde dich mit deinem Meta-Konto an.",
-  "Bring a key from OpenRouter or another provider.": "Bring einen Schlüssel von OpenRouter oder einem anderen Anbieter mit."
+  "Bring a key from OpenRouter or another provider.": "Bring einen Schlüssel von OpenRouter oder einem anderen Anbieter mit.",
+  "set it to wait for {keys}": "hat es auf {keys} warten lassen",
+  "took off what it waited for": "hat entfernt, worauf es wartete",
+  "gave it to an agent once the rest is done": "hat es einem Agenten gegeben, sobald der Rest erledigt ist",
+  "took it off the agent": "hat es dem Agenten wieder abgenommen",
+  "could not start its chat: {error}": "konnte seinen Chat nicht starten: {error}"
 }

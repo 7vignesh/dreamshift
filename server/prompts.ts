@@ -360,10 +360,21 @@ export function sideChatNote(main: { id: string; title: string }, conversation: 
 
 /** The first message of a task that does a to-do from the person's list (`POST /api/tasks` with `todo`): what it is,
  *  where it came from and how to tick it when done. `tick`: the api call that ticks it. */
-export function todoTaskPrompt(n: string, todo: { text: string; notes?: string; due?: string; key?: string }, tick: { path: string; body: string }, from?: { id: string; title: string }, note?: string): string {
+/** A finished blocker of a to-do (issues.ts `doneBlockers`). */
+export type DoneBlocker = { key: string; text: string; task?: string; summary?: string };
+
+export function todoTaskPrompt(n: string, todo: { text: string; notes?: string; due?: string; key?: string; after?: DoneBlocker[] }, tick: { path: string; body: string }, from?: { id: string; title: string }, note?: string): string {
   const lines = [`${n} handed you this to-do from their list: do it yourself, as far as an agent can.`, '', todo.key ? `To-do ${todo.key}: ${todo.text}` : `To-do: ${todo.text}`];
   if (todo.notes) lines.push(`Notes: ${todo.notes}`);
   if (todo.due) lines.push(`Due: ${todo.due}`);
+  if (todo.after?.length) {
+    // Waits for (docs/todos.md): it waited for these; what they did is the starting point.
+    lines.push('', `It waited for ${todo.after.length === 1 ? 'this to-do, which is done now' : 'these to-dos, which are done now'}:`);
+    for (const b of todo.after) {
+      lines.push(`- ${b.key}: ${b.text}${b.task ? ` (its chat: ${b.task}; read it with the taskdesk \`api\` tool: GET /api/tasks/${b.task}/events)` : ''}`);
+      if (b.summary) lines.push(`  What it did: ${b.summary.replace(/\n+/g, ' ')}`);
+    }
+  }
   if (note) lines.push('', `${n} adds: ${note}`);
   if (from) lines.push('', `It came from the Dreamshift chat "${from.title}" (id ${from.id}). For its context, read that chat with the taskdesk \`api\` tool: GET /api/tasks/${from.id}/events.`);
   lines.push(

@@ -4,3 +4,14 @@
 .is-lbl.removable button svg { width: 12px; height: 12px; }
 .is-colors [data-slot="radio-group-indicator"] { display: none; }
 .is-share label { font-size: var(--fs-xs); font-weight: 400; color: var(--ink-muted); }
+/* Blocked by (IssueBlockers.tsx): "Waits for TAS-9" on a row or card, the blockers in the details and their picker. */
+.is-wait { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 20px; padding: 0 7px; border-radius: 999px; font-size: var(--fs-2xs); color: var(--ink-muted); background: var(--surface); border: 1px solid var(--line); white-space: nowrap; }
+.is-wait svg { width: 12px; height: 12px; }
+.is-wait.off { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.is-card-title + .is-wait { margin-top: 4px; align-self: flex-start; }
+.is-blocker { max-width: 220px; }
+.is-blocker b, .is-blocker-key { font-weight: 600; color: var(--ink); flex: none; }
+.is-blocker-text { overflow: hidden; text-overflow: ellipsis; }
+.is-blocker.closed b { text-decoration: line-through; color: var(--ink-faint); }
+.is-blocker-list [role="option"] { display: flex; gap: 8px; max-width: 360px; }
+.is-blocker-list [role="option"] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

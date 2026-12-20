@@ -22,6 +22,51 @@ object IssueRules {
     fun priorityName(p: Int) = tr(PRIORITIES.getOrElse(p) { PRIORITIES[0] })
     fun closed(i: Issue) = i.status == "done" || i.status == "canceled"
 
+    // Waits for (web/issues.ts blockState, waitsFor, canceledBlockers, makesLoop, blockerChoices; web/issues.cases.json
+    // `blockers`, also run by the web and the iPhone).
+    enum class BlockState { FREE, WAITING, READY, CANCELED }
+    private fun isClosed(s: String) = s == "done" || s == "canceled"
+    /** Its blockers that are still there (a deleted one no longer blocks). */
+    private fun blockers(i: Issue, by: Map<String, Issue>) = i.blockedBy.orEmpty().mapNotNull { by[it] }
+    fun byId(all: List<Issue>): Map<String, Issue> = all.associateBy { it.id }
+    fun blockState(i: Issue, by: Map<String, Issue>): BlockState {
+        val bs = blockers(i, by)
+        return when {
+            bs.isEmpty() -> BlockState.FREE
+            bs.any { !isClosed(it.status) } -> BlockState.WAITING
+            bs.any { it.status == "canceled" } -> BlockState.CANCELED
+            else -> BlockState.READY
+        }
+    }
+    /** The keys it still waits for ("Waits for TAS-9"). */
+    fun waitsFor(i: Issue, by: Map<String, Issue>) = blockers(i, by).filter { !isClosed(it.status) }.map { it.key }
+    /** The keys of its blockers that are Won't do. */
+    fun canceledBlockers(i: Issue, by: Map<String, Issue>) = blockers(i, by).filter { it.status == "canceled" }.map { it.key }
+    /** Would `id` blocked by `set` make a loop (itself, or a blocker that waits for it, however far)? */
+    fun makesLoop(id: String, set: List<String>, by: Map<String, Issue>): Boolean {
+        val seen = mutableSetOf<String>()
+        val stack = ArrayDeque(set)
+        while (stack.isNotEmpty()) {
+            val b = stack.removeLast()
+            if (b == id) return true
+            if (!seen.add(b)) continue
+            stack.addAll(by[b]?.blockedBy.orEmpty())
+        }
+        return false
+    }
+    /** What the picker offers: another open to-do, not yet a blocker, that makes no loop. */
+    fun blockerChoices(i: Issue, all: List<Issue>, by: Map<String, Issue>) =
+        all.filter { it.id != i.id && !isClosed(it.status) && it.id !in i.blockedBy.orEmpty() && !makesLoop(i.id, listOf(it.id), by) }
+    /** The row's chip: "Waits for TAS-9", or "TAS-9 won't be done" (second: off); null when it waits for nothing. */
+    fun waitLabel(i: Issue, by: Map<String, Issue>): Pair<String, Boolean>? {
+        if (closed(i) || i.blockedBy.isNullOrEmpty()) return null
+        return when (blockState(i, by)) {
+            BlockState.WAITING -> tr("Waits for {keys}", "keys" to waitsFor(i, by).joinToString(", ")) to false
+            BlockState.CANCELED -> tr("{keys} won't be done", "keys" to canceledBlockers(i, by).joinToString(", ")) to true
+            else -> null
+        }
+    }
+
     /** The board's lanes; the phone shows one at a time (segments Todo · I do it · Done; `boardLanes`). No agents' lane. */
     enum class Lane(private val en: String) {
         BACKLOG("Todo"), PEOPLE("I do it"), DONE("Done"); // i18n-ignore (English keys; `label` translates)
@@ -312,6 +357,7 @@ object IssueRules {
         "title" to i.text, "notes" to i.notes.orEmpty(), "priority" to i.priority, "labels" to i.labels,
         "group" to i.group, "assignee" to i.assignee, "status" to i.status, "order" to i.order,
         "due" to i.due, "remind" to i.remind.orEmpty(),
+        "blockedBy" to i.blockedBy.orEmpty(), "agentWhenReady" to (i.agentWhenReady == true),
     ).filterKeys { it in keys || (it == "remind" && "due" in keys) }
 
     /** What shows: the who filter, the group chip (null: all) and the search. */

@@ -442,6 +442,11 @@ export const DE_SERVER: Record<string, string> = {
   'set the priority to {priority}': 'hat die Priorität auf {priority} gesetzt',
   'tagged it {labels}': 'hat es mit {labels} getaggt',
   'removed the tags': 'hat die Tags entfernt',
+  'set it to wait for {keys}': 'hat es auf {keys} warten lassen',
+  'took off what it waited for': 'hat entfernt, worauf es wartete',
+  'gave it to an agent once the rest is done': 'hat es einem Agenten gegeben, sobald der Rest erledigt ist',
+  'took it off the agent': 'hat es dem Agenten wieder abgenommen',
+  'could not start its chat: {error}': 'konnte seinen Chat nicht starten: {error}',
 
   // Push notifications (server/push.ts, server/tools.ts notifyVault, server/handover.ts): in the owner's language
   'Question': 'Frage',
