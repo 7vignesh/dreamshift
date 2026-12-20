@@ -18,6 +18,8 @@ paths:
 
 Single stars on Telegram and Slack (`toTelegram`, `toSlack`): a `*…*` pair is emphasis only when no space is next to a star on its inside, as in Markdown and the app's own chat, so a glob (`*.log and *.tmp`) or a product (`5 * 60 * 1000`) keeps its stars; tests in `server/telegram.test.ts` and `server/slack.test.ts`.
 
+Single underscores on Telegram (`toTelegram`): an `_…_` pair follows the same no-space rule, so `_ a _ and _ b _` keep their underscores while `_word_` stays italic; test in `server/telegram.test.ts`.
+
 A done report whose summary starts with a heading puts the ✅ after the heading's marks (`## ✅ Shipped …`, `cardDone`): every messenger reads a heading only at a line start, so the line shows as a heading there, not as `✅ ## …`; test in `server/channels.test.ts`.
 
 See also (notes that name the same files; read them before you change shared rules): `http-server-routes`, `whatsapp`, `bots`.

@@ -74,9 +74,9 @@ export function toTelegram(md: string): string {
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/__(.+?)__/g, '<b>$1</b>')
     .replace(/~~(.+?)~~/g, '<s>$1</s>')
-    // A single star marks emphasis only with no space inside next to it, as in Markdown: `*.log and *.tmp` and `5 * 60 * 1000` keep their stars.
+    // A single star or underscore marks emphasis only with no space inside next to it, as in Markdown: `*.log and *.tmp`, `5 * 60 * 1000` and `_ a _ and _ b _` keep their marks.
     .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,:;!?]|$)/g, '$1<b>$2</b>')
-    .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,:;!?]|$)/g, '$1<i>$2</i>')
+    .replace(/(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=[\s).,:;!?]|$)/g, '$1<i>$2</i>')
     .replace(/\n{3,}/g, '\n\n');
   return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => blocks[Number(i)]).trim();
 }

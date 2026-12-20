@@ -170,6 +170,7 @@ test('Telegram HTML: no mark rule runs inside an address, a link\'s or a bare on
 
 test('Telegram HTML: a star with a space next to it stays a star (a glob, a product); *word* is still bold', () => {
   assert.equal(tg.toTelegram('Add *.log and *.tmp, wait 5 * 60 * 1000 ms, *done*'), 'Add *.log and *.tmp, wait 5 * 60 * 1000 ms, <b>done</b>');
+  assert.equal(tg.toTelegram('Use _ a _ and _ b _ as blanks, _word_'), 'Use _ a _ and _ b _ as blanks, <i>word</i>');
 });
 
 test('Telegram HTML: a command keeps its first word, on a card and in a one-line ``` span', () => {
