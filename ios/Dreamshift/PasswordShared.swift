@@ -66,15 +66,19 @@ enum PwCrypto {
 
     /// The private key in a vault token, checked against the vault (person, slug, public key).
     static func key(fromToken token: String, person: String, vault: PwVault) throws -> P256.KeyAgreement.PrivateKey {
-        guard token.hasPrefix("tdv_") else { throw Failure.badToken }
-        var b = String(token.dropFirst(4)).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("tdv_") else { throw Failure.badToken }
+        var b = String(trimmed.dropFirst(4)).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         while b.count % 4 != 0 { b += "=" }
         guard let d = Data(base64Encoded: b), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let p = o["p"] as? String, let v = o["v"] as? String, let k = o["k"] as? String else { throw Failure.badToken }
         guard p == person, v == vault.slug else { throw Failure.otherVault }
         var kb = k.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         while kb.count % 4 != 0 { kb += "=" }
-        guard let raw = Data(base64Encoded: kb), let priv = try? P256.KeyAgreement.PrivateKey(rawRepresentation: raw) else { throw Failure.badToken }
+        guard var raw = Data(base64Encoded: kb) else { throw Failure.badToken }
+        // Keys made before pwstore.ts padded them may have lost leading zero bytes (about 1 in 256 has 31 bytes).
+        if raw.count >= 28 && raw.count < 32 { raw = Data(repeating: 0, count: 32 - raw.count) + raw }
+        guard raw.count == 32, let priv = try? P256.KeyAgreement.PrivateKey(rawRepresentation: raw) else { throw Failure.badToken }
         guard priv.publicKey.x963Representation.base64EncodedString() == vault.publicKey else { throw Failure.otherVault }
         return priv
     }

@@ -211,4 +211,17 @@ final class PasswordVaultTests: XCTestCase {
         XCTAssertEqual(session.value(vault, item, "notes"), "")
         XCTAssertEqual(session.value(vault, item, "card"), newCard.json())
     }
+
+    func testVaultTokenTrimsWhitespaceAndPadsA31ByteKey() throws {
+        func b64url(_ d: Data) -> String {
+            d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+        // A key whose first byte is zero lost it in tokens made before pwstore.ts padded them (ConnMint.vaultKey reads it too).
+        let full = Data([0]) + Data(repeating: 0x42, count: 31)
+        let key = try P256.KeyAgreement.PrivateKey(rawRepresentation: full)
+        let vault = PwVault(slug: "personal", name: "Personal", level: "approval", publicKey: key.publicKey.x963Representation.base64EncodedString(), keep: nil, from: nil, items: [])
+        let payload = try JSONSerialization.data(withJSONObject: ["p": "alice", "v": "personal", "k": b64url(full.dropFirst())])
+        let parsed = try PwCrypto.key(fromToken: " \ntdv_\(b64url(payload))\n", person: "alice", vault: vault)
+        XCTAssertEqual(parsed.rawRepresentation, full)
+    }
 }
