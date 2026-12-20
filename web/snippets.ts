@@ -4,7 +4,7 @@
 // to the next. The rules here are pure and shared with the server (server/snippets.ts checks with `cleanSnippet`);
 // tested in snippets.test.ts. The picker and the page are web/Snippets.tsx.
 import { fold, score, terms } from "./search.ts";
-import { parseAddrs, formatAddr } from "./mailview.ts";
+import { parseAddrs, formatAddr, splitAddressList } from "./mailview.ts";
 
 export type Snippet = {
   id: string;
@@ -137,7 +137,7 @@ export function fullNameOf(who: string): string {
 
 /** The variables of a compose: the first person it goes to, the person's own name and today's date. */
 export function varsFor(to: string, myName: string, now = new Date(), locale?: string): Vars {
-  const first = to.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((x) => x.trim()).find(Boolean) ?? "";
+  const first = splitAddressList(to).find((entry) => entry.trim()) ?? "";
   const v: Vars = { date: now.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) };
   if (myName.trim()) v.my_name = myName.trim();
   if (first) {

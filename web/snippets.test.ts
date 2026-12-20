@@ -177,3 +177,9 @@ test("snippet fields may use names inherited by ordinary JavaScript objects", ()
   const result = fillSnippet({ body: "{constructor} for {name}", subject: "{constructor}" }, { name: "Ana" });
   assert.deepEqual(result, { body: "{constructor} for Ana", subject: "{constructor}", fields: ["constructor"] });
 });
+
+test("snippet names preserve an escaped quote and comma in a recipient's display name", () => {
+  const to = String.raw`"Lima, Ana \"A" <ana@example.com>, bo@example.com`;
+  const { first_name, name } = varsFor(to, "");
+  assert.deepEqual({ first_name, name }, { first_name: "Ana", name: 'Ana "A Lima' });
+});
