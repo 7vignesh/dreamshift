@@ -7,7 +7,7 @@ import { reserveLoginTab } from './tourSignIn.ts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, type AddFlow, type TeamAccount } from './api.ts';
 import { I } from './icons.tsx';
-import { getMe, initial, myId, personAvatar, personColor, personName } from './team.ts';
+import { firstChar, getMe, initial, myId, personAvatar, personColor, personName } from './team.ts';
 import { isTyping, inOverlay } from './typing.ts';
 import { StepNumber, Notice, Chip, Button, Kbd, Select, Shimmer } from "./ui.tsx";
 import { Input } from "./components/ui/input.tsx";
@@ -32,7 +32,7 @@ export function Avatar({ person, size = 18, title, name }: { person: string | nu
       title={title ?? (company ? tr('Company') : name ?? personName(person))}
       aria-hidden={!title}
     >
-      {company ? <I.server /> : showPic ? <img src={pic} alt="" width={size} height={size} draggable={false} onError={() => setBroken(pic!)} /> : name ? (name.trim()[0] ?? '?').toUpperCase() : initial(person)}
+      {company ? <I.server /> : showPic ? <img src={pic} alt="" width={size} height={size} draggable={false} onError={() => setBroken(pic!)} /> : name ? (firstChar(name) || '?').toUpperCase() : initial(person)}
     </span>
   );
 }

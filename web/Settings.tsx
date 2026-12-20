@@ -8,7 +8,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { t as tt, useT } from "./i18n.ts";
 import { api, type ProfilePicture } from "./api.ts";
 import { Avatar } from "./Team.tsx";
-import { isMultiplayer, myId, personColor } from "./team.ts";
+import { firstChar, isMultiplayer, myId, personColor } from "./team.ts";
 import { forgetLinkChoice, linkChoice, rememberLinkChoice, type LinkHow } from "./links.ts";
 import { canNotify } from "./notify.ts";
 import { ensureWebPush, stopWebPush, webPushPossible } from "./webpush.ts";
@@ -929,7 +929,7 @@ export function ProfilePictureField({ onSaved, name }: { onSaved: (m: string) =>
   return (
     <SetRow label={tr("Profile picture")} status={pic ? pictureSource(pic, tr) : undefined} tip={tr("Everyone on this server sees it next to your chats and messages. Without a picture they see your initial.")}>
       <span className="pp-now">
-        {myId() ? <Avatar person={myId()} size={28} /> : <span className={`avatar pp-me ${pic?.url ? "pic" : ""}`} style={pic?.url ? undefined : initialColor} aria-hidden>{pic?.url ? <img src={pic.url} alt="" width={28} height={28} /> : (name?.trim()[0] ?? "?").toUpperCase()}</span>}
+        {myId() ? <Avatar person={myId()} size={28} /> : <span className={`avatar pp-me ${pic?.url ? "pic" : ""}`} style={pic?.url ? undefined : initialColor} aria-hidden>{pic?.url ? <img src={pic.url} alt="" width={28} height={28} /> : (firstChar(name) || "?").toUpperCase()}</span>}
       </span>
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => void upload(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
       <Button size="sm" variant="outline" disabled={busy || !pic} onClick={() => fileRef.current?.click()} tip={tr("Choose a picture from this device")}>
