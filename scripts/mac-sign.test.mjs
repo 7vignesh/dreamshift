@@ -136,10 +136,12 @@ test('macNames: one zip, feed and dmg per architecture; the universal bridge kee
   assert.throws(() => macNames(undefined), /Unknown Mac architecture/);
 });
 
-test('the universal bridge has a removal date and the release workflow names it', () => {
+test('the universal bridge ended on its date: no workflow builds the universal app any more', () => {
   assert.equal(LEGACY_UNIVERSAL_UNTIL, '2026-12-20');
-  const wf = fs.readFileSync(new URL('../.github/workflows/desktop-release.yml', import.meta.url), 'utf8');
-  assert.ok(wf.includes(LEGACY_UNIVERSAL_UNTIL), 'desktop-release.yml must say when the universal bridge goes');
+  for (const name of ['desktop-release.yml', 'desktop-mac.yml', 'desktop-channel.yml']) {
+    const wf = fs.readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
+    assert.ok(!/--mac-arch universal|--arch universal/.test(wf), `${name} still builds the universal bridge`);
+  }
   const docs = fs.readFileSync(new URL('../docs/RELEASING.md', import.meta.url), 'utf8');
   assert.ok(docs.includes(LEGACY_UNIVERSAL_UNTIL), 'docs/RELEASING.md must say when the universal bridge goes');
 });

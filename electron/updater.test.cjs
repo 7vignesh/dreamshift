@@ -461,6 +461,40 @@ test('pickMacRelease: the newest release with this architecture\'s Mac zip and f
   assert.equal(pickMacRelease(null, '0.0.1'), null);
 });
 
+test('macFallbackChannel: an Intel app on edge reads beta, since edge builds carry only the Apple silicon app', () => {
+  const { macFallbackChannel } = require('./updater.cjs');
+  assert.equal(macFallbackChannel('edge', 'x64'), 'beta');
+  assert.equal(macFallbackChannel('edge', 'arm64'), null);
+  assert.equal(macFallbackChannel('beta', 'x64'), null);
+  assert.equal(macFallbackChannel('stable', 'x64'), null);
+});
+
+test('setup (Mac): an Intel app on edge updates from the newest beta; edge first when it has a newer Intel app', async () => {
+  const { EventEmitter } = require('node:events');
+  const { setup } = require('./updater.cjs');
+  const mac = (a) => [`Taskdesk-darwin-${a}.zip`, `RELEASES-darwin-${a}.json`];
+  const edgeOnlyArm = { tag_name: 'desktop-edge', prerelease: true, body: '<!-- desktop: desktop-v0.6.420 -->', assets: mac('arm64').map((name) => ({ name, size: 10 })) };
+  const beta = { tag_name: 'v0.6.3-beta.1', prerelease: true, body: 'Notes\n\n<!-- desktop: desktop-v0.6.410 -->', assets: [...mac('arm64'), ...mac('x64')].map((name) => ({ name, size: 10 })) };
+  const run = async ({ arch, edge, current = '0.6.400' }) => {
+    const feeds = [];
+    const autoUpdater = Object.assign(new EventEmitter(), { setFeedURL: (o) => feeds.push(o.url), checkForUpdates: () => {}, quitAndInstall: () => {} });
+    const app = { getVersion: () => current, getPath: () => os.tmpdir() };
+    const net = { fetch: async (u) => ({ ok: true, status: 200, headers: new Headers(), json: async () => (u.endsWith('/releases/tags/desktop-edge') ? edge : [beta]) }) };
+    const u = setup({ app, autoUpdater, net, repo: 'o/r', mac: true, arch, isInstalled: true, channel: async () => 'edge', firstAfter: null, every: null, log: () => {} });
+    const state = await u.now();
+    return { state, feeds };
+  };
+  // Intel on edge, edge without an Intel app: the beta's Intel feed.
+  assert.deepEqual(await run({ arch: 'x64', edge: edgeOnlyArm }), { state: 'downloading', feeds: ['https://github.com/o/r/releases/download/v0.6.3-beta.1/RELEASES-darwin-x64.json'] });
+  // Apple silicon on edge stays on edge.
+  assert.deepEqual(await run({ arch: 'arm64', edge: edgeOnlyArm }), { state: 'downloading', feeds: ['https://github.com/o/r/releases/download/desktop-edge/RELEASES-darwin-arm64.json'] });
+  // An edge build with its Intel app (run by hand with `intel`) wins over the older beta.
+  const edgeBoth = { ...edgeOnlyArm, assets: [...mac('arm64'), ...mac('x64')].map((name) => ({ name, size: 10 })) };
+  assert.deepEqual((await run({ arch: 'x64', edge: edgeBoth })).feeds, ['https://github.com/o/r/releases/download/desktop-edge/RELEASES-darwin-x64.json']);
+  // Already at the beta's build: nothing newer anywhere.
+  assert.equal((await run({ arch: 'x64', edge: edgeOnlyArm, current: '0.6.410' })).state, 'latest');
+});
+
 test('the universal bridge: the names apps of the earlier universal releases look for stay in the signing script until 2026-12-20', () => {
   const { MAC_ZIP, MAC_FEED } = require('./updater.cjs');
   assert.equal(MAC_ZIP, 'Taskdesk-darwin-universal.zip');

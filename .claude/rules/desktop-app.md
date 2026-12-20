@@ -11,6 +11,8 @@ paths:
   - "scripts/desktop-smoke*"
   - "deploy/linux/**"
   - ".github/workflows/desktop-release.yml"
+  - ".github/workflows/desktop-mac.yml"
+  - ".github/workflows/desktop-channel.yml"
   - ".github/workflows/desktop-smoke.yml"
 ---
 
@@ -43,3 +45,5 @@ Downloads (`electron/downloads.cjs`, tested; `hookDownloads` in `main.cjs`): eve
 Full screen (Mac): macOS hides the window buttons, so `markFullScreen` (`window.cjs`) sets the class `mac-full` on the page while the window is full screen (also after a reload) and `web/css/sidebar-toggle.css` sets `--mac-buttons` and `--mac-titlebar` to 0 under it: the sidebar toggle and back/forward sit at the left edge, and the top bars drop their room for the buttons (`window.test.cjs`).
 
 Folders under the name Dreamshift (`.claude/rules/dreamshift-paths.md`): the app moves the person's folders once (`moveFolders` in `localservice.cjs`): the Mac app's launchd job when it swaps the job, the Linux app before it spawns its service, Windows right after the single-instance lock (`main.cjs`). Its data paths come from `homeDataDir` (`electron/dreamshift-paths.cjs`, a copy of the kit's); the launchd plist keeps `~/.taskdesk/service.log` and Windows' uninstall removes the `.taskdesk` junction last (`windowsHomeFiles`, `uninstallCleanup`).
+
+Builds and channels (docs/RELEASING.md, "The desktop app"): `desktop-release.yml` builds on a push of the app's own files and once an hour (cron) for service-only changes (server/, web/, kit/ are in `--fingerprint` but not in its `paths`; `decide` skips an unchanged fingerprint). Edge builds carry the Apple silicon Mac app only; the Intel app (GitHub's `macos-15-intel`, macOS minutes count 10x) is added when a promotion puts a build on beta or stable: `desktop-channel.yml` job "Intel app" takes it from a release that has it for that build (`desktop-files.mjs holder`, never `desktop-edge`) or builds it at the build's commit through the reusable `desktop-mac.yml` (the one Mac build, sign, Gatekeeper and smoke path for both workflows), appends it to `SHA256SUMS`, signs that again, and refuses a build that still lacks either Mac app. The tag says `Mac architectures: arm64` (no line: both, older builds; `parseInfo` `macArchs`, `missing`). An Intel app on edge updates from the newest beta (`macFallbackChannel` in `updater.cjs`, tested with `setup({ mac: true, arch })`). `desktop-files.mjs put` uploads the big files four at a time (`uploadBatches`, `pool`), the checksums, RELEASES and feeds after them one by one. The .rpm payload is xz on every core (`w6T.xzdio`). The universal bridge ended 2026-12-20 (`scripts/mac-sign.test.mjs` checks no workflow builds it).

@@ -16,6 +16,11 @@ name: Desktop channel
 #     read desktop-v<version> releases and the pointer releases desktop-beta / desktop-stable. They get a bridge: each
 #     build promoted this way also gets a release of its own (desktop-v<version>, marked <!-- bridge -->, made once per
 #     build), and the channel's pointer names it. Such an app updates to the bridge once and from then on reads the v… releases.
+#   - The Intel Mac app: edge builds carry the Apple silicon app only (desktop-release.yml), so the job "Intel app"
+#     first adds Taskdesk-x64.dmg and Taskdesk-darwin-x64.zip: from a release that has them for this build already (the
+#     beta a stable is promoted from, the build's bridge; desktop-files.mjs holder), else built, signed and notarized
+#     at the build's commit with the build's version (desktop-mac.yml, GitHub's Intel runner). Their lines join
+#     SHA256SUMS (signed again), so every channel release carries both Mac apps and both update feeds.
 # Builds that are not promoted stay on edge (the rolling pre-release desktop-edge).
 on:
   workflow_call:
@@ -55,8 +60,69 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  point:
+  # Does the build lack its Intel app, and does a release have it already? (desktop-files.mjs info, holder)
+  intel:
     if: contains(fromJSON('["taskdeskdev/taskdesk","dreamshiftdev/dreamshift"]'), github.repository)
+    name: Intel app of ${{ inputs.tag }}?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.need.outputs.build }}
+      from: ${{ steps.need.outputs.from }}
+      commit: ${{ steps.need.outputs.commit }}
+      version: ${{ steps.need.outputs.version }}
+      number: ${{ steps.need.outputs.number }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      - id: need
+        run: |
+          [[ "$TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must be desktop-v<version>, not $TAG"; exit 1; }
+          D=scripts/desktop-files.mjs
+          info="$(node $D info --tag "$TAG")"
+          [ -n "$info" ] && [ "$info" != null ] || { echo "$TAG is no desktop build tag"; exit 1; }
+          echo "$info"
+          lacks="$(node -e 'const i=JSON.parse(process.argv[1]); console.log(i.mac && !(i.macArchs||[]).includes("x64") ? "true" : "false")' "$info")"
+          if [ "$lacks" != true ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "$TAG has its Intel app (or no macOS files)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          from="$(node $D holder --tag "$TAG" --arch x64)"
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+          if [ -n "$from" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "The Intel app of $TAG comes from $from." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          v="${TAG#desktop-v}"
+          echo "build=true" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -e 'console.log(JSON.parse(process.argv[1]).commit)' "$info")" >> "$GITHUB_OUTPUT"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "number=${v##*.}" >> "$GITHUB_OUTPUT"
+          echo "$TAG has no Intel app yet: building it at its commit." >> "$GITHUB_STEP_SUMMARY"
+
+  intel-build:
+    needs: intel
+    if: needs.intel.outputs.build == 'true'
+    name: Intel app
+    uses: ./.github/workflows/desktop-mac.yml
+    with:
+      arch: x64
+      version: ${{ needs.intel.outputs.version }}
+      build: ${{ needs.intel.outputs.number }}
+      ref: ${{ needs.intel.outputs.commit }}
+    secrets: inherit
+
+  point:
+    needs: [intel, intel-build]
+    # Never without the Intel app: a failed build stops the move (run it again; nothing was put on the channel yet).
+    if: ${{ !cancelled() && needs.intel.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.intel-build.result) }}
     name: Put ${{ inputs.tag }} on ${{ inputs.channel }}
     runs-on: ubuntu-24.04
     environment: desktop-release # the signing key of the package repositories (stable)
@@ -95,10 +161,32 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
+      - name: Signing key
+        # SHA256SUMS is signed again when the Intel app joins it (both channels); stable also signs the repositories.
+        env:
+          LINUX_SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
+        run: |
+          if [ "$CHANNEL" = stable ]; then sudo apt-get update -qq && sudo apt-get install -y -qq rpm createrepo-c=0.17.3-2ubuntu3 >/dev/null; fi
+          [ -n "$LINUX_SIGNING_KEY" ] || { echo "The secret LINUX_SIGNING_KEY of the environment desktop-release is missing."; exit 1; }
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$LINUX_SIGNING_KEY" | gpg --batch --quiet --import
+          key="$(node --input-type=module -e "console.log((await import('./src/scripts/desktop-linux.mjs')).REPO_KEY)")"
+          have="$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/{print $10; exit}')"
+          [ "$have" = "$key" ] || { echo "The secret key is $have, the packages trust $key (deploy/linux/taskdesk.asc)."; exit 1; }
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          echo "LINUX_KEY=$key" >> "$GITHUB_ENV"
+      - name: The Intel app built for it
+        if: needs.intel-build.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-mac-x64
+          path: intel
       - name: The build's files on the release
         id: files
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          FROM: ${{ needs.intel.outputs.from }}
         run: |
           case "$CHANNEL" in beta|stable) ;; *) echo "channel must be beta or stable"; exit 1 ;; esac
           [[ "$TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must be desktop-v<version>, not $TAG"; exit 1; }
@@ -107,6 +195,27 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           node $D fetch --tag "$TAG" --out out > info.json
           cat info.json
+          # The Intel app (job "Intel app"): built by this run (./intel), or from the release that has it for this build.
+          if [ -n "$FROM" ] && [ ! -d intel ]; then
+            mkdir intel
+            gh release download "$FROM" -R "$R" -D intel --pattern Taskdesk-x64.dmg --pattern Taskdesk-darwin-x64.zip --pattern 'TaskdeskLogins-*-darwin-x64.zip' --pattern SHA256SUMS
+            for f in Taskdesk-x64.dmg Taskdesk-darwin-x64.zip; do grep -q "  $f\$" intel/SHA256SUMS || { echo "::error::SHA256SUMS of $FROM does not list $f."; exit 1; }; done
+            (cd intel && sha256sum -c SHA256SUMS --ignore-missing --strict) || { echo "::error::The Intel files on $FROM do not match its SHA256SUMS."; exit 1; }
+            rm intel/SHA256SUMS
+          fi
+          if [ -d intel ]; then
+            rm -f intel/RELEASES*.json
+            for f in Taskdesk-x64.dmg Taskdesk-darwin-x64.zip; do [ -f "intel/$f" ] || { echo "::error::The Intel app lacks $f."; exit 1; }; done
+            add=()
+            for f in intel/*; do b="$(basename "$f")"; [ -f "out/$b" ] && continue; cp "$f" "out/$b"; add+=("$b"); done
+            if [ "${#add[@]}" -gt 0 ]; then
+              # SHA256SUMS of every file of the build, signed again (the AppImage's updater and people check downloads by it).
+              (cd out && sha256sum "${add[@]}" >> SHA256SUMS && rm -f SHA256SUMS.asc && node ../src/scripts/linux-repo.mjs sign --key "$LINUX_KEY" SHA256SUMS)
+              echo "Added the Intel app: ${add[*]}" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          missing="$(node --input-type=module -e "import { missing } from './src/scripts/desktop-files.mjs'; import fs from 'node:fs'; const i = JSON.parse(fs.readFileSync('info.json', 'utf8')); console.log(missing(fs.readdirSync('out'), { mac: i.mac }).join(' '))")"
+          [ -z "$missing" ] || { echo "::error::$TAG lacks $missing: no channel gets a build without both Mac apps."; exit 1; }
           own_release=false
           gh release view "$TAG" -R "$R" >/dev/null 2>&1 && own_release=true
           # Where the files are for the download links and the package repositories: the service release, else (a
@@ -189,21 +298,6 @@ jobs:
           for f in TaskdeskSetup.exe DreamshiftSetup.exe Taskdesk-x86_64.AppImage Dreamshift-x86_64.AppImage Taskdesk-arm64.dmg Dreamshift-arm64.dmg; do
             echo "$f: $(curl -fsSIL "https://github.com/$R/releases/download/desktop-beta/$f" | grep -i '^content-length' | tail -1)"
           done
-      - name: Signing key
-        if: inputs.channel == 'stable'
-        env:
-          LINUX_SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq rpm createrepo-c=0.17.3-2ubuntu3 >/dev/null
-          [ -n "$LINUX_SIGNING_KEY" ] || { echo "The secret LINUX_SIGNING_KEY of the environment desktop-release is missing."; exit 1; }
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"
-          mkdir -m 700 "$GNUPGHOME"
-          printf '%s\n' "$LINUX_SIGNING_KEY" | gpg --batch --quiet --import
-          key="$(node --input-type=module -e "console.log((await import('./src/scripts/desktop-linux.mjs')).REPO_KEY)")"
-          have="$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/{print $10; exit}')"
-          [ "$have" = "$key" ] || { echo "The secret key is $have, the packages trust $key (deploy/linux/taskdesk.asc)."; exit 1; }
-          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
-          echo "LINUX_KEY=$key" >> "$GITHUB_ENV"
       - name: Fixed download links and repositories (desktop)
         if: inputs.channel == 'stable'
         env:

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { versionOf, newestTag, tagMessage, parseInfo, withBuildLine, feedsFor, uploadOrder, missing, LEGACY_UNTIL, WINDOWS, LINUX, MAC, DOWNLOAD_NAMES, downloadNames, addDownloadNames } from './desktop-files.mjs';
+import { versionOf, newestTag, tagMessage, parseInfo, withBuildLine, feedsFor, uploadOrder, uploadBatches, pool, missing, holderOf, macFiles, LEGACY_UNTIL, WINDOWS, LINUX, MAC, DOWNLOAD_NAMES, downloadNames, addDownloadNames } from './desktop-files.mjs';
 import updater from '../electron/updater.cjs';
 
 test('versionOf and newestTag read build tags as numbers', () => {
@@ -18,11 +18,48 @@ test('versionOf and newestTag read build tags as numbers', () => {
 
 test('a build tag says its run, fingerprint and macOS files; a build from before says it through its release', () => {
   const message = tagMessage({ shown: '0.5.0 (build 200)', commit: 'abc', run: 123, fingerprint: 'f00', mac: true, branch: 'release/0.4' });
-  assert.deepEqual(parseInfo('desktop-v0.5.200', { message }), { tag: 'desktop-v0.5.200', version: '0.5.200', shown: '0.5.0 (build 200)', commit: 'abc', run: 123, fingerprint: 'f00', mac: true, branch: 'release/0.4', release: false });
+  assert.deepEqual(parseInfo('desktop-v0.5.200', { message }), { tag: 'desktop-v0.5.200', version: '0.5.200', shown: '0.5.0 (build 200)', commit: 'abc', run: 123, fingerprint: 'f00', mac: true, macArchs: ['arm64', 'x64'], branch: 'release/0.4', release: false });
   assert.equal(parseInfo('desktop-v0.5.200', { message: tagMessage({ shown: 'x', commit: 'a', run: 1, fingerprint: 'f', mac: false }) }).mac, false);
   const release = { name: 'Dreamshift desktop 0.5.0 (build 198)', body: 'Version: 0.5.0\nCommit: def\nFingerprint: `beef`\n', assets: [{ name: 'Taskdesk-arm64.dmg' }] };
-  assert.deepEqual(parseInfo('desktop-v0.5.198', { message: '', release }), { tag: 'desktop-v0.5.198', version: '0.5.198', shown: '0.5.0 (build 198)', commit: 'def', run: null, fingerprint: 'beef', mac: true, branch: null, release: true });
+  assert.deepEqual(parseInfo('desktop-v0.5.198', { message: '', release }), { tag: 'desktop-v0.5.198', version: '0.5.198', shown: '0.5.0 (build 198)', commit: 'def', run: null, fingerprint: 'beef', mac: true, macArchs: [], branch: null, release: true });
   assert.equal(parseInfo('desktop-v0.5.198', {}), null);
+});
+
+test('an edge build names its Mac architectures (arm64 only); a tag without the line has both', () => {
+  const edge = tagMessage({ shown: '0.6.2 (build 400)', commit: 'abc', run: 9, fingerprint: 'f', mac: true, macArchs: ['arm64'] });
+  assert.match(edge, /^Mac architectures: arm64$/m);
+  assert.deepEqual(parseInfo('desktop-v0.6.400', { message: edge }).macArchs, ['arm64']);
+  const both = tagMessage({ shown: 'x', commit: 'a', run: 1, fingerprint: 'f', mac: true, macArchs: ['x64', 'arm64'] });
+  assert.deepEqual(parseInfo('desktop-v0.6.401', { message: both }).macArchs, ['arm64', 'x64']);
+  // The tags from before (no line) had both apps.
+  const before = tagMessage({ shown: 'x', commit: 'a', run: 1, fingerprint: 'f', mac: true });
+  assert.doesNotMatch(before, /Mac architectures/);
+  assert.deepEqual(parseInfo('desktop-v0.6.300', { message: before }).macArchs, ['arm64', 'x64']);
+  // No macOS files, no architectures (and no line).
+  const none = tagMessage({ shown: 'x', commit: 'a', run: 1, fingerprint: 'f', mac: false, macArchs: ['arm64'] });
+  assert.doesNotMatch(none, /Mac architectures/);
+  assert.deepEqual(parseInfo('desktop-v0.6.302', { message: none }).macArchs, []);
+  // A build from before with a release of its own: the architectures whose dmg and zip are there.
+  const release = { name: 'Dreamshift desktop 0.5.0 (build 198)', body: '', assets: [...macFiles('arm64'), ...macFiles('x64')].map((name) => ({ name })) };
+  assert.deepEqual(parseInfo('desktop-v0.5.198', { message: '', release }).macArchs, ['arm64', 'x64']);
+});
+
+test('holderOf finds a release that already has a build\'s Intel files (the beta of a stable), never desktop-edge', () => {
+  const x64 = macFiles('x64').map((name) => ({ name }));
+  const releases = [
+    { tag_name: 'desktop-edge', body: '<!-- desktop: desktop-v0.6.400 -->', assets: x64 },
+    { tag_name: 'v0.6.3-beta.1', body: 'Notes\n\n<!-- desktop: desktop-v0.6.399 -->\n', assets: x64 },
+    { tag_name: 'v0.6.3-beta.2', body: 'Notes\n\n<!-- desktop: desktop-v0.6.400 -->\n', assets: [{ name: 'Taskdesk-x64.dmg' }] },
+    { tag_name: 'v0.6.3-beta.3', body: 'Notes\n\n<!-- desktop: desktop-v0.6.400 -->\n', assets: x64 },
+  ];
+  assert.equal(holderOf(releases, 'desktop-v0.6.400', 'x64'), 'v0.6.3-beta.3');
+  assert.equal(holderOf(releases, 'desktop-v0.6.399', 'x64'), 'v0.6.3-beta.1');
+  assert.equal(holderOf(releases, 'desktop-v0.6.401', 'x64'), null);
+  assert.equal(holderOf(releases.slice(0, 3), 'desktop-v0.6.400', 'x64'), null, 'only edge and a release without the zip');
+  // The build's own bridge release (desktop-v<version>, until LEGACY_UNTIL) counts too.
+  assert.equal(holderOf([{ tag_name: 'desktop-v0.6.402', body: '<!-- bridge -->', assets: x64 }], 'desktop-v0.6.402', 'x64'), 'desktop-v0.6.402');
+  assert.equal(holderOf([{ tag_name: 'v0.6.3', draft: true, body: '<!-- desktop: desktop-v0.6.402 -->', assets: x64 }], 'desktop-v0.6.402', 'x64'), null);
+  assert.equal(holderOf(null, 'desktop-v0.6.402', 'x64'), null);
 });
 
 test('withBuildLine sets the one build line the apps read (electron/updater.cjs pointerTag)', () => {
@@ -48,6 +85,26 @@ test('feedsFor makes each Mac zip a feed that points into the release it goes to
 test('uploadOrder: big files first, then the checksums and RELEASES, the macOS feeds last', () => {
   const order = uploadOrder(['RELEASES-darwin-arm64.json', 'RELEASES', 'SHA256SUMS', 'taskdesk-0.5.200-full.nupkg', 'TaskdeskSetup.exe', 'SHA256SUMS.asc', 'Taskdesk-darwin-arm64.zip']);
   assert.deepEqual(order, ['Taskdesk-darwin-arm64.zip', 'TaskdeskSetup.exe', 'taskdesk-0.5.200-full.nupkg', 'SHA256SUMS', 'SHA256SUMS.asc', 'RELEASES', 'RELEASES-darwin-arm64.json']);
+  // The big files go up together, everything after them one by one in that order.
+  assert.deepEqual(uploadBatches(order), [['Taskdesk-darwin-arm64.zip', 'TaskdeskSetup.exe', 'taskdesk-0.5.200-full.nupkg'], ['SHA256SUMS'], ['SHA256SUMS.asc'], ['RELEASES'], ['RELEASES-darwin-arm64.json']]);
+  assert.deepEqual(uploadBatches(['SHA256SUMS']), [['SHA256SUMS']]);
+});
+
+test('pool runs at most n at a time, runs everything, and rejects with the first error', async () => {
+  let now = 0;
+  let most = 0;
+  const done = [];
+  await pool([1, 2, 3, 4, 5, 6, 7], 3, async (i) => {
+    most = Math.max(most, ++now);
+    // Finish in a mixed order without a fixed wait: a few turns of the event loop each.
+    for (let t = 0; t <= i % 3; t++) await new Promise((r) => setImmediate(r));
+    done.push(i);
+    now--;
+  });
+  assert.equal(most, 3);
+  assert.deepEqual(done.sort(), [1, 2, 3, 4, 5, 6, 7]);
+  await assert.rejects(pool([1, 2, 3], 2, async (i) => { if (i === 2) throw new Error('upload 2 failed'); }), /upload 2 failed/);
+  await pool([], 4, async () => assert.fail('nothing to run'));
 });
 
 test('missing names what a build lacks', () => {
@@ -56,6 +113,11 @@ test('missing names what a build lacks', () => {
   assert.deepEqual(missing(all.filter((f) => !MAC.includes(f)), { mac: false }), []);
   assert.deepEqual(missing(all.filter((f) => f !== 'Taskdesk-x64.dmg'), { mac: true }), ['Taskdesk-x64.dmg']);
   assert.deepEqual(missing(all.filter((f) => !/nupkg/.test(f)), { mac: false }), ['taskdesk-<version>-full.nupkg']);
+  // An edge build has the Apple silicon app only: its Intel files are not missing, its arm64 ones are.
+  const edge = all.filter((f) => !macFiles('x64').includes(f));
+  assert.deepEqual(missing(edge, { mac: true, macArchs: ['arm64'] }), []);
+  assert.deepEqual(missing(edge, { mac: true }), macFiles('x64'));
+  assert.deepEqual(missing(edge.filter((f) => f !== 'Taskdesk-darwin-arm64.zip'), { mac: true, macArchs: ['arm64'] }), ['Taskdesk-darwin-arm64.zip']);
 });
 
 test('the bridge for apps from before stays at least three months, the same date in the app and here', () => {

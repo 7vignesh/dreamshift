@@ -1,0 +1,129 @@
+name: Desktop app for one Mac architecture
+
+# One macOS app of a desktop build, signed with Developer ID, notarized and stapled, then opened the way a download is
+# opened and started once: its Taskdesk-<arch>.dmg and Taskdesk-darwin-<arch>.zip as the artifact release-mac-<arch>
+# (scripts/mac-sign.mjs; docs/RELEASING.md, "Code signing on macOS"). Called by:
+#   - desktop-release.yml for each build: arm64 (Apple silicon) only; x64 too when run by hand with `intel`;
+#   - desktop-channel.yml when a promotion puts a build without its Intel app on beta or stable: x64 at the build's
+#     commit (`ref`) with the build's version, so beta and stable carry both apps.
+# Apple silicon runs on Depot's macOS 26 (the Apple speech helper, native/applespeech.swift, needs its SDK), Intel on
+# GitHub's macos-15-intel, so each smoke test runs the very binary people get. macOS minutes on GitHub's runners count
+# ten times, about 125 a build: that is why edge builds leave the Intel app out.
+on:
+  workflow_call:
+    inputs:
+      arch:
+        description: 'arm64 or x64'
+        type: string
+        required: true
+      version:
+        description: 'The technical version, major.minor.<run> (desktop-v<version>)'
+        type: string
+        required: true
+      build:
+        description: 'The build number people see, the version''s last part'
+        type: string
+        required: true
+      ref:
+        description: 'The commit to build (empty: the one of the calling run)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Build, sign and notarize macOS (${{ inputs.arch }})
+    runs-on: ${{ inputs.arch == 'x64' && 'macos-15-intel' || (vars.RUNNERS != 'github' && 'depot-macos-26' || 'macos-26') }}
+    environment: desktop-release
+    timeout-minutes: 90
+    steps:
+      - name: Architecture
+        run: |
+          case '${{ inputs.arch }}' in arm64|x64) ;; *) echo "::error::arch must be arm64 or x64, not ${{ inputs.arch }}"; exit 1 ;; esac
+          [[ '${{ inputs.version }}' =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be X.Y.Z, not ${{ inputs.version }}"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: mesh/go.mod
+          cache-dependency-path: mesh/go.sum
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - name: Build (unsigned, ${{ inputs.arch }})
+        run: node scripts/build-desktop.mjs --out dist-desktop --version ${{ inputs.version }} --build ${{ inputs.build }} --mac --mac-arch ${{ inputs.arch }} --require-net
+      - name: Sign, notarize, staple, check
+        env:
+          MAC_CSC_P12_B64: ${{ secrets.MAC_CSC_P12_B64 }}
+          MAC_CSC_PASSWORD: ${{ secrets.MAC_CSC_PASSWORD }}
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          # The logins helper's Developer ID provisioning profile (its keychain group; mac-sign.mjs step 7).
+          MAC_LOGINS_PROFILE_B64: ${{ secrets.MAC_LOGINS_PROFILE_B64 }}
+        run: |
+          app="dist-desktop/Taskdesk-darwin-${{ inputs.arch }}/Taskdesk.app"
+          [ -d "$app" ] || { echo "::error::build-desktop.mjs --mac made no $app"; exit 1; }
+          # mac-sign.mjs makes the dmg and zip from the signed app itself. The update feed names the zip's address, so it
+          # is made for each release the files go to (scripts/desktop-files.mjs feedsFor).
+          node scripts/mac-sign.mjs --app "$app" --entitlements electron/entitlements.mac.plist --out dist-desktop/mac --arch ${{ inputs.arch }} \
+            --version '${{ inputs.version }}'
+      - name: Opens like a download (quarantine, Gatekeeper)
+        run: |
+          # What a person's Mac does with a file from the browser: quarantined, mounted, assessed before the first start.
+          arch='${{ inputs.arch }}'
+          cp "dist-desktop/mac/Taskdesk-$arch.dmg" "$RUNNER_TEMP/Taskdesk.dmg"
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$RUNNER_TEMP/Taskdesk.dmg"
+          out="$(spctl -a -t open --context context:primary-signature -vv "$RUNNER_TEMP/Taskdesk.dmg" 2>&1)"
+          echo "$out"
+          grep -q 'source=Notarized Developer ID' <<<"$out"
+          mnt="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$RUNNER_TEMP/Taskdesk.dmg" >/dev/null
+          trap 'hdiutil detach "$mnt" >/dev/null || true' EXIT
+          [ "$arch" = arm64 ] && want='arm64' || want='x86_64'
+          out="$(spctl -a -t exec -vv "$mnt/Taskdesk.app" 2>&1)"
+          echo "$out"
+          grep -q 'source=Notarized Developer ID' <<<"$out"
+          xcrun stapler validate "$mnt/Taskdesk.app"
+          codesign --verify --deep --strict "$mnt/Taskdesk.app"
+          archs="$(lipo -archs "$mnt/Taskdesk.app/Contents/MacOS/Taskdesk")"
+          echo "Architectures: $archs (want: $want)"
+          [ "$archs" = "$want" ] || { echo "::error::Taskdesk.app is $archs, not $want"; exit 1; }
+          # Nothing of the other architecture may be left in a single-arch app (that is what makes it half the size).
+          other="$(find "$mnt/Taskdesk.app" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.node' \) -exec lipo -archs {} \; 2>/dev/null | tr ' ' '\n' | grep -vx "$want" | sort -u | tr '\n' ' ')"
+          [ -z "${other// /}" ] || { echo "::error::Taskdesk.app ($arch) still holds code for: $other"; exit 1; }
+          du -sh "$mnt/Taskdesk.app"
+          # The version inside is the build's: a promotion adds this app to a build made by another run.
+          have="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$mnt/Taskdesk.app/Contents/Info.plist")"
+          echo "CFBundleVersion: $have"
+          [ "$have" = '${{ inputs.version }}' ] || { echo "::error::Taskdesk.app is version $have, not ${{ inputs.version }}"; exit 1; }
+          smoke="$RUNNER_TEMP/taskdesk-mac-smoke"
+          mkdir -p "$smoke/home" "$smoke/data"
+          read -r port mobile < <(node --input-type=module -e '
+            import { createServer } from "node:net";
+            const servers = [createServer(), createServer()];
+            await Promise.all(servers.map(server => new Promise(resolve => server.listen(0, "127.0.0.1", resolve))));
+            console.log(servers.map(server => server.address().port).join(" "));
+            servers.forEach(server => server.close());
+          ')
+          env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET -u ELECTRON_RUN_AS_NODE \
+            HOME="$smoke/home" TASKDESK_DATA="$smoke/data" TASKDESK_URL="http://127.0.0.1:$port" TASKDESK_MOBILE_PORT="$mobile" \
+            TASKDESK_SMOKE=1 TASKDESK_SMOKE_SERVICE=1 \
+            "$mnt/Taskdesk.app/Contents/MacOS/Taskdesk" --user-data-dir="$smoke/electron"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-mac-${{ inputs.arch }}
+          path: |
+            dist-desktop/mac/*.dmg
+            dist-desktop/mac/*.zip
+            dist-desktop/mac/*.json
+          retention-days: 3
+          # dmg and zip are compressed already: packing them again only costs time.
+          compression-level: 0
