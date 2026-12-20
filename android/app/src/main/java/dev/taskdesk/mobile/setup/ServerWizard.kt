@@ -887,7 +887,7 @@ private fun ProgressScreen(model: JsonObject?, v: JsonObject?, end: JsonObject?,
         ended -> (endView ?: v)?.str("body")?.takeIf { it.isNotEmpty() }?.let { tr(it) }
         failed -> tr("Below is where it stopped and what helps.")
         canConnect -> null
-        else -> tr("This takes about 10 minutes. You can close the app: it goes on when you open it again.")
+        else -> tr("This takes 10 to 15 minutes. You can close the app: it goes on when you open it again.")
     }
     WizardTitle(title, lede)
     if (v != null && !ended) LinearProgressIndicator(progress = { PhoneSetupRules.progress(v) }, modifier = Modifier.fillMaxWidth())

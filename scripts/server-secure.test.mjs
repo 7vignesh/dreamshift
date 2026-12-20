@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { audit, parseSs, parseUfw, statusOf, updatesOn } from './server/secure.mjs';
+import { audit, listenerName, parseSs, parseUfw, statusOf, updatesOn } from './server/secure.mjs';
 import { parseSecurity } from '../server/serversecurity.ts';
 
 // On Windows the stubs and folders must reach bash as POSIX paths, and plain 'bash' there is WSL's: Git Bash runs them.
@@ -316,3 +316,12 @@ test('harden.sh ssh_already_locked_down: keeps public 22/tcp closed only when uf
   assert.equal(check({ ufwOut: closedMeshOnly, meshReady: true, sshd: false }), 'no');
   assert.equal(check({ ufwOut: closedMeshOnly, meshReady: true, keys: false }), 'no');
 });
+
+test('the server\'s own Dreamshift network node is named so, not "tailscaled" alone', () => {
+  assert.equal(listenerName('tailscaled', 'udp', 41642), 'Dreamshift network (tailscaled)');
+  assert.equal(listenerName('tailscaled', 'udp', 41641), 'tailscaled'); // a system Tailscale of the machine stays as it is
+  assert.equal(listenerName('sshd', 'tcp', 22), 'sshd');
+  const [row] = parseSs('udp   UNCONN 0      0            0.0.0.0:41642      0.0.0.0:*    users:(("tailscaled",pid=812,fd=9))');
+  assert.equal(row.what, 'Dreamshift network (tailscaled)');
+});
+

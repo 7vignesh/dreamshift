@@ -288,7 +288,7 @@ HARDEN="${WITH_HARDEN:-1}"
 # harden.sh keeps root's key login (and leaves SSH alone without a key), so it is safe before the network is up.
 [ "${TASKDESK_IMAGE_BUILD:-0}" = 1 ] && HARDEN=0
 SR_STEP=install
-report step install running "Node, Claude Code, Chrome, Docker and the Dreamshift service (10 to 15 minutes)"
+report step install running "Node, Claude Code, Chrome, Docker and the Dreamshift service"
 rc=0
 WITH_HARDEN="$HARDEN" TASKDESK_MULTIPLAYER=1 "$DIR/scripts/install-server.sh" 8>&- \
   | sed -u '/^Left for you/,$d' || rc=${PIPESTATUS[0]}

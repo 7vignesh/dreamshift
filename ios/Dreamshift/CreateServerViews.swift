@@ -831,7 +831,7 @@ struct WatchView: View {
                         .font(.subheadline.weight(.semibold))
                 }
             }
-            Text(tr("This takes about 10 minutes. You can close the app: it goes on when you open it again."))
+            Text(tr("This takes 10 to 15 minutes. You can close the app: it goes on when you open it again."))
                 .font(.caption).foregroundStyle(Palette.inkFaint)
         }
     }

@@ -25,7 +25,7 @@
   "Keep it": "Behalten",
   "Only when no server was made, or you deleted it: Dreamshift then no longer looks for it.": "Nur wenn kein Server entstanden ist oder du ihn gelöscht hast: Dreamshift sucht ihn dann nicht mehr.",
   "Waiting for your server": "Warte auf deinen Server",
-  "This takes about 10 minutes. You can close the app: it goes on when you open it again.": "Das dauert etwa 10 Minuten. Du kannst die App schließen: Es geht weiter, wenn du sie wieder öffnest.",
+  "This takes 10 to 15 minutes. You can close the app: it goes on when you open it again.": "Das dauert 10 bis 15 Minuten. Du kannst die App schließen: Es geht weiter, wenn du sie wieder öffnest.",
   "Open these ports in {name}'s firewall: {ports}": "Öffne diese Ports in der Firewall von {name}: {ports}",
   "Copy for my agent": "Für meinen Agenten kopieren",
   "What should Dreamshift call you?": "Wie soll Dreamshift dich nennen?",

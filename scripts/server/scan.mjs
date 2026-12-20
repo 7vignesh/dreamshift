@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { audit, parseSs, parseUfw } from './secure.mjs';
+import { audit, listenerName, parseSs, parseUfw } from './secure.mjs';
 
 export const SCAN_VERSION = 1;
 const SEV = { CRITICAL: 3, HIGH: 2, MEDIUM: 1, LOW: 0, UNKNOWN: 0 };
@@ -67,7 +67,7 @@ export function parseListeners(text) {
   for (const line of String(text || '').split('\n')) {
     const [proto, port, addr, what, exe, pkg] = line.split('\t');
     if ((proto !== 'tcp' && proto !== 'udp') || !/^\d+$/.test(port || '')) continue;
-    out.push({ proto, port: Number(port), addr: addr || '*', what: what || '', exe: exe && exe !== '-' ? exe : '', pkg: pkg && pkg !== '-' ? pkg : '' });
+    out.push({ proto, port: Number(port), addr: addr || '*', what: listenerName(what || '', proto, Number(port)), exe: exe && exe !== '-' ? exe : '', pkg: pkg && pkg !== '-' ? pkg : '' });
   }
   return out;
 }

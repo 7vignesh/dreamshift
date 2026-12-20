@@ -14,6 +14,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** The server's own Dreamshift network node is a tailscaled (deploy/taskdesk-mesh.service, --port=41642): name it so,
+ *  so a report or an agent never calls it "Tailscale" (Dreamshift does not use Tailscale, TAS-298). Pure. */
+export function listenerName(what, proto, port) {
+  return what === 'tailscaled' && proto === 'udp' && port === 41642 ? 'Dreamshift network (tailscaled)' : what;
+}
+
 /** `ss -H -tulnp` → listening sockets {proto, addr, port, what?}. Pure. */
 export function parseSs(text) {
   const out = [];
@@ -29,7 +35,7 @@ export function parseSs(text) {
     if (addr.startsWith('[') && addr.endsWith(']')) addr = addr.slice(1, -1);
     addr = addr.replace(/%.*$/, '');
     const port = Number(m[2]);
-    const what = /users:\(\("([^"]+)"/.exec(line)?.[1];
+    const what = listenerName(/users:\(\("([^"]+)"/.exec(line)?.[1] ?? '', proto, port);
     out.push({ proto, addr: addr || '*', port, ...(what ? { what } : {}) });
   }
   return out;
