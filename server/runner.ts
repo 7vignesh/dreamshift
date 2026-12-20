@@ -8457,11 +8457,10 @@ function waitingQueue(taskId: string, msgs: Pushed[], mode: Mode): Task['queue']
 
 /** After a restart: the task's session ended with the old service; a new turn resumes it with a note. */
 function resumeAfterRestart(t: Task, waiting: Task['queue'], asked: boolean) {
-  // On a computer the service ends together with its sessions (no drain: server/index.ts), so a message Claude Code
-  // still held in its queue never reached the agent; only its chat row, still "Queued", is left. It waits in Task.unread
-  // like one a failed turn did not read (#3033), and the turn below reads it first.
+  // A computer stops without draining, and a server can crash before it drains (#5971). Recover buffered
+  // messages whose only trace is a Queued row. notRead skips those already in waiting or Task.unread.
   const unsent = unsentLoopMessage(t);
-  if (!isServer()) keepUnread(t.id, notRead(t, waiting, unsent?.id));
+  keepUnread(t.id, notRead(t, waiting, unsent?.id));
   // They go along with the restart's own message below, so their chat rows are not queued any more.
   for (const q of waiting) for (const id of q.evIds ?? []) patchEvent(t.id, id, { queued: false, sendingNow: false });
   const queued = waiting.map((q) => q.text);
