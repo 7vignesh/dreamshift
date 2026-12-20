@@ -159,7 +159,8 @@ export function varsIn(text: string): string[] {
 /** A text with the known variables filled in; a variable without a value and every field stay as {word}. */
 export function fillText(text: string, vars: Vars): string {
   return text.replace(VAR, (all, k: string) => {
-    const v = vars[k.toLowerCase() as keyof Vars];
+    const key = k.toLowerCase() as keyof Vars;
+    const v = Object.hasOwn(vars, key) ? vars[key] : undefined;
     return v ? v : all;
   });
 }

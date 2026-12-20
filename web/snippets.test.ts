@@ -173,3 +173,7 @@ test("firstNameOf: names starting like titles and bare titles (#3803)", () => {
     ['"Sig.ra" <laura.bianchi@example.com>', "Laura"],
   ]) assert.equal(firstNameOf(who), first, who);
 });
+test("snippet fields may use names inherited by ordinary JavaScript objects", () => {
+  const result = fillSnippet({ body: "{constructor} for {name}", subject: "{constructor}" }, { name: "Ana" });
+  assert.deepEqual(result, { body: "{constructor} for Ana", subject: "{constructor}", fields: ["constructor"] });
+});
