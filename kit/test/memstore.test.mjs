@@ -61,6 +61,13 @@ test('a backslash reads back as it was saved, so saving a note as read never dou
   assert.equal(parseNote('---\nname: x\ndescription: "C:\\Users\\x"\n---\nB').meta.description, 'C:\\Users\\x')
 })
 
+test('a value with a line separator (U+2028, U+2029) reads back whole', () => {
+  // JSON.stringify keeps them as they are, and `.` in a regex stops at them: the whole line was lost, so the note
+  // came back without its source and project.
+  const { meta } = parseNote(renderNote({ name: 'a', description: 'd', type: 'user', source: 'mail:\u2028one', project: 'p\u2029q' }, 'B'))
+  assert.deepEqual([meta.source, meta.project], ['mail:\u2028one', 'p\u2029q'])
+})
+
 test('save: creates a note and its index line; the same name updates; the Why goes in', () => {
   const { store } = fresh()
   const r = store.save(fb, { now: Date.parse('2026-12-07T10:00:00Z') })

@@ -91,8 +91,10 @@ export function parseNote(text) {
   const lines = m[1].split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    const top = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line)
-    const sub = /^\s+([A-Za-z_][\w-]*):\s*(.*)$/.exec(line)
+    // [\s\S], not .: a value can hold U+2028 or U+2029 (JSON.stringify keeps them as they are) and . stops there,
+    // which lost the whole line (a note's source, project or name came back null).
+    const top = /^([A-Za-z_][\w-]*):\s*([\s\S]*)$/.exec(line)
+    const sub = /^\s+([A-Za-z_][\w-]*):\s*([\s\S]*)$/.exec(line)
     // A YAML block value (`description: >-` or `|` and its indented lines below): the lines are the value.
     const scalar = top && /^([|>])[-+]?\d*[-+]?\s*$/.exec(top[2])
     if (scalar) {
