@@ -911,7 +911,7 @@ final class ChatModel {
         // was said: `DockRules.movesOn`) and whose next step was not chosen (web/dock.ts `openDoneOf`).
         if let i = events.lastIndex(where: { $0.kind == "done" }) {
             let d = events[i]
-            if d.chosen == nil, !replied.contains(d.id) {
+            if d.chosen == nil, d.closed == nil, !replied.contains(d.id) {
                 let after = events[(i + 1)...].contains { DockRules.movesOn($0) }
                 if !after { out.dockDone = d }
             }

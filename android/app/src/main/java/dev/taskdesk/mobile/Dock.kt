@@ -38,7 +38,7 @@ object Cards {
         for (e in events.asReversed()) {
             if (e.hidden != null) continue
             if (movesOn(e)) return null
-            if (e.kind == "done") return if (e.chosen == null && e.chosenMany.isNullOrEmpty()) e else null
+            if (e.kind == "done") return if (e.chosen == null && e.chosenMany.isNullOrEmpty() && e.closed == null) e else null
         }
         return null
     }

@@ -148,6 +148,7 @@ import {
   isPersonMessage,
   listTasks,
   patchEvent,
+  closeOpenDone,
   onChange,
   rawEvents,
   scanTaskRecovery,
@@ -6607,6 +6608,7 @@ async function settleTurn(taskId: string, run: Run) {
     const jobs = getTask(taskId)?.workflow?.jobs.length ?? 0;
     if (outcome.done && !outcome.ask && !openAsks(taskId).length && doneBackToWorkflows(jobs, outcome.done)) {
       const bot = standingBot(getTask(taskId) ?? {});
+      if (bot) closeOpenDone(taskId, 'Back to Bots');
       updateTask(taskId, bot ? backToBots() : { status: 'archived', pending: null, remindAt: null });
       activity(taskId, 'archive', bot ? 'Back to Bots' : 'Back to Scheduled: nothing left to decide');
       return;

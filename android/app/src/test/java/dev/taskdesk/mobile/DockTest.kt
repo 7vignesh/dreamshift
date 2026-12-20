@@ -67,6 +67,11 @@ class DockTest {
         assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("Why X?", asks = true), said("Because.")))?.id)
     }
 
+    @Test fun doneCardClosedByBackToBotsIsNotOpen() {
+        val d = ChatEvent(id(), kind = "done", summary = "Done.", closed = "Back to Bots")
+        assertNull(Cards.openDoneOf(listOf(user("a"), d)))
+    }
+
     @Test fun emptyVoiceDoesNotCloseDoneCard() {
         val d = done()
         assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("", voice = "empty")))?.id)

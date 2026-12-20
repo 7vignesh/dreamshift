@@ -41,7 +41,7 @@ export function openDoneOf(events: ChatEvent[]): DoneEv | null {
     const e = events[i];
     if (e.hidden) continue;
     if (movesOn(e)) return null;
-    if (e.kind === 'done') return e.chosen === undefined && !e.chosenMany?.length ? e : null;
+    if (e.kind === 'done') return e.chosen === undefined && !e.chosenMany?.length && !e.closed ? e : null;
   }
   return null;
 }

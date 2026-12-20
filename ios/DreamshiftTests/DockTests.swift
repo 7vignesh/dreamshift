@@ -22,6 +22,14 @@ final class DockTests: XCTestCase {
         XCTAssertTrue(DockRules.movesOn(try event(#"{"id":"h","at":2,"kind":"user","text":"merged","by":"system","mode":"continue","handover":true}"#)))
     }
 
+    /// Back to Bots closes the open done card on the server (`closed`): the app reads it from the card, so the dock
+    /// (ChatModel `dockDone`) no longer shows it with its Back to Bots button.
+    func testDoneCardClosedByBackToBotsDecodes() throws {
+        let done = try event(#"{"id":"d","at":1,"kind":"done","summary":"Done.","links":[],"closed":"Back to Bots"}"#)
+        XCTAssertEqual(done.closed, "Back to Bots")
+        XCTAssertNil(done.chosen)
+    }
+
     @MainActor func testNoMarksKeepsInlineCodeSigns() {
         XCTAssertEqual("Fixed `__init__.py` and `**kwargs`".noMarks, "Fixed __init__.py and **kwargs")
         XCTAssertEqual("a `b\nc `__init__.py` _x_".noMarks, "a b\nc __init__.py x")

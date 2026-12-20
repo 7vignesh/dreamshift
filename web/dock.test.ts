@@ -37,6 +37,12 @@ test('a proposal shows only without open questions; an archived task has no dock
   assert.equal(dockOf([user('a'), q, offer], false).proposal, null);
 });
 
+test('a done card closed by Back to Bots is no open card (its button must not stay)', () => {
+  const d = done({ closed: 'Back to Bots' });
+  assert.equal(openDoneOf([user('a'), d]), null);
+  assert.equal(dockOf([user('a'), d], true).done, null);
+});
+
 test('the done card stays through side questions and Explain, and folds on a normal reply or a chosen step', () => {
   const d = done();
   assert.equal(openDoneOf([user('a'), d])?.id, d.id);
