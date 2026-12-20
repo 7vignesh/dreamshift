@@ -458,6 +458,23 @@ function sectionText(section: string): string | null {
   return out.trim();
 }
 
+/** A comparison in the leading format tags, alongside tags such as colours and locales. */
+function numberFormatCondition(section: string, value: number): boolean | undefined {
+  const tags = /^\s*(?:\[[^\][]*\])+/.exec(section)?.[0];
+  const condition = tags && /\[(<=|>=|<>|[<>=])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*\]/i.exec(tags);
+  if (!condition) return undefined;
+  const limit = Number(condition[2]);
+  if (!Number.isFinite(limit)) return undefined;
+  switch (condition[1]) {
+    case '<': return value < limit;
+    case '<=': return value <= limit;
+    case '>': return value > limit;
+    case '>=': return value >= limit;
+    case '=': return value === limit;
+    case '<>': return value !== limit;
+  }
+}
+
 /** A cell's number as Excel would show it with that format (the common cases: dates, times, decimals, thousands,
  *  percent, a currency sign; anything else falls back to the plain number). Pure. */
 export function formatNumber(v: number, code: string | undefined, date1904 = false): string {
@@ -478,8 +495,27 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   sec.push(code.slice(start));
   // The section goes by how many there are, an empty one too: it shows nothing, so `0;-0;;@` (Microsoft's way to hide
   // zero values) hides a zero and `0;` a negative number.
-  const pick = v < 0 && sec.length > 1 ? sec[1] : v === 0 && sec.length > 2 ? sec[2] : sec[0]!;
+  let pick = v < 0 && sec.length > 1 ? sec[1] : v === 0 && sec.length > 2 ? sec[2] : sec[0]!;
+  let negativeSection: string | undefined = sec[1];
+  const firstMatches = numberFormatCondition(sec[0]!, v);
+  const secondMatches = numberFormatCondition(sec[1] ?? '', v);
+  if (firstMatches !== undefined || secondMatches !== undefined) {
+    // Excel tests conditions in order. The remaining numeric section handles values outside the conditions.
+    const last = sec[sec.length - 1]!;
+    const hasTextSection = sec.length === 4 || (sec.length > 1 && last.replace(/"[^"]*"|\\./g, '').includes('@'));
+    const numericCount = sec.length - (hasTextSection ? 1 : 0);
+    let index: number;
+    if (firstMatches) index = 0;
+    else if (secondMatches) index = 1;
+    else if (firstMatches === undefined) index = 0;
+    else if (secondMatches === undefined) index = 1;
+    else index = 2;
+    if (index >= numericCount) return general();
+    pick = sec[index]!;
+    negativeSection = numericCount > 1 ? pick.replace(BRACKETS, '') : undefined;
+  }
   const bare = pick.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(BRACKETS, '');
+  if (/^general$/i.test(bare.trim())) return general();
   // An elapsed time counts on past a day: `[h]:mm` (also `[hh]`, or after `[Red]` or `[$-409]`) is 36:00 for 1.5 days,
   // `[mm]:ss` 2160:00, `[ss]` 129600; the unit in brackets has no limit, the ones after it wrap as on a clock.
   const elapsed = /\[(h+|m+|s+)\]/i.exec(pick.replace(/"[^"]*"/g, '').replace(/\\./g, ''))?.[1];
@@ -563,9 +599,9 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const [before, after] = textAround(pick, cur);
   s = before + s + after;
   if (cur && !(before + after).includes(cur)) s = pick.indexOf(cur) < pick.search(/[#0]/) ? `${cur}${s}` : `${s} ${cur}`;
-  const neg = v < 0 && !sec[1];
-  const paren = v < 0 && sec[1] && /\(/.test(sec[1]);
-  return paren ? `(${s})` : neg || (v < 0 && sec[1] && !paren && /-/.test(sec[1])) ? `-${s}` : s;
+  const neg = v < 0 && !negativeSection;
+  const paren = v < 0 && negativeSection && /\(/.test(negativeSection);
+  return paren ? `(${s})` : neg || (v < 0 && negativeSection && !paren && /-/.test(negativeSection)) ? `-${s}` : s;
 }
 
 type XfStyle = { fmt?: string; css: string; date?: boolean; align?: string; wrap?: boolean };

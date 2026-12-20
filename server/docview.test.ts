@@ -337,6 +337,20 @@ test('xlsx: sheets as tabs, shared strings, styles, merges; hidden sheets left o
   assert.ok(html.includes('>second<'));
 });
 
+test('xlsx: custom number format conditions choose the displayed scale', () => {
+  const fmt = '[>=1000000]0.0,,"M";[>=1000]0.0,"K";0';
+  const values = [12, 999, 1000, 1200, 1000000, 2500000];
+  const buf = zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Totals" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="${fmt.replace(/"/g, '&quot;')}"/></numFmts><cellXfs><xf/><xf numFmtId="164"/></cellXfs></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${values.map((v, i) => `<row r="${i + 1}"><c r="A${i + 1}" s="1"><v>${v}</v></c></row>`).join('')}</sheetData></worksheet>`,
+  });
+  const html = xlsxPage('totals.xlsx', buf, '');
+  const shown = values.map((_, i) => new RegExp(`<tr><th>${i + 1}</th><td[^>]*>([^<]*)</td>`).exec(html)?.[1]);
+  assert.deepEqual(shown, ['12', '999', '1.0K', '1.2K', '1.0M', '2.5M']);
+});
+
 test('xlsx: hidden rows and columns are left out, as Excel shows the sheet', () => {
   const cell = (r: string, v: string) => `<c r="${r}" t="inlineStr"><is><t>${v}</t></is></c>`;
   const buf = zip({
