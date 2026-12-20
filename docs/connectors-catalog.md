@@ -137,8 +137,10 @@ and the entries without a service behind them (a developer tool on `io.github.*`
   from the address of an unverified entry. A subdomain counts as its parent (`mcp.figma.com` → figma.com), but never a
   shared host (`*.vercel.app`, `*.workers.dev`, `*.github.io` …) or a public second level (`co.uk`).
   **One reach per domain**: when several entries get their reach from the same domain (Microsoft 365 and a dozen
-  `com.microsoft/…` servers), only the most used of them keeps it (the highest usage; on a tie a setup or team file,
-  then a GitHub entry); the others rank by their usage alone. Their `rank` stays visible. A setup can name the
+  `com.microsoft/…` servers), only the most popular of them keeps it, with the reach it has (see Minimum use: a
+  vendor's hosted server with its whole reach comes before a barely used server with half of it; with the same reach
+  the most used one); on a tie the higher usage, then a setup or team file, then a GitHub entry. The others rank by
+  their usage alone. Their `rank` stays visible. A setup can name the
   product's own domain as its `serviceDomain` so it does not compete with the vendor's other servers (Microsoft 365:
   office.com, while `com.microsoft/…` servers such as Azure share microsoft.com).
   **Minimum use**: a big domain alone does not lift a server nobody uses. When an entry's own stars or downloads are

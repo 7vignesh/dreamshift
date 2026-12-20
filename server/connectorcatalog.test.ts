@@ -18,7 +18,7 @@ process.env.TASKDESK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'td-catalog-da
 const { catalogPage, catalogRows, topRows } = await import('./connectorcatalog.ts');
 const { ConnectorIndex } = await import('./connectorindex.ts');
 const { GithubList, githubEntry } = await import('./connectorgithub.ts');
-const { LOW_USAGE_REACH, PopularityData, lowUsage, popularityOf, rankOf, reachScore, readRanks, trustedDomain, usageScore } = await import('./connectorpopularity.ts');
+const { LOW_USAGE_REACH, PopularityData, lowUsage, oneReachPerDomain, popularityOf, rankOf, reachScore, readRanks, trustedDomain, usageScore } = await import('./connectorpopularity.ts');
 const { fetchIcon, iconHash, iconPath, privateAddress, resetIcons, serveIcon } = await import('./connectoricons.ts');
 
 const kit: KitEntry[] = [
@@ -279,6 +279,13 @@ test('one reach per domain: only the most used entry of a service keeps it, a se
   // A tie (no usage on either side): the setup keeps it.
   assert.ok(p('zeta-setup').reach > 0 && p('com.zeta/zeta').reach === 0);
   assert.equal(c.find('zeta-setup')!.e.popularity, Math.round(p('zeta-setup').reach * 800) / 1000);
+});
+
+test('one reach per domain: a hosted server with no numbers keeps its whole reach before a barely used server with half', () => {
+  const hosted = popularityOf({ domain: 'example.com', rank: 300 });
+  const barely = popularityOf({ stars: 20, downloads: 300, domain: 'example.com', rank: 300 });
+  // The barely used one is used more (0.31 against 0), but keeps only half the reach: the hosted one is more popular.
+  assert.deepEqual(oneReachPerDomain([{ parts: hosted }, { parts: barely, prefer: 1 }]).map((x) => [x.reach, x.popularity]), [[0.505, 0.404], [0, 0.062]]);
 });
 
 const MAJESTIC = 'https://downloads.majestic.com/majestic_million.csv';
