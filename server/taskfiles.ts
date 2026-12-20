@@ -107,10 +107,11 @@ if git -c core.fsmonitor=false rev-parse --is-inside-work-tree >/dev/null 2>&1; 
   while IFS= read -r -d '' f; do { [ -e "$f" ] || [ -L "$f" ]; } && printf '%s\\0' "$f"; done
 else find . -mindepth 1 \\( -name .git -o -name node_modules \\) -prune -o -type f -print0 2>/dev/null; fi | ${SWAP} | head -n ${MAX_ALL + 1} | ${SWAP}`;
 // Text search in the folder's files ($3, fixed text, any case): git grep in a repository (tracked and untracked, not
-// ignored), else grep. Each hit: path NUL line NUL text (grep: path NUL line:text), at most MAX_HITS, lines cut.
+// ignored), else grep. Each hit: path NUL line NUL text (grep: path NUL line:text), one more than MAX_HITS to tell
+// there are more, lines cut at 4096 (the longest Linux path) so a long path keeps its line number.
 const GREP = `cd -- "$p" || exit 4
 if git -c core.fsmonitor=false rev-parse --is-inside-work-tree >/dev/null 2>&1; then git -c core.fsmonitor=false -c grep.fallbackToNoIndex=false grep -z -I -n -i -F --untracked --no-color -e "$3" -- . 2>/dev/null
-else grep -rIniF --null --exclude-dir=.git --exclude-dir=node_modules -e "$3" . 2>/dev/null; fi | head -n ${MAX_HITS} | cut -c1-600`;
+else grep -rIniF --null --exclude-dir=.git --exclude-dir=node_modules -e "$3" . 2>/dev/null; fi | head -n ${MAX_HITS + 1} | cut -c1-4096`;
 
 export const SCRIPTS = {
   all: `${RESOLVE}
@@ -373,7 +374,7 @@ export function parseAll(out: string): AllFiles {
 export function parseHits(out: string): Hits {
   const hits: Hit[] = [];
   const lines = out.split('\n').filter(Boolean);
-  for (const l of lines) {
+  for (const l of lines.slice(0, MAX_HITS)) {
     const a = l.indexOf('\0');
     if (a < 0) continue;
     const file = l.slice(0, a).replace(/^\.\//, '');
@@ -384,7 +385,7 @@ export function parseHits(out: string): Hits {
     if (!file || !Number.isInteger(line) || line < 1) continue;
     hits.push({ path: file, line, text: text.slice(0, 300) });
   }
-  return { hits, more: lines.length >= MAX_HITS };
+  return { hits, more: lines.length > MAX_HITS };
 }
 
 /** Run one of the scripts on the folder: as the person on a shared server, else as the service (bash, no keys). */

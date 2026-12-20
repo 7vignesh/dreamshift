@@ -227,6 +227,18 @@ test('parseHits: git grep -z and grep -Z lines', async () => {
   });
 });
 
+test('search keeps long paths and says more only past MAX_HITS', async () => {
+  const { grepFiles, MAX_HITS } = await import('./taskfiles.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-grep-'));
+  const rel = Array.from({ length: 4 }, (_, i) => `${i}`.repeat(200)).join('/');
+  fs.mkdirSync(path.join(dir, path.dirname(rel)), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), 'hit\n'.repeat(MAX_HITS));
+  const r = await grepFiles(undefined, dir, 'hit');
+  assert.deepEqual([r.hits.length, r.hits[0], r.more], [MAX_HITS, { path: rel, line: 1, text: 'hit' }, false]);
+  fs.appendFileSync(path.join(dir, rel), 'hit\n');
+  assert.equal((await grepFiles(undefined, dir, 'hit')).more, true);
+});
+
 test('the file list script keeps its exit codes and NUL-ended paths without GNU-only options', () => {
   assert.equal(runScript(SCRIPTS.all, 'missing').code, 4);
   const all = runScript(SCRIPTS.all, 'docs');
