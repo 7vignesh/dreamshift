@@ -232,8 +232,8 @@ function dropBlocks(s, opener, nested = false) {
   return out + s.slice(cur)
 }
 
-const BLOCK = /<(head|style|script|title)/gi
-/** The next <head, <style, <script or <title. */
+const BLOCK = /<(head|style|script|title)(?=[\t\n\f\r />])/gi
+/** The next head, style, script or title opening tag. */
 function blockAt(s, from) {
   BLOCK.lastIndex = from
   const m = BLOCK.exec(s)

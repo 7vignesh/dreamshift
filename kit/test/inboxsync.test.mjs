@@ -610,6 +610,12 @@ test('bodyOf: a hidden tag ends at its own close; unclosed blocks and any case a
   assert.equal(body('<title>T<p>Body</p>'), 'TBody')
 })
 
+test('bodyOf: visible header and custom elements survive a stray closing tag', () => {
+  const body = html => s.bodyOf({ mimeType: 'text/html', body: { data: enc(html) } })
+  assert.equal(body('<HEADER><p>Visible header</p></HEADER><p>Visible body</p></head><p>Footer</p>'), 'Visible header\nVisible body\nFooter')
+  assert.equal(body('<style-card><p>Visible text</p></style-card></style><style media="all">.hidden {}</style><p>Body</p>'), 'Visible text\nBody')
+})
+
 test('bodyOf: a crafted HTML mail takes time in step with its size', () => {
   // Anyone can mail the person, and on this computer the sync reads the mail inside the service: each of these kept
   // it busy 5 to 13 s before (an opener that is never closed searched the whole rest of the mail again).
