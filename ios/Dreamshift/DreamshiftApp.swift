@@ -344,10 +344,12 @@ struct LeaveDemoBar: View {
             Button(action: onLeave) {
                 Text(tr("Leave the demo"))
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(onDark ? Palette.pillBg : Color(uiColor: .systemBackground))
+                    .foregroundStyle(onDark ? Palette.pillBg : Palette.surface)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(onDark ? Color.white : Color.primary, in: Capsule())
+                    // Fixed colors, not `.primary`: in the tab bar's glass accessory a hierarchical style is drawn with
+                    // vibrancy, so the capsule came out a pale grey that looked disabled.
+                    .background(onDark ? Color.white : Palette.ink, in: Capsule())
             }
             .buttonStyle(PressableStyle())
         }
