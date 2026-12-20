@@ -108,6 +108,9 @@ test('routes: listed sites use their own exit, local hosts go direct, everything
   assert.equal(find('https://www.miles-and-more.com/', 'www.miles-and-more.com'), 'SOCKS5 127.0.0.1:25345');
   assert.equal(find('https://ignored.com/', 'ignored.com'), 'SOCKS5 127.0.0.1:25345');
   assert.equal(find('http://localhost:3000/', 'localhost'), 'DIRECT');
+  // Any name under .localhost is loopback too (RFC 6761), as browserproxy.ts isLocalHost already says.
+  assert.equal(find('http://app.localhost:3000/', 'app.localhost'), 'DIRECT');
+  assert.equal(find('https://mylocalhost.com/', 'mylocalhost.com'), 'SOCKS5 127.0.0.1:25345');
   assert.equal(find('http://100.64.0.12/', '100.64.0.12'), 'DIRECT');
   assert.equal(find('http://127.0.0.1:8080/', '127.0.0.1'), 'DIRECT');
   assert.equal(find('https://10.example.com/', '10.example.com'), 'SOCKS5 127.0.0.1:25345');

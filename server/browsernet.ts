@@ -32,7 +32,7 @@ const ZONE = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$|^UTC$/;
 const LANG = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 
 /** Loopback, the Dreamshift network and .local never take an exit (Chrome connects to them itself). */
-const BYPASS = '--proxy-bypass-list=<-loopback>;localhost;127.0.0.1;[::1];100.64.0.0/10;*.local';
+const BYPASS = '--proxy-bypass-list=<-loopback>;localhost;127.0.0.1;[::1];100.64.0.0/10;*.localhost;*.local';
 
 let localPort: number | null = null;
 /** The local proxy's port (browserproxy.ts, in the browser host or this service); null: none runs. */
@@ -301,7 +301,7 @@ export function routedPac(fallback: string | null, routes: ProxyRoute[]): string
   return [
     'function FindProxyForURL(url, host) {',
     '  host = host.toLowerCase();',
-    '  if (host === "localhost" || dnsDomainIs(host, ".local") || /^(127(?:\\.\\d{1,3}){3}|10(?:\\.\\d{1,3}){3}|172\\.(?:1[6-9]|2\\d|3[01])(?:\\.\\d{1,3}){2}|192\\.168(?:\\.\\d{1,3}){2}|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])(?:\\.\\d{1,3}){2})$/.test(host) || host === "[::1]") return "DIRECT";',
+    '  if (host === "localhost" || dnsDomainIs(host, ".localhost") || dnsDomainIs(host, ".local") || /^(127(?:\\.\\d{1,3}){3}|10(?:\\.\\d{1,3}){3}|172\\.(?:1[6-9]|2\\d|3[01])(?:\\.\\d{1,3}){2}|192\\.168(?:\\.\\d{1,3}){2}|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])(?:\\.\\d{1,3}){2})$/.test(host) || host === "[::1]") return "DIRECT";',
     `  var routes = ${JSON.stringify(table)};`,
     '  for (var r = 0; r < routes.length; r++) {',
     '    for (var i = 0; i < routes[r].s.length; i++) {',
