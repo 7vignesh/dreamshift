@@ -86,8 +86,9 @@ for (const [a, p] of [
 ] as const)
   blocked.addSubnet(a, p, 'ipv4');
 for (const [a, p] of [
-  ['::', 128],
-  ['::1', 128],
+  // ::/96, as netaddr.ts: the unspecified address, ::1, and the deprecated IPv4-compatible ::a.b.c.d (::127.0.0.1
+  // reaches this machine on Linux).
+  ['::', 96],
   ['fc00::', 7],
   ['fe80::', 10],
   ['fec0::', 10],
