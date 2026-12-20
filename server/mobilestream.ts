@@ -8,6 +8,9 @@
 //                                                  offset `at` of the text it writes now (0: a new text, replace it)
 //   event: delta-end data: {"id":"<task id>"}      that text is done (it is a message now, or the turn ended); the
 //                                                  app keeps it on screen until its next load brings the message
+//   event: restart   data: {"update":true|false}   the service stops in a moment (an update installs, or a restart;
+//                                                  serverupdate.ts restartNotice): while it is away the app says
+//                                                  "Updating your server…" calmly instead of "Offline"
 //   : hb                                           a comment every HEARTBEAT_MS, so a dead path shows
 // Only about tasks the stream's person may read (authz.ts `can(ctx, task, 'read')`; the WhatsApp chat is its owner's
 // alone, as in the events route), and `tasks` only for tasks the phone's list shows or showed (store.ts isHiddenTask).
@@ -97,7 +100,11 @@ function listen() {
   for (const t of listTasks()) known.set(t.id, seen(t));
   onChange((msg) => {
     const m = msg as { type?: string; task?: Task; id?: string; taskId?: string };
-    if (m.type === 'task' && m.task?.id) {
+    if (m.type === 'server-restart') {
+      // Out at once to every stream (no task in it): the service stops right after.
+      const text = `event: restart\ndata: ${JSON.stringify({ update: (msg as { update?: unknown }).update === true })}\n\n`;
+      for (const s of streams) write(s, text);
+    } else if (m.type === 'task' && m.task?.id) {
       const before = known.get(m.task.id);
       const now = seen(m.task);
       known.set(m.task.id, now);

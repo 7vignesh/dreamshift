@@ -45,6 +45,9 @@ struct SSEParser {
         return (id, at, text)
     }
 
+    /// Whether an `event: restart` (`{"update":true|false}`) says an update installs.
+    static func update(_ data: String) -> Bool { (object(data)?["update"] as? Bool) == true }
+
     /// The server's heartbeat in seconds from its `hello` (`{"hb":<ms>}`).
     static func heartbeat(_ data: String) -> TimeInterval? {
         guard let ms = (object(data)?["hb"] as? NSNumber)?.doubleValue, ms > 0 else { return nil }
@@ -66,6 +69,8 @@ enum StreamEvent: Equatable {
     case delta(id: String, at: Int, text: String)
     case deltaEnd(String)
     case replaced
+    /// The service stops in a moment: an update installs (`update`) or it restarts (`RestartNotice`).
+    case restart(update: Bool)
 
     static func parse(_ ev: SSEParser.Event) -> StreamEvent? {
         switch ev.event {
@@ -75,6 +80,7 @@ enum StreamEvent: Equatable {
         case "delta": return SSEParser.delta(ev.data).map { .delta(id: $0.id, at: $0.at, text: $0.text) }
         case "delta-end": return SSEParser.taskId(ev.data).map { .deltaEnd($0) }
         case "replaced": return .replaced
+        case "restart": return .restart(update: SSEParser.update(ev.data))
         default: return nil // newer kinds are for a newer app
         }
     }
@@ -296,6 +302,8 @@ final class LiveStream {
             NotificationCenter.default.post(name: LiveStream.taskChanged, object: id)
         case let .deltaEnd(id):
             AgentText.end(id)
+        case let .restart(update):
+            RestartNotice.note(update: update)
         case .replaced, .delta:
             break
         }
@@ -363,5 +371,50 @@ final class LiveStream {
             }
         }
         return said ? .said : .failed
+    }
+}
+
+/// The service restarts (an update installs, or someone restarted it): what the app says while it is away. Right before
+/// it stops the server says so on the push stream (`event: restart`, server/mobilestream.ts); for a few minutes the
+/// offline note then reads "Updating your server…" or "Dreamshift is restarting…" calmly (`OfflineNote`) instead of
+/// "Offline · view only". The same rule as the web and desktop app (web/restartnotice.ts `calmState`). Pure but for the
+/// remembered notice and the start of the outage (`Store.offline`); tested in LiveStreamTests.
+enum RestartNotice {
+    enum Calm: Equatable { case update, restart }
+    struct Notice: Equatable {
+        var at: Date
+        var update: Bool
+    }
+
+    /// How long an outage reads as a restart; after that the note says "Offline" as it is.
+    static let calmFor: TimeInterval = 3 * 60
+    /// The service drains its sessions before it stops: an outage that starts within this time of the notice is that
+    /// restart.
+    static let noticeFor: TimeInterval = 2 * 60
+
+    @MainActor private(set) static var last: Notice?
+    @MainActor private(set) static var outageSince: Date?
+
+    @MainActor static func note(update: Bool, at: Date = Date()) { last = Notice(at: at, update: update) }
+    /// `Store.offline` changed: the outage starts (the first time it goes offline) or ends.
+    @MainActor static func outage(_ offline: Bool, at: Date = Date()) {
+        if !offline { outageSince = nil } else if outageSince == nil { outageSince = at }
+    }
+
+    /// What the offline note says for an outage that began at `since` (nil: not known yet, now): `.update`,
+    /// `.restart` or nil (the plain offline note).
+    static func calm(notice: Notice?, since: Date?, now: Date) -> Calm? {
+        guard let n = notice else { return nil }
+        let since = since ?? now
+        guard now.timeIntervalSince(since) < calmFor else { return nil }
+        guard since >= n.at.addingTimeInterval(-1), since.timeIntervalSince(n.at) <= noticeFor else { return nil }
+        return n.update ? .update : .restart
+    }
+
+    @MainActor static func now(_ now: Date = Date()) -> Calm? {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "demoRestart") != nil { return .update }
+        #endif
+        return calm(notice: last, since: outageSince, now: now)
     }
 }

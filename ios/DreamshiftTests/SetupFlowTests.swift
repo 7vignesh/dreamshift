@@ -87,6 +87,27 @@ final class SetupFlowTests: XCTestCase {
         }
     }
 
+    /// S5's Try again after a failed rent: S4 has the Back it had before the rent (web/setupflow.test.ts, retrace).
+    func testTryAgainAfterAFailedRentKeepsBack() {
+        let c = SetupFlow.phone
+        var f = SetupFlow.begin(c)
+        f = SetupFlow.forward(f, c, SetupFlow.Answers(where: "rent")).flow
+        f = SetupFlow.forward(f, c, SetupFlow.Answers(host: "hetzner")).flow
+        f = SetupFlow.forward(f, c, SetupFlow.Answers(byHand: false)).flow
+        XCTAssertEqual(f.at, .hostPlan)
+        let before = f.history
+        let rented = SetupFlow.forward(f, c).flow
+        XCTAssertEqual(rented.at, .progress)
+        XCTAssertFalse(SetupFlow.canBack(rented), "renting is a commit")
+        let again = SetupFlow.retrace(rented, c, to: .hostPlan)
+        XCTAssertEqual(again.at, .hostPlan)
+        XCTAssertEqual(again.history, before)
+        XCTAssertEqual(SetupFlow.back(again).at, .hostKey, "Back as S4 always goes: to the key")
+        // Answers that do not lead there: no Back, as a jump with commit.
+        let other = SetupFlow.forward(SetupFlow.begin(c), c, SetupFlow.Answers(where: "existing")).flow
+        XCTAssertEqual(SetupFlow.retrace(other, c, to: .hostPlan).history, [])
+    }
+
     func testRecommendedHost() {
         XCTAssertEqual(SetupFlow.recommendedHost("Europe/Berlin"), "hetzner")
         XCTAssertEqual(SetupFlow.recommendedHost("Atlantic/Canary"), "hetzner")

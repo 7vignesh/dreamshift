@@ -1354,6 +1354,8 @@ class MainActivity : ComponentActivity() {
         }
         // `am start … --ez demo true --es open devices` (CI screenshots): the in-app demo, straight to Settings › Environments.
         if (intent?.getBooleanExtra("demoLists", false) == true) Demo.lists = true
+        // `--ez demoRestart true` (CI screenshots): the task list while the server updates itself.
+        if (intent?.getBooleanExtra("demoRestart", false) == true) RestartNotice.demo = true
         if (intent?.getBooleanExtra("demo", false) == true && store.pairing.value == null) store.tryDemo()
         // A connector's sign-in page is done (server googlesignin.ts / oauthcallback: taskdesk://logins?connectorLogin=…&ok=1
         // or &error=…): bringing the app back closed the in-app tab; the Connectors page says how it went.

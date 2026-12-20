@@ -1641,6 +1641,11 @@ struct API {
                 } else {
                     if mesh != nil { MeshNet.answered() }
                     if http.value(forHTTPHeaderField: "X-Taskdesk-Idempotent") == "1" { SendKeys.serverDedups = true }
+                    // An update installs or the service stops in a moment (server/serverupdate.ts restartHeader): while
+                    // it is away the offline note says so calmly (RestartNotice), also when the push stream is down.
+                    if let restart = http.value(forHTTPHeaderField: "X-Dreamshift-Restart"), restart == "update" || restart == "restart" {
+                        await MainActor.run { RestartNotice.note(update: restart == "update") }
+                    }
                     if !read { SendKeys.answered(method, first.url?.path ?? "", first.httpBody) }
                     return (data, http)
                 }

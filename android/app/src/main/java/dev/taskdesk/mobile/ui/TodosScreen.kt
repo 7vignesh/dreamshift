@@ -149,7 +149,7 @@ fun TodosScreen(
                 groups.forEach { g -> GroupChip(g, filter == g.id, onClick = { filter = if (filter == g.id) null else g.id }, onLongClick = if (offline) null else ({ removing = g })) }
                 if (!offline) Chip(on = false, onClick = { newGroup = true }, label = null, role = androidx.compose.ui.semantics.Role.Button, leading = { Icon(Icons.Filled.Add, tr("New group"), Modifier.size(IconSize.inline)) })
             }
-            if (offline) Text(tr("Offline · view only"), color = p.inkFaint, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (offline) OfflineLine()
             if (error != null) Text(error, color = p.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             val shown = entries.filter { filter == null || it.group == filter }
             val doneRows = done(filter)

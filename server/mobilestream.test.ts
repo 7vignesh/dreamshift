@@ -124,6 +124,19 @@ test("the stream says when the list or a readable task's chat changes, never ano
   await until('closed streams are let go', () => streamCount() === 0, 3000);
 });
 
+test('the service about to restart: every stream hears it at once, with whether an update installs', async () => {
+  const ann = await open(mobileTokenFor('ann'));
+  const bob = await open(mobileTokenFor('bob'));
+  await until('hello', () => has(ann, 'hello') && has(bob, 'hello'), 3000);
+  broadcast({ type: 'server-restart', update: true });
+  await until('both hear the update', () => has(ann, 'restart', { update: true }) && has(bob, 'restart', { update: true }), 3000, { detail: () => ann.text() });
+  broadcast({ type: 'server-restart', update: false });
+  await until('a plain restart says so', () => has(ann, 'restart', { update: false }), 3000);
+  ann.end();
+  bob.end();
+  await until('let go', () => streamCount() === 0, 3000);
+});
+
 test('a revoked token ends its open stream at the next heartbeat', async () => {
   const s = await open(mobileTokenFor('bob'));
   await until('hello', () => has(s, 'hello'), 3000);

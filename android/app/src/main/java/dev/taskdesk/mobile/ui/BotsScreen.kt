@@ -136,7 +136,7 @@ fun BotsScreen(
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (offline) Text(tr("Offline · view only"), color = p.inkFaint, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (offline) OfflineLine()
             if (!showEnded) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(query, { query = it }, singleLine = true, label = { Text(tr("Filter Bots")) }, modifier = Modifier.weight(1f))
                 if (filtered) TextButton(onClick = { query = ""; state = ""; company = null }) { Text(tr("Reset")) }

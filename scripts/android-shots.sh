@@ -110,6 +110,17 @@ open_list() {
   shot "$name"
 }
 
+# The task list while the server updates itself (RestartNotice): the calm line instead of "Offline · view only".
+adb shell am force-stop "$pkg"
+adb shell am start -n "$activity" --ez demo true --ez demoRestart true
+for attempt in $(seq 1 15); do
+  if dump_ui && grep -Fq 'Updating your server' "$out/ui.xml"; then break; fi
+  sleep 2
+done
+sleep 1
+shot 8-task-list-updating
+adb shell am force-stop "$pkg"
+
 open_list connectors 4-connectors "google-work"
 open_list keys 5-keys "OPENAI_API_KEY"
 open_list computer 6-computer "Alice"

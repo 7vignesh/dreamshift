@@ -353,10 +353,38 @@ struct PersonAvatar: View {
 }
 
 /// No connection to the server: what shows is the last copy, and nothing can be sent or changed until it is back.
+/// While the service restarts (it said so before it stopped, `RestartNotice`) it says that calmly for a few minutes,
+/// with the shimmer of things that wait, like the web's connection bar.
 struct OfflineNote: View {
     /// The time of the copy shown (Store.staleSince), when known.
     var since: Date? = nil
+    /// Redraws now and then, so the calm text gives way to the plain note once the restart takes too long.
+    @State private var tick = Date()
+
     var body: some View {
+        Group {
+            if let calm = RestartNotice.now(tick) {
+                VStack(alignment: .leading, spacing: 2) {
+                    ShimmerText(calm == .update ? tr("Updating your server…") : tr("Dreamshift is restarting…"), font: .footnote.weight(.semibold))
+                    Text(tr("It is back in a moment; nothing is lost.")).font(.footnote).foregroundStyle(Palette.inkMuted)
+                }
+                .accessibilityElement(children: .combine)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Palette.surfaceStrong, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                plain
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                tick = Date()
+            }
+        }
+    }
+
+    private var plain: some View {
         Label(since.map { tr("Offline · view only. Showing the list from {time}; sending works again when {host} is reachable.", ["time": listTime($0), "host": Host.name]) }
               ?? tr("Offline · view only. Showing the last copy; sending works again when {host} is reachable.", ["host": Host.name]), systemImage: "wifi.slash")
             .font(.footnote).foregroundStyle(Palette.inkMuted)

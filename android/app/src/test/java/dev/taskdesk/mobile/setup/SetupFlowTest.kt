@@ -95,4 +95,24 @@ class SetupFlowTest {
         val missing = texts.distinct().filter { it !in german && it !in brands }
         assertEquals("German missing for", emptyList<String>(), missing)
     }
+    /** S5's Try again after a failed rent: S4 has the Back it had before the rent (web/setupflow.test.ts, retrace). */
+    @Test fun tryAgainAfterAFailedRentKeepsBack() {
+        val c = SetupFlow.PHONE
+        var f = SetupFlow.begin(c)
+        f = SetupFlow.forward(f, c, SetupFlow.Answers(where = "rent")).flow
+        f = SetupFlow.forward(f, c, SetupFlow.Answers(host = "hetzner")).flow
+        f = SetupFlow.forward(f, c, SetupFlow.Answers(byHand = false)).flow
+        assertEquals("host-plan", f.at)
+        val before = f.history
+        val rented = SetupFlow.forward(f, c).flow
+        assertEquals("progress", rented.at)
+        assertEquals("renting is a commit", false, SetupFlow.canBack(rented))
+        val again = SetupFlow.retrace(rented, c, "host-plan")
+        assertEquals("host-plan", again.at)
+        assertEquals(before, again.history)
+        assertEquals("Back as S4 always goes: to the key", "host-key", SetupFlow.back(again).at)
+        // Answers that do not lead there: no Back, as a jump with commit.
+        val other = SetupFlow.forward(SetupFlow.begin(c), c, SetupFlow.Answers(where = "existing")).flow
+        assertEquals(emptyList<String>(), SetupFlow.retrace(other, c, "host-plan").history)
+    }
 }

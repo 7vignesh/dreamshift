@@ -52,6 +52,15 @@ class PhoneSetupTest {
         "log":["one","two","three"],"fix":null,"error":""}""",
     )
 
+    @Test fun aRentRefusedAtThePlanStepIsAFailedRent() {
+        fun m(s: String) = Json.parseToJsonElement(s) as JsonObject
+        assertTrue(PhoneSetupRules.rentFailed(m("""{"step":"failed","error":"x"}""")))
+        assertTrue(PhoneSetupRules.rentFailed(m("""{"step":"plan","error":"Hetzner: Primary IP limit reached."}""")))
+        assertFalse(PhoneSetupRules.rentFailed(m("""{"step":"plan","error":""}""")))
+        assertFalse(PhoneSetupRules.rentFailed(m("""{"step":"creating","creating":true}""")))
+        assertFalse(PhoneSetupRules.rentFailed(m("""{"step":"plan","error":"x","creating":true}""")))
+    }
+
     @Test fun progressAndCopy() {
         assertEquals(1f / 3f, PhoneSetupRules.progress(failed), 0.0001f)
         assertEquals(0f, PhoneSetupRules.progress(obj("""{"steps":[]}""")), 0f)

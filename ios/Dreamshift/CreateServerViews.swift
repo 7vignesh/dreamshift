@@ -636,7 +636,12 @@ struct SetupWizardView: View {
             } else if let m, createFailed {
                 Text(m.errorShown).font(.footnote).foregroundStyle(Palette.danger).textSelection(.enabled)
                 if m.step == "plan" {
-                    Button(tr("Try again")) { jump(.hostPlan, commit: true) }.font(.subheadline.weight(.semibold))
+                    // Back to S4 with the Back it had before the rent (SetupFlow.retrace), as on the web.
+                    Button(tr("Try again")) {
+                        autoOn = false
+                        withAnimation(.snappy) { flow = SetupFlow.retrace(flow, ctx, to: .hostPlan) }
+                    }
+                    .font(.subheadline.weight(.semibold))
                 }
             } else {
                 HStack(alignment: .top, spacing: 10) {

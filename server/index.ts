@@ -42,7 +42,7 @@ import { handleVaultMcp } from './vaultmcp.ts';
 import { engineSafeAnswer, handleEngineMcp } from './enginemcp.ts';
 import { runMigrations } from './migrate.ts';
 import { DATA_DIR, broadcast, getEvents, getTask, indexPrs, listTasks, onChange, ownerOnlyTask } from './store.ts';
-import { restartNotice } from './serverupdate.ts';
+import { noteStopping, restartNotice } from './serverupdate.ts';
 import { hiddenRow } from '../shared/items/hiddenrows.ts';
 import { syncOfferCard } from './handover.ts';
 import { attachTerminal, isPersonTerminal } from './terminal.ts';
@@ -914,7 +914,9 @@ if (isServer()) {
     // The open apps hear it first, so they show "Updating your server…" (or "Dreamshift is restarting…") while it is
     // away instead of an error (serverupdate.ts restartNotice). Out at once, not in the next batch.
     try {
-      broadcast(restartNotice());
+      const notice = restartNotice();
+      noteStopping(notice);
+      broadcast(notice);
       flushBatches();
     } catch (e) {
       console.error(`restart notice: ${(e as Error).message}`);

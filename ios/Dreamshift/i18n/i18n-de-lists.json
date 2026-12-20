@@ -815,5 +815,8 @@
   "Add AI usage limit": "KI-Nutzungslimit hinzufügen",
   "Edit AI usage limit": "KI-Nutzungslimit bearbeiten",
   "AI usage limit": "KI-Nutzungslimit",
-  "When the limit is reached, scheduled runs pause. You can still message the Bot.": "Ist das Limit erreicht, pausieren geplante Läufe. Du kannst dem Bot weiter schreiben."
+  "When the limit is reached, scheduled runs pause. You can still message the Bot.": "Ist das Limit erreicht, pausieren geplante Läufe. Du kannst dem Bot weiter schreiben.",
+  "Updating your server…": "Dein Server wird aktualisiert…",
+  "Dreamshift is restarting…": "Dreamshift startet neu…",
+  "It is back in a moment; nothing is lost.": "Gleich ist er wieder da; nichts geht verloren."
 }

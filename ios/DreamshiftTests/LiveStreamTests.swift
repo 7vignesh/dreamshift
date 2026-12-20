@@ -46,6 +46,29 @@ final class LiveStreamTests: XCTestCase {
         XCTAssertEqual(feed("event: replaced\ndata: {}\n\n").map(\.event), ["replaced"])
     }
 
+    func testRestartEventSaysWhetherAnUpdateInstalls() {
+        let got = feed("event: restart\ndata: {\"update\":true}\n\nevent: restart\ndata: {\"update\":false}\n\n")
+        XCTAssertEqual(got.compactMap(StreamEvent.parse), [.restart(update: true), .restart(update: false)])
+    }
+
+    /// The same rule as the web (web/restartnotice.test.ts): calm only for an outage that starts with the notice, for
+    /// three minutes at most; no notice, the plain offline note.
+    func testRestartNoticeCalmsAnOutageThatStartsWithIt() {
+        let at = Date(timeIntervalSince1970: 1_000_000)
+        let update = RestartNotice.Notice(at: at, update: true)
+        let restart = RestartNotice.Notice(at: at, update: false)
+        XCTAssertEqual(RestartNotice.calm(notice: update, since: at.addingTimeInterval(12), now: at.addingTimeInterval(30)), .update)
+        XCTAssertEqual(RestartNotice.calm(notice: restart, since: at.addingTimeInterval(12), now: at.addingTimeInterval(30)), .restart)
+        // Not known yet when it began: it begins now.
+        XCTAssertEqual(RestartNotice.calm(notice: update, since: nil, now: at.addingTimeInterval(20)), .update)
+        // Down longer than three minutes: the plain note says what really is.
+        XCTAssertNil(RestartNotice.calm(notice: update, since: at.addingTimeInterval(12), now: at.addingTimeInterval(12 + 180)))
+        // An outage long after the notice, or one from before it, is not this restart.
+        XCTAssertNil(RestartNotice.calm(notice: update, since: at.addingTimeInterval(121), now: at.addingTimeInterval(130)))
+        XCTAssertNil(RestartNotice.calm(notice: update, since: at.addingTimeInterval(-5), now: at.addingTimeInterval(10)))
+        XCTAssertNil(RestartNotice.calm(notice: nil, since: at, now: at.addingTimeInterval(5)))
+    }
+
     func testBackoffEndsAtTenSeconds() {
         XCTAssertEqual(LiveStream.backoff, [1, 2, 5, 10])
     }

@@ -286,6 +286,22 @@ enum SetupFlow {
         return Flow(at: to, history: history, answers: f.answers)
     }
 
+    /// Back to a screen behind a commit (S5's Try again after a failed rent, back to S4): Back there works as it did
+    /// before the commit, along the screens these answers lead through to it (S1 › S2 › S3 › S4). When they do not lead
+    /// there, the history starts empty (as `jump` with commit). The same as web/setupflow.ts `retrace`.
+    static func retrace(_ f: Flow, _ c: Ctx, to: ScreenId) -> Flow {
+        var history: [ScreenId] = []
+        var at = begin(c, answers: f.answers).at
+        var n = 0
+        while let s = at, s != to, n <= screens.count {
+            guard let e = edgeOf(s, c, f.answers), !e.commit, !e.connect else { break }
+            history.append(s)
+            at = firstShown(e.to, c, f.answers)
+            n += 1
+        }
+        return Flow(at: to, history: at == to ? history : [], answers: f.answers)
+    }
+
     /// Back: exactly the screen shown before, with every answer kept.
     static func back(_ f: Flow) -> Flow {
         guard let last = f.history.last else { return f }

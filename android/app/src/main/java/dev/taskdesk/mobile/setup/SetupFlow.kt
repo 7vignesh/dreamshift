@@ -177,6 +177,24 @@ object SetupFlow {
         return f.copy(at = to, history = if (commit || f.at == END) emptyList() else f.history + f.at)
     }
 
+    /**
+     * Back to a screen behind a commit (S5's Try again after a failed rent, back to S4): Back there works as it did
+     * before the commit, along the screens these answers lead through to it (S1 › S2 › S3 › S4). When they do not lead
+     * there, the history starts empty (as `jump` with commit). The same as web/setupflow.ts `retrace`.
+     */
+    fun retrace(f: Flow, c: Ctx, to: String): Flow {
+        val history = mutableListOf<String>()
+        var at = begin(c, answers = f.answers).at
+        var n = 0
+        while (at != END && at != to && n++ <= SCREENS.size) {
+            val e = edgeOf(at, c, f.answers) ?: break
+            if (e.commit || e.connect) break
+            history += at
+            at = firstShown(e.to, c, f.answers)
+        }
+        return f.copy(at = to, history = if (at == to) history else emptyList())
+    }
+
     /** Back: exactly the screen shown before, with every answer kept. */
     fun back(f: Flow): Flow = if (f.history.isEmpty()) f else f.copy(at = f.history.last(), history = f.history.dropLast(1))
 

@@ -177,6 +177,7 @@ class Api(private val pairing: Pairing) {
                     } else {
                         if (mesh != null) MeshNode.answered()
                         if (res.header(IDEMPOTENT_HEADER) == "1") SendKeys.serverDedups = true
+                        dev.taskdesk.mobile.RestartNotice.noteHeader(res.header(dev.taskdesk.mobile.RestartNotice.HEADER))
                         if (sendKey != null) SendKeys.answered(method, path, keyBody)
                         return@withContext res.use { r -> answer(r, where, ifNoneMatch, seen) }
                     }

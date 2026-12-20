@@ -226,7 +226,7 @@ fun ServerWizard(joining: Boolean, joinError: String?, onPair: (String) -> Boole
         "agent" -> tr("Your coding agent can handle this.")
         "progress" -> {
             val step = model?.str("step").orEmpty()
-            val createFailed = model != null && watch == null && !model!!.bool("creating") && step == "failed"
+            val createFailed = model != null && watch == null && PhoneSetupRules.rentFailed(model!!)
             val ended = end != null || (watch != null && watch!!.str("phase") in ENDED)
             val failed = watch?.str("phase") == "failed" || createFailed
             val canConnect = watch?.obj("join") != null && !ended
@@ -260,7 +260,10 @@ fun ServerWizard(joining: Boolean, joinError: String?, onPair: (String) -> Boole
                 "manual" -> ManualScreen(flow, who, companyName, prov, texts != null) { useKey -> go(SetupFlow.Answers(useKey = useKey)) }
                 "command" -> CommandScreen(texts) { go() }
                 "agent" -> AgentScreen(texts) { go() }
-                "progress" -> ProgressScreen(model, watch, end, companyName, prov) {
+                "progress" -> ProgressScreen(model, watch, end, companyName, prov,
+                    // Back to S4 with the Back it had before the rent (SetupFlow.retrace), as on the web and the iPhone.
+                    onTryAgain = { set(SetupFlow.retrace(SetupFlow.decode(saved) ?: flow, ctx, "host-plan")) },
+                ) {
                     PhoneSetup.forget(joined = false)
                     PhoneSetup.act("cancel")
                     jump("where", commit = true)
@@ -861,14 +864,14 @@ private fun CodeBox(head: String, text: String, copy: String) {
 
 /** S5: the rent and the install live (setupclaim.cjs `viewOf`), Connect to my server and Start over. */
 @Composable
-private fun ProgressScreen(model: JsonObject?, v: JsonObject?, end: JsonObject?, company: String, prov: JsonObject?, onStartOver: () -> Unit) {
+private fun ProgressScreen(model: JsonObject?, v: JsonObject?, end: JsonObject?, company: String, prov: JsonObject?, onTryAgain: () -> Unit, onStartOver: () -> Unit) {
     val p = LocalPalette.current
     val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     var showText by remember { mutableStateOf(false) }
     val step = model?.str("step").orEmpty()
     val rented = model != null && v == null && (model.bool("creating") || step == "creating" || step == "done")
-    val createFailed = model != null && v == null && !model.bool("creating") && step == "failed"
+    val createFailed = model != null && v == null && PhoneSetupRules.rentFailed(model)
     val endView = end?.obj("view")
     val ended = end != null || (v != null && v.str("phase") in ENDED)
     val failed = v?.str("phase") == "failed" || createFailed
@@ -899,7 +902,11 @@ private fun ProgressScreen(model: JsonObject?, v: JsonObject?, end: JsonObject?,
         steps.forEach { s -> StepRow(s.str("status"), tr(s.str("label")), s.str("text").takeIf { it.isNotEmpty() && s.str("status") != "pending" }?.let { tr(it) }) }
         if (steps.isEmpty() && !rented && !createFailed && !ended) StepRow("running", tr("Waiting for your server"), tr("It reports here a minute or two after it started."))
     }
-    if (createFailed && model != null) ErrorText(model)
+    if (createFailed && model != null) {
+        ErrorText(model)
+        // Refused before a server was made (a limit at the hosting company, a size sold out): S4 again, the plan kept.
+        if (step == "plan") OutlinedButton(onClick = onTryAgain) { Text(tr("Try again")) }
+    }
     v?.obj("fix")?.takeIf { !ended }?.let { f ->
         WarnBox {
             Text(tr("Open {ports} in the firewall at {name}. The setup goes on by itself after that. {text}", "ports" to f.str("ports"), "name" to f.str("name"), "text" to tr(f.str("text"))), color = p.ink)

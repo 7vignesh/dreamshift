@@ -58,7 +58,11 @@ final class Store: ObservableObject {
     /// The server could not be reached on the last try: the app is view-only (the cached list and chats show,
     /// nothing can be sent or changed) until a list comes in again. Same rule on the Mac (web App.tsx `connected`).
     @Published private(set) var offline = false {
-        didSet { API.viewOnly = offline }
+        didSet {
+            API.viewOnly = offline
+            // While the service restarts (it said so on the push stream) the offline note says so calmly.
+            RestartNotice.outage(offline)
+        }
     }
     /// Where agents can run (from the Mac); loaded when needed.
     @Published var places: [PlaceItem] = []

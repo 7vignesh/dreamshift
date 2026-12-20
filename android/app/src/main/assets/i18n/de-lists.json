@@ -664,5 +664,8 @@
   "Edit AI usage limit": "KI-Nutzungslimit bearbeiten",
   "No Bots match this filter.": "Keine Bots passen zu diesem Filter.",
   "New Bot": "Neuer Bot",
-  "Demo": "Demo"
+  "Demo": "Demo",
+  "Updating your server…": "Dein Server wird aktualisiert…",
+  "Dreamshift is restarting…": "Dreamshift startet neu…",
+  "It is back in a moment; nothing is lost.": "Gleich ist er wieder da; nichts geht verloren."
 }

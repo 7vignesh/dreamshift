@@ -21,6 +21,15 @@ object PhoneSetupRules {
     /** A request's body goes only with a method that has one. */
     fun hasBody(method: String): Boolean = method != "GET" && method != "HEAD"
 
+    /** The rent stopped (createflow.cjs `view()`): it failed, or the hosting company refused it before a server was made
+     *  and the flow is back at its plan step with the error (a limit, a size sold out). Not while it creates. The same
+     *  as the web's and the iPhone's `createFailed`. */
+    fun rentFailed(model: JsonObject): Boolean {
+        if (model.bool("creating")) return false
+        val step = model.str("step")
+        return step == "failed" || (step == "plan" && model.str("error").isNotEmpty())
+    }
+
     /** The done share of the watch's steps, 0..1. */
     fun progress(view: JsonObject): Float {
         val steps = view.arr("steps")
