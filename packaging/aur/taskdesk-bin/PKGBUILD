@@ -11,8 +11,8 @@ license=('MIT')
 depends=('gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'util-linux-libs' 'libsecret' 'mesa' 'alsa-lib')
 optdepends=('chromium: open pages next to the app'
             'google-chrome: open pages next to the app')
-provides=("${_pkgname}-desktop")
-conflicts=("${_pkgname}-desktop")
+provides=("${_pkgname}-desktop" 'dreamshift-desktop')
+conflicts=("${_pkgname}-desktop" 'dreamshift-desktop')
 options=('!strip' '!debug')
 source=("LICENSE-${pkgver}::https://raw.githubusercontent.com/dreamshiftdev/dreamshift/desktop-v${pkgver}/LICENSE")
 source_x86_64=("${_pkgname}-${pkgver}-amd64.deb::https://github.com/dreamshiftdev/dreamshift/releases/download/desktop-v${pkgver}/taskdesk_amd64.deb")
@@ -32,11 +32,16 @@ prepare() {
 package() {
   cd "${srcdir}/deb"
   # The .deb adds Dreamshift's apt repository and its key; pacman keeps the app current here instead.
+  # Since 0.6.3 the .deb installs to /opt/Dreamshift (before: /opt/Taskdesk); take whichever this version has.
+  local _opt=Dreamshift
+  [[ -d opt/Dreamshift ]] || _opt=Taskdesk
   install -dm755 "${pkgdir}/opt"
-  cp -a opt/Taskdesk "${pkgdir}/opt/Taskdesk"
-  chmod 4755 "${pkgdir}/opt/Taskdesk/chrome-sandbox"
+  cp -a "opt/${_opt}" "${pkgdir}/opt/Dreamshift"
+  chmod 4755 "${pkgdir}/opt/Dreamshift/chrome-sandbox"
   install -dm755 "${pkgdir}/usr/bin"
-  ln -s /opt/Taskdesk/taskdesk "${pkgdir}/usr/bin/taskdesk-desktop"
+  ln -s /opt/Dreamshift/taskdesk "${pkgdir}/usr/bin/dreamshift-desktop"
+  # The old launcher name keeps working until 2027-03-31 (OLD_NAMES_UNTIL in electron/linux.cjs).
+  ln -s dreamshift-desktop "${pkgdir}/usr/bin/taskdesk-desktop"
   install -Dm644 usr/share/applications/taskdesk.desktop "${pkgdir}/usr/share/applications/taskdesk.desktop"
   install -Dm644 usr/share/icons/hicolor/512x512/apps/taskdesk.png "${pkgdir}/usr/share/icons/hicolor/512x512/apps/taskdesk.png"
   install -Dm644 "${srcdir}/LICENSE-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"

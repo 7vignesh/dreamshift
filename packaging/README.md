@@ -30,8 +30,9 @@ times a day, bump winget at most once a day (the newest release of the day).
 
 ## AUR
 
-`taskdesk-bin` repackages the release's `.deb` (x86_64 and aarch64): the app goes to `/opt/Taskdesk`, the launcher is
-`taskdesk-desktop` (never `taskdesk`, that is the kit's command), plus the menu entry, icon and MIT license. The
+`taskdesk-bin` repackages the release's `.deb` (x86_64 and aarch64): the app goes to `/opt/Dreamshift`, the launcher is
+`dreamshift-desktop` (never `dreamshift` or `taskdesk`, those are the kit's command; `taskdesk-desktop` stays a link to it
+until 2027-03-31), plus the menu entry, icon and MIT license. The
 `.deb`'s apt repository file and key are left out; pacman keeps the app current. Built and checked with `makepkg` and
 `namcap` in an Arch container (only the usual `/opt` ELF note for binary packages).
 

@@ -307,7 +307,10 @@ jobs:
           cd out
           L=../src/scripts/linux-repo.mjs
           # The .rpm files are signed already (desktop-release.yml); the indexes point into the release with the files.
-          node $L apt --key "$LINUX_KEY" --tag "$AT" --out apt taskdesk_amd64.deb taskdesk_arm64.deb
+          # With the transitional taskdesk .deb while the release has it (until 2027-03-31): apt upgrade of an old taskdesk brings dreamshift.
+          debs=(taskdesk_amd64.deb taskdesk_arm64.deb)
+          for f in taskdesk-transitional_amd64.deb taskdesk-transitional_arm64.deb; do [ -f "$f" ] && debs+=("$f"); done
+          node $L apt --key "$LINUX_KEY" --tag "$AT" --out apt "${debs[@]}"
           node $L rpm --key "$LINUX_KEY" --baseurl "https://github.com/$R/releases/download/$AT/" --out rpm taskdesk-x86_64.rpm taskdesk-aarch64.rpm
           tar -czf rpm-repodata.tar.gz -C rpm repodata
           cp ../src/deploy/linux/taskdesk.asc taskdesk.asc

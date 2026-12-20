@@ -58,7 +58,7 @@ of your own when you want agents that keep working while your computer sleeps.
 | System | Download |
 | --- | --- |
 | macOS | [Apple silicon](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/Dreamshift-arm64.dmg) (M1 and newer) or [Intel](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/Dreamshift-x64.dmg): open it and drag Dreamshift to Applications |
-| Linux | `sudo apt install taskdesk` or `sudo dnf install taskdesk` from our signed repositories ([dreamshift.dev/download](https://dreamshift.dev/download), set up as in [SETUP.md](SETUP.md)), or the [AppImage](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/Dreamshift-x86_64.AppImage) ([arm64](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/Dreamshift-aarch64.AppImage)) |
+| Linux | `sudo apt install dreamshift` or `sudo dnf install dreamshift` from our signed repositories ([dreamshift.dev/download](https://dreamshift.dev/download), set up as in [SETUP.md](SETUP.md)), or the [AppImage](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/Dreamshift-x86_64.AppImage) ([arm64](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/Dreamshift-aarch64.AppImage)) |
 | Windows | [DreamshiftSetup.exe](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/DreamshiftSetup.exe): connects to a Dreamshift server for now ([3](#3-on-a-server)) |
 
 These are the **stable** builds. The **beta** gets each release a few days earlier: [Apple silicon](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop-beta/Dreamshift-arm64.dmg) / [Intel](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop-beta/Dreamshift-x64.dmg),

@@ -19,8 +19,17 @@ const { execFile } = require('node:child_process');
 
 /** The desktop file's id; package.json's desktopName says the same, so the window belongs to this entry. */
 const DESKTOP_ID = 'taskdesk.desktop';
-/** The launcher a .deb/.rpm puts on the PATH. Not `taskdesk`: that is the kit's command line. */
-const LAUNCHER = 'taskdesk-desktop';
+/** The launcher a .deb/.rpm puts on the PATH. Not `dreamshift`: that is the kit's command line. */
+const LAUNCHER = 'dreamshift-desktop';
+/**
+ * The launcher's name before the packages were renamed to dreamshift (0.6.3): the packages keep it as a link to the
+ * app until OLD_NAMES_UNTIL (scripts/desktop-linux.mjs), so a sign-in entry, a menu shortcut or a script of the
+ * person's that starts it keeps working. Remove both after that date.
+ */
+const OLD_LAUNCHER = 'taskdesk-desktop';
+const OLD_NAMES_UNTIL = '2027-03-31';
+/** Do the packages built at `now` still carry the old names (the launcher link, the transitional taskdesk .deb)? */
+const oldNamesWanted = (now = new Date()) => now.getTime() <= Date.parse(`${OLD_NAMES_UNTIL}T23:59:59Z`);
 
 /** 'appimage' | 'deb' | 'rpm' | 'portable'. */
 function installKind({ env = process.env, resourcesPath = process.resourcesPath, exists = fs.existsSync, read = (p) => fs.readFileSync(p, 'utf8') } = {}) {
@@ -237,4 +246,4 @@ function restartApp({ app, plan, spawn = require('node:child_process').spawn, lo
   app.quit();
 }
 
-module.exports = { DESKTOP_ID, LAUNCHER, RESTART_WAIT_S, RESTART_GRACE_MS, restartPlan, restartApp, installKind, execQuote, desktopEntry, autostartOff, autostartPlan, autostartSwitch, autostartFile, autostartOn, setAutostart, protocolUrl, launcher, xdg, integrate };
+module.exports = { DESKTOP_ID, LAUNCHER, OLD_LAUNCHER, OLD_NAMES_UNTIL, oldNamesWanted, RESTART_WAIT_S, RESTART_GRACE_MS, restartPlan, restartApp, installKind, execQuote, desktopEntry, autostartOff, autostartPlan, autostartSwitch, autostartFile, autostartOn, setAutostart, protocolUrl, launcher, xdg, integrate };

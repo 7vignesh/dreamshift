@@ -22,7 +22,8 @@ name: Desktop release (Mac, Windows, Linux)
 #            an Intel app on edge takes the newest beta instead (electron/updater.cjs, macFallbackChannel);
 #   Windows: TaskdeskSetup.exe, the portable zip, and RELEASES + the full .nupkg the installed apps update from;
 #   Linux:   Taskdesk-x86_64.AppImage and Taskdesk-aarch64.AppImage (they update themselves), taskdesk_amd64.deb,
-#            taskdesk_arm64.deb, taskdesk-x86_64.rpm, taskdesk-aarch64.rpm;
+#            taskdesk_arm64.deb, taskdesk-x86_64.rpm, taskdesk-aarch64.rpm (the package dreamshift under the files' old
+#            names), and until 2027-03-31 taskdesk-transitional_<arch>.deb (scripts/desktop-linux.mjs);
 #   SHA256SUMS of every file (the AppImage's updater checks its download against it, electron/updater.cjs).
 # Channels (docs/RELEASING.md, "Channels and promotion"): every build is on edge. promote.yml puts the build of a beta
 # or a stable commit on that service release (vX.Y.Z-beta.N, vX.Y.Z; desktop-channel.yml), and for stable also the
@@ -348,10 +349,11 @@ jobs:
           docker run --rm --security-opt seccomp=unconfined -v "$PWD/dist-desktop:/d:ro" fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d bash -c '
             set -e
             dnf install -y -q /d/taskdesk-${{ matrix.rpm }}.rpm xorg-x11-server-Xvfb xorg-x11-xauth which >/dev/null
-            test "$(stat -c %a /opt/Taskdesk/chrome-sandbox)" = 4755
+            test "$(rpm -q --qf %{NAME} dreamshift)" = dreamshift
+            test "$(stat -c %a /opt/Dreamshift/chrome-sandbox)" = 4755
             grep -q x-scheme-handler/taskdesk /usr/share/applications/taskdesk.desktop
             useradd -m u
-            su u -c "cd /tmp && TASKDESK_SMOKE=1 TASKDESK_URL=http://127.0.0.1:9 xvfb-run -a /usr/bin/taskdesk-desktop" > /tmp/smoke.log 2>&1 || true
+            su u -c "cd /tmp && TASKDESK_SMOKE=1 TASKDESK_URL=http://127.0.0.1:9 xvfb-run -a /usr/bin/dreamshift-desktop" > /tmp/smoke.log 2>&1 || true
             grep "\[smoke\] ok: linux, ${{ needs.decide.outputs.version }}," /tmp/smoke.log || { tail -30 /tmp/smoke.log; exit 1; }'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -359,6 +361,7 @@ jobs:
           path: |
             dist-desktop/Taskdesk-*.AppImage
             dist-desktop/taskdesk_*.deb
+            dist-desktop/taskdesk-transitional_*.deb
             dist-desktop/taskdesk-*.rpm
           retention-days: 3
           compression-level: 0 # the AppImage, .deb and .rpm are compressed already
@@ -440,6 +443,8 @@ jobs:
           # The macOS update feeds name the address of their zip: they are made for each release the files go to.
           rm -f RELEASES*.json
           files=(TaskdeskSetup.exe RELEASES *-full.nupkg Taskdesk-win32-x64.zip Taskdesk-x86_64.AppImage Taskdesk-aarch64.AppImage taskdesk_amd64.deb taskdesk_arm64.deb taskdesk-x86_64.rpm taskdesk-aarch64.rpm)
+          # The transitional taskdesk .deb (apt upgrade from the old package name to dreamshift), built until 2027-03-31.
+          for f in taskdesk-transitional_amd64.deb taskdesk-transitional_arm64.deb; do [ -f "$f" ] && files+=("$f"); done
           # When macOS builds are enabled, every architecture the build was asked for must be there, so desktop-edge
           # never loses its Mac downloads or update feeds when a macOS runner fails. Edge builds are arm64 only; the tag
           # names the architectures, and a promotion adds the Intel app (desktop-channel.yml).

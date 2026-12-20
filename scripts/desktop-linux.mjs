@@ -2,8 +2,9 @@
 //
 //   - AppImage (the main download; it updates itself, electron/updater.cjs): an AppDir with AppRun, the desktop entry
 //     and the icon, packed with mksquashfs behind AppImage's type2 runtime (one pinned release, checked by SHA-256);
-//   - .deb (dpkg-deb) and .rpm (rpmbuild, when it is installed): the app in /opt/Taskdesk, the launcher
-//     /usr/bin/taskdesk-desktop, the menu entry with the taskdesk:// handler, the icon; chrome-sandbox setuid root;
+//   - .deb (dpkg-deb) and .rpm (rpmbuild, when it is installed), the package `dreamshift`: the app in /opt/Dreamshift,
+//     the launcher /usr/bin/dreamshift-desktop (and until linux.OLD_NAMES_UNTIL the old /usr/bin/taskdesk-desktop as a
+//     link), the menu entry with the taskdesk:// handler, the icon; chrome-sandbox setuid root;
 //     and our package repository with its key (deploy/linux: apt's taskdesk.sources, dnf's taskdesk.repo), so the
 //     package manager updates an installed package (scripts/linux-repo.mjs makes and signs the repositories).
 //
@@ -41,6 +42,15 @@ export const REPO_FILES = {
     { from: 'taskdesk.asc', to: '/etc/pki/rpm-gpg/RPM-GPG-KEY-taskdesk' },
   ],
 };
+
+// The package was `taskdesk` until 0.6.2. `dreamshift` takes its place on an upgrade with no step by the person: the .deb
+// conflicts with and replaces an older taskdesk (dpkg then removes it), and a transitional taskdesk .deb of the same
+// version only depends on dreamshift, so `apt upgrade` installs dreamshift; the .rpm obsoletes taskdesk (dnf swaps it).
+// The file names of the release (taskdesk_<arch>.deb, …) stay as they are, with Dreamshift copies (DOWNLOAD_NAMES in
+// desktop-files.mjs). The transitional .deb and the old launcher go after linux.OLD_NAMES_UNTIL (oldNamesWanted).
+export const PACKAGE = 'dreamshift';
+export const OLD_PACKAGE = 'taskdesk';
+const OPT = '/opt/Dreamshift';
 
 /** Debian, RPM and AppImage names of a Node arch. */
 export const archNames = (arch = process.arch) => (arch === 'arm64' ? { deb: 'arm64', rpm: 'aarch64', appimage: 'aarch64' } : { deb: 'amd64', rpm: 'x86_64', appimage: 'x86_64' });
@@ -131,15 +141,16 @@ export async function appImage({ app, outRoot, icon, arch = process.arch }) {
 }
 
 /** The file tree both packages install, under `root`. `kind` goes into resources/package-type (linux.installKind). */
-function packageTree({ app, root, icon, kind }) {
+function packageTree({ app, root, icon, kind, oldNames }) {
   fs.rmSync(root, { recursive: true, force: true });
-  const opt = path.join(root, 'opt', 'Taskdesk');
+  const opt = path.join(root, OPT);
   fs.mkdirSync(path.dirname(opt), { recursive: true });
   fs.cpSync(app, opt, { recursive: true, verbatimSymlinks: true });
   fs.writeFileSync(path.join(opt, 'resources', 'package-type'), `${kind}\n`);
   const bin = path.join(root, 'usr', 'bin');
   fs.mkdirSync(bin, { recursive: true });
-  fs.symlinkSync('/opt/Taskdesk/taskdesk', path.join(bin, linux.LAUNCHER));
+  fs.symlinkSync(`${OPT}/taskdesk`, path.join(bin, linux.LAUNCHER));
+  if (oldNames) fs.symlinkSync(linux.LAUNCHER, path.join(bin, linux.OLD_LAUNCHER));
   const apps = path.join(root, 'usr', 'share', 'applications');
   fs.mkdirSync(apps, { recursive: true });
   fs.writeFileSync(path.join(apps, linux.DESKTOP_ID), linux.desktopEntry({ exec: `/usr/bin/${linux.LAUNCHER}` }));
@@ -155,31 +166,33 @@ function packageTree({ app, root, icon, kind }) {
 
 // After install: Chromium's setuid sandbox helper (a package can carry it, unlike the AppImage), then the menu and
 // the taskdesk:// handler.
-const POSTINST = `chmod 4755 /opt/Taskdesk/chrome-sandbox || true
+const POSTINST = `chmod 4755 ${OPT}/chrome-sandbox || true
 update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 `;
 const POSTRM = `update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
 `;
 
-/** taskdesk_<arch>.deb. */
-export function deb({ app, outRoot, icon, version, arch = process.arch }) {
+/** taskdesk_<arch>.deb (the package dreamshift; the file keeps its name, see PACKAGE). */
+export function deb({ app, outRoot, icon, version, arch = process.arch, oldNames = linux.oldNamesWanted() }) {
   if (!has('dpkg-deb')) throw new Error('dpkg-deb is missing.');
   const names = archNames(arch);
   const root = path.join(outRoot, 'deb-root');
-  packageTree({ app, root, icon, kind: 'deb' });
+  packageTree({ app, root, icon, kind: 'deb', oldNames });
   const control = path.join(root, 'DEBIAN');
   fs.mkdirSync(control, { mode: 0o755 });
   fs.chmodSync(control, 0o755);
   const size = Number(spawnSync('du', ['-sk', root], { encoding: 'utf8' }).stdout.split(/\s/)[0]) || 0;
   fs.writeFileSync(
     path.join(control, 'control'),
-    `Package: taskdesk
+    `Package: ${PACKAGE}
 Version: ${version}
 Architecture: ${names.deb}
 Maintainer: Dreamshift contributors <noreply@github.com>
 Installed-Size: ${size}
 Depends: ${DEB_DEPENDS}
+Conflicts: ${OLD_PACKAGE} (<< ${version})
+Replaces: ${OLD_PACKAGE} (<< ${version})
 Recommends: google-chrome-stable | chromium | chromium-browser
 Section: devel
 Priority: optional
@@ -201,14 +214,48 @@ Description: Dreamshift desktop app (formerly Taskdesk)
   return out;
 }
 
-/** taskdesk-<arch>.rpm, or null when rpmbuild is not installed. */
-export function rpm({ app, outRoot, icon, version, arch = process.arch }) {
+/**
+ * taskdesk-transitional_<arch>.deb: the package taskdesk of this version, empty, that only depends on dreamshift, so
+ * `apt upgrade` of an installed taskdesk brings dreamshift. Null after linux.OLD_NAMES_UNTIL.
+ */
+export function debTransitional({ outRoot, version, arch = process.arch, oldNames = linux.oldNamesWanted() }) {
+  if (!oldNames) return null;
+  if (!has('dpkg-deb')) throw new Error('dpkg-deb is missing.');
+  const names = archNames(arch);
+  const root = path.join(outRoot, 'deb-transitional');
+  fs.rmSync(root, { recursive: true, force: true });
+  const control = path.join(root, 'DEBIAN');
+  fs.mkdirSync(control, { recursive: true, mode: 0o755 });
+  fs.writeFileSync(path.join(control, 'control'), transitionalControl({ version, arch: names.deb }));
+  normalize(root);
+  const out = path.join(outRoot, `taskdesk-transitional_${names.deb}.deb`);
+  sh('dpkg-deb', ['--root-owner-group', '-Zxz', '--build', root, out], { stdio: ['ignore', 'ignore', 'inherit'] });
+  fs.rmSync(root, { recursive: true, force: true });
+  return out;
+}
+
+/** The control file of the transitional taskdesk .deb. */
+export const transitionalControl = ({ version, arch }) => `Package: ${OLD_PACKAGE}
+Version: ${version}
+Architecture: ${arch}
+Maintainer: Dreamshift contributors <noreply@github.com>
+Depends: ${PACKAGE} (>= ${version})
+Section: oldlibs
+Priority: optional
+Homepage: https://github.com/dreamshiftdev/dreamshift
+Description: transitional package: Taskdesk is now Dreamshift
+ This package brings the Dreamshift desktop app (the package dreamshift) and
+ can be removed afterwards.
+`;
+
+/** taskdesk-<arch>.rpm (the package dreamshift), or null when rpmbuild is not installed. */
+export function rpm({ app, outRoot, icon, version, arch = process.arch, oldNames = linux.oldNamesWanted() }) {
   if (!has('rpmbuild')) return null;
   const names = archNames(arch);
   const top = path.join(outRoot, 'rpmbuild');
   fs.rmSync(top, { recursive: true, force: true });
   const tree = path.join(top, 'tree');
-  packageTree({ app, root: tree, icon, kind: 'rpm' });
+  packageTree({ app, root: tree, icon, kind: 'rpm', oldNames });
   const spec = path.join(top, 'taskdesk.spec');
   fs.writeFileSync(
     spec,
@@ -220,9 +267,11 @@ export function rpm({ app, outRoot, icon, version, arch = process.arch }) {
 %define __strip /bin/true
 %define _binary_payload w6T.xzdio
 %define _buildhost taskdesk-build
-Name: taskdesk
+Name: ${PACKAGE}
 Version: ${version}
 Release: 1
+Provides: ${OLD_PACKAGE} = ${version}-1
+Obsoletes: ${OLD_PACKAGE} < ${version}-1
 Summary: Dreamshift desktop app (formerly Taskdesk)
 License: MIT
 URL: https://github.com/dreamshiftdev/dreamshift
@@ -242,8 +291,9 @@ ${POSTINST}
 %postun
 ${POSTRM}
 %files
-/opt/Taskdesk
+${OPT}
 /usr/bin/${linux.LAUNCHER}
+${oldNames ? `/usr/bin/${linux.OLD_LAUNCHER}\n` : ''}
 /usr/share/applications/${linux.DESKTOP_ID}
 /usr/share/icons/hicolor/512x512/apps/taskdesk.png
 ${REPO_FILES.rpm.map((f) => (f.conf ? `%config(noreplace) ${f.to}` : f.to)).join('\n')}

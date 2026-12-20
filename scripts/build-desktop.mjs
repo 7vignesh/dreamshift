@@ -24,7 +24,8 @@
 // signed (signtool, timestamped); without them it is unsigned and SmartScreen warns on the first start.
 // The Dreamshift network's helper (electron/mesh.cjs, mesh/cmd/taskdesk-net) is built with Go next to the app's files;
 // --require-net fails without Go (the release and CI do), else a build without Go only has no invite links.
-// --linux (Linux): Taskdesk-<arch>.AppImage, taskdesk_<arch>.deb, taskdesk-<arch>.rpm (when rpmbuild is installed)
+// --linux (Linux): Taskdesk-<arch>.AppImage, taskdesk_<arch>.deb (the package dreamshift), taskdesk-transitional_<arch>.deb
+// (until 2027-03-31), taskdesk-<arch>.rpm (when rpmbuild is installed)
 // and SHA256SUMS-linux in <out>; --smoke then also starts the AppImage once.
 // --mac (macOS, scripts/desktop-mac.mjs): <out>/Taskdesk-darwin-<arch>/Taskdesk.app, ad hoc signed, for one
 // architecture: --mac-arch arm64 | x64 (default: this Mac's own) or universal (both in one app, twice the size: only
@@ -452,6 +453,9 @@ if (args.includes('--linux')) {
   try {
     built.push(await L.appImage({ app: out, outRoot, icon }));
     built.push(L.deb({ app: out, outRoot, icon, version }));
+    // The transitional taskdesk .deb (apt upgrade from the old package name), until linux.OLD_NAMES_UNTIL.
+    const t = L.debTransitional({ outRoot, version });
+    if (t) built.push(t);
     const r = L.rpm({ app: out, outRoot, icon, version });
     if (r) built.push(r);
     else console.log('No rpmbuild here: no .rpm (apt install rpm).');

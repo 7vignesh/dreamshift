@@ -78,7 +78,7 @@ test('setAutostart and autostartOn: the switch writes the file, and integrate ke
   // XDG_CONFIG_HOME is where the entry goes when it is set.
   const cfg = path.join(home, 'cfg');
   assert.equal(linux.setAutostart({ kind: 'deb', on: false, env: { XDG_CONFIG_HOME: cfg }, home }), false);
-  assert.match(fs.readFileSync(path.join(cfg, 'autostart/taskdesk.desktop'), 'utf8'), /^Exec=\/usr\/bin\/taskdesk-desktop$/m);
+  assert.match(fs.readFileSync(path.join(cfg, 'autostart/taskdesk.desktop'), 'utf8'), /^Exec=\/usr\/bin\/dreamshift-desktop$/m);
   // The zip (a plain folder) has no sign-in start, so there is nothing to switch.
   assert.throws(() => linux.setAutostart({ kind: 'portable', on: true, env: {}, home }), /cannot start at sign-in/);
 });
@@ -87,7 +87,7 @@ test('protocolUrl and launcher', () => {
   assert.equal(linux.protocolUrl(['/opt/Taskdesk/taskdesk', '--no-sandbox', 'taskdesk://tile']), 'taskdesk://tile');
   assert.equal(linux.protocolUrl(['x', 'https://example.com']), null);
   assert.equal(linux.launcher('appimage', { env: { APPIMAGE: '/a/T.AppImage' } }), '/a/T.AppImage');
-  assert.equal(linux.launcher('deb'), '/usr/bin/taskdesk-desktop');
+  assert.equal(linux.launcher('deb'), '/usr/bin/dreamshift-desktop');
   assert.equal(linux.launcher('portable', { execPath: '/x/taskdesk' }), '/x/taskdesk');
 });
 
@@ -121,7 +121,7 @@ test('integrate writes the sign-in start and, for the AppImage, the menu entry a
   // A package: only the sign-in start (the package has the menu entry).
   const home2 = fs.mkdtempSync(path.join(os.tmpdir(), 'td-linux-'));
   linux.integrate({ kind: 'deb', env: {}, home: home2, run: () => assert.fail('no menu entry for a package') });
-  assert.match(fs.readFileSync(path.join(home2, '.config/autostart/taskdesk.desktop'), 'utf8'), /^Exec=\/usr\/bin\/taskdesk-desktop$/m);
+  assert.match(fs.readFileSync(path.join(home2, '.config/autostart/taskdesk.desktop'), 'utf8'), /^Exec=\/usr\/bin\/dreamshift-desktop$/m);
   assert.equal(fs.existsSync(path.join(home2, '.local/share/applications')), false);
   linux.integrate({ kind: 'portable', env: {}, home: home2 });
 });
@@ -185,4 +185,13 @@ test('main.cjs restarts only through restart() (Linux: the waiter; Mac and Windo
   assert.match(body, /if \(!LINUX\) \{\s+app\.relaunch\(\{ args \}\);\s+return void app\.exit\(0\);/);
   assert.match(body, /linux\.restartApp\(\{ app, plan: linux\.restartPlan\(\{ appImage: APPIMAGE, args \}\)/);
   assert.match(src, /setupLinux\(\{[^}]*restart: \(\) => restart\(\)/, 'the AppImage\'s Update Now restarts the same way');
+});
+
+test('the old launcher name and the transitional package stay until OLD_NAMES_UNTIL, then go', () => {
+  assert.equal(linux.LAUNCHER, 'dreamshift-desktop');
+  assert.equal(linux.OLD_LAUNCHER, 'taskdesk-desktop');
+  assert.equal(linux.OLD_NAMES_UNTIL, '2027-03-31');
+  assert.equal(linux.oldNamesWanted(new Date('2026-12-20T12:00:00Z')), true);
+  assert.equal(linux.oldNamesWanted(new Date('2027-03-31T23:00:00Z')), true);
+  assert.equal(linux.oldNamesWanted(new Date('2027-04-01T00:00:01Z')), false);
 });

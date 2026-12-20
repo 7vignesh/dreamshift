@@ -152,21 +152,23 @@ JSON
   ok "AppImage updated itself $VA → $VB"
 fi
 
-# 5. The .deb.
+# 5. The .deb (the package dreamshift; until 2027-03-31 also the old launcher taskdesk-desktop, linux.OLD_NAMES_UNTIL).
 if [ "$DEB" = 1 ]; then
   deb="$(cd "$A" && pwd)/taskdesk_$DEBARCH.deb"
   [ -f "$deb" ] || fail "no $deb"
   sudo apt-get install -y -qq "$deb" >/dev/null
-  [ -x /usr/bin/taskdesk-desktop ] || fail "no /usr/bin/taskdesk-desktop"
-  [ "$(stat -c %a /opt/Taskdesk/chrome-sandbox)" = 4755 ] || fail "chrome-sandbox is $(stat -c %a /opt/Taskdesk/chrome-sandbox)"
-  [ "$(stat -c %U /opt/Taskdesk/chrome-sandbox)" = root ] || fail "chrome-sandbox not owned by root"
+  [ -x /usr/bin/dreamshift-desktop ] || fail "no /usr/bin/dreamshift-desktop"
+  if [ "$(date -u +%Y%m%d)" -le 20270331 ]; then [ -x /usr/bin/taskdesk-desktop ] || fail "no /usr/bin/taskdesk-desktop (old name)"; fi
+  [ "$(stat -c %a /opt/Dreamshift/chrome-sandbox)" = 4755 ] || fail "chrome-sandbox is $(stat -c %a /opt/Dreamshift/chrome-sandbox)"
+  [ "$(stat -c %U /opt/Dreamshift/chrome-sandbox)" = root ] || fail "chrome-sandbox not owned by root"
   grep -q 'MimeType=x-scheme-handler/taskdesk;' /usr/share/applications/taskdesk.desktop || fail "deb menu entry has no handler"
-  [ "$(cat /opt/Taskdesk/resources/package-type)" = deb ] || fail "package-type"
+  grep -qx 'Exec=/usr/bin/dreamshift-desktop %U' /usr/share/applications/taskdesk.desktop || fail "deb menu entry does not start dreamshift-desktop"
+  [ "$(cat /opt/Dreamshift/resources/package-type)" = deb ] || fail "package-type"
   # The setuid sandbox works: no --no-sandbox here.
-  smoke /usr/bin/taskdesk-desktop "$VA"
+  smoke /usr/bin/dreamshift-desktop "$VA"
   ok ".deb $VA installs and starts (with the sandbox)"
-  sudo apt-get remove -y -qq taskdesk >/dev/null
-  [ ! -e /usr/bin/taskdesk-desktop ] || fail ".deb did not uninstall"
+  sudo apt-get remove -y -qq dreamshift >/dev/null
+  [ ! -e /usr/bin/dreamshift-desktop ] && [ ! -e /usr/bin/taskdesk-desktop ] || fail ".deb did not uninstall"
   ok ".deb uninstalls"
 fi
 echo "All Linux install checks passed."

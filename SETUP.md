@@ -261,7 +261,7 @@ beta and stable release `vX.Y.Z…` and, under fixed names, on the release `desk
   ```bash
   sudo curl -fsSLo /usr/share/keyrings/taskdesk-archive-keyring.asc https://dreamshift.dev/linux/taskdesk.asc
   sudo curl -fsSLo /etc/apt/sources.list.d/taskdesk.sources https://dreamshift.dev/linux/taskdesk.sources
-  sudo apt update && sudo apt install taskdesk
+  sudo apt update && sudo apt install dreamshift
   ```
 
   Or download [dreamshift_amd64.deb](https://github.com/dreamshiftdev/dreamshift/releases/download/desktop/dreamshift_amd64.deb)
@@ -272,7 +272,7 @@ beta and stable release `vX.Y.Z…` and, under fixed names, on the release `desk
   ```bash
   sudo curl -fsSLo /etc/yum.repos.d/taskdesk.repo https://dreamshift.dev/linux/taskdesk.repo
   sudo curl -fsSLo /etc/pki/rpm-gpg/RPM-GPG-KEY-taskdesk https://dreamshift.dev/linux/taskdesk.asc
-  sudo dnf install taskdesk
+  sudo dnf install dreamshift
   ```
 
   Or `sudo dnf install ./dreamshift-x86_64.rpm` from
@@ -281,8 +281,8 @@ beta and stable release `vX.Y.Z…` and, under fixed names, on the release `desk
   the repository too. openSUSE: `sudo zypper addrepo https://dreamshift.dev/linux/taskdesk.repo`
   after `sudo rpm --import https://dreamshift.dev/linux/taskdesk.asc`.
 
-The packages install to `/opt/Taskdesk` with the menu entry, the icon, the `taskdesk://` handler and the launcher
-`taskdesk-desktop` (not `taskdesk`: that is the command line of section 3). A server's address: the start page's
+The packages install to `/opt/Dreamshift` with the menu entry, the icon, the `taskdesk://` handler and the launcher
+`dreamshift-desktop` (`taskdesk-desktop` until 2027-03-31; not `dreamshift` or `taskdesk`: those are the command line of section 3). A server's address: the start page's
 "Connect to a server instead", `--server=https://…` once, or later File › Server › Add Server…, Settings › Environments › Connection ›
 Connection or ⌘K (on every computer, the Mac too). The app's own service runs only while no server is set;
 `TASKDESK_LOCAL_SERVICE=0` turns it off.
