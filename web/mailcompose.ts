@@ -1,6 +1,7 @@
 // New mail (C) in the Inbox, like Superhuman's compose (docs/inbox.md "New mail"): the rules behind MailCompose.tsx,
 // shared with the server's contacts route. Pure, tested (mailcompose.test.ts).
 import { parseAddrs, formatAddr, splitAddressList } from "./mailview.ts";
+import type { Remind } from "./sendlater.ts";
 import { norm } from "./inboxsearch.ts";
 import type { InboxSource, InboxThread } from "./inbox-rules.ts";
 
@@ -8,9 +9,16 @@ import type { InboxSource, InboxThread } from "./inbox-rules.ts";
 export type Contact = { name: string; email: string; n: number; at: number };
 
 /** The draft of a new mail, kept on this device while the panel is closed (`inbox:compose`). */
-export type MailDraft = { source: string | null; to: string; cc: string; bcc: string; subject: string; text: string; extra?: boolean };
+export type MailDraft = { source: string | null; to: string; cc: string; bcc: string; subject: string; text: string; extra?: boolean; remind?: Remind | null };
 export const emptyDraft = (source: string | null = null): MailDraft => ({ source, to: "", cc: "", bcc: "", subject: "", text: "" });
 export const isBlank = (d: MailDraft) => !d.to.trim() && !d.cc.trim() && !d.bcc.trim() && !d.subject.trim() && !d.text.trim();
+
+/** The reminder is part of the retry key. Restore it with the draft if the send response is lost. */
+export function composePayload(draft: MailDraft) {
+  const clean = (v: string) => v.trim().replace(/,\s*$/, "");
+  const { to, cc, bcc, subject, text, remind } = draft;
+  return { body: { to: clean(to), cc: clean(cc), bcc: clean(bcc), subject, text }, remind, snapshot: { ...draft } };
+}
 
 const EMAIL = /^[^\s@<>",;()\\[\]]+@[^\s@<>",;()\\[\]]+\.[^\s@<>",;()\\[\]]+$/;
 export const isEmail = (e: string) => EMAIL.test(e);

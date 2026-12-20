@@ -13,12 +13,12 @@ import { Label } from "./components/ui/label.tsx";
 import { I } from "./icons.tsx";
 import { useT } from "./i18n.ts";
 import { INBOX_COMPOSE } from "./inboxcommands.ts";
-import { emailsIn, emptyDraft, isBlank, lastPart, mailSources, matchContacts, pickInto, recipientsProblem, sendingSource, type Contact, type MailDraft } from "./mailcompose.ts";
+import { composePayload, emailsIn, emptyDraft, isBlank, lastPart, mailSources, matchContacts, pickInto, recipientsProblem, sendingSource, type Contact, type MailDraft } from "./mailcompose.ts";
 import { channelName, type InboxSource } from "./inbox-rules.ts";
 import { SnippetBox, snippetPickerOpen, type SnippetApply } from "./Snippets.tsx";
 import { addRecipients } from "./snippets.ts";
 import { RemindControl, sendTimed, TimePicker } from "./SendTiming.tsx";
-import { endAttempt, type Remind } from "./sendlater.ts";
+import { endAttempt } from "./sendlater.ts";
 import { whenAt } from "./i18n.ts";
 
 const KEY = "inbox:compose";
@@ -115,7 +115,6 @@ export function MailCompose({ sources, filtered, flash, onSent }: { sources: Inb
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [unsure, setUnsure] = useState<string | null>(null);
   // Send timing (SendTiming.tsx): "Remind me if no reply" (⌘⇧H) and Send later (⌘⇧↵).
-  const [remind, setRemind] = useState<Remind | null>(null);
   const [remindOpen, setRemindOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const refs = { to: useRef<HTMLInputElement>(null), cc: useRef<HTMLInputElement>(null), bcc: useRef<HTMLInputElement>(null) };
@@ -169,17 +168,12 @@ export function MailCompose({ sources, filtered, flash, onSent }: { sources: Inb
       return flash(bad.bad ? tr("Not a mail address: {text}", { text: bad.bad }) : tr("Name who it goes to."));
     }
     if (!draft.text.trim() && !draft.subject.trim()) return flash(tr("Nothing to send: write a subject or a text.")), body.current?.focus();
-    const clean = (v: string) => v.trim().replace(/,\s*$/, "");
-    const who = clean(draft.to);
-    const source = draft.source;
-    const snap = { ...draft };
-    const rem = remind;
+    const payload = composePayload(draft);
     // Instant close: the toast tracks the send in the background; Undo or a failure brings the draft back.
     keepDraft(null);
     setDraft(null);
-    setRemind(null);
     if (at) flash(tr("Scheduled for {when}", { when: whenAt(at) }), { undo: true });
-    sendTimed({ kind: "compose", scope: COMPOSE_SCOPE, source, body: { to: who, cc: clean(snap.cc), bcc: clean(snap.bcc), subject: snap.subject, text: snap.text }, sendAt: at, remind: rem, what: tr("Sent {name}", { name: snap.subject.trim() ? `“${snap.subject.trim().slice(0, 40)}”` : who }), snapshot: snap }).then(
+    sendTimed({ kind: "compose", scope: COMPOSE_SCOPE, source: draft.source, ...payload, sendAt: at, what: tr("Sent {name}", { name: draft.subject.trim() ? `“${draft.subject.trim().slice(0, 40)}”` : payload.body.to }) }).then(
       (r) => {
         onSent?.(r.item.thread ?? null);
       },
@@ -272,7 +266,7 @@ export function MailCompose({ sources, filtered, flash, onSent }: { sources: Inb
             <IconButton size="sm" label={tr("Send later")} tip={tr("Send later · ⌘⇧↵")} disabled={!draft.source} onClick={() => setLaterOpen(true)}>
               <I.clock />
             </IconButton>
-            <RemindControl value={remind} onChange={setRemind} open={remindOpen} setOpen={setRemindOpen} keyHint="⌘⇧H" />
+            <RemindControl value={draft.remind ?? null} onChange={(remind) => set({ remind })} open={remindOpen} setOpen={setRemindOpen} keyHint="⌘⇧H" />
             <span className="mc-note muted">{tr("Esc closes, the draft stays.")}</span>
             <span className="mc-sp" />
             <SnippetBox box={body} text={draft.text} setText={(v) => set({ text: v })} to={draft.to} onApply={applySnippet} saveFrom={() => ({ subject: draft.subject, to: draft.to, cc: draft.cc, bcc: draft.bcc })} />
