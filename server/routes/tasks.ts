@@ -36,7 +36,7 @@ import { afterCardCommand, explainText, withNote } from '../asks.ts';
 import { askOnCard, stackTextAsks } from '../cardqaflow.ts';
 import { SKIP, waiting } from '../stack.ts';
 import { approveCardCommand, autoBy, log as logMac, macAuto, setMacAuto, setMacNotify } from '../macchannel.ts';
-import { addEvent, copyEvents, createTask, eventsPage, eventsSince, eventsVersion, getEvents, getTask, listTasks, tasksFor, tasksVersion, patchEvent, closeOpenDone, reopenDone, updateTask, deleteTask, type ChatEvent, type Command, type CreatedBy, type Task } from '../store.ts';
+import { addEvent, copyEvents, createTask, eventsPage, eventsSince, eventsVersion, getEvents, getTask, listTasks, tasksFor, tasksVersion, patchEvent, closeOpenDone, reopenDone, bringBackSideChats, updateTask, deleteTask, type ChatEvent, type Command, type CreatedBy, type Task } from '../store.ts';
 import { isEmoji, toggleReaction, reactTarget } from '../../web/reactions.ts';
 import { issueKeys, linearIssues } from '../linear.ts';
 import { phonePanel } from '../phonepanel.ts';
@@ -196,6 +196,13 @@ export function archiveSideChats(main: Task) {
     stop(s.id);
     updateTask(s.id, { status: 'archived', pending: null, remindAt: null });
   }
+}
+
+/** Undo after Back to Bots: the side chats it put away come back. The Bot never left Archive, so updateTask does not
+ *  do it; only when Back to Bots is the Bot's last activity row, so an Undo of something later brings nothing back. */
+function undoBackToBots(id: string) {
+  const last = getEvents(id).findLast((e) => e.kind === 'activity' && !e.hidden);
+  if (last?.kind === 'activity' && last.act === 'archive' && last.text.startsWith('Back to Bots')) bringBackSideChats(id, last.at);
 }
 
 /** The first message of a task split off for a reminder: the follow-up, where it comes from, and its due time. */
@@ -1874,8 +1881,9 @@ export function register(router: Router) {
             if (!closedCard && task.status === 'input' && !task.pending && !task.busy) return json(res, 200, { ok: true, already: true });
             stop(task.id);
             updateTask(task.id, backToBots());
-            archiveSideChats(task);
+            // The row first: Undo brings back the side chats archived at its time or later (undoBackToBots).
             activity(task.id, 'archive', 'Back to Bots', { by: byOf(ctx, task.id) });
+            archiveSideChats(task);
             return json(res, 200, { ok: true });
           }
           stop(task.id);
@@ -1888,6 +1896,7 @@ export function register(router: Router) {
           // The phones' Undo of Back to Bots is this call too: its done card opens again.
           const card = task.status !== 'archived' && standingBot(task) && reopenDone(task.id);
           updateTask(task.id, { status: 'input', pending: card ? 'done' : 'reply', remindAt: null });
+          if (task.status !== 'archived' && standingBot(task)) undoBackToBots(task.id);
           activity(task.id, 'unarchive', 'Unarchived', { by: byOf(ctx, task.id) });
           return json(res, 200, { ok: true });
         }
@@ -1935,6 +1944,7 @@ export function register(router: Router) {
             .map((j) => (j.nextRunAt > now ? j : { ...j, nextRunAt: nextCron(j.cron, now, jobZone(task, j)) ?? j.nextRunAt }));
           updateTask(task.id, { status, pending, remindAt, remindThen, ...(back.length ? { workflow: { jobs: [...set, ...back] } } : {}), ...(body.jobs === true ? { endedJobs: null } : {}) });
           if (pending === 'done' && standingBot(task)) reopenDone(task.id);
+          if (standingBot(task) && was.status !== 'archived' && status !== 'archived') undoBackToBots(task.id);
           if (body.status === 'archived' && was.status !== 'archived') archiveSideChats(task);
           if (was.status === 'archived' && body.status !== 'archived') activity(task.id, 'unarchive', 'Unarchived (undo)', { by: byOf(ctx, task.id) });
           else if (body.status === 'archived' && was.status !== 'archived') activity(task.id, 'archive', 'Archived again (undo)', { by: byOf(ctx, task.id) });

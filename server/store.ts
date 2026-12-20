@@ -857,11 +857,7 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
   // side chats that were put away with it: `archivedAt` is gone from the task now, so this is the one place that knows it.
   if (wasArchived && task.status !== 'archived') {
     for (const fn of leaveArchiveListeners) fn(id);
-    if (wasArchivedAt && !task.sideOf) {
-      for (const s of tasks) {
-        if (s.sideOf === id && s.status === 'archived' && (s.archivedAt ?? 0) >= wasArchivedAt) updateTask(s.id, { status: 'input', pending: null });
-      }
-    }
+    if (wasArchivedAt && !task.sideOf) bringBackSideChats(id, wasArchivedAt);
   }
   if (closing) {
     for (const e of storedEvents(id)) {
@@ -870,6 +866,14 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
     }
   }
   return task;
+}
+
+/** The side chats of `mainId` archived at `since` or later come back. Leaving Archive does it (updateTask), and so does
+ *  Undo after Back to Bots, where the Bot itself never was archived. */
+export function bringBackSideChats(mainId: string, since: number) {
+  for (const s of tasks) {
+    if (s.sideOf === mainId && s.status === 'archived' && (s.archivedAt ?? 0) >= since) updateTask(s.id, { status: 'input', pending: null });
+  }
 }
 
 /** Startup migrations (migrate.ts): `fn` changes a task in place and returns true when it did. No updatedAt, no

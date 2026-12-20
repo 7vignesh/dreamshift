@@ -1,5 +1,6 @@
 // "Back to Bots" on a Bot: it goes idle and its open done card closes (else the card and its Back to Bots button stayed,
-// and every further click wrote another "Back to Bots" row); a second click changes and writes nothing.
+// and every further click wrote another "Back to Bots" row); a second click changes and writes nothing. Undo brings back
+// the card and the side chats Back to Bots put away.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,17 +36,20 @@ test('Back to Bots twice: the done card closes, one activity row', async () => {
   assert.equal(rows(), 1, 'the second click writes no second row');
 });
 
-test('Undo after Back to Bots: the done card is open again (web restores, the phones unarchive)', async () => {
+test('Undo after Back to Bots: the done card and the side chats are back (web restores, the phones unarchive)', async () => {
   for (const undo of [['restore', { status: 'input', pending: 'done' }], ['unarchive', {}]] as const) {
     const t = store.createTask({ prompt: 'p', cwd: dir, model: 'sonnet' });
     const b = bots.botFrom({ name: 'Credits', job: 'j' }, null, t.id);
     if ('error' in b) throw new Error(b.error);
     store.updateTask(t.id, { status: 'input', pending: 'done', bot: b });
     store.addEvent(t.id, { kind: 'done', summary: 'Goal check', steps: [] } as never);
+    const side = store.createTask({ prompt: 'side', cwd: dir, model: 'sonnet', sideOf: t.id });
     await callApi(ctx, 'POST', `/api/tasks/${t.id}/archive`, {});
+    assert.equal(store.getTask(side.id)!.status, 'archived', 'Back to Bots puts the side chat away');
     const u = await callApi(ctx, 'POST', `/api/tasks/${t.id}/${undo[0]}`, undo[1]);
     assert.equal(u.status, 200, JSON.stringify(u.body));
     assert.equal((store.getEvents(t.id).find((e) => e.kind === 'done') as { closed?: string }).closed, undefined, undo[0]);
     assert.equal(store.getTask(t.id)!.pending, 'done', undo[0]);
+    assert.notEqual(store.getTask(side.id)!.status, 'archived', `${undo[0]} brings the side chat back`);
   }
 });
