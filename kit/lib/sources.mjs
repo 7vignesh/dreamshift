@@ -35,8 +35,7 @@ export const listSources = () => (readJson(FILE(), { sources: [] }).sources ?? [
 export async function addSource(input, { f = fetch } = {}) {
   const base = sourceBase(input)
   if (!base) throw new Error(`${input}: give the https address of a registry (it answers /v0.1/servers)`)
-  const page = await fetchPage(base, null, { f, limit: 1 })
-  if (!Array.isArray(page.servers)) throw new Error(`${base}/v0.1/servers did not answer a list of servers`)
+  await fetchPage(base, null, { f, limit: 1 })
   const all = listSources().filter(s => s.url !== base)
   writeJson(FILE(), { sources: [...all, { url: base, added: new Date().toISOString() }] })
   return base
@@ -63,7 +62,9 @@ async function fetchPage(base, cursor, { f = fetch, limit = PAGE, search } = {})
   if (cursor) u.searchParams.set('cursor', cursor)
   const r = await f(u, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' })
   if (!r.ok) throw new Error(`${base}: HTTP ${r.status}`)
-  return r.json()
+  const page = await r.json()
+  if (!Array.isArray(page?.servers)) throw new Error(`${base}/v0.1/servers did not answer a list of servers`)
+  return page
 }
 
 /** A team registry's items as entries (source "team", `teamSource` its address). */
@@ -92,7 +93,7 @@ export async function sourceEntries({ f = fetch, now = Date.now(), maxAgeMs = MA
       let cursor = null
       for (let p = 0; p < MAX_PAGES; p++) {
         const page = await fetchPage(url, cursor, { f })
-        items.push(...(page.servers ?? []))
+        items.push(...page.servers)
         cursor = page.metadata?.nextCursor || null
         if (!cursor) break
       }

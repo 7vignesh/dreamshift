@@ -45,3 +45,24 @@ test('add, read (cached an hour), list and remove a team registry', async () => 
   assert.deepEqual(listSources(), [])
   assert.deepEqual(await sourceEntries({ f }), [])
 })
+
+test('a malformed refresh page keeps the previous list, and a valid empty list clears it', async () => {
+  const base = 'https://registry.example.com'
+  const first = async () => Response.json({ servers: [item] })
+  await addSource(base, { f: first })
+  try {
+    const expected = await sourceEntries({ f: first, now: 0 })
+    assert.equal(expected.length, 1)
+    for (const malformed of [null, {}, { servers: 'unavailable' }]) {
+      const f = async url => url.searchParams.has('cursor')
+        ? Response.json(malformed)
+        : Response.json({ servers: [], metadata: { nextCursor: 'page-2' } })
+      assert.deepEqual(await sourceEntries({ f, now: 3_600_000 }), expected)
+      assert.deepEqual(cachedSourceEntries(), expected)
+    }
+    assert.deepEqual(await sourceEntries({ f: async () => Response.json({ servers: [] }), now: 3_600_000 }), [])
+    assert.deepEqual(cachedSourceEntries(), [])
+  } finally {
+    removeSource(base)
+  }
+})
