@@ -139,6 +139,13 @@ test('Excel preview: a clock without hours starts at the minutes (built-in mm:ss
   assert.equal(formatNumber(sec(3725), 'h:mm:ss'), '01:02:05', 'a clock with hours is as before');
 });
 
+test('Excel dates before March 1900 count the 1900 leap day like Excel', () => {
+  assert.equal(formatNumber(1, 'yyyy-mm-dd'), '1900-01-01');
+  assert.equal(formatNumber(60.5, 'yyyy-mm-dd h:mm'), '1900-02-29 12:00');
+  assert.equal(formatNumber(61, 'yyyy-mm-dd'), '1900-03-01');
+  assert.equal(formatNumber(59, 'yyyy-mm-dd', true), '1904-02-29');
+});
+
 test('number formats: a comma after the last digit shows thousands or millions (a report "in thousands")', () => {
   // Each comma that ends the digits divides by 1,000; one between digits stays the thousands separator.
   assert.equal(formatNumber(1234567, '#,##0,'), '1,235');
