@@ -395,8 +395,9 @@ function itemOf(ev: ItemEvent, o: ToItemOptions): ChatItem | null {
       return request(ev, 'ask', rs, str(ev.question), str(ev.closed));
     }
     case 'done': {
-      const chosen = num(ev.chosen) !== undefined || (Array.isArray(ev.chosenMany) && ev.chosenMany.length > 0) || !!str(ev.newTaskId) || (Array.isArray(ev.newTaskIds) && ev.newTaskIds.length > 0);
-      return request(ev, 'done', chosen ? 'answered' : 'pending', str(ev.summary));
+      const closed = str(ev.closed);
+      const rs: RequestStatus = closed ? 'closed' : doneChosen(ev) ? 'answered' : 'pending';
+      return request(ev, 'done', rs, str(ev.summary), closed);
     }
     case 'stack': {
       const cards = Array.isArray(ev.cards) ? ev.cards.filter(isObj) : [];
@@ -454,6 +455,9 @@ export function editedFilesOf(ev: ItemEvent, item?: ChatItem | null): string[] {
   return [];
 }
 
+const doneChosen = (ev: ItemEvent) =>
+  num(ev.chosen) !== undefined || (Array.isArray(ev.chosenMany) && ev.chosenMany.length > 0) || !!str(ev.newTaskId) || (Array.isArray(ev.newTaskIds) && ev.newTaskIds.length > 0);
+
 /** Refine `requestStatus` on every `Request` item using the full event list and task state (matching web/dock.ts). */
 function applyRequestStatus(list: ItemEvent[], items: (ChatItem | null)[], archived: boolean) {
   let lastClose = -1;
@@ -479,8 +483,7 @@ function applyRequestStatus(list: ItemEvent[], items: (ChatItem | null)[], archi
       if (ev.hidden) continue;
       if (movesOn(ev)) break;
       if (ev.kind === 'done') {
-        const chosen = num(ev.chosen) !== undefined || (Array.isArray(ev.chosenMany) && ev.chosenMany.length > 0) || !!str(ev.newTaskId) || (Array.isArray(ev.newTaskIds) && ev.newTaskIds.length > 0);
-        if (!chosen) openDone = i;
+        if (!doneChosen(ev) && !str(ev.closed)) openDone = i;
         break;
       }
     }
@@ -497,7 +500,8 @@ function applyRequestStatus(list: ItemEvent[], items: (ChatItem | null)[], archi
       else if (archived || (!ev.proposal && newestOpenAsk >= 0 && i !== newestOpenAsk)) rs = 'closed';
       else rs = 'pending';
     } else if (it.requestKind === 'done') {
-      if (it.requestStatus === 'answered') rs = 'answered';
+      if (str(ev.closed)) rs = 'closed';
+      else if (it.requestStatus === 'answered') rs = 'answered';
       else rs = i === openDone ? 'pending' : 'closed';
     } else if (it.requestKind === 'stack') {
       if (str(ev.closed)) rs = 'closed';

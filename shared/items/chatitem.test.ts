@@ -322,6 +322,16 @@ test('withItems: accurate requestStatus on ask, done and stack cards', () => {
   const reqA = (id: string) => archived.find((e) => e.id === id)?.item as { requestStatus: string; status: string };
   assert.equal(reqA('d2').requestStatus, 'closed', 'archived closes open done');
   assert.equal(reqA('st1').requestStatus, 'closed', 'archived closes open stack');
+
+  const closedDone = withItems([
+    { id: 'u1', at: 1000, kind: 'user', text: 'Run', by: 'person', mode: 'continue' },
+    { id: 'd3', at: 2000, kind: 'done', summary: 'Goal check', links: [], closed: 'Back to Bots' },
+  ]);
+  const d3 = closedDone.find((e) => e.id === 'd3')?.item;
+  assert.ok(d3 && d3.type === 'request');
+  assert.equal(d3.requestStatus, 'closed', 'a done card closed by Back to Bots stays closed');
+  assert.equal(d3.status, 'cancelled');
+  assert.equal(d3.closedReason, 'Back to Bots');
 });
 
 test('withItems: computes keep on finished turns, keeps running subagents, skips running turn', () => {
