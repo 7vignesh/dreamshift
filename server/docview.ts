@@ -521,14 +521,21 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     // Excel tests conditions in order. The remaining numeric section handles values outside the conditions.
     const numericCount = sec.length;
     let index: number;
-    if (firstMatches) index = 0;
-    else if (secondMatches) index = 1;
-    else if (firstMatches === undefined) index = 0;
+    let matched = false;
+    if (firstMatches) {
+      index = 0;
+      matched = true;
+    } else if (secondMatches) {
+      index = 1;
+      matched = true;
+    } else if (firstMatches === undefined) index = 0;
     else if (secondMatches === undefined) index = 1;
     else index = 2;
     if (index >= numericCount) return general();
     pick = sec[index]!;
-    negativeSection = numericCount > 1 ? pick.replace(BRACKETS, '') : undefined;
+    // A negative number that fell through to an unconditional section keeps its minus sign, as in Excel.
+    const barePick = pick.replace(BRACKETS, '');
+    negativeSection = matched || /[(-]/.test(barePick) ? barePick : undefined;
   }
   const bare = pick.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(BRACKETS, '');
   if (/^general$/i.test(bare.trim())) return general();

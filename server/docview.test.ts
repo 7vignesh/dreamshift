@@ -369,6 +369,14 @@ test('xlsx: custom number format conditions choose the displayed scale', () => {
   assert.deepEqual(shown, ['12', '999', '1.0K', '1.2K', '1.0M', '2.5M']);
 });
 
+test('Excel conditional number formats keep the minus sign on fallback sections', () => {
+  assert.equal(formatNumber(-5, '[>=1000000]0.0,,"M";[>=1000]0.0,"K";0'), '-5');
+  assert.equal(formatNumber(-5, '[>=1000]0.0,"K";0.0'), '-5.0');
+  assert.equal(formatNumber(-5, '[=0]"zero";0.0'), '-5.0');
+  assert.equal(formatNumber(-5, '[=0]"zero";(0.0)'), '(5.0)');
+  assert.equal(formatNumber(-5, '[<0]"neg "0;0'), 'neg 5');
+});
+
 test('xlsx: custom text formats label stored strings and cached formula results', () => {
   const formats = ['0;-0;0;"SKU; "@', '0;"Order "@', '"["@"]"', '0;"literal @"0', '0;-0;0;'];
   const buf = zip({
