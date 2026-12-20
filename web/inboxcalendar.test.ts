@@ -179,3 +179,16 @@ test('mergeAgenda deduplicates untitled invitations by UID and keeps unrelated u
   ];
   assert.deepEqual(mergeAgenda([work, home], day).map((e) => e.id), ['work:a', 'work:b', 'home:b']);
 });
+test('dayRange assigns both occurrences of midnight to the day that starts there', () => {
+  const first = Date.UTC(2021, 9, 28, 21);
+  const second = Date.UTC(2021, 9, 28, 22);
+  const previous = dayRange('2021-10-28', 'Asia/Amman');
+  const day = dayRange('2021-10-29', 'Asia/Amman');
+  assert.equal(previous[1], first);
+  assert.equal(day[0], first);
+  assert.equal(day[1] - day[0], 25 * H);
+  for (const start of [first, second]) {
+    assert.equal(onDay({ start, end: start }, previous), false);
+    assert.equal(onDay({ start, end: start }, day), true);
+  }
+});

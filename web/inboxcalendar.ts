@@ -2,6 +2,7 @@
 // Inbox reads, merged and labelled by account. Pure rules shared by the service (server/inboxcalendar.ts) and the page
 // (web/InboxCalendar.tsx): the day's bounds in the person's time zone, one event's shape, the join link of a meeting,
 // the merge and sort. Tests web/inboxcalendar.test.ts.
+import { instantOf, wallOf } from './wallclock.ts';
 import { clip } from './imagerefs.ts';
 
 /** One event as the kit reads it from the Calendar API (kit/lib/inboxsync.mjs `readAgenda`), trimmed. */
@@ -71,6 +72,9 @@ export function zoneOffset(at: number, tz: string): number {
 /** The instant of a wall-clock midnight in a zone (also on days that switch to or from summer time). */
 function midnight(y: number, m: number, d: number, tz: string): number {
   const guess = Date.UTC(y, m - 1, d);
+  // If midnight occurs twice, the first occurrence starts the day.
+  const first = instantOf(guess, -Infinity, tz);
+  if (first !== null && wallOf(first, tz) === guess) return first;
   let t = guess - zoneOffset(guess, tz);
   t = guess - zoneOffset(t, tz);
   // Where the clocks jump at midnight (Chile, Cuba, the Azores) that day has no 00:00: it starts at the jump, so step
