@@ -5,8 +5,10 @@ import { OUTPUT_MAX, actionArgv, actionLabel, checkAction, outputMaxOf } from '.
 
 test('action arguments are checked and stay one argument each', () => {
   assert.ok('error' in checkAction({ name: 'nope' }));
+  assert.ok('error' in checkAction({ name: 'constructor' }), 'prototype property is not an action');
   assert.ok('error' in checkAction({ name: 'account.rm' }), 'missing argument');
   assert.ok('error' in checkAction({ name: 'account.rm', args: { account: '--force' } }), 'no options');
+  assert.ok('error' in checkAction({ name: 'chrome.profiles', args: { profiles: 'Default --inject' } }), 'no option token after the first profile');
   assert.ok('error' in checkAction({ name: 'account.rm', args: { account: 'a', other: 'b' } }), 'unknown argument');
   assert.ok('error' in checkAction({ name: 'account.rm', args: { account: 'a\nb' } }), 'no newlines');
   const ok = checkAction({ name: 'account.rm', args: { account: 'me@example.com; rm -rf ~' } });

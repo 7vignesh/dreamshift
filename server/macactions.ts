@@ -61,7 +61,7 @@ const ARG = /^[^\s\u0000-\u001f\u007f-][^\u0000-\u001f\u007f]*$/;
 export function checkAction(input: unknown): { action: MacAction } | { error: string } {
   if (!input || typeof input !== 'object') return { error: 'action must be { name, args }' };
   const { name, args } = input as { name?: unknown; args?: unknown };
-  const def = typeof name === 'string' ? ACTIONS[name] : undefined;
+  const def = typeof name === 'string' && Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
   if (!def || typeof name !== 'string') return { error: `Unknown action. Known: ${Object.keys(ACTIONS).join(', ')}` };
   const given = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>;
   const out: Record<string, string> = {};
@@ -77,6 +77,7 @@ export function checkAction(input: unknown): { action: MacAction } | { error: st
     if (typeof v !== 'string' || v.length > ARG_MAX) return { error: `${name}: ${key} must be a string` };
     // file.write's content is free text; everything else is one value on a command line or a path.
     if (!(name === 'file.write' && key === 'content') && (!ARG.test(v) || v.length > 1000)) return { error: `${name}: invalid ${key}` };
+    if (name === 'chrome.profiles' && key === 'profiles' && v.split(/\s+/).filter(Boolean).some((tok) => !ARG.test(tok))) return { error: `${name}: invalid ${key}` };
     out[key] = v;
   }
   return { action: { name, ...(Object.keys(out).length ? { args: out } : {}) } };
