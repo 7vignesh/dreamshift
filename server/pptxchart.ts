@@ -44,7 +44,7 @@ export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => stri
     const series: Series[] = [];
     for (const s of kids(g, 'ser')) {
       const tx = child(s, 'tx');
-      const name = cache(tx).pts.get(0) ?? (text(tx) || `Series ${series.length + 1}`);
+      const name = child(tx, 'v')?.text ?? cache(tx).pts.get(0) ?? (text(tx) || `Series ${series.length + 1}`);
       const catN = child(s, 'cat') ?? child(s, 'xVal');
       const valN = child(s, 'val') ?? child(s, 'yVal');
       const c = cache(catN);

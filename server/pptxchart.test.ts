@@ -100,3 +100,12 @@ test('scatter axes use only complete pairs, even when all x values are missing',
   const empty = draw([null, null, null, null], [2, 3, 4, 5]);
   assert.doesNotMatch(empty, /<circle |NaN|Infinity/);
 });
+
+test('a literal series name reaches the legend and the automatic chart title', () => {
+  const literal = ser('unused', [10]).replace(/<c:tx>.*?<\/c:tx>/, '<c:tx><c:v>Sales &amp; returns</c:v></c:tx>');
+  const tree = parseXml('<c:chartSpace><c:chart><c:plotArea><c:barChart>' + literal + '</c:barChart></c:plotArea><c:legend/></c:chart></c:chartSpace>');
+  const chart = readChart(tree, noColor)!;
+  assert.equal(chart.title, 'Sales & returns');
+  assert.equal(chart.groups[0]!.series[0]!.name, 'Sales & returns');
+  assert.equal([...chartSvg(chart, 16, 9, []).matchAll(/>Sales &amp; returns<\/text>/g)].length, 2);
+});
