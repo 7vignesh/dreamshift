@@ -136,6 +136,7 @@ function serve(sockPath, argv) {
   let detachedAt = Date.now();
   let lingerTimer = null;
   let stopping = false;
+  let exiting = false;
   let missed = ''; // stderr while no client is attached: often why the child failed right at its start
 
   const child = spawn(argv[0], argv.slice(1), { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -169,13 +170,27 @@ function serve(sockPath, argv) {
   function finish() {
     if (exitCode === null || !stdoutDone) return;
     if (client && !client.destroyed) {
-      client.end(`\0x ${exitCode}\n`, () => done());
+      if (lingerTimer) {
+        clearTimeout(lingerTimer);
+        lingerTimer = null;
+      }
+      if (client.writableEnded) return;
+      const sock = client;
+      sock.end(`\0x ${exitCode}\n`, (err) => {
+        if (!err && sock.writableFinished && (sock === client || client === null)) done();
+      });
       return;
     }
     if (stopping) return done();
     if (!lingerTimer) lingerTimer = setTimeout(done, LINGER_MS);
   }
   function done() {
+    if (exiting) return;
+    exiting = true;
+    if (lingerTimer) {
+      clearTimeout(lingerTimer);
+      lingerTimer = null;
+    }
     try {
       fs.unlinkSync(sockPath);
     } catch {}
@@ -219,6 +234,10 @@ function serve(sockPath, argv) {
       if (!lines) return sock.end('\0g\n');
       // One client at a time: the newest attach wins.
       if (client && client !== sock) client.destroy();
+      if (lingerTimer) {
+        clearTimeout(lingerTimer);
+        lingerTimer = null;
+      }
       client = sock;
       attached = true;
       for (const l of lines) sock.write(l.buf);
@@ -232,6 +251,7 @@ function serve(sockPath, argv) {
       if (sock === client) {
         client = null;
         detachedAt = Date.now();
+        if (!sock.writableFinished) finish();
       }
     });
   });

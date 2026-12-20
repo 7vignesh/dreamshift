@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { until } from './testuntil.ts';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -469,6 +470,41 @@ for (const exitedFirst of [false, true]) test(`relay: an explicit stop skips det
     assert.equal(relay.exitCode, 0);
     assert.equal(fs.existsSync(sock), false);
   } finally {
+    if (relay.exitCode === null) relay.kill('SIGKILL');
+  }
+});
+
+// The client drops while the exit frame still waits behind buffered output: the relay must linger, so a reattach gets it all.
+test('relay: a client that drops during the buffered final write loses nothing on reattach', async () => {
+  const sock = path.join(dir, 'abort-reattach.sock');
+  const marker = `${sock}.done`;
+  // 8 MB of lines once stdin gets a line, then exit 3.
+  const burst = `process.stdin.once('data', () => {
+    const pad = 'a'.repeat(1024 * 1024); let n = 0;
+    (function write() {
+      while (n < 8) if (!process.stdout.write(JSON.stringify({ n: n++, pad }) + '\\n')) return process.stdout.once('drain', write);
+      require('fs').writeFileSync(${JSON.stringify(marker)}, 'x'); process.exit(3);
+    })();
+  });`;
+  const relay = spawn(...serveCmd(['serve', sock, '--', process.execPath, '-e', burst]), { stdio: 'ignore', env: { ...env, RELAY_LINGER_MS: '5000' } });
+  let client: net.Socket | undefined;
+  try {
+    await until('relay socket ready', () => fs.existsSync(sock), 5000);
+    client = net.connect(sock);
+    client.on('error', () => {});
+    client.pause();
+    client.write('\0a 0\ngo\n');
+    await until('burst child done', () => fs.existsSync(marker), 10_000);
+    await new Promise((r) => setTimeout(r, 100)); // allow: let stdout EOF and the exit reach finish() before the drop
+    client.destroy();
+    const b = attach(sock, 0);
+    const got = lines(b.child);
+    assert.equal(await exited(b.child), 3);
+    assert.equal(got.length, 8);
+    await until('relay exited after replay', () => relay.exitCode !== null, 5000);
+    assert.equal(fs.existsSync(sock), false);
+  } finally {
+    client?.destroy();
     if (relay.exitCode === null) relay.kill('SIGKILL');
   }
 });

@@ -41,13 +41,14 @@ func keep() int64 {
 // client is one attached socket. Writes go through a queue drained by its own goroutine, so a slow reader never
 // stops the relay from reading the child (the Node relay buffers the same way).
 type client struct {
-	conn  *net.UnixConn
-	mu    sync.Mutex
-	cond  *sync.Cond
-	queue [][]byte
-	end   bool // after the queue: half-close and stop
-	gone  bool
-	ended chan struct{}
+	conn     *net.UnixConn
+	mu       sync.Mutex
+	cond     *sync.Cond
+	queue    [][]byte
+	end      bool // after the queue: half-close and stop
+	gone     bool
+	finished bool
+	ended    chan struct{}
 }
 
 func newClient(c *net.UnixConn) *client {
@@ -67,20 +68,28 @@ func (c *client) send(b []byte) {
 }
 
 // finish sends b, then half-closes; ended is closed once it is out (or the socket failed).
-func (c *client) finish(b []byte) {
+func (c *client) finish(b []byte) bool {
 	c.mu.Lock()
-	if !c.gone && !c.end {
-		c.queue = append(c.queue, b)
+	defer c.mu.Unlock()
+	if c.gone || c.end {
+		return false
 	}
+	c.queue = append(c.queue, b)
 	c.end = true
 	c.cond.Signal()
-	c.mu.Unlock()
+	return true
 }
 
 func (c *client) isGone() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.gone
+}
+
+func (c *client) isFinished() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.finished
 }
 
 func (c *client) destroy() {
@@ -107,7 +116,14 @@ func (c *client) pump() {
 		end := c.end && len(q) == 0
 		c.mu.Unlock()
 		if end {
-			c.conn.CloseWrite()
+			err := c.conn.CloseWrite()
+			c.mu.Lock()
+			if err != nil {
+				c.gone = true
+			} else if !c.gone {
+				c.finished = true
+			}
+			c.mu.Unlock()
 			return
 		}
 		for _, b := range q {
@@ -147,9 +163,12 @@ func serve(sockPath string, argv []string) {
 	lingerMs := envMs("RELAY_LINGER_MS", 10*60_000)
 	detachedMs := envMs("RELAY_DETACHED_MS", 30*60_000)
 
+	var exitOnce sync.Once
 	done := func() {
-		os.Remove(sockPath)
-		os.Exit(0)
+		exitOnce.Do(func() {
+			os.Remove(sockPath)
+			os.Exit(0)
+		})
 	}
 	// finish: with mu held. The end goes to the client once the child exited and its stdout is read.
 	var finish func()
@@ -162,13 +181,36 @@ func serve(sockPath string, argv []string) {
 			detachedAt = time.Now()
 		}
 		if cl != nil {
+			if lingerTimer != nil {
+				lingerTimer.Stop()
+				lingerTimer = nil
+			}
 			c := cl
-			c.finish([]byte(fmt.Sprintf("\x00x %d\n", exitCode)))
-			go func() {
-				<-c.ended
-				done()
-			}()
-			return
+			if !c.finish([]byte(fmt.Sprintf("\x00x %d\n", exitCode))) {
+				if c.isGone() {
+					cl = nil
+					detachedAt = time.Now()
+				} else {
+					return
+				}
+			} else {
+				go func() {
+					<-c.ended
+					mu.Lock()
+					if c.isFinished() && (cl == c || cl == nil) {
+						mu.Unlock()
+						done()
+						return
+					}
+					if cl == c {
+						cl = nil
+						detachedAt = time.Now()
+					}
+					finish()
+					mu.Unlock()
+				}()
+				return
+			}
 		}
 		// An explicit unit stop (including Send now) has no future client. A normal
 		// service restart only detaches, so it still gets the full replay window.
@@ -177,7 +219,15 @@ func serve(sockPath string, argv []string) {
 			return
 		}
 		if lingerTimer == nil {
-			lingerTimer = time.AfterFunc(lingerMs, done)
+			lingerTimer = time.AfterFunc(lingerMs, func() {
+				mu.Lock()
+				if lingerTimer == nil || cl != nil {
+					mu.Unlock()
+					return
+				}
+				mu.Unlock()
+				done()
+			})
 		}
 	}
 
@@ -457,6 +507,9 @@ func handle(conn *net.UnixConn, mu *sync.Mutex, spool *Spool, cl **client, misse
 	if *cl == me {
 		*cl = nil
 		*detachedAt = time.Now()
+		if !me.isFinished() {
+			finish()
+		}
 	}
 	mu.Unlock()
 	conn.Close()
