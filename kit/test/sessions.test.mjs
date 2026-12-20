@@ -292,3 +292,18 @@ test('Codex archived_sessions and Claude Desktop claude-code-sessions are discov
   assert.equal(activeCx.length, 1, 'duplicate active+archived rollout is listed once')
   assert.equal(activeCx[0].title, 'Add rate limits', 'active plain rollout wins over archived copy')
 })
+
+test('Claude Code: an incomplete newer copy does not block importing a listed session', async () => {
+  const home = fakeHome()
+  const id = 'aaaaaaaa-1111'
+  const complete = path.join(home, '.claude', 'projects', '-Users-a-app', id + '.jsonl')
+  const scratch = path.join(home, '.claude', 'projects', '-scratch')
+  fs.mkdirSync(scratch)
+  const incomplete = path.join(scratch, id + '.jsonl')
+  fs.writeFileSync(incomplete, '{"type":"user"')
+  const now = Date.now()
+  fs.utimesSync(complete, new Date(now - 60000), new Date(now - 60000))
+  fs.utimesSync(incomplete, new Date(now), new Date(now))
+  assert.equal((await listSessions({ home, now })).find(s => s.id === id)?.title, 'Login page')
+  assert.equal((await showSession('claude', id, { home }))?.title, 'Login page')
+})

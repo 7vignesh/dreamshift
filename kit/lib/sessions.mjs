@@ -542,11 +542,14 @@ export async function showSession(engine, id, { home = os.homedir() } = {}) {
   if (!/^[\w-]{8,80}$/.test(id ?? '')) return null
   let r = null
   if (engine === 'claude') {
-    // The newest copy, when the desktop app copied the session into several folders.
-    const f = claudeFiles(home)
+    // A newer copy may be incomplete while an older copy still has a readable transcript.
+    const copies = claudeFiles(home)
       .filter((x) => path.basename(x, '.jsonl') === id)
-      .sort((a, b) => mtime(b) - mtime(a))[0]
-    r = f ? readClaude(readLines(f), id) : null
+      .sort((a, b) => mtime(b) - mtime(a))
+    for (const file of copies) {
+      r = readClaude(readLines(file), id)
+      if (r) break
+    }
   } else if (engine === 'codex') {
     const { byThread, byRollout } = codexThreads(home)
     const f = byThread.get(id) ?? [...byThread.values()].find((x) => rolloutStem(x).endsWith(id))

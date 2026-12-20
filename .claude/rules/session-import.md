@@ -18,3 +18,5 @@ Codex session titles and imported messages skip standalone Codex Apps page event
 Batches: one POST brings in at most `MAX_PICKS` (100; picks past it come back in `failed`, never dropped unanswered), so the app sends the picks in batches of `PICKS_PER_REQUEST` (`batches` in `web/sessionpick.ts`) and adds up the answers; a batch that fails after others came in counts its picks and the rest as failed with that error.
 
 See also: `first-start-tour`, `computer-channel`, `providers-engines`.
+
+When Claude Code has several copies of a session, opening it starts with the newest copy and tries the next one if that transcript cannot be imported. Covered by kit/test/sessions.test.mjs.
