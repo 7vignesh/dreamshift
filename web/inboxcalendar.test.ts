@@ -166,3 +166,16 @@ test('toEvent: a location cut at 300 keeps a whole emoji', () => {
   const t = toEvent({ id: 'e4', summary: 'Meet', location: `${'a'.repeat(299)}📅tail`, start: { dateTime: '2026-12-11T09:00:00+01:00' }, end: { dateTime: '2026-12-11T09:15:00+01:00' } }, 's1', 'me', 'UTC')!;
   assert.equal(t.location, 'a'.repeat(299));
 });
+
+test('mergeAgenda deduplicates untitled invitations by UID and keeps unrelated untitled events', () => {
+  const day = dayRange('2026-12-11', 'UTC');
+  const start = day[0] + 9 * H;
+  const end = start + H;
+  const invitation = { title: '', iCalUID: 'invite-1' };
+  const work = [ev('work:a', start, end, invitation), ev('work:b', start, end, { title: '' })];
+  const home = [
+    ev('home:a', start, end, { ...invitation, source: 'home' }),
+    ev('home:b', start, end, { title: '', source: 'home' }),
+  ];
+  assert.deepEqual(mergeAgenda([work, home], day).map((e) => e.id), ['work:a', 'work:b', 'home:b']);
+});

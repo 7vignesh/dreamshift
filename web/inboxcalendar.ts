@@ -205,7 +205,8 @@ export function mergeAgenda(lists: CalEvent[][], range: [number, number]): CalEv
       const key = e.iCalUID ? JSON.stringify([e.iCalUID, e.allDay, e.start, e.end]) : `${e.allDay ? "d" : "t"}|${e.start}|${e.end}|${e.title.toLowerCase()}|${e.join?.url ?? ""}`;
       const count = (counts.get(key) ?? 0) + 1;
       counts.set(key, count);
-      if (e.title && count <= (seen.get(key) ?? 0)) continue;
+      // An untitled event is safe to match only when the provider gave it an identity.
+      if ((e.iCalUID || e.title) && count <= (seen.get(key) ?? 0)) continue;
       seen.set(key, count);
       out.push(e);
     }
