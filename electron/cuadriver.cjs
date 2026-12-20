@@ -30,7 +30,8 @@
 //     binary: it is stopped once no `cua-driver mcp` runs (as scripts/cua-maintain.sh does), the next session starts
 //     the new one.
 //   - Quiet: never blocks the app, never asks; one line per step in the app's log. A failed try is tried again the
-//     next day. TASKDESK_CUA=0: nothing (no install, no computer use); TASKDESK_CUA_UPDATE=0: no updates.
+//     next day; when GitHub's rate limit refused it (#5750), once that limit resets.
+//     TASKDESK_CUA=0: nothing (no install, no computer use); TASKDESK_CUA_UPDATE=0: no updates.
 //
 // Linux desktops: nothing is installed (no signed Linux installer we can run unattended); a `cua-driver` the person
 // installed themselves is found and offered all the same (`find`). Pure parts are exported for cuadriver.test.cjs.
@@ -42,7 +43,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 
-const DAY = 24 * 3600_000;
+const MINUTE = 60_000;
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
 /** A release is used only once it is out this long (pnpm's minimumReleaseAge, Dependabot's cooldown). */
 const MIN_AGE_MS = 3 * DAY;
 const RELEASES = 'https://api.github.com/repos/trycua/cua/releases?per_page=100';
@@ -256,8 +259,23 @@ function wanted(env = process.env) {
   return { on, install: on, update: on && env.TASKDESK_CUA_UPDATE !== '0' };
 }
 
-/** A check is due once a day (from the last try, failed or not). */
-const due = (state, now = Date.now()) => !(Number(state?.checked) > 0) || now - Number(state.checked) >= DAY || Number(state.checked) > now;
+/** A check is due once a day (from the last try, failed or not); after a rate limit already at `retryAt`. */
+const due = (state, now = Date.now()) => !(Number(state?.checked) > 0) || now - Number(state.checked) >= DAY || Number(state.checked) > now || (Number(state.retryAt) > 0 && now >= Number(state.retryAt));
+
+/**
+ * When to ask GitHub again after it refused a call for its rate limit (60 calls an hour per public IP without a login,
+ * shared by everyone behind an office NAT or a VPN), or null when the answer is no rate limit. `retry-after` or
+ * `x-ratelimit-reset` plus a minute; an hour (the limit's window) when neither makes sense, e.g. with a wrong clock.
+ */
+function rateLimitedUntil(res, now = Date.now()) {
+  if (res?.status !== 403 && res?.status !== 429) return null;
+  const header = (name) => res.headers?.get?.(name) ?? null;
+  const after = Number(header('retry-after'));
+  if (after > 0) return now + Math.min(after * 1000 + MINUTE, DAY);
+  if (res.status !== 429 && header('x-ratelimit-remaining') !== '0') return null;
+  const wait = Number(header('x-ratelimit-reset')) * 1000 - now;
+  return now + (wait > 0 && wait <= HOUR ? wait + MINUTE : HOUR);
+}
 
 const readText = (p) => {
   try {
@@ -580,13 +598,18 @@ function createKeeper({ platform, arch = process.arch, env = process.env, stateF
     // macOS' "App Management" guards, so its notice must not come in the middle of the tour; updates keep their day.
     // macOS refused the last update (App Management): wait (BLOCKED_WAIT_MS) instead of its notice every day.
     if (have && version && (!want.update || !due(state, now()) || updateBlocked(state, now()))) return { did: 'nothing', version };
-    // Missing (or broken): at once, but after a failed try only the next day.
+    // Missing (or broken): at once, but after a failed try only the next day (after a rate limit: once it resets).
     if (!version && state.failed && !request && !due(state, now())) return { did: 'nothing' };
-    writeState({ ...state, checked: now() });
+    // `retryAt` belongs to the last try only: kept, it would make every later check due.
+    const { retryAt: _last, ...rest } = state;
+    writeState({ ...rest, checked: now() });
     let pick = null;
     for (let page = 1; page <= RELEASE_PAGES && !pick; page++) {
       const res = await fetchImpl(`${RELEASES}&page=${page}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'taskdesk-desktop' }, signal: AbortSignal.timeout(15_000) });
-      if (!res.ok) throw new Error(`GitHub releases: HTTP ${res.status}`);
+      if (!res.ok) {
+        const retryAt = rateLimitedUntil(res, now());
+        throw Object.assign(new Error(`GitHub releases: HTTP ${res.status}${retryAt ? ' (rate limit)' : ''}`), retryAt ? { retryAt } : {});
+      }
       const list = await res.json();
       pick = pickRelease(list, version, now());
       // A newer stable release on a later page than an older one is not possible (newest first): the first hit wins.
@@ -607,8 +630,8 @@ function createKeeper({ platform, arch = process.arch, env = process.env, stateF
     busy ??= checkNow(opts)
       .catch((e) => {
         const s = readState();
-        writeState({ ...s, failed: true, ...(e?.blocked ? { blocked: now() } : {}) });
-        log(`failed: ${e?.message || e} (${e?.blocked ? 'no automatic update for 30 days; allowing Dreamshift under Privacy & Security › App Management lets the next one through' : 'trying again tomorrow'})`);
+        writeState({ ...s, failed: true, ...(e?.blocked ? { blocked: now() } : {}), ...(e?.retryAt ? { retryAt: e.retryAt } : {}) });
+        log(`failed: ${e?.message || e} (${e?.blocked ? 'no automatic update for 30 days; allowing Dreamshift under Privacy & Security › App Management lets the next one through' : e?.retryAt ? `trying again after ${new Date(e.retryAt).toISOString()}` : 'trying again tomorrow'})`);
         return { did: 'failed', error: String(e?.message || e) };
       })
       .finally(() => (busy = null));
@@ -623,7 +646,8 @@ function createKeeper({ platform, arch = process.arch, env = process.env, stateF
 
   // `consentEvery`: while the driver is missing, look this often for the person's yes to computer use (the settings
   // read only, no network beyond it), so a yes installs within that time instead of at the next hourly check. A failed
-  // install waits for the next day as before, so a missing admin right never loops or polls the server.
+  // install waits for the next day (or the rate limit's reset), so a missing admin right never loops or
+  // polls the server.
   let asking = false;
   async function onYes() {
     if (asking || busy || bin()) return false;
@@ -698,4 +722,4 @@ function createKeeper({ platform, arch = process.arch, env = process.env, stateF
   };
 }
 
-module.exports = { plistVersion, updateBlocked, BLOCKED_WAIT_MS, MIN_AGE_MS, newer, pickRelease, versionOf, parseSums, zipName, checkDownloads, windowsBin, ownRoot, powershellPath, unpackCommand, UNPACK, wanted, due, find, createKeeper, TELEMETRY_OFF, MAC_APP, MAC_REQUIREMENT, macTarName, macTop, checkEntries, macVerifyArgs, linkAction, consented, parsePermissions, REQUEST_FILE, RESULT_FILE };
+module.exports = { plistVersion, updateBlocked, BLOCKED_WAIT_MS, MIN_AGE_MS, newer, pickRelease, versionOf, parseSums, zipName, checkDownloads, windowsBin, ownRoot, powershellPath, unpackCommand, UNPACK, wanted, due, rateLimitedUntil, find, createKeeper, TELEMETRY_OFF, MAC_APP, MAC_REQUIREMENT, macTarName, macTop, checkEntries, macVerifyArgs, linkAction, consented, parsePermissions, REQUEST_FILE, RESULT_FILE };

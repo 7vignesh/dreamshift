@@ -436,7 +436,7 @@ test('Mac: nothing at all while the service here is not the app\'s', async () =>
 });
 
 /** A fake GitHub with one release and a fake unpack step that "unpacks" by writing the driver's folder. */
-function world({ tamper = false, unsigned = false, releases } = {}) {
+function world({ tamper = false, unsigned = false, releases, refuse = () => null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-cua-'));
   const env = { LOCALAPPDATA: dir, SystemRoot: 'C:\\Windows' };
   const name = 'cua-driver-rs-0.73.0-windows-x86_64.zip';
@@ -446,6 +446,8 @@ function world({ tamper = false, unsigned = false, releases } = {}) {
   const fetched = [];
   const fetchImpl = async (url) => {
     fetched.push(url);
+    const refused = refuse();
+    if (refused) return refused;
     const body = url.includes('api.github.com') ? Buffer.from(JSON.stringify(url.includes('&page=1') ? list : [])) : url.endsWith('.zip') ? (tamper ? Buffer.from('evil') : zip) : sums;
     return { ok: true, status: 200, json: async () => JSON.parse(body.toString()), arrayBuffer: async () => body };
   };
@@ -507,6 +509,18 @@ test('a tampered zip is never unpacked; the next try is the next day', async () 
   assert.equal((await w.keeper.check()).did, 'nothing', 'no retry within the day');
   w.tick(DAY);
   assert.equal((await w.keeper.check()).did, 'failed', 'tried again the next day');
+});
+
+test('GitHub\'s rate limit: tried again once it resets, not the next day (#5750)', async () => {
+  const MIN = 60_000;
+  let answer = { ok: false, status: 403, headers: new Headers({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String((NOW + 20 * MIN) / 1000) }) };
+  const w = world({ refuse: () => answer });
+  assert.match((await w.keeper.check()).error, /HTTP 403 \(rate limit\)/);
+  w.tick(20 * MIN);
+  assert.equal((await w.keeper.check()).did, 'nothing', 'not before the limit resets');
+  answer = null;
+  w.tick(MIN);
+  assert.equal((await w.keeper.check()).did, 'installed');
 });
 
 test('an unsigned driver is never used', async () => {
