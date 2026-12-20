@@ -610,7 +610,7 @@ struct SettingsView: View {
                 Section { serverHint }
             }
             Section {
-                NavigationLink { ProfileView() } label: { profileRow }
+                NavigationLink { Self.destination(SettingsTree.profileId) } label: { profileRow }
             }
             ForEach(SettingsTree.groups, id: \.self) { group in
                 let rows = SettingsTree.sections(in: group).filter { shows($0) }
@@ -676,21 +676,21 @@ struct SettingsView: View {
     @ViewBuilder private func row(_ e: SettingsTree.Entry) -> some View {
         switch e.id {
         case "behavior":
-            NavigationLink { BehaviorView() } label: { rowLabel(e, value: behaviorSummary) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e, value: behaviorSummary) }
         case "todos":
-            NavigationLink { TodoSettingsView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "notifications":
-            NavigationLink { NotificationsView() } label: { rowLabel(e, value: Push.shared.enabled ? nil : tr("Off")) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e, value: Push.shared.enabled ? nil : tr("Off")) }
         case "voice":
-            NavigationLink { VoiceView() } label: { rowLabel(e, value: store.me?.voice == false ? tr("Off") : nil) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e, value: store.me?.voice == false ? tr("Off") : nil) }
         case "app":
-            NavigationLink { AppView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "keybindings":
-            NavigationLink { KeybindingsView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "accounts":
-            NavigationLink { AIModelsView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "connectors":
-            NavigationLink { LoginsView() } label: {
+            NavigationLink { Self.destination(e.id) } label: {
                 HStack {
                     Label(tr(e.key), systemImage: e.icon)
                     Spacer()
@@ -698,10 +698,10 @@ struct SettingsView: View {
                 }
             }
         case "connector-github":
-            NavigationLink { GithubSettingsView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "passwords":
             // A key that needs you shows on this row: Keys is a page inside Passwords and keys.
-            NavigationLink { VaultView() } label: {
+            NavigationLink { Self.destination(e.id) } label: {
                 HStack {
                     Label(tr(e.key), systemImage: e.icon)
                     Spacer()
@@ -709,13 +709,13 @@ struct SettingsView: View {
                 }
             }
         case "mac":
-            NavigationLink { MacView() } label: { rowLabel(e, value: !macLoaded ? nil : mac?.online == true ? tr("Connected") : tr("Offline"), loading: !macLoaded) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e, value: !macLoaded ? nil : mac?.online == true ? tr("Connected") : tr("Offline"), loading: !macLoaded) }
         case "places":
-            NavigationLink { DevicesView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "usage":
-            NavigationLink { UsageReportView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "care":
-            NavigationLink { CareView() } label: {
+            NavigationLink { Self.destination(e.id) } label: {
                 HStack {
                     Label(tr(e.key), systemImage: e.icon)
                     Spacer()
@@ -730,9 +730,9 @@ struct SettingsView: View {
                 }
             }
         case "memory":
-            NavigationLink { MemoryView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "chats":
-            NavigationLink { ChatAppsView() } label: {
+            NavigationLink { Self.destination(e.id) } label: {
                 let apps = facts.map(ChatApp.list) ?? []
                 let linked = apps.filter { $0.state == tr("Linked") }.count
                 HStack {
@@ -749,13 +749,43 @@ struct SettingsView: View {
                 }
             }
         case "webhooks":
-            NavigationLink { WebhooksView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "browser":
-            NavigationLink { AgentBrowserView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         case "people":
-            NavigationLink { PeopleView() } label: { rowLabel(e) }
+            NavigationLink { Self.destination(e.id) } label: { rowLabel(e) }
         default:
             EmptyView()
+        }
+    }
+
+    /// The page of a Settings section by its id (SettingsTree; the profile and the pages inside a section with their own
+    /// spec too): what its row opens, and what an agent's Settings page for the chat opens over it (SettingsAsk.swift).
+    @ViewBuilder static func destination(_ id: String) -> some View {
+        switch id {
+        case SettingsTree.profileId: ProfileView()
+        case "behavior": BehaviorView()
+        case "todos": TodoSettingsView()
+        case "todo-import": TodoImportView()
+        case "notifications": NotificationsView()
+        case "voice": VoiceView()
+        case "app": AppView()
+        case "keybindings": KeybindingsView()
+        case "accounts": AIModelsView()
+        case "memory": MemoryView()
+        case "usage": UsageReportView()
+        case "connectors": LoginsView()
+        case "connector-github": GithubSettingsView()
+        case "passwords": VaultView()
+        case "secrets": SecretsView()
+        case "browser": AgentBrowserView()
+        case "chats": ChatAppsView()
+        case "webhooks": WebhooksView()
+        case "mac": MacView()
+        case "places": DevicesView()
+        case "care": CareView()
+        case "people": PeopleView()
+        default: EmptyView()
         }
     }
 

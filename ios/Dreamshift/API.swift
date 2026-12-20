@@ -186,6 +186,9 @@ struct TaskItem: Codable, Identifiable, Equatable {
     var previews: [TaskPreview]?
     /// All local browser pages of this task, preferring `localBrowserPages` and falling back to legacy `previews`.
     var effectiveLocalBrowserPages: [TaskPreview] { localBrowserPages ?? previews ?? [] }
+    /// The newest of Dreamshift's own Settings pages the agent opened for this chat: it opens over the chat once
+    /// (SettingsAsk.swift). Older servers leave it out.
+    var settingsAsk: SettingsAsk.Ask?
     /// Waiting for room (server/placement.ts): neither the server nor the person's computer has room; Start now
     /// (POST /api/tasks/:id/start-now) starts it on the server.
     var placeWait: PlaceWait?

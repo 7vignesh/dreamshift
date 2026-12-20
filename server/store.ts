@@ -73,6 +73,10 @@ export type Task = {
   /** Pages the agent opened in the local browser next to the chat (`ui` open_local_browser), newest first, at most 30 (`MAX_LOCAL_BROWSER_PAGES`; the lists show 8 and
    *  "Show more"): the Artifacts tab at the top of the details panel opens them again (web/Artifacts.tsx). */
   localBrowserPages?: LocalBrowserPage[];
+  /** The newest of Dreamshift's own Settings pages the agent opened for this chat (`ui` open_local_browser with
+   *  "#/settings/<section>"): the phone apps open it over the chat once when that chat is open (web/settingsask.cases.json);
+   *  the web and the desktop app open it beside the chat from the live message. `person`: on a shared server, the owner it is for. */
+  settingsAsk?: { url: string; at: number; person?: string };
   cwd: string;
   model: string;
   /** Provider id (providers.ts); missing = Claude. */

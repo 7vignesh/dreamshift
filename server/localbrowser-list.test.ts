@@ -38,6 +38,22 @@ test('ui open_artifact keeps the page on the task; other actions do not', async 
   assert.deepEqual(store.getTask(t.id)!.localBrowserPages?.map((p) => [p.url, p.label]), [['https://host.example.com:5701/', 'Pricing']]);
 });
 
+test('ui open_local_browser with a Settings address keeps it as the task\'s settingsAsk, not as a page (the phone apps open it)', async () => {
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
+  const ui = dreamshiftTools(t.id, () => ({ ask: null, done: null }) as never).find((x) => x.name === 'ui')!;
+  const before = Date.now();
+  const out = await ui.handler({ action: 'open_local_browser', url: '#/settings/memory' });
+  const ask = store.getTask(t.id)!.settingsAsk!;
+  assert.equal(ask.url, '#/settings/memory');
+  assert.ok(ask.at >= before);
+  assert.equal(ask.person, undefined);
+  assert.equal(store.getTask(t.id)!.localBrowserPages, undefined);
+  assert.match(JSON.stringify(out), /over the chat in the phone app/);
+  // A page in the local browser leaves the Settings page as it was.
+  await ui.handler({ action: 'open_local_browser', url: 'https://example.com/' });
+  assert.equal(store.getTask(t.id)!.settingsAsk!.url, '#/settings/memory');
+});
+
 test('a file preview keeps its absolute path for the phone apps (#1413)', async () => {
   const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
   fs.mkdirSync(path.join(dir, 'site'), { recursive: true });

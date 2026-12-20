@@ -299,6 +299,7 @@
     {"id": "bots.inbox-manager", "what": "The Inbox manager row", "find": {"web": "ManagerCard", "ios": "isInboxManager", "android": "channel == \"inbox\""}, "on": ["web", "ios", "android"], "area": "bots"},
     {"id": "previews.list", "what": "The chat's pages", "find": {"*": "Local browser"}, "on": ["web", "ios", "android"], "area": "previews"},
     {"id": "previews.open-path", "what": "Open a file path from the chat's text in the local browser", "find": "open-path", "route": "POST /api/tasks/x/open-path", "on": ["web", "ios", "android"], "area": "previews"},
+    {"id": "previews.settings", "what": "An agent's Settings page for the chat: beside it on a computer, over it on a phone (once, when that chat is open)", "find": {"*": "settingsAsk"}, "on": ["web", "ios", "android"], "area": "previews"},
     {"id": "previews.nav", "what": "Back, forward, reload, start page", "find": {"web": "goBack", "ios": "goBack", "android": "goBack"}, "on": ["web", "ios", "android"], "area": "previews"},
     {"id": "previews.address", "what": "Address or search bar", "find": {"*": "Search Google or type an address"}, "on": ["web", "ios", "android"], "area": "previews"},
     {"id": "previews.pick", "what": "Pick an element and comment", "find": {"*": "Pick an element"}, "on": ["web", "ios", "android"], "area": "previews"},

@@ -257,6 +257,21 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(netOpen) { netOpen?.let { preview = it; netPreview.value = null } }
                 var usageReport by rememberSaveable { mutableStateOf(false) }
                 var addAccount by rememberSaveable { mutableStateOf(false) }
+                // An agent's Settings page for the open chat (SettingsAsk.kt), over the chat: a page of MainActivity's own
+                // (Connectors, Passwords and keys, Your computer, Environments, AI cost) or Settings itself on that page
+                // (`settingsOver`; `settingsOverPage`: it opened on a page, whose back goes back to the chat).
+                var settingsOver by rememberSaveable { mutableStateOf(false) }
+                var settingsOverPage by rememberSaveable { mutableStateOf(false) }
+                val openSettingsOver: (String?) -> Unit = { page ->
+                    when (page) {
+                        "connectors" -> subpage.value = "connectors"
+                        "passwords" -> subpage.value = "vault"
+                        "mac" -> subpage.value = "mac"
+                        "places" -> subpage.value = "devices"
+                        "usage" -> usageReport = true
+                        else -> { dev.taskdesk.mobile.ui.SettingsNav.page = page; settingsOverPage = page != null; settingsOver = true }
+                    }
+                }
                 // Something shared from another app: "Share to…" first (below), then New task opens with it when picked.
                 LaunchedEffect(shared) { if (shared != null && pairing != null) { store.loadNewTask(); newTask = true } }
                 LaunchedEffect(sharePick) { if (sharePick != null && pairing != null) store.setTab(Store.Tab.TASKS) }
@@ -412,6 +427,90 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 val taskList: @Composable () -> Unit = { taskListFor(null) }
+                // Settings (its tab, and over the open chat for an agent's Settings page).
+                val settingsScreen: @Composable () -> Unit = {
+                    val autoNext by store.autoNext.collectAsStateWithLifecycle()
+                    val accounts by store.accounts.collectAsStateWithLifecycle()
+                    val providers by store.providers.collectAsStateWithLifecycle()
+                    val usageRefreshing by store.usageRefreshing.collectAsStateWithLifecycle()
+                    val usageLoaded by store.usageLoaded.collectAsStateWithLifecycle()
+                    val inUse by store.inUse.collectAsStateWithLifecycle()
+                    val bugReports by store.bugReports.collectAsStateWithLifecycle()
+                    val brokenLogins by store.brokenLogins.collectAsStateWithLifecycle()
+                    val vaultPage by store.vault.page.collectAsStateWithLifecycle()
+                    val macPage by store.vault.mac.collectAsStateWithLifecycle()
+                    SettingsScreen(
+                    me, autoNext, accounts, providers, pairing!!.baseUrl, offline, usageRefreshing,
+                    SettingsActions(
+                        autoNext = store::setAutoNext,
+                        workingChip = store::setWorkingChip,
+                        voice = store::setVoice,
+                        setChatSteps = store::setChatSteps,
+                        refreshUsage = { store.loadUsage(refresh = true) },
+                        unpair = store::unpair,
+                        reportBug = { store.askBugReport(null) },
+                        bugOffers = store::setBugOffers,
+                        openTask = store::openNew,
+                        passwords = if (pairing?.isDemo == true) null else ({ subpage.value = "vault" }),
+                        usageReport = { usageReport = true },
+                        addAccount = if (pairing?.isDemo != true && me?.let { it.addsAccounts ?: it.multiplayer } == true) ({ addAccount = true }) else null,
+                        devices = { subpage.value = "devices" },
+                        loadUsage = { store.loadUsage() },
+                        // Always: the connectors that ask you are there on a single computer too.
+                        connectors = { subpage.value = "connectors" },
+                        brokenLogins = brokenLogins,
+                        switchAccount = if (accounts.isNotEmpty()) ({ accountSwitch = "settings" }) else null,
+                        computer = if (pairing?.isDemo != true && (macPage?.side == "server" && macPage?.paired != null || vaultPage?.mac != null)) ({ subpage.value = "mac" }) else null,
+                        askUpdate = if (pairing?.isDemo == true) null else ({ b -> Api(pairing!!).askServerUpdate(b) }),
+                        tour = { tourReplay = true; tour = true },
+                        loadServer = if (pairing?.isDemo == true) null else ({ dev.taskdesk.mobile.ui.loadServer(Api(pairing!!), dev.taskdesk.mobile.ui.appBuild(this@MainActivity), dev.taskdesk.mobile.ui.appVersionName(this@MainActivity)) }),
+                        loadCare = if (pairing?.isDemo == true) null else ({ Api(pairing!!).care() }),
+                        setCare = if (pairing?.isDemo == true) null else ({ body -> Api(pairing!!).setCare(body) }),
+                        openUrl = { url -> LinkOpening.open(this@MainActivity, url) },
+                        saveName = { n -> store.saveName(n) },
+                        namesInAppLanguage = store::setNamesInAppLanguage,
+                        // What Settings reads or saves applies to the list at once (Store.applyPersonal).
+                        loadPersonal = { Api(pairing!!).personal().also(store::applyPersonal) },
+                        savePersonal = { k, v -> Api(pairing!!).savePersonal(k, v).also(store::applyPersonal) },
+                        developer = personal.developer,
+                        folders = { Api(pairing!!).folders() },
+                        loadPicture = { Api(pairing!!).profilePicture() },
+                        savePicture = { b -> Api(pairing!!).setProfilePicture(b) },
+                        loadSpeech = { Api(pairing!!).speech() },
+                        saveSpeech = { b -> Api(pairing!!).saveSpeech(b) },
+                        // The web's test (POST /api/speech/test); a server before it: the same path as the mic in the
+                        // reply box, speech to text, then Dreamshift's clean-up, timed here.
+                        testDictation = { wav ->
+                            val api = Api(pairing!!)
+                            try {
+                                api.speechTest(wav)
+                            } catch (e: dev.taskdesk.mobile.api.ApiException) {
+                                if (e.code != 403 && e.code != 404) throw e
+                                val started = System.currentTimeMillis()
+                                val raw = api.dictate(wav)
+                                val ms = (System.currentTimeMillis() - started).toDouble()
+                                val t = System.currentTimeMillis()
+                                val text = if (raw.isBlank()) raw else runCatching { api.cleanup(raw) }.getOrNull()?.ifBlank { null } ?: raw
+                                dev.taskdesk.mobile.api.SpeechTestResult(raw = raw, text = text, ms = ms, cleanupMs = (System.currentTimeMillis() - t).toDouble())
+                            }
+                        },
+                        loadSpeechStatus = if (pairing?.isDemo == true) null else ({ Api(pairing!!).speechStatus() }),
+                        useSpeechModel = if (pairing?.isDemo == true) null else ({ id -> Api(pairing!!).useSpeechModel(id) }),
+                        setSpeechKey = if (pairing?.isDemo == true) null else ({ p, v, u -> Api(pairing!!).setSpeechKey(p, v, u) }),
+                        call = if (pairing?.isDemo == true) null else ({ path, method, body -> Api(pairing!!).call(path, method, body, long = path.startsWith("/api/macbrowser") || path == "/api/chromebridge/install").also { if (path == "/api/settings/personal") store.applyPersonalText(it) } }),
+                        models = if (pairing?.isDemo == true) null else ({ Api(pairing!!).models() }),
+                        openBrowser = { liveUrl = "" },
+                        api = if (pairing?.isDemo == true) null else ({ Api(pairing!!) }),
+                    ),
+                    bugReports = bugReports,
+                    pairing = pairing,
+                    computerOnline = macPage?.online,
+                    usageLoaded = usageLoaded,
+                    inUse = inUse,
+                    // Dreamshift on one computer alone: the card on top that leads to Add server.
+                    serverHint = if (servers.size < 2) ({ store.addingServer.value = true }) else null,
+                    )
+                }
                 val media = remember(pairing) { MediaLoader(pairing?.let { Api(it) }, cacheDir) }
                 val voiceOn = me?.micShown != false
                 // Every link of a message follows Settings › App › Links › Open links in (LinkOpening), like the iPhone's root openURL.
@@ -541,6 +640,14 @@ class MainActivity : ComponentActivity() {
                             ) { subpage.value = null }
                             else dev.taskdesk.mobile.ui.ProtectedScreen(store.vault, isServer = macPage?.side == "server" || me?.multiplayer == true, offline = offline) { subpage.value = null }
                         }
+                        // An agent's Settings page for the open chat, over it: back from that page (or from Settings' main
+                        // page) goes back to the chat.
+                        settingsOver && pairing != null -> {
+                            val page = dev.taskdesk.mobile.ui.SettingsNav.page
+                            LaunchedEffect(page) { if (page == null && settingsOverPage) { settingsOver = false; settingsOverPage = false } }
+                            BackHandler(enabled = page == null) { settingsOver = false }
+                            settingsScreen()
+                        }
                         // "Share to…": what another app shared, for New task or any session I may write into (like
                         // WhatsApp's chat picker): the task list with its views, the Bots and Mine or Everyone.
                         sharePick != null && pairing != null -> {
@@ -577,6 +684,7 @@ class MainActivity : ComponentActivity() {
                                     openLive = { u -> liveUrl = u },
                                     openPreview = { pv -> preview = pv },
                                     switchAccount = { login -> accountSwitch = (if (login) "login" else "limit") + ":" + id },
+                                    openSettings = openSettingsOver,
                                 )
                             }
                             val pv = preview
@@ -710,89 +818,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         )
                                     }
-                                    Store.Tab.SETTINGS -> {
-                                        val autoNext by store.autoNext.collectAsStateWithLifecycle()
-                                        val accounts by store.accounts.collectAsStateWithLifecycle()
-                                        val providers by store.providers.collectAsStateWithLifecycle()
-                                        val usageRefreshing by store.usageRefreshing.collectAsStateWithLifecycle()
-                                        val usageLoaded by store.usageLoaded.collectAsStateWithLifecycle()
-                                        val inUse by store.inUse.collectAsStateWithLifecycle()
-                                        val bugReports by store.bugReports.collectAsStateWithLifecycle()
-                                        val brokenLogins by store.brokenLogins.collectAsStateWithLifecycle()
-                                        val vaultPage by store.vault.page.collectAsStateWithLifecycle()
-                                        val macPage by store.vault.mac.collectAsStateWithLifecycle()
-                                        SettingsScreen(
-                                        me, autoNext, accounts, providers, pairing!!.baseUrl, offline, usageRefreshing,
-                                        SettingsActions(
-                                            autoNext = store::setAutoNext,
-                                            workingChip = store::setWorkingChip,
-                                            voice = store::setVoice,
-                                            setChatSteps = store::setChatSteps,
-                                            refreshUsage = { store.loadUsage(refresh = true) },
-                                            unpair = store::unpair,
-                                            reportBug = { store.askBugReport(null) },
-                                            bugOffers = store::setBugOffers,
-                                            openTask = store::openNew,
-                                            passwords = if (pairing?.isDemo == true) null else ({ subpage.value = "vault" }),
-                                            usageReport = { usageReport = true },
-                                            addAccount = if (pairing?.isDemo != true && me?.let { it.addsAccounts ?: it.multiplayer } == true) ({ addAccount = true }) else null,
-                                            devices = { subpage.value = "devices" },
-                                            loadUsage = { store.loadUsage() },
-                                            // Always: the connectors that ask you are there on a single computer too.
-                                            connectors = { subpage.value = "connectors" },
-                                            brokenLogins = brokenLogins,
-                                            switchAccount = if (accounts.isNotEmpty()) ({ accountSwitch = "settings" }) else null,
-                                            computer = if (pairing?.isDemo != true && (macPage?.side == "server" && macPage?.paired != null || vaultPage?.mac != null)) ({ subpage.value = "mac" }) else null,
-                                            askUpdate = if (pairing?.isDemo == true) null else ({ b -> Api(pairing!!).askServerUpdate(b) }),
-                                            tour = { tourReplay = true; tour = true },
-                                            loadServer = if (pairing?.isDemo == true) null else ({ dev.taskdesk.mobile.ui.loadServer(Api(pairing!!), dev.taskdesk.mobile.ui.appBuild(this@MainActivity), dev.taskdesk.mobile.ui.appVersionName(this@MainActivity)) }),
-                                            loadCare = if (pairing?.isDemo == true) null else ({ Api(pairing!!).care() }),
-                                            setCare = if (pairing?.isDemo == true) null else ({ body -> Api(pairing!!).setCare(body) }),
-                                            openUrl = { url -> LinkOpening.open(this@MainActivity, url) },
-                                            saveName = { n -> store.saveName(n) },
-                                            namesInAppLanguage = store::setNamesInAppLanguage,
-                                            // What Settings reads or saves applies to the list at once (Store.applyPersonal).
-                                            loadPersonal = { Api(pairing!!).personal().also(store::applyPersonal) },
-                                            savePersonal = { k, v -> Api(pairing!!).savePersonal(k, v).also(store::applyPersonal) },
-                                            developer = personal.developer,
-                                            folders = { Api(pairing!!).folders() },
-                                            loadPicture = { Api(pairing!!).profilePicture() },
-                                            savePicture = { b -> Api(pairing!!).setProfilePicture(b) },
-                                            loadSpeech = { Api(pairing!!).speech() },
-                                            saveSpeech = { b -> Api(pairing!!).saveSpeech(b) },
-                                            // The web's test (POST /api/speech/test); a server before it: the same path as the mic in the
-                                            // reply box, speech to text, then Dreamshift's clean-up, timed here.
-                                            testDictation = { wav ->
-                                                val api = Api(pairing!!)
-                                                try {
-                                                    api.speechTest(wav)
-                                                } catch (e: dev.taskdesk.mobile.api.ApiException) {
-                                                    if (e.code != 403 && e.code != 404) throw e
-                                                    val started = System.currentTimeMillis()
-                                                    val raw = api.dictate(wav)
-                                                    val ms = (System.currentTimeMillis() - started).toDouble()
-                                                    val t = System.currentTimeMillis()
-                                                    val text = if (raw.isBlank()) raw else runCatching { api.cleanup(raw) }.getOrNull()?.ifBlank { null } ?: raw
-                                                    dev.taskdesk.mobile.api.SpeechTestResult(raw = raw, text = text, ms = ms, cleanupMs = (System.currentTimeMillis() - t).toDouble())
-                                                }
-                                            },
-                                            loadSpeechStatus = if (pairing?.isDemo == true) null else ({ Api(pairing!!).speechStatus() }),
-                                            useSpeechModel = if (pairing?.isDemo == true) null else ({ id -> Api(pairing!!).useSpeechModel(id) }),
-                                            setSpeechKey = if (pairing?.isDemo == true) null else ({ p, v, u -> Api(pairing!!).setSpeechKey(p, v, u) }),
-                                            call = if (pairing?.isDemo == true) null else ({ path, method, body -> Api(pairing!!).call(path, method, body, long = path.startsWith("/api/macbrowser") || path == "/api/chromebridge/install").also { if (path == "/api/settings/personal") store.applyPersonalText(it) } }),
-                                            models = if (pairing?.isDemo == true) null else ({ Api(pairing!!).models() }),
-                                            openBrowser = { liveUrl = "" },
-                                            api = if (pairing?.isDemo == true) null else ({ Api(pairing!!) }),
-                                        ),
-                                        bugReports = bugReports,
-                                        pairing = pairing,
-                                        computerOnline = macPage?.online,
-                                        usageLoaded = usageLoaded,
-                                        inUse = inUse,
-                                        // Dreamshift on one computer alone: the card on top that leads to Add server.
-                                        serverHint = if (servers.size < 2) ({ store.addingServer.value = true }) else null,
-                                        )
-                                    }
+                                    Store.Tab.SETTINGS -> settingsScreen()
                                 }
                             }
                         }
@@ -806,6 +832,7 @@ class MainActivity : ComponentActivity() {
                         addAccount = false
                         accountSwitch = null
                         subpage.value = page?.takeIf { it == "vault" || it == "mac" }
+                        settingsOver = false
                         newTask = false
                     }
                     // A priority task entered Needs you while its chat is not open: the banner at the top. Below it, a voice
@@ -1004,6 +1031,7 @@ class MainActivity : ComponentActivity() {
         openLive: (String) -> Unit,
         openPreview: (dev.taskdesk.mobile.api.TaskItem.PreviewRef) -> Unit,
         switchAccount: (Boolean) -> Unit,
+        openSettings: (String?) -> Unit,
     ) {
         val events by store.events.collectAsStateWithLifecycle()
         val sending by store.sending.collectAsStateWithLifecycle()
@@ -1012,6 +1040,16 @@ class MainActivity : ComponentActivity() {
         val chatLoadError by store.chatLoadError.collectAsStateWithLifecycle()
         val sharedIn by store.sharedInto.collectPicked { it?.takeIf { s -> s.first == id }?.second }
         val task by store.tasks.collectPicked { l -> l.firstOrNull { it.id == id } }
+        // The agent's Settings page for this chat (`ui` open_local_browser "#/settings/…"): over the chat once, when the chat
+        // is open; an ask of another chat waits on its task until the person opens that one (SettingsAsk.kt).
+        val settingsAsk = task?.settingsAsk
+        LaunchedEffect(id, settingsAsk, me?.person) {
+            val ctx = this@MainActivity
+            if (settingsAsk != null && SettingsAsk.opens(settingsAsk, me?.person, SettingsAsk.seen(ctx, id), SettingsAsk.since(ctx))) {
+                SettingsAsk.mark(ctx, id, settingsAsk.at)
+                openSettings(SettingsAsk.page(settingsAsk.url))
+            }
+        }
         val tabs by store.tasks.collectPicked { l -> l.find { it.id == id }?.let { ChatHistory.tabs(it, l) }.orEmpty() }
         val bot by store.bots.collectPicked { l -> l.firstOrNull { it.id == id && it.channel == null } }
         val people by store.people.collectAsStateWithLifecycle()

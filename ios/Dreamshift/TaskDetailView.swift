@@ -67,6 +67,8 @@ struct TaskChat: View {
     @State private var previewOpenedAt: Double?
     /// A tapped link that is a file on the server and none of the task's previews: a short note says so.
     @State private var serverFileNote = false
+    /// The agent's Settings page for this chat (`ui` open_local_browser "#/settings/…"), over the chat (SettingsAsk.swift).
+    @State private var settingsAskPage: SettingsAskPage?
     /// A file path tapped in the chat that the server could not find or show (ChatPath, server/openpath.ts).
     @State private var pathNotFound = false
     /// Two pages on screen (TaskListView): the browser opens on the right page, this chat moves to the left one.
@@ -516,6 +518,14 @@ struct TaskChat: View {
             seenPreviewAt = newest
             if let previewBeside { markPreviewSeen(p.at); previewBeside(p.url) }
         }
+        // The agent's Settings page for this chat: over the chat once, when the chat is open (an ask of another chat
+        // waits on its task until the person opens that one; the desktop app and the web open it beside the chat).
+        .onChange(of: SettingsAskKey(task: taskId, ask: task?.settingsAsk, me: store.me?.person), initial: true) { _, k in
+            guard SettingsAsk.opens(k.ask, me: k.me, seen: SettingsAsk.seen(k.task), since: SettingsAsk.since), let ask = k.ask else { return }
+            SettingsAsk.mark(k.task, at: ask.at)
+            settingsAskPage = SettingsAskPage(page: SettingsAsk.page(ask.url), at: ask.at)
+        }
+        .sheet(item: $settingsAskPage) { p in SettingsAskSheet(page: p.page).environmentObject(store) }
         .fullScreenCover(isPresented: $showPreviews) { PreviewsSheet(previews: task?.effectiveLocalBrowserPages ?? [], api: store.api, taskId: taskId, start: previewStart) }
         .fullScreenCover(item: $mediaPresentation) { m in MediaViewer(paths: m.paths, index: m.index) }
         // Links in the chat and on the cards: a path on the server opens its preview or says why it cannot (#1413).

@@ -60,6 +60,8 @@ data class TaskItem(
     val localBrowserPages: List<PreviewRef>? = null,
     /** Legacy key from servers before `localBrowserPages`; kept so older servers still decode. */
     val previews: List<PreviewRef>? = null,
+    /** The newest of Dreamshift's own Settings pages the agent opened for this chat: it opens over the chat once (SettingsAsk.kt). */
+    val settingsAsk: dev.taskdesk.mobile.SettingsAsk.Ask? = null,
     /** Waiting for room (server/placement.ts): neither the server nor the person's computer has room; Start now starts it on the server. */
     val placeWait: PlaceWait? = null,
     /** Where it runs (a GET /api/places id; null: this machine, "mac"). The chat menu's "Runs on" ticks it. */

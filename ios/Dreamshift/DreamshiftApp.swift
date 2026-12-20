@@ -31,6 +31,7 @@ struct DreamshiftApp: App {
         if let id = Servers.currentId { PwShared.adoptPage(id) }  // AutoFill's vaults as last seen are the current server's
         URLProtocol.registerClass(DemoURLProtocol.self) // the demo's calls through URLSession.shared too (push, vault)
         PerfMetrics.start() // MetricKit's daily numbers and hang stacks, kept for a bug report (Perf.swift)
+        _ = SettingsAsk.since // an agent's Settings pages count from the first start, before any chat opens (SettingsAsk.swift)
         #if DEBUG
         // Simulator walkthroughs: `-demoPair taskdesk://pair?…` pairs straight with a local test server, without the
         // alert (debug builds only, Pairing.harnessLink).

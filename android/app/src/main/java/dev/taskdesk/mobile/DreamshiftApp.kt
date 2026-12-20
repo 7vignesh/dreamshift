@@ -13,6 +13,8 @@ class DreamshiftApp : Application() {
         super.onCreate()
         // Track previews from the first app start, even before anyone opens a chat.
         PreviewSeen.initialize(this)
+        // An agent's Settings pages for a chat count from here too (SettingsAsk.kt).
+        SettingsAsk.since(this)
         // The app's language also for what runs without a screen (a push, its actions): notification texts, channels.
         I18n.init(this)
         // The demo's sample tasks, shared by every app (web/demo.json, copied into the assets by the build).

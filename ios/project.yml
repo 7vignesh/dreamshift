@@ -294,6 +294,8 @@ targets:
         buildPhase: resources
       - path: ../web/deeplink.cases.json  # dreamshift:// as taskdesk:// (DeepLink.swift), the same cases as web/deeplink.test.ts
         buildPhase: resources
+      - path: ../web/settingsask.cases.json  # an agent's Settings page for its chat (SettingsAsk.swift), the same cases as web/settingsask.test.ts
+        buildPhase: resources
       - path: ../web/brand.cases.json  # v0.6.0 rebrand reveal state machine (BrandReveal.swift), the same cases as web/brand.test.ts
         buildPhase: resources
       - path: ../web/devicegroups.cases.json  # the server and My devices on Settings › Environments, the same cases as web/devicegroups.test.ts
