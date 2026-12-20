@@ -278,6 +278,8 @@ struct TaskListView: View {
                 .badge(store.brokenLogins > 0 ? Text("!") : nil)
                 .tag(MainTab.settings)
         }
+        // The demo's "Leave the demo" above the tab bar (iOS 26.1+; older systems: DemoBarOverlay).
+        .modifier(DemoTabAccessory(shown: LeaveDemoBar.wanted(inDemo: store.pairing?.isDemo == true)) { store.unpair() })
         .task(id: animateBotsTab) {
             botBlinking = false
             guard animateBotsTab else { return }

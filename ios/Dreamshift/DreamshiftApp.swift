@@ -157,14 +157,7 @@ struct RootView: View {
         _inDemo = State(initialValue: store.pairing?.isDemo == true)
     }
 
-    private var showDemoBar: Bool {
-        guard inDemo else { return false }
-        #if DEBUG
-        // Store listing screenshots (`-demoInApp 1` in scripts/ios-shots.sh) show the clean app unless `-showDemoBar 1`.
-        if UserDefaults.standard.bool(forKey: "demoInApp") && !UserDefaults.standard.bool(forKey: "showDemoBar") { return false }
-        #endif
-        return true
-    }
+    private var showDemoBar: Bool { LeaveDemoBar.wanted(inDemo: inDemo) }
 
     var body: some View {
         Group {
@@ -202,7 +195,8 @@ final class DemoBarOverlay {
         self.onLeave = onLeave
         attachTask?.cancel()
         attachTask = nil
-        guard shown else {
+        // iOS 26.1 and later: the strip sits in the tab bar's own accessory slot instead (DemoTabAccessory).
+        guard shown, !LeaveDemoBar.inTabAccessory else {
             teardown()
             return
         }
@@ -305,34 +299,65 @@ private final class DemoBarContainerView: UIView {
 struct LeaveDemoBar: View {
     @ObservedObject private var l10n = L10n.shared
     var bottomInset: CGFloat = 0
+    /// In the tab bar's accessory slot (iOS 26.1+): the system draws the glass capsule, so no strip of its own.
+    var inAccessory = false
     let onLeave: () -> Void
+
+    /// Whether the strip shows: in the demo, except the store listing screenshots (`-demoInApp 1` in
+    /// scripts/ios-shots.sh show the clean app unless `-showDemoBar 1`).
+    static func wanted(inDemo: Bool) -> Bool {
+        guard inDemo else { return false }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "demoInApp") && !UserDefaults.standard.bool(forKey: "showDemoBar") { return false }
+        #endif
+        return true
+    }
+
+    /// iOS 26.1 and later put the strip into the tab bar's accessory slot (`DemoTabAccessory`): the floating glass tab bar
+    /// of iOS 26 ignores the window overlay's safe-area inset, so the overlay covered the bottom of the tab bar.
+    static var inTabAccessory: Bool {
+        if #available(iOS 26.1, *) { return true }
+        return false
+    }
 
     var body: some View {
         let _ = l10n.lang
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image("brand-dreamshift")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 18, height: 18)
-                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                    .accessibilityHidden(true)
-                Text(tr("Demo"))
+        if inAccessory {
+            row(onDark: false)
+        } else {
+            strip
+        }
+    }
+
+    private func row(onDark: Bool) -> some View {
+        HStack(spacing: 10) {
+            Image("brand-dreamshift")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 18, height: 18)
+                .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
+                .accessibilityHidden(true)
+            Text(tr("Demo"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(onDark ? Color.white : Color.primary)
+            Spacer(minLength: 8)
+            Button(action: onLeave) {
+                Text(tr("Leave the demo"))
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 8)
-                Button(action: onLeave) {
-                    Text(tr("Leave the demo"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Palette.pillBg)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.white, in: Capsule())
-                }
-                .buttonStyle(PressableStyle())
+                    .foregroundStyle(onDark ? Palette.pillBg : Color(uiColor: .systemBackground))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(onDark ? Color.white : Color.primary, in: Capsule())
             }
-            .padding(.horizontal, 16)
-            .frame(height: DemoBarOverlay.barHeight)
+            .buttonStyle(PressableStyle())
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var strip: some View {
+        VStack(spacing: 0) {
+            row(onDark: true)
+                .frame(height: DemoBarOverlay.barHeight)
             if bottomInset > 0 {
                 Color.clear.frame(height: bottomInset)
             }
@@ -588,5 +613,20 @@ enum BackgroundRefresh {
         let r = BGAppRefreshTaskRequest(identifier: id)
         r.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(r)
+    }
+}
+
+/// iOS 26.1 and later: "Leave the demo" in the tab bar's accessory slot, right above the floating tab bar on every tab
+/// (as Music's mini player). Older systems keep `DemoBarOverlay` at the bottom of the window.
+struct DemoTabAccessory: ViewModifier {
+    let shown: Bool
+    let onLeave: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: shown) { LeaveDemoBar(inAccessory: true, onLeave: onLeave) }
+        } else {
+            content
+        }
     }
 }

@@ -241,7 +241,7 @@
       "leaveDemo"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-18: the demo's leave text on the iPhone now names Settings › Environments › Add › Add phone instead of the removed Dreamshift network section; the demo still exists only in the phone apps. 2026-12-19: a persistent bottom demo bar with Leave the demo (list.leave-demo) now ships on web, iOS and Android across every screen; in Settings › Environments, only the phone apps pair with the built-in demo as a server entry and keep the Leave the demo row there."
+    "review": "2026-12-20 (demo bar on iOS 26.1+): the iPhone shows the same Leave the demo bar as a tab bar accessory instead of a window overlay, so it no longer covers the floating tab bar; the demo is still only in the phone apps and Android is unchanged. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-18: the demo's leave text on the iPhone now names Settings › Environments › Add › Add phone instead of the removed Dreamshift network section; the demo still exists only in the phone apps. 2026-12-19: a persistent bottom demo bar with Leave the demo (list.leave-demo) now ships on web, iOS and Android across every screen; in Settings › Environments, only the phone apps pair with the built-in demo as a server entry and keep the Leave the demo row there."
   },
   "settings.care.update-computer": {
     "on": [
