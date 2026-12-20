@@ -225,6 +225,8 @@ only, SVG with `content-security-policy: default-src 'none'`). The phone apps lo
 The phone apps' "Connect a service" (`GET /api/logins` `catalog`) and the setup agent's brief take the 10 most popular
 entries that can run for the person (setups, team and GitHub entries; a `thisMachine` setup for another computer is
 skipped and the next one comes up) and our setups (`server/connectorpicks.ts`, `topRows` in `server/connectorcatalog.ts`).
+Their data starts with the service (the domain ranks too), so a fresh install's short list goes by popularity, not
+by GitHub stars alone; the setup agent's brief, written once, waits up to 8 seconds for GitHub's list and the ranks.
 
 The connect task's brief, `GET /api/connectors/prompt?id=&name=&failed=` → `{ prompt }` (`server/connectprompt.ts`,
 read only, an agent may read it): `id` is any id the person's catalog shows (a setup, a team entry from their kit, a

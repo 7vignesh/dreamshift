@@ -12,6 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { iconPath } from './connectoricons.ts';
 import { githubList } from './connectorgithub.ts';
+import { popularityData } from './connectorpopularity.ts';
 import { ROOT } from './routes/router.ts';
 import { DATA_DIR } from './store.ts';
 
@@ -277,14 +278,18 @@ export function setConnectorIndex(i: ConnectorIndex | null) {
 }
 
 /** At service start: read the file, fetch when due, and look again every hour (a fetch only every 6 h); the same for
- *  GitHub's list (once a day). */
+ *  GitHub's list (once a day) and the domain ranks (once a week). The ranks too: without them the short lists of a
+ *  fresh install (the setup agent's connectors, the phones' Connect a service) went by GitHub stars alone. */
 export function startConnectorIndex(): void {
   const i = connectorIndex();
   const g = githubList();
+  const p = popularityData();
   i.ensure();
   g.ensure();
+  p.ensure();
   setInterval(() => {
     i.ensure();
     g.ensure();
+    p.ensure();
   }, 60 * 60_000).unref();
 }

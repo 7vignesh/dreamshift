@@ -50,6 +50,7 @@ import { INSTALL_IDS, demoStatus, installStatus, startInstall, type InstallId } 
 import { claudeBin } from '../runner.ts';
 import { isAdmin } from '../authz.ts';
 import { featuresOf } from '../../web/features.ts';
+import { picksReady } from '../connectorpicks.ts';
 import { setupAgentPrompt } from '../setupPrompt.ts';
 import { origin } from './tasks.ts';
 import { send } from '../runner.ts';
@@ -219,6 +220,8 @@ async function startSetupNow(ctx: Ctx, want: string[] | null): Promise<{ task: T
   const model = await modelFor(getProvider(provider), use.model);
   if (model === null) return { error: `Pick a model for ${getProvider(provider).name} first.` };
   const name = ctxPerson(ctx)?.name ?? userName();
+  // The brief lists the most used services once: wait briefly for their popularity (never by stars alone).
+  if (todo.some((i) => i.id === 'connectors')) await picksReady(8_000);
   const task = createTask({
     prompt: setupAgentPrompt({ platform, items: todo, later, name, only: !!want, language: getSettings(ctx.person ?? null).language }),
     cwd: homeOf(ctx), provider, model, place: 'mac',
@@ -244,6 +247,7 @@ export async function startMovedSetup(ctx: Ctx, o: { title: string; lead: string
   const use = defaultProvider(ctx.person);
   const model = (await modelFor(getProvider(use.provider), use.model)) ?? '';
   const name = ctxPerson(ctx)?.name ?? userName();
+  if (todo.some((i) => i.id === 'connectors')) await picksReady(8_000);
   const task = createTask({
     prompt: setupAgentPrompt({ platform, items: todo, later, name, language: getSettings(ctx.person ?? null).language }),
     cwd: homeOf(ctx), provider: use.provider, model, place: 'mac',

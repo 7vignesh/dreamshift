@@ -7,7 +7,7 @@
 // Until the index is there, only our setups come up.
 import { builtinManifests, runsOn, sameServer } from '../kit/lib/manifest.mjs';
 import { PICKS_SIZE } from '../kit/lib/popularity.mjs';
-import { catalogRows, topRows, type Catalog } from './connectorcatalog.ts';
+import { catalogRows, topRows, wanted, type Catalog } from './connectorcatalog.ts';
 import { githubList } from './connectorgithub.ts';
 import { connectorIndex, type Manifest } from './connectorindex.ts';
 import { popularityData } from './connectorpopularity.ts';
@@ -65,15 +65,35 @@ function catalogFor(platform: string): Catalog {
   const index = connectorIndex();
   const gh = githubList();
   const pop = popularityData();
-  // Never waits: what is not loaded yet comes with a later call.
-  void index.load();
-  void gh.load();
-  void pop.load();
+  // Never waits: what is not loaded yet comes with a later call. Fetches what is due too, not only the files: a fresh
+  // install where nobody opened the Connectors page yet had no domain ranks, and its picks went by stars alone.
+  index.ensure();
+  gh.ensure();
+  pop.ensure();
   const version = `${index.version}.${gh.version}.${pop.version}`;
   if (built?.version !== version || built.platform !== platform) {
     built = { version, platform, catalog: catalogRows({ kit: builtinManifests(), registry: index.entries(), github: gh.entries(), pop, platform }) };
+    pop.ensure(wanted(built.catalog));
   }
   return built.catalog;
+}
+
+/** Waits (at most `ms`) until the picks can go by popularity: GitHub's list and the domain ranks are there (the
+ *  official registry's index takes a minute or more on a fresh install and does not change the top entries).
+ *  For briefs written once (the setup agent's): a brief built before the ranks ordered the services by stars. Off the
+ *  network (tests, TASKDESK_CONNECTOR_INDEX=off) nothing is on its way and it returns at once. */
+export async function picksReady(ms = 15_000): Promise<void> {
+  const index = connectorIndex();
+  const gh = githubList();
+  const pop = popularityData();
+  index.ensure();
+  gh.ensure();
+  pop.ensure();
+  await Promise.all([index.load(), gh.load(), pop.load()]).catch(() => {});
+  const end = Date.now() + ms;
+  while (Date.now() < end && (pop.ranksPending() || gh.pending())) {
+    await new Promise((r) => setTimeout(r, 250));
+  }
 }
 
 /** The catalog's most popular entries as picks, each once: the first 10 that can run where the person's connectors run

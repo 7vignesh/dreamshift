@@ -346,8 +346,13 @@ test('popularity data: the Majestic Million weekly (top 100k, streamed, asked wi
     return new Response('no', { status: 404 });
   }) as typeof fetch;
   const d = new PopularityData({ dir, fetch: f, now: () => now, sleep: async () => {} });
+  await d.load();
+  assert.equal(d.hasRanks(), false);
+  assert.equal(d.ranksPending(), true, 'a fresh install: the ranks are on their way (the setup brief waits for them)');
   d.ensure({ packages: ['npm:slack-mcp-server', 'npm:@hubspot/mcp-server', 'pypi:workspace-mcp'], repos: ['someone/google-mcp'] });
   await d.refresh();
+  assert.equal(d.hasRanks(), true);
+  assert.equal(d.ranksPending(), false);
   assert.equal(d.rank('google.com'), 1);
   assert.equal(d.rank('slack.com'), 290);
   assert.equal(d.rank('site100000.example'), 100_000);
@@ -384,6 +389,7 @@ test('popularity data: the Majestic Million weekly (top 100k, streamed, asked wi
   const none = new PopularityData({ dir: path.join(dir, 'none') });
   none.ensure({ packages: ['npm:x'] });
   assert.equal(none.due(), false);
+  assert.equal(none.ranksPending(), false, 'off the network nothing is on its way: picksReady never waits');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -420,7 +426,10 @@ test('GitHub list: v0.1 pages (server.json, GitHub facts in _meta) kept small (n
   }) as typeof fetch;
   const file = path.join(dir, 'connector-github.json');
   const g = new GithubList({ file, fetch: f, now: () => now });
+  await g.load();
+  assert.equal(g.pending(), true, 'a fresh install: the list is on its way');
   await g.refresh();
+  assert.equal(g.pending(), false);
   assert.equal(asked[0].pathname, '/v0.1/servers');
   assert.equal(asked[1].searchParams.get('cursor'), 'n1');
   assert.deepEqual(g.entries()[0], { name: 'io.github.a/one', displayName: 'Nice', stars: 10, org: true, pushedAt: '2026-11-30T00:00:00Z', avatar: 'https://avatars.githubusercontent.com/u/9?v=4', repo: 'a/one', urls: ['https://io-github-a-one.example.com/mcp'], packages: ['npm:@x/y', 'pypi:some-tool'] });
@@ -434,6 +443,7 @@ test('GitHub list: v0.1 pages (server.json, GitHub facts in _meta) kept small (n
   const again = new GithubList({ file, network: false });
   await again.load();
   assert.equal(again.entries().length, 2);
+  assert.equal(new GithubList({ file: path.join(dir, 'none.json'), network: false }).pending(), false, 'off the network: never pending');
   assert.equal(again.info().bytes, g.info().bytes);
   // GitHub's older v0 shape still reads the same.
   assert.deepEqual(githubEntry({ server: { name: 'x/y', packages: [{ name: 'z', runtime_hint: 'npx' }] }, 'x-github': { stargazer_count: 3, name_with_owner: 'X/Y' } }), { name: 'x/y', stars: 3, org: false, repo: 'x/y', urls: [], packages: ['npm:z'] });

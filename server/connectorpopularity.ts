@@ -80,6 +80,14 @@ export class PopularityData implements PopularityLookup {
   rank(domain: string): number | null {
     return this.ranks.get(domain) ?? null;
   }
+  /** Whether the domain ranks are there (without them every entry's reach is 0 and stars alone would order the list). */
+  hasRanks(): boolean {
+    return this.ranks.size > 0;
+  }
+  /** Whether the domain ranks are missing but still on their way (a fetch runs or is due; never off the network). */
+  ranksPending(): boolean {
+    return !this.hasRanks() && this.network() && !!this.ranksUrl() && (!!this.running || this.ranksDue(this.now()));
+  }
   downloads(key: string): number | null {
     return this.s.downloads[key]?.[0] ?? null;
   }
@@ -167,6 +175,8 @@ export class PopularityData implements PopularityLookup {
       this.s.ranks.try = now;
       try {
         await this.fetchRanks(url);
+        // The ranks count most: the short lists (connectorpicks.ts) build again now, not after every count is in.
+        this.version++;
       } catch (e) {
         console.log(`[connector-popularity] domain ranks not fetched, keeping the last ones: ${(e as Error).message}`);
       }

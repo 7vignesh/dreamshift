@@ -135,6 +135,10 @@ export class GithubList {
       })
       .catch(() => {});
   }
+  /** Whether the list is missing but still on its way (a fetch runs or is due; never off the network). */
+  pending(): boolean {
+    return !this.list.length && this.network() && (!!this.running || this.due());
+  }
   due(): boolean {
     if (!this.network() || this.running) return false;
     const now = this.now();
