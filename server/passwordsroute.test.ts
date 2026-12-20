@@ -188,3 +188,9 @@ test('an agent asking to reveal a card is pointed to card_fill; any other reveal
   // The person still reveals it.
   assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/passwords/reveal', { slug: 'agents', id: card.id })).status, 200);
 });
+
+test('an agent reads the step-by-step guides for connecting a password manager', async () => {
+  const page = (await callApi(agent, 'GET', '/api/passwords')).body as { connectGuides: { rules: string[]; managers: { manager: string; steps: string[] }[] } };
+  assert.ok(page.connectGuides.rules.length);
+  assert.deepEqual(page.connectGuides.managers.map((m) => m.manager).sort(), ['bitwarden', 'keepassxc', 'onepassword']);
+});

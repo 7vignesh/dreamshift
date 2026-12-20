@@ -1,5 +1,7 @@
 // Dreamshift's own password manager (server/pwstore.ts, docs/passwords.md): Settings › Passwords and keys.
-//   GET  /api/passwords                     { available, vaults, formats, phone, computers, viewer, connected }
+//   GET  /api/passwords                     { available, vaults, formats, phone, computers, viewer, connected, connectGuides }
+//                                           connectGuides: step-by-step guides for connecting 1Password, Bitwarden or
+//                                           KeePassXC, with their pitfalls (server/pwguides.ts), for the agent that walks the person through it
 //   GET  /api/passwords/switch              { phone, viewer, computers }: the one-time switch to the bound key
 //   POST /api/passwords/switch-phone        { mac }: a push to the person's phone that opens linking that computer again
 //                                           (the switch's last step; the person only)
@@ -44,6 +46,7 @@ import { FORMATS, type ImportFormat, parseImport } from '../pwimport.ts';
 import { OWN_FILES, WIN_FILE, readWindowsFile, recycleWindowsFile } from '../winfile.ts';
 import { checkMoveItems, copyConnected, createVault, deleteItem, deleteVault, generatePassword, importItems, itemsOf, moveItem, moveItems, overviewOf, putItem, renameVault, restoreItem, revealItem, itemCode, setLevel, splitSuggestionsOf, stopSync, storedVaults, syncDue, macShareNeeds } from '../pwstore.ts';
 import { computerLabel } from '../../web/device.ts';
+import { CONNECT_GUIDES, GUIDE_RULES } from '../pwguides.ts';
 
 // What an agent may do here (the setup agent makes the person's first vault, only while there is none, and imports into it, after the person said
 // yes on its card). It only adds: a vault, items, an import. Deleting, renaming, a lower level, revealing and copying
@@ -198,6 +201,8 @@ export function register(router: Router) {
           available: true,
           vaults: overviewOf(p),
           formats: FORMATS,
+          // How to connect a password manager, step by step (pwguides.ts): read by agents, not shown in the app.
+          connectGuides: { rules: GUIDE_RULES, managers: CONNECT_GUIDES },
           phone: !!phoneKeyOf(p),
           // The person's computers as devices of their own (computersView).
           computers: computersView(p, here),

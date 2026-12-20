@@ -1867,7 +1867,7 @@ function siteLoginTools(taskId: string, n: string): ToolDef[] {
     ),
     def(
       'login_list',
-      `List the website logins in ${n}'s password manager (Dreamshift's own vaults, 1Password, Bitwarden or KeePassXC) that you can use (title, site, username, vault and its manager, free or on request, item_id). Never shows a secret. Search by title, site or username with query. A login ${n} added in 1Password lately is missing: call with refresh: true (the Mac reads its vaults' lists again now; waits up to 25 s).`,
+      `List the website logins in ${n}'s password manager (Dreamshift's own vaults, 1Password, Bitwarden or KeePassXC) that you can use (title, site, username, vault and its manager, free or on request, item_id). Never shows a secret. Search by title, site or username with query. A login ${n} added in 1Password lately is missing: call with refresh: true (the Mac reads its vaults' lists again now; waits up to 25 s). ${n} wants to connect their password manager (1Password, Bitwarden, KeePassXC): \`GET /api/passwords\` has a step-by-step guide for each in \`connectGuides\`, with the right order and the pitfalls; lead ${n} through it.`,
       {
         site: z.string().optional().describe('Only the logins for this site, e.g. github.com'),
         query: z.string().optional().describe('Only items whose title, site or username contains this, e.g. "krankenkasse"'),

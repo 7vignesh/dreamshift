@@ -932,6 +932,19 @@ a vault is read differs:
 Tests: `server/pwmanagers.test.ts` (tokens, the parsers, a fake `bw` that fails on a secret in argv, a real `.kdbx`
 through keepassxc-cli, the logins flow on a Bitwarden vault).
 
+## Connect a password manager step by step
+
+The agent leads the person through connecting 1Password, Bitwarden / Vaultwarden or KeePassXC with the guides in
+`server/pwguides.ts` (`connectGuides` of `GET /api/passwords`; the Passwords setup item and `login_list` point there).
+Each guide has what the person needs, the steps in their order, the pitfalls and links, plus shared rules (one step
+per card, never a credential in the chat, `login_list` as the check). The order matters most in 1Password: a new vault
+of its own first (a service account can never get the built-in Private, Personal or Employee vault, nor a family's
+default Shared vault), then the logins moved or copied into it, then the read-only service account for that vault (its
+vaults cannot change after it is made), then the token into Dreamshift. Bitwarden: best a separate agents account in a
+free organization with one collection (the member must be confirmed; items moved into an organization cannot move
+back), an EU account needs the server field. KeePassXC: best a separate `.kdbx` with a password (no hardware key), the
+file on the server, the group name exact. Change the guides there when a manager changes its menus.
+
 ## Setup (once per person)
 
 The quickest start, in the browser (no Mac, no Terminal): a free vault. In 1Password, make a read-only service account
