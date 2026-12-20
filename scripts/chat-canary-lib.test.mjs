@@ -121,6 +121,17 @@ test('step checks: cards, words, card answers, errors', () => {
   assert.deepEqual(expectProblems({}, [{ id: 'e', kind: 'error', text: 'Claude Code exited 1' }]), ['error: Claude Code exited 1']);
 });
 
+test('a canary word must stand on its own in chat and on cards', () => {
+  const check = (word, summary) => expectProblems({ says: [word] }, [done('d', { summary })]);
+  assert.deepEqual(check('red', 'The square is colored blue.'), ['the agent did not say "red"']);
+  assert.deepEqual(check('ORCA-5150', 'ORCA-51500'), ['the agent did not say "ORCA-5150"']);
+  assert.deepEqual(check('red', 'Colored **RED**.'), []);
+  assert.deepEqual(check('ORCA-5150', 'Remembered: `orca-5150`.'), []);
+
+  const qa = [ask('a', { qa: [{ id: 'q', q: 'What?', at: 1, a: 'EXPLAIN-OK-620' }] })];
+  assert.deepEqual(expectProblems({ answered: ['EXPLAIN-OK-62'] }, [], qa), ['no card answer with "EXPLAIN-OK-62"']);
+});
+
 test('a used-up plan is a skip, any other failure is red', () => {
   assert.match(capacityReason({ pending: 'limit' }, [], 'claude'), /usage limit/);
   assert.match(capacityReason({ limitNoModel: true }, [], 'claude'), /no model/);

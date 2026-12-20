@@ -106,7 +106,11 @@ export function agentText(events) {
   return parts.join('\n');
 }
 
-const has = (text, word) => text.toLowerCase().includes(String(word).toLowerCase());
+// Match the whole word or phrase, even in Markdown. "colored" isn't "red" and ORCA-51500 isn't ORCA-5150.
+function has(text, word) {
+  const literal = String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('(?<![\\p{L}\\p{M}\\p{N}])' + literal + '(?![\\p{L}\\p{M}\\p{N}])', 'iu').test(text);
+}
 
 /**
  * What is wrong with `expect` against the events since the step's action (`since`) and all events (`all`, for cards
