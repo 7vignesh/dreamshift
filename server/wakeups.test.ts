@@ -179,3 +179,12 @@ test('a LimitBook with a store survives a restart: per person and provider, pass
   assert.equal(mem.limited('sam', 'codex'), true);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('stateFile: a folder at the path is set aside, not written over', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wakeups-'));
+  const file = path.join(dir, 'provider-limits.json');
+  fs.mkdirSync(file);
+  assert.deepEqual(stateFile<string[]>(file, () => []).read(), []);
+  assert.ok(fs.readdirSync(dir).some((n) => n.startsWith('provider-limits.json.broken-')));
+  fs.rmSync(dir, { recursive: true, force: true });
+});

@@ -153,7 +153,11 @@ export function stateFile<T>(file: string, empty: () => T): { read: () => T; wri
       let text: string;
       try {
         text = fs.readFileSync(file, 'utf8');
-      } catch {
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return empty();
+        try {
+          setAside(file, e);
+        } catch {}
         return empty();
       }
       try {
