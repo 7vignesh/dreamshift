@@ -474,8 +474,11 @@ export function csvDate(s: string, dayFirst = false, tz?: string | null): string
   if (m) return ymd(+m[3], +m[2], +m[1]);
   const t = Date.parse(v);
   if (!Number.isNaN(t) && /[a-z]/i.test(v)) {
-    const d = new Date(t);
-    return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    // Text timestamps that carry a time and zone (RFC 2822, "Dec 16, 2026 11:30 PM UTC") read as the day in `tz`;
+    // date-only text ("Dec 16, 2026") keeps its written day.
+    const zoned = /\d:\d/.test(v) && /(?:[+-]\d{2}:?\d{2}\b|\b(?:utc|gmt|z)\b)/i.test(v);
+    const d = new Date(zoned ? wallOf(t, tz ?? undefined) : t);
+    return zoned ? ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) : ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
   }
   return null;
 }

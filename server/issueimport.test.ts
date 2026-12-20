@@ -277,6 +277,9 @@ test('CSV import: a ClickUp date is the day the person set, also on a server in 
   const due = Date.parse('2026-12-15T22:30:00Z');
   assert.equal(csvDate(String(due)), '2026-12-15', "no zone known: the server's day, as before");
   assert.equal(csvDate(String(due), false, 'Asia/Kolkata'), '2026-12-16');
+  assert.equal(csvDate('Wed, 16 Dec 2026 23:30:00 +0000', false, 'Asia/Kolkata'), '2026-12-17');
+  assert.equal(csvDate('Dec 16, 2026 01:30 AM UTC', false, 'America/Los_Angeles'), '2026-12-15');
+  assert.equal(csvDate('Dec 16, 2026', false, 'America/Los_Angeles'), '2026-12-16');
   saveSettings({ timeZone: 'Asia/Kolkata' }, null);
   const csv = `Task ID,Task Name,Status,Due Date,Due Date Text\n86xyz,Pay the rent,to do,${due},12/16/2026\n`;
   assert.equal(previewCsv(csv, 'clickup.csv', null).sample[0].due, '2026-12-16', 'the preview');
