@@ -44,8 +44,9 @@ approvals (website logins, payments, jobs on your computer) with Face ID. With a
    team, so Xcode would refuse it. The script finds your team from the "Apple Development" certificate Xcode made
    (`TASKDESK_TEAM=<team id>` picks another one), builds, installs on every paired iPhone and iPad it finds, and pairs
    the app when `TASKDESK_PAIR` holds a phone code (below).
-3. The first start asks for notifications (allow them if your build has push) and may ask to find devices on the local
-   network (allow it: a direct path to Dreamshift can need it).
+3. Once the app is paired with a server it asks for notifications (allow them if your build has push; the setup
+   screens before never ask) and may ask to find devices on the local network (allow it: a direct path to Dreamshift
+   can need it).
 
 Put the settings into `~/.taskdesk/mobile.env` once, so later runs need no variables:
 
