@@ -301,7 +301,7 @@ export function routedPac(fallback: string | null, routes: ProxyRoute[]): string
   return [
     'function FindProxyForURL(url, host) {',
     '  host = host.toLowerCase();',
-    '  if (host === "localhost" || dnsDomainIs(host, ".local") || /^(127\\.|10\\.|192\\.168\\.|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\.)/.test(host) || host === "[::1]") return "DIRECT";',
+    '  if (host === "localhost" || dnsDomainIs(host, ".local") || /^(127(?:\\.\\d{1,3}){3}|10(?:\\.\\d{1,3}){3}|172\\.(?:1[6-9]|2\\d|3[01])(?:\\.\\d{1,3}){2}|192\\.168(?:\\.\\d{1,3}){2}|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])(?:\\.\\d{1,3}){2})$/.test(host) || host === "[::1]") return "DIRECT";',
     `  var routes = ${JSON.stringify(table)};`,
     '  for (var r = 0; r < routes.length; r++) {',
     '    for (var i = 0; i < routes[r].s.length; i++) {',
