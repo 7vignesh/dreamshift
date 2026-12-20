@@ -58,7 +58,7 @@ import { dictationStatus } from '../dictate.ts';
 import { cuaPermissions, startCuaGrant } from '../macperms.ts';
 import { GH_LOGIN_CARD, forgetGithubLogin, ghLoginCommand, githubApp, githubAppProblem, githubLoginSettled, githubLogout, setGithubApp } from '../github.ts';
 import { openTerminal, terminalOutput } from '../terminal.ts';
-import { ACTIONS, applyAction, isItemId, sessionItems, isMailConnector, itemsFor, loadStored, localCuaState, loginsState, openItems, phoneState, resolve, saveStored, serverCuaState, serverAwakeState, localAwakeState, messengerState, type Action, type Detected, type ItemId, type Platform } from '../setupitems.ts';
+import { ACTIONS, applyAction, isItemId, sessionItems, isMailConnector, itemsFor, loadStored, localCuaState, loginsState, openItems, phoneState, resolve, saveStored, serverCuaState, messengerState, type Action, type Detected, type ItemId, type Platform } from '../setupitems.ts';
 import { createServerPreset, desktopOpen } from '../desktopwindows.ts';
 import { kitLink } from '../kitcmd.ts';
 
@@ -138,14 +138,11 @@ async function detect(ctx: Ctx): Promise<Partial<Record<ItemId, Detected>>> {
     // A Mac reports Cua Driver and its two switches (info.cua); a ready one counts first.
     const cuaMacs = mac.macs.flatMap((m) => (m.online && m.info?.cua ? [m.info.cua] : []));
     out.cua = serverCuaState({ allowed: getSettings(ctx.person ?? null).features.computerUse === true, computer: mac.macs.length > 0, cua: mac.macs.some((m) => m.online && !!m.info?.caps.includes('cua')), mac: cuaMacs.find((c) => c.accessibility && c.screenRecording) ?? cuaMacs[0] ?? null });
-    // Keep awake on the person's computer (info.awake from a Mac's service; a Windows or Linux app holds itself awake).
-    out.awake = serverAwakeState({ paired: mac.macs.length > 0, computers: mac.macs.filter((m) => m.online).map((m) => ({ platform: m.platform ?? 'mac', awake: m.info?.awake ?? null })) });
   } else {
     out.chrome = s.chrome ? (s.connections.some((c) => /chrome-devtools/i.test(c)) ? { ok: true, detail: 'Chrome and its connector' } : { ok: false, detail: 'Connector not added (Settings › Connectors: Chrome DevTools)' }) : { ok: false, detail: 'Google Chrome is not installed' };
     // Cua Driver is not touched before the person's yes to computer use: running it (even its read-only status) makes
     // macOS attribute app access to Dreamshift, and its notice came in the middle of the first-start tour.
     out.cua = getSettings(ctx.person ?? null).features.computerUse === true ? await cuaState(s.connections.some((c) => /cua/i.test(c))) : { ok: false, detail: 'Waiting for your yes to computer use' };
-    out.awake = localAwakeState({ on: getSettings().keepAwake, ready: ui.awakeReady });
   }
   return out;
 }

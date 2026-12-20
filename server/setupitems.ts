@@ -10,7 +10,7 @@ import path from 'node:path';
 import { DATA_DIR } from './store.ts';
 import { type ManagerId, labelOf } from './pwmanagers.ts';
 
-export type ItemId = 'model' | 'security' | 'import' | 'github' | 'place' | 'desktop' | 'folders' | 'connectors' | 'chrome' | 'logins' | 'mail' | 'cua' | 'dictation' | 'mac' | 'iphone' | 'whatsapp' | 'awake' | 'notify';
+export type ItemId = 'model' | 'security' | 'import' | 'github' | 'place' | 'desktop' | 'folders' | 'connectors' | 'chrome' | 'logins' | 'mail' | 'cua' | 'dictation' | 'mac' | 'iphone' | 'whatsapp' | 'notify';
 export type ItemState = 'done' | 'running' | 'todo' | 'skipped' | 'declined' | 'na';
 export type DoneBy = 'agent' | 'person' | 'detected';
 export type Platform = 'mac' | 'server';
@@ -375,30 +375,6 @@ export const SETUP_ITEMS: SetupItem[] = [
     },
   },
   {
-    id: 'awake',
-    phone: 'This keeps your computer awake: turn it on there.',
-    title: 'Keep awake',
-    about: 'This computer does not sleep while a chat works, also with the lid closed.',
-    optional: true,
-    manual: { open: 'mac', label: 'Open settings', steps: ['Settings › Your computer: turn on Keep the computer awake (⇧W).'] },
-    agent: {
-      how: 'Turn on keep awake (`POST /api/settings` with keepAwake: true); if `GET /api/awake` returns a `command` (the sudoers rule on macOS or the polkit rule on Linux), put that one command on a card for the person (it needs their password). Windows needs no one-time command.',
-      you: 'Type your computer password once',
-      check: '`GET /api/settings`: keepAwake true; `GET /api/awake` ready',
-    },
-    // On a server keep awake is the person's computer's own: its service holds it awake while the server runs chats
-    // there (on by default), and reports whether it may (macagent.ts `awakeHere`, `serverAwakeState`).
-    server: {
-      about: 'Your computer does not sleep while this server runs chats or apps on it, also with the lid closed.',
-      manual: { label: 'Show steps', steps: ['On a Mac, keep awake needs a one-time rule: run this in Terminal on your computer and type your password once: f=$(mktemp) && echo "$(whoami) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 1, /usr/bin/pmset -a disablesleep 0" > "$f" && osascript -e \'do shell script "install -m 0440 -o root -g wheel \'"$f"\' /etc/sudoers.d/pmset-awake.new && visudo -cf /etc/sudoers.d/pmset-awake.new && mv /etc/sudoers.d/pmset-awake.new /etc/sudoers.d/pmset-awake || { rm -f /etc/sudoers.d/pmset-awake.new; exit 1; }" with prompt "Dreamshift: allow keep awake" with administrator privileges\' && rm -f "$f"', 'Windows and Linux need no step: the desktop app keeps the computer awake while it works.'] },
-      agent: {
-        how: 'Keep awake is the person\'s computer\'s own here, not this server\'s (`POST /api/settings` keepAwake on the server does nothing for it). `GET /api/setup-items` says what the computer reports. A Mac needs the one-time sudoers rule for `pmset disablesleep`: check with `run_on_mac` `sudo -n -l /usr/bin/pmset -a disablesleep 1` (exit 0: ready). When it is missing, put this one command on a card as a command that runs on the computer (`commands` with `where: "mac"`: macOS asks for the person\'s password in its own window, since a command there has no terminal for a plain `sudo`; it writes the rule to a file sudo skips, checks it with `visudo -cf`, and only then puts it in place): `f=$(mktemp) && echo "$(whoami) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 1, /usr/bin/pmset -a disablesleep 0" > "$f" && osascript -e \'do shell script "install -m 0440 -o root -g wheel \'"$f"\' /etc/sudoers.d/pmset-awake.new && visudo -cf /etc/sudoers.d/pmset-awake.new && mv /etc/sudoers.d/pmset-awake.new /etc/sudoers.d/pmset-awake || { rm -f /etc/sudoers.d/pmset-awake.new; exit 1; }" with prompt "Dreamshift: allow keep awake" with administrator privileges\' && rm -f "$f"`. When the computer says keep awake is off, turn it on with `POST /api/mac/awake` `{"on": true}` (or the person switches it in Settings › Your computer › Keep awake). Windows and Linux desktop apps hold the computer awake by themselves while they work: nothing to do unless it was turned off.',
-        you: 'On a Mac: type your computer password once',
-        check: '`GET /api/setup-items`: awake done (the computer reports keep awake on and allowed)',
-      },
-    },
-  },
-  {
     id: 'notify',
     title: 'Notifications',
     optional: true,
@@ -422,8 +398,7 @@ export const itemsFor = (platform: Platform, list: SetupItem[] = SETUP_ITEMS, os
   // the session ticks from the top down.
   const ordered = orderBy(here, platform === 'server' ? SERVER_FIRST : ['model', ...COMPUTER_FIRST]);
   // On a server computer use is about the person's computer: right after the step that connects it.
-  // Keep awake there is that computer's too: right after computer use.
-  return platform === 'server' ? after(after(ordered, 'cua', 'mac'), 'awake', 'cua') : ordered;
+  return platform === 'server' ? after(ordered, 'cua', 'mac') : ordered;
 };
 const after = (list: SetupItem[], id: ItemId, anchor: ItemId) => {
   const it = list.find((i) => i.id === id);
@@ -534,23 +509,6 @@ export function localCuaState(o: { installed: boolean; connector: boolean; perms
   if (missing.length) return { ok: false, detail: `Allow ${missing.join(' and ')}` };
   return o.connector ? { ok: true, detail: 'Ready' } : { ok: false, detail: 'Connector not added (Settings › Connectors: Cua Driver)' };
 }
-
-/** Keep awake on a server (the item `awake`): the person's computer holds itself awake while the server runs chats there.
- *  `computers`: each online computer, its platform and its report (macagent.ts `awakeHere`). A Windows or Linux desktop
- *  app holds itself awake while it works and reports nothing: done. A Mac without a report runs an older service: it
- *  says nothing until it is updated, so that is no tick. Fixed texts only. */
-export function serverAwakeState(o: { paired: boolean; computers: { platform: 'mac' | 'windows' | 'linux'; awake: { on: boolean; ready: boolean } | null }[] }): Detected {
-  if (!o.paired) return { ok: false, detail: 'Needs your computer: connect it to this server with the desktop app' };
-  if (!o.computers.length) return { ok: false, detail: 'Your computer is offline' };
-  if (o.computers.some((c) => (c.awake ? c.awake.on && c.awake.ready : c.platform !== 'mac'))) return { ok: true, detail: 'On' };
-  if (o.computers.some((c) => c.awake && !c.awake.on)) return { ok: false, detail: 'Turned off on your computer' };
-  if (o.computers.every((c) => !c.awake)) return { ok: false, detail: 'Update Dreamshift on your computer' };
-  return { ok: false, detail: 'Needs a one-time step on your computer' };
-}
-
-/** Keep awake on a local install (the desktop app's own service): on, and this computer lets Dreamshift hold it awake
- *  (macOS: the pmset sudoers rule; Linux: systemd-inhibit), as Settings › Your computer says. Fixed texts only. */
-export const localAwakeState = (o: { on: boolean; ready: boolean }): Detected => (!o.on ? { ok: false } : o.ready ? { ok: true, detail: 'On' } : { ok: false, detail: 'Needs a one-time step on your computer' });
 
 /** The passwords item's done text: the password managers the person's website-login vaults really come from
  *  (Dreamshift's own vaults, pwstore.ts, or 1Password, Bitwarden, KeePassXC), never "1Password" for all of them. */
