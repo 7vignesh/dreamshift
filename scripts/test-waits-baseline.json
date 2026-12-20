@@ -1,5 +1,4 @@
 {
-  "electron/applespeech.test.cjs": 2,
   "electron/computeragent.test.cjs": 1,
   "electron/createflow.test.cjs": 1,
   "electron/setupwatch.test.cjs": 12,

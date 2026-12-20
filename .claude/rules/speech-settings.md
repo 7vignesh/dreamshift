@@ -24,3 +24,5 @@ Agents may change the person's choices (every button of the app); keys and the m
 Cancelling a local transcription (`server/speech/engine.ts`): one goes to the worker at a time (`inTurn`), and a cancel ends the worker, since a native call cannot be stopped halfway. One still waiting just leaves; the others go on. Tests `server/speech/engine.test.ts`.
 
 See also: `system-dictation`, `voice-messages`, `settings-search`.
+
+The desktop Apple Speech helper's live JSON output is decoded as a continuous UTF-8 stream, so a character split across writes stays whole (electron/applespeech.test.cjs).

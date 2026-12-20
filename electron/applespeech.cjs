@@ -249,8 +249,9 @@ function create(o = {}) {
       fallbackInFlight = p;
     };
 
+    child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
-      outBuf += String(chunk);
+      outBuf += chunk;
       let nl;
       while ((nl = outBuf.indexOf('\n')) >= 0) {
         const line = outBuf.slice(0, nl).trim();
