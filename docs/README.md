@@ -29,6 +29,7 @@ Let an AI agent install the desktop app from one prompt: [AGENTS-SETUP.md](AGENT
 - [deploy.md](deploy.md): your own server in one step (cloud-init or one command), with the providers and sizes
 - [hosted.md](hosted.md): hosted Dreamshift (pilot): the operator's script that creates a customer's private server and its invite link
 - [security-model.md](security-model.md): who can reach Dreamshift, what agents can see, what leaves the machine
+- [server-security.md](server-security.md): Server Security: updates and a watch on what the internet can reach, in Settings › Maintenance
 - [server-parity.md](server-parity.md): what works on a server compared with a local install
 - [iphone.md](iphone.md): build the iPhone and iPad app with your own Apple ID, pair it, push (optional)
 - [android.md](android.md): the Android app (Google Play coming soon, internal test until then): build it, pair it, push
@@ -45,6 +46,8 @@ Let an AI agent install the desktop app from one prompt: [AGENTS-SETUP.md](AGENT
 - [bug-reports.md](bug-reports.md): report a bug or an idea from any app, as a GitHub issue or privately to the team: what a report holds, what is masked, where it goes
 - [devservers.md](devservers.md): dev servers in `.taskdesk/launch.json`: Dreamshift starts, restarts and stops them, and the local browser's Start server button
 - [care.md](care.md): how Dreamshift keeps itself healthy: updates, failures repaired at once, the nightly care run, reports to the Dreamshift project
+- [overlap.md](overlap.md): how agents coordinate when two chats work on the same thing
+- [dreamshift-paths.md](dreamshift-paths.md): folders under the name Dreamshift: what moves in the rename, and the old paths that keep working
 
 ## For contributors
 
@@ -53,6 +56,9 @@ Let an AI agent install the desktop app from one prompt: [AGENTS-SETUP.md](AGENT
 - [ui.md](ui.md): the UI rules for the web, desktop and phone apps: buttons, form controls, colors, type sizes, screenshots in PRs
 - [session-reattach.md](session-reattach.md): the design that keeps agent sessions on a shared server running through a deploy, and its trade-offs
 - [local-callers.md](local-callers.md): how the API tells the person from an agent on a single-user install
+- [search.md](search.md): the one search rule every list uses, on the web, desktop and phone apps alike
+- [connectors-catalog.md](connectors-catalog.md): one connector catalog: the format, the sign-in kinds and the connect flow
+- [chat-canary.md](chat-canary.md): the chat canary: the same chat scenarios run against every engine, so a provider change doesn't break chats quietly
 - [setup-flow.md](setup-flow.md): the setup flow, generated from `web/setupflow.ts` (do not edit by hand)
 - [release-round.md](release-round.md): how a release round goes, step by step
 - [onboarding-research.md](onboarding-research.md): what the setup checklist takes from other tools' onboarding
