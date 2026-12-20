@@ -4,6 +4,13 @@ What changed for the person who uses Dreamshift (formerly Taskdesk; entries befo
 
 ## Unreleased
 
+## 0.6.3 (2026-12-20)
+
+- Bots: Back to Bots closes the open done card, so its button goes away, and Undo brings the card back.
+- Desktop dictation: French or Spanish speech is no longer switched to English after the first words.
+- A done card's next-step preview matches what the click sends; Rewind cancels an agent follow-up when its reminder leaves the chat.
+- Excel previews show custom text formats and conditional number formats right; calendar, inbox snippet, server browser and team connector catalog fixes.
+
 ## 0.6.2 (2026-12-20)
 
 - Onboarding works all the way through on web, desktop, iPhone and Android: the AI account step uses the same provider catalog as Settings, Finish later asks first, and the setup checklist and demo are in German, Spanish and French.
