@@ -47,3 +47,23 @@ test('several "new" next steps at once: each starts a task, this task stays open
   assert.equal(body.archived, false);
   assert.notEqual(store.getTask(t.id)?.status, 'archived');
 });
+
+test('a next step without a description still makes the done card; its line comes from the reply or prompt', async () => {
+  const { stepDescription } = await import('./tools.ts');
+  assert.equal(stepDescription({ label: 'Send the code', description: '  Sends it.  ' }), 'Sends it.');
+  assert.equal(stepDescription({ label: 'Send the code', reply: 'NEXT-STEP-5521' }), 'NEXT-STEP-5521');
+  assert.equal(stepDescription({ label: 'Fix it', prompt: 'Fix the cache. Then run the tests.' }), 'Fix the cache.');
+  assert.equal(stepDescription({ label: 'Go on', reply: 'go on' }), undefined);
+  assert.equal(stepDescription({ label: 'Go on' }), undefined);
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
+  store.updateTask(t.id, { lastMode: 'wait', status: 'input', pending: 'done' });
+  const outcome = { ask: null, done: null as null | { nextSteps?: { description?: string }[] } };
+  const report = dreamshiftTools(t.id, () => outcome as never).find((x) => x.name === 'report_done')!;
+  const { z } = await import('zod');
+  const args = { summary: 'next step test', next_steps: [{ label: 'Send the code', kind: 'here', reply: 'NEXT-STEP-5521' }] };
+  assert.ok(z.object(report.shape).safeParse(args).success, 'the schema takes a step without a description');
+  const r = await report.handler(args);
+  assert.notEqual(r.isError, true, JSON.stringify(r));
+  const done = store.getEvents(t.id).findLast((e) => e.kind === 'done') as { nextSteps?: { description?: string }[] } | undefined;
+  assert.equal(done?.nextSteps?.[0]?.description, 'NEXT-STEP-5521');
+});
