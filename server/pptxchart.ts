@@ -10,7 +10,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 type Kind = 'bar' | 'line' | 'area' | 'pie' | 'doughnut' | 'scatter';
 export type Series = { name: string; cats: string[]; vals: (number | null)[]; xs?: (number | null)[]; color?: string; points: Map<number, string>; noLine?: boolean; noMarker?: boolean };
 export type Group = { kind: Kind; horizontal: boolean; grouping: string; series: Series[]; hole?: number };
-export type Chart = { title?: string; groups: Group[]; legend?: string };
+export type Chart = { title?: string; groups: Group[]; legend?: string; displayBlanksAs?: 'gap' | 'span' | 'zero' };
 
 const KINDS: Record<string, Kind> = {
   barChart: 'bar', bar3DChart: 'bar', lineChart: 'line', line3DChart: 'line', stockChart: 'line', radarChart: 'line',
@@ -33,10 +33,14 @@ const text = (n: XmlNode | undefined): string => findAll(n, 't').map((t) => t.te
 export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => string | undefined): Chart | undefined {
   const plot = find(tree, 'plotArea');
   if (!plot) return undefined;
+  const chart = find(tree, 'chart');
+  const blanks = child(chart, 'dispBlanksAs')?.attrs.val;
+  const displayBlanksAs = blanks === 'span' || blanks === 'zero' ? blanks : 'gap';
   const groups: Group[] = [];
   for (const g of plot.children) {
     const kind = KINDS[g.name];
     if (!kind) continue;
+    const zeroBlanks = displayBlanksAs === 'zero' && (kind === 'line' || kind === 'scatter');
     const series: Series[] = [];
     for (const s of kids(g, 'ser')) {
       const tx = child(s, 'tx');
@@ -48,7 +52,10 @@ export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => stri
       const len = Math.max(c.count, v.count);
       const num = (x: string | undefined) => (x === undefined || x.trim() === '' || !Number.isFinite(Number(x)) ? null : Number(x));
       const cats = Array.from({ length: len }, (_, i) => c.pts.get(i) ?? String(i + 1));
-      const vals = Array.from({ length: len }, (_, i) => num(v.pts.get(i)));
+      const vals = Array.from({ length: len }, (_, i) => {
+        const value = v.pts.get(i);
+        return zeroBlanks && v.count > 0 && !value?.trim() ? 0 : num(value);
+      });
       const points = new Map<number, string>();
       for (const d of kids(s, 'dPt')) {
         const pc = color(child(d, 'spPr'));
@@ -68,13 +75,13 @@ export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => stri
     groups.push({ kind, horizontal: child(g, 'barDir')?.attrs.val === 'bar', grouping, series, hole: Number(child(g, 'holeSize')?.attrs.val) || undefined });
   }
   if (!groups.length) return undefined;
-  const t = child(find(tree, 'chart'), 'title');
-  const deleted = child(find(tree, 'chart'), 'autoTitleDeleted')?.attrs.val;
+  const t = child(chart, 'title');
+  const deleted = child(chart, 'autoTitleDeleted')?.attrs.val;
   const all = groups.flatMap((g) => g.series);
   let title = t ? cache(child(t, 'tx')).pts.get(0) || text(t) || (all.length === 1 ? all[0]!.name : undefined) : undefined;
   if (!t && deleted !== '1' && deleted !== 'true' && all.length === 1) title = all[0]!.name;
-  const lg = child(find(tree, 'chart'), 'legend');
-  return { title: title?.trim() || undefined, groups, legend: lg ? (child(lg, 'legendPos')?.attrs.val ?? 'r') : undefined };
+  const lg = child(chart, 'legend');
+  return { title: title?.trim() || undefined, groups, legend: lg ? (child(lg, 'legendPos')?.attrs.val ?? 'r') : undefined, displayBlanksAs };
 }
 
 /** A round step for about `n` ticks between lo and hi. Pure. */
@@ -303,16 +310,16 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
         });
         return;
       }
-      const pts = d
-        .map((v, i) => {
-          if (!v) return null;
-          const x = s.xs?.[i];
-          if (scatter && xTicks && x == null) return null;
-          return [scatter && xTicks && x != null ? xPos(x) : cPos(i), vPos(v.hi)];
-        })
-        .filter((p): p is number[] => !!p);
+      const samples = d.map((v, i) => {
+        if (!v) return null;
+        const x = s.xs?.[i];
+        if (scatter && xTicks && x == null) return null;
+        return [scatter && xTicks && x != null ? xPos(x) : cPos(i), vPos(v.hi)];
+      });
+      const pts = samples.filter((p): p is number[] => !!p);
       if (!pts.length) return;
-      const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]!.toFixed(2)} ${p[1]!.toFixed(2)}`).join(' ');
+      const pathPoints = g.kind === 'area' || chart.displayBlanksAs === 'span' ? pts : samples;
+      const line = pathPoints.map((p, i) => p ? `${pathPoints[i - 1] ? 'L' : 'M'}${p[0]!.toFixed(2)} ${p[1]!.toFixed(2)}` : '').filter(Boolean).join(' ');
       if (g.kind === 'area') {
         const base = d.map((v, i) => (v ? [cPos(i), vPos(v.lo)] : null)).filter((p): p is number[] => !!p).reverse();
         svg += `<path d="${line} ${base.map((p) => `L${p[0]!.toFixed(2)} ${p[1]!.toFixed(2)}`).join(' ')}Z" fill="${col}" fill-opacity="${stacked ? 1 : 0.75}"/>`;

@@ -557,16 +557,39 @@ test('docx: embedded HTML (altChunk) is not rendered', () => {
   assert.ok(docxPage('a.docx', '/L/', '').includes('renderAltChunks:false'));
 });
 
-test('pptx: a chart frame is drawn from its chart part as an SVG', () => {
-  const C = 'xmlns:c="c" xmlns:a="a"';
-  const buf = zip({
+function pptxWithChart(chart: string): Buffer {
+  return zip({
     'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`,
     'ppt/_rels/presentation.xml.rels': `<Relationships><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide1.xml"/></Relationships>`,
     'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a" xmlns:r="${R}" xmlns:c="c"><p:cSld><p:spTree><p:graphicFrame><p:xfrm><a:off x="0" y="0"/><a:ext cx="6096000" cy="3429000"/></p:xfrm><a:graphic><a:graphicData><c:chart r:id="rId5"/></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>`,
     'ppt/slides/_rels/slide1.xml.rels': `<Relationships><Relationship Id="rId5" Type="${R}/chart" Target="../charts/chart1.xml"/></Relationships>`,
-    'ppt/charts/chart1.xml': `<c:chartSpace ${C}><c:chart><c:plotArea><c:lineChart><c:ser><c:val><c:numRef><c:numCache><c:ptCount val="3"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>3</c:v></c:pt><c:pt idx="2"><c:v>2</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>`,
+    'ppt/charts/chart1.xml': chart,
   });
+}
+
+test('pptx: a chart frame is drawn from its chart part as an SVG', () => {
+  const buf = pptxWithChart('<c:chartSpace xmlns:c="c"><c:chart><c:plotArea><c:lineChart><c:ser><c:val><c:numRef><c:numCache><c:ptCount val="3"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>3</c:v></c:pt><c:pt idx="2"><c:v>2</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>');
   const html = pptxPage('d.pptx', buf, '');
   assert.ok(html.includes('class="sh chart" style="left:0%;top:0%;width:50%;height:50%"'));
   assert.ok(html.includes('<svg class="chart"') && html.includes('<path d="M'), 'the line of the series');
+});
+
+test('pptx: line charts honor the presentation setting for blank cells', () => {
+  const points = [10, 20, null, 30, 40].map((v, i) => v === null ? '' : `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('');
+  for (const [mode, moves, lines] of [['gap', 2, 2], [undefined, 2, 2], ['span', 1, 3], ['zero', 1, 4]] as const) {
+    const setting = mode ? `<c:dispBlanksAs val="${mode}"/>` : '';
+    const buf = pptxWithChart(`<c:chartSpace xmlns:c="c"><c:chart><c:plotArea><c:lineChart><c:ser><c:val><c:numRef><c:numCache><c:ptCount val="5"/>${points}</c:numCache></c:numRef></c:val></c:ser></c:lineChart></c:plotArea>${setting}</c:chart></c:chartSpace>`);
+    const html = pptxPage('blank-cells.pptx', buf, '');
+    const path = html.match(/<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width=/)?.[1];
+    assert.ok(path);
+    assert.equal((path.match(/M/g) ?? []).length, moves, mode ?? 'default');
+    assert.equal((path.match(/L/g) ?? []).length, lines, mode ?? 'default');
+    const markers = [...html.matchAll(/<circle cx="[^"]+" cy="([^"]+)"/g)];
+    assert.equal(markers.length, mode === 'zero' ? 5 : 4);
+    if (mode === 'zero') {
+      const baseline = html.match(/<line [^>]*y1="([^"]+)"[^>]*stroke="#bfbfbf"/);
+      assert.ok(baseline);
+      assert.ok(Math.abs(Number(markers[2]![1]) - Number(baseline[1])) < 0.01, 'blank marker is drawn at zero');
+    }
+  }
 });
