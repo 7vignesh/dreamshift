@@ -129,4 +129,7 @@ test("the agent brief, where it runs and the connected rows' looks come from the
   assert.equal(looks.get("notes")?.title, "Notes");
   assert.equal(looks.get("maps")?.title, "Maps");
   assert.equal(looks.get("nope"), undefined);
+  // A connector that needs the person is not in `connected` (not signed in yet), but keeps its service's look.
+  const waiting = looksOf([item({ id: "cloud", name: "cloud", title: "Cloud", icon: "/c.png", connected: [], added: ["cloud-work"] })]);
+  assert.deepEqual(waiting.get("cloud-work"), { title: "Cloud", icon: "/c.png" });
 });

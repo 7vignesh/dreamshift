@@ -33,7 +33,9 @@ export type CatalogItem = {
   vars: CatalogVar[];
   accounts: boolean;
   tools: number | null;
+  /** Its connectors that work; `added` also those that need the person (not signed in, key missing). */
   connected: string[];
+  added?: string[];
   registryName?: string;
   /** Our setups: why the setup exists. */
   setup?: { why: string };
@@ -247,11 +249,11 @@ export const briefOf = (e: Pick<CatalogItem, "id" | "title">): BriefEntry => ({ 
 
 /** A connected connector's look: its service's title and icon. */
 export type Look = { title: string; icon: string | null };
-/** Titles and icons by connector name, from catalog entries: every name in an entry's `connected` (google-work), then
+/** Titles and icons by connector name, from catalog entries: every name in an entry's `added` or `connected` (google-work), then
  *  an entry's default name where no connected one took it. */
 export function looksOf(entries: CatalogItem[]): Map<string, Look> {
   const m = new Map<string, Look>();
-  for (const e of entries) for (const n of e.connected) if (!m.has(n)) m.set(n, { title: e.title, icon: e.icon });
+  for (const e of entries) for (const n of e.added ?? e.connected) if (!m.has(n)) m.set(n, { title: e.title, icon: e.icon });
   for (const e of entries) if (!m.has(e.name)) m.set(e.name, { title: e.title, icon: e.icon });
   return m;
 }

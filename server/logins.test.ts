@@ -248,3 +248,31 @@ test('a newly broken login also goes to WhatsApp once, with where to fix it', as
   assert.equal(L.chatText([{ kind: 'connector', id: 'x', name: 'x', reason: 'Not signed in' }], 'td.example.com'), '🔑 x: Not signed in. Sign in again in Settings › Connectors: https://td.example.com/');
   L.resetLogins();
 });
+
+test('needsYou + onlyWorking: the catalog calls only working connectors "Connected" (not signed in, key missing, failed key)', () => {
+  const st = {
+    ...status,
+    connectors: [...status.connectors, { name: 'crm', kind: 'key', keys: ['CRM_KEY'] }, { name: 'cdn', kind: 'key', keys: ['CDN_KEY'] }, { name: 'mail', kind: 'key', keys: ['MAIL_KEY'] }],
+  };
+  const sec = [
+    ...secrets,
+    { service: 'taskdesk', name: 'CDN_KEY', check: { ok: false, at: '2026-01-03T00:00:00.000Z', detail: 'refused' } },
+    { service: 'taskdesk', name: 'MAIL_KEY', check: { ok: true, at: '2026-01-03T00:00:00.000Z' } },
+  ];
+  const needs = L.needsYou(L.summarize(st, sec, new Date('2026-01-04T00:00:00Z')));
+  // bank (sign-in broken), files (never signed in), crm (its key is not stored), cdn (its key was refused).
+  assert.deepEqual([...needs].sort(), ['bank', 'cdn', 'crm', 'files']);
+  const entries = [
+    { id: 'files', connected: ['files'] },
+    { id: 'notes', connected: ['notes'] },
+    { id: 'crm', connected: ['crm', 'crm-2'] },
+    { id: 'other', connected: [] },
+  ];
+  assert.deepEqual(L.onlyWorking(entries, needs), [
+    { id: 'files', connected: [], added: ['files'] },
+    { id: 'notes', connected: ['notes'] },
+    { id: 'crm', connected: ['crm-2'], added: ['crm', 'crm-2'] },
+    { id: 'other', connected: [] },
+  ]);
+  assert.equal(L.onlyWorking(entries, new Set()), entries);
+});

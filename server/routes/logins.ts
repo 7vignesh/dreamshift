@@ -29,7 +29,7 @@ import { getPerson, isMultiplayer, type Person } from '../people.ts';
 import { KitError, checkConnector, checkSecretItem, kitText, loginFinish, loginStart, setSecretItem } from '../kit.ts';
 import { kitCommandLine } from '../kitcmd.ts';
 import { loopbackCallback, takeSignin } from '../oauthcallback.ts';
-import { lastLogins, markAppLogin, refreshLogins } from '../logins.ts';
+import { lastLogins, markAppLogin, needsYou, refreshLogins } from '../logins.ts';
 import { forgetPersonServers } from '../mcp.ts';
 import { noSigninHost, noteWebReturn, openAddress, publicHost, signinClientId, signinRedirect } from './connectors.ts';
 import { signinReturnOrigin, signinReturnStatus, startLink } from '../signinreturn.ts';
@@ -53,10 +53,12 @@ const fail = (res: http.ServerResponse, e: unknown) => json(res, e instanceof Ki
 export const catalogFor = (names: string[]) => popularPicks().map((e) => ({ id: e.id, title: e.title, about: e.about, how: e.how, add: e.add, connected: connectedAs(e, names) }));
 const page = async (p: Person, ctx: Ctx) => {
   const l = await refreshLogins(p, { notify: false });
+  const needs = needsYou(l);
   return {
     available: true,
     ...l,
-    catalog: catalogFor(l.connectors.map((c) => c.name)),
+    // Only what works counts as connected: one that needs the person shows Connect, which finishes that one.
+    catalog: catalogFor(l.connectors.map((c) => c.name).filter((n) => !needs.has(n))),
     // The server's own sign-in address and whether anything outside the server reached it yet (signinreturn.ts).
     signinAddress: signinReturnStatus(),
   };

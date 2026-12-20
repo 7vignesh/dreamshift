@@ -61,7 +61,11 @@ export type CatalogEntry = {
   vars: { name: string; label?: string; help?: string; required?: boolean; default?: string | null }[];
   accounts: boolean;
   tools: number | null;
+  /** The person's connectors of it that work (the catalog route leaves out those that need the person). */
   connected: string[];
+  /** Every connector of it, also those that need the person (not signed in, key missing): only when that differs from
+   *  `connected`, for the connectors' titles and icons (web/connectorBrowse.ts looksOf). */
+  added?: string[];
   registryName?: string;
   /** Our setups: why the setup exists (account, key-guide, oauth-app, this-computer, more-power). */
   setup?: { why: string };

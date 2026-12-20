@@ -533,6 +533,15 @@ export function Logins({
   const brokenNames = new Set((data?.broken ?? []).filter((b) => b.kind === 'connector').map((b) => b.name));
   const needsRows = (data?.connectors ?? []).filter((c) => brokenNames.has(c.name) || (c.keys ?? []).some((k) => brokenSecrets.has(k)));
   const needsYou = new Set(needsRows.map((c) => c.name));
+  // The catalog shows "Connected" only for connectors that work (the server leaves out those that need you): it reads
+  // again when a connector comes or goes, or one starts or stops needing you (a sign-in that finished, a key stored).
+  const catalogSig = data ? data.connectors.map((c) => `${c.name}${needsYou.has(c.name) ? '!' : ''}`).join(',') : null;
+  const lastCatalogSig = useRef<string | null>(null);
+  useEffect(() => {
+    if (catalogSig === null) return;
+    if (lastCatalogSig.current !== null && lastCatalogSig.current !== catalogSig) setCatalogV((v) => v + 1);
+    lastCatalogSig.current = catalogSig;
+  }, [catalogSig]);
   // A failed key no connector uses needs you on Settings › Passwords and keys › Keys, not here (docs/secrets.md).
   const keyForm = (s: LoginSecret) => (
     <div className="mrow-form team-keyform">

@@ -36,7 +36,7 @@ import { findPick, howOf, type Pick } from '../connectorpicks.ts';
 import { connectPrompt } from '../connectprompt.ts';
 import { NEW_CONNECTOR_NAME } from '../kit.ts';
 import { forgetPersonServers } from '../mcp.ts';
-import { refreshLogins } from '../logins.ts';
+import { lastLogins, needsYou, onlyWorking, refreshLogins } from '../logins.ts';
 import { startSignin } from './logins.ts';
 import { setKitAsk } from '../vault.ts';
 import { hasDevice } from '../pwstore.ts';
@@ -292,6 +292,13 @@ async function catalogOf(w: Who): Promise<{ catalog: Catalog; indexing: boolean;
   return { catalog: inp.rows.catalog, indexing: index.indexing(), ...(inp.warning ? { warning: inp.warning } : {}) };
 }
 
+/** The person's connectors that need them (logins.ts needsYou), from the last read; none when it cannot be read. */
+async function needsOf(w: Who): Promise<Set<string>> {
+  if (!w.person) return new Set();
+  const l = lastLogins(w.person.id) ?? (await refreshLogins(w.person, { notify: false }).catch(() => null));
+  return l ? needsYou(l) : new Set();
+}
+
 /** The service an id of the catalog (or a pick's id) stands for, as the connect brief takes it. */
 async function pickOf(w: Who, id: string): Promise<Pick | null> {
   if (!id || id.length > 300) return null;
@@ -325,8 +332,10 @@ export function register(router: Router) {
       const sp = url.searchParams;
       const query = { q: sp.get('q') ?? '', source: sp.get('source') ?? '', kind: sp.get('kind') ?? '', category: sp.get('category') ?? '', cursor: sp.get('cursor') ?? '' };
       const c = await catalogOf(w);
+      const page = catalogPage(c.catalog, query, c.indexing);
+      const needs = await needsOf(w);
       res.setHeader('cache-control', 'no-store');
-      return json(res, 200, { ...catalogPage(c.catalog, query, c.indexing), ...(c.warning ? { warning: c.warning } : {}) });
+      return json(res, 200, { ...page, entries: onlyWorking(page.entries, needs), ...(c.warning ? { warning: c.warning } : {}) });
     }
     if (method !== 'POST') return false;
     // Adding a connector and storing its keys is the person's own click: an agent uses `taskdesk add` in its shell.

@@ -155,6 +155,23 @@ export function summarize(status: GatewayStatus, secrets: SecretItem[], now = ne
   return { connectors, secrets, broken, at: now.toISOString() };
 }
 
+/**
+ * The connectors that need the person (Settings › Connectors' "Needs you"): broken (not signed in, sign-in broken or
+ * expired, key missing) or using a stored key whose check failed. The catalog shows none of them as "Connected".
+ */
+export function needsYou(l: Pick<Logins, 'connectors' | 'broken'>): Set<string> {
+  const badSecrets = new Set(l.broken.filter((b) => b.kind === 'secret').map((b) => b.id.replace(/^secret:/, '')));
+  const names = new Set(l.broken.filter((b) => b.kind === 'connector').map((b) => b.name));
+  for (const c of l.connectors) if (c.keys?.some((k) => badSecrets.has(k))) names.add(c.name);
+  return names;
+}
+
+/** "Connected" only by connectors that work: one that is not signed in or misses its key is not connected yet, and its
+ *  Connect (the same service's name, kit/lib/connectors.mjs addConnector; `added` keeps them all for titles and icons) finishes that one. */
+export function onlyWorking<T extends { connected: string[] }>(entries: T[], needs: Set<string>): T[] {
+  return needs.size ? entries.map((e) => (e.connected.some((n) => needs.has(n)) ? { ...e, connected: e.connected.filter((n) => !needs.has(n)), added: e.connected } : e)) : entries;
+}
+
 export const secretLabel = (s: Pick<SecretItem, 'service' | 'name'>) => (s.service === 'taskdesk' ? s.name : `${s.service}/${s.name}`);
 
 export function reasonOf(c: Pick<ConnectorRow, 'state' | 'error' | 'expiresAt' | 'maxAgeDays'>, now = Date.now()): string {
