@@ -164,3 +164,14 @@ test('the channel workflow puts the Dreamshift names on the fixed download links
   const wf = fs.readFileSync(new URL('../.github/workflows/desktop-channel.yml', import.meta.url), 'utf8');
   assert.equal((wf.match(/desktop-files\.mjs names --dir \./g) || []).length, 2, 'desktop-beta and desktop both get them');
 });
+
+test('the package repositories run on stable also when the Intel build was skipped', () => {
+  const wf = fs.readFileSync(new URL('../.github/workflows/desktop-channel.yml', import.meta.url), 'utf8');
+  // Every job after point: a skipped intel-build skips them unless they say !cancelled() (or always()) themselves.
+  const jobs = wf.split(/\n  (?=[a-z][a-z-]*:\n)/).slice(1);
+  for (const job of jobs) {
+    const needsPoint = /\n    needs: (point|\[[^\]]*\bpoint\b[^\]]*\])\n/.test(job);
+    if (!needsPoint) continue;
+    assert.match(job, /\n    if: \$\{\{ (!cancelled\(\)|always\(\)) && needs\.point\.result == 'success'/, `${job.split(':')[0]} needs a guard against the skipped Intel build`);
+  }
+});

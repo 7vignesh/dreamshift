@@ -338,7 +338,8 @@ jobs:
   # stable build's package) from the real apt and dnf repositories.
   repositories:
     needs: point
-    if: inputs.channel == 'stable'
+    # !cancelled(): point runs after a skipped Intel build, and GitHub skips every job after a skipped one without it.
+    if: ${{ !cancelled() && needs.point.result == 'success' && inputs.channel == 'stable' }}
     name: Package repositories (apt, dnf)
     runs-on: ubuntu-24.04
     timeout-minutes: 75
