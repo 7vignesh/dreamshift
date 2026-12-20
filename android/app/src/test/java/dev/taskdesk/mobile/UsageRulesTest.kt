@@ -47,6 +47,15 @@ class UsageRulesTest {
         assertTrue(UsageRules.people(old).isEmpty())
     }
 
+    /** Today is the server's (the viewer's zone): 02:00 on the 21st in India is the 21st, not the UTC 20th. */
+    @Test fun todayIsTheServersDay() {
+        val at = java.time.Instant.parse("2026-12-20T20:30:00Z")
+        val now = json.decodeFromString(UsageSummary.serializer(), """{"days":7,"today":"2026-12-21","total":{"cost":0,"paid":0,"calls":0}}""")
+        assertEquals("2026-12-21", UsageRules.today(now, at))
+        assertEquals("an older server without today: the UTC day", "2026-12-20", UsageRules.today(s, at))
+        assertEquals("2026-12", UsageRules.monthOf(java.time.Instant.parse("2026-11-30T20:30:00Z"), java.time.ZoneId.of("Asia/Kolkata")))
+    }
+
     @Test fun providerBadgeAndCost() {
         val p = s.providers
         assertEquals("Subscription", UsageRules.paidAs(p[0]))

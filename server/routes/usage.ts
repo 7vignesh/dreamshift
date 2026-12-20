@@ -18,7 +18,8 @@ import { getPerson, isMultiplayer, listPeople } from '../people.ts';
 import { readKeyFor } from '../providers.ts';
 import { userName } from '../settings.ts';
 import { personZone } from '../cronzone.ts';
-import { categoryFor, classifyMissing, costSplit, loadLedgerRows, summarize, titleOf, unsortedTasks } from '../usagelog.ts';
+import { categoryFor, classifyMissing, costSplit, loadLedgerRows, summarize, titleOf, unsortedTasks, usageDay } from '../usagelog.ts';
+import { instantOf } from '../../web/wallclock.ts';
 
 const KEY = 'OPENROUTER_API_KEY';
 
@@ -181,14 +182,18 @@ export function register(router: Router) {
       return json(res, 200, { ok: true });
     }
     if (parts.length !== 2 || method !== 'GET') return false;
-    // `month=YYYY-MM` (UTC, like the ledger's days): that whole calendar month, up to now for the current one.
+    // The days are the viewer's own (their zone in Settings, else the server's), as the night share is each person's:
+    // work at 02:00 in India is on that day, not on the UTC day before.
+    const tz = personZone(ctx.person) ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // `month=YYYY-MM`: that whole calendar month in that zone, up to now for the current one.
     const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(url.searchParams.get('month') ?? '');
     const days = Math.min(60, Math.max(1, Number(url.searchParams.get('days')) || 7));
-    const from = month ? Date.UTC(Number(month[1]), Number(month[2]) - 1, 1) : Date.now() - days * 86_400_000;
-    const to = month ? Math.min(Date.now(), Date.UTC(Number(month[1]), Number(month[2]), 1) - 1) : Date.now();
+    const midnight = (y: number, m: number) => instantOf(Date.UTC(y, m - 1, 1), Date.UTC(y, m - 1, 1) - 2 * 86_400_000, tz) ?? Date.UTC(y, m - 1, 1);
+    const from = month ? midnight(Number(month[1]), Number(month[2])) : Date.now() - days * 86_400_000;
+    const to = month ? Math.min(Date.now(), midnight(Number(month[1]), Number(month[2]) + 1) - 1) : Date.now();
     // The days the period covers (the subscriptions are spread over them): the month's days up to now, else `days`.
-    const now = new Date();
-    const span = !month ? days : Number(month[1]) === now.getUTCFullYear() && Number(month[2]) === now.getUTCMonth() + 1 ? now.getUTCDate() : new Date(Date.UTC(Number(month[1]), Number(month[2]), 0)).getUTCDate();
+    const today = usageDay(Date.now(), tz);
+    const span = !month ? days : today.slice(0, 7) === month[0] ? Number(today.slice(8)) : new Date(Date.UTC(Number(month[1]), Number(month[2]), 0)).getUTCDate();
     const all = isAdmin(ctx);
     const compact = url.searchParams.get('report') === '1';
     const accounts = feeAccounts(ctx, all);
@@ -215,11 +220,12 @@ export function register(router: Router) {
     const prices = Object.fromEntries(VENDORS.map((v) => [v, planPrices(v)])) as Record<(typeof VENDORS)[number], ReturnType<typeof planPrices>>;
     const picks = loadPicks(DATA_DIR);
     const fees: FeeRow[] = feeRows([...perSubscription(accounts, detected, picks), ...engines], detected, picks, Object.fromEntries(VENDORS.map((v) => [v, prices[v].plans])), span);
-    const split = costSplit(rows, fees, { from, to, antigravity: agTurns, label: (k) => KINDS[k as Kind]?.label ?? k, names, title: titleOf });
+    const split = costSplit(rows, fees, { from, to, tz, antigravity: agTurns, label: (k) => KINDS[k as Kind]?.label ?? k, names, title: titleOf });
     const report = {
       ...split,
       from,
       to,
+      today,
       otherAgents: otherAgents(ctx, all, from, to),
       antigravity,
       days: span,
@@ -245,6 +251,7 @@ export function register(router: Router) {
     const summary = summarize(rows, {
       from,
       to,
+      tz,
       names,
       title: titleOf,
       category: (id) => {

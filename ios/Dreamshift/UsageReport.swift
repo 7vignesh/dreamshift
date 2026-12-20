@@ -38,6 +38,8 @@ struct UsageSummary: Codable {
     struct Breakdown: Codable { var perDay: [Day]; var perPerson: [Share]; var perTask: [Share] }
 
     var days: Int
+    /// Today as the days are counted (the viewer's zone; servers before 2026-12-21 send none).
+    var today: String?
     var scope: String?
     var total: Total
     var fees: [Fee]?
@@ -249,8 +251,9 @@ enum UsageReport {
         tr(listPrice ? "{tokens} tokens on {n} of {days} days · {cost} at API prices, {share} of the work" : "{tokens} tokens on {n} of {days} days · {cost}, {share} of the cost", ["tokens": Int((p.tokens ?? 0).rounded()).formatted(.number.locale(L10n.shared.locale)), "n": activeDays(s, p.id), "days": (s.perDay ?? []).count, "cost": money(p.cost), "share": pct(p.share)])
     }
 
-    /// Today as the ledger's day (UTC), outlined in the strip.
-    static func today(_ now: Date = Date()) -> String {
+    /// Today as the server counts the days (the viewer's zone), outlined in the strip; an older server's: the UTC day.
+    static func today(_ s: UsageSummary? = nil, _ now: Date = Date()) -> String {
+        if let t = s?.today { return t }
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         f.timeZone = TimeZone(identifier: "UTC")
@@ -264,10 +267,10 @@ enum UsageReport {
         return ([String(d.day.suffix(5)) + ": " + money(d.cost)] + parts).joined(separator: " · ")
     }
 
-    /// `YYYY-MM` of now (UTC, like the ledger's days) and the month `by` steps away.
+    /// `YYYY-MM` of now where this device is (before the server's `today` came) and the month `by` steps away.
     static func monthOf(_ d: Date = Date()) -> String {
         var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "UTC")!
+        c.timeZone = TimeZone.current
         let m = c.dateComponents([.year, .month], from: d)
         return String(format: "%04d-%02d", m.year ?? 2026, m.month ?? 1)
     }
@@ -329,7 +332,7 @@ struct UsageReportView: View {
     }
 
     private var monthStepper: some View {
-        let now = UsageReport.monthOf()
+        let now = summary?.today.map { String($0.prefix(7)) } ?? UsageReport.monthOf()
         return HStack(spacing: 12) {
             Button { month = UsageReport.shiftMonth(month, -1) } label: { Image(systemName: "chevron.left") }
                 .accessibilityLabel(tr("Previous month"))
@@ -727,7 +730,7 @@ private struct PeopleDays: View {
         let days = s.perDay ?? []
         let max = UsageReport.tokenMax(s)
         let gap: CGFloat = days.count > 14 ? 2 : 3
-        let today = UsageReport.today()
+        let today = UsageReport.today(s)
         VStack(alignment: .leading, spacing: 10) {
             ForEach(people) { p in
                 let own = store.people[p.id]

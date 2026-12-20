@@ -972,6 +972,8 @@ data class ChatEvent(
  *  page then shows only the total. */
 @Serializable data class UsageSummary(
     val days: Int = 7,
+    /** Today as the days are counted (the viewer's zone; servers before 2026-12-21 send none). */
+    val today: String? = null,
     val scope: String = "mine",
     val total: Total = Total(),
     val fees: List<Fee> = emptyList(),

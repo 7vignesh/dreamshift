@@ -182,6 +182,17 @@ test('the night share is 00:00-07:00 where each person is, when their zone is kn
   assert.equal(lagosNight.stats.night, 1, '03:00 in Lagos');
 });
 
+test("a call counts on the viewer's own day: 02:00 in India is the 21st, not the UTC 20th", () => {
+  const t = Date.parse('2026-12-20T20:30:00Z'); // 02:00 on the 21st in India
+  const rows: import('./usagelog.ts').UsageRow[] = [{ t, p: 'ada', task: 'aaaaaaaa', k: 'task', m: 'claude-opus-5-5', i: 0, o: 1e6, cr: 0, cw: 0 }];
+  const o = { from: t - 86_400_000, to: t + 1000, now: t + 1000 };
+  const on = (days: { day: string; cost: number }[]) => days.filter((d) => d.cost > 0).map((d) => d.day);
+  assert.deepEqual(on(u.summarize(rows, { ...o, tz: 'Asia/Kolkata' }).daily), ['2026-12-21']);
+  assert.deepEqual(on(u.costSplit(rows, [], { ...o, tz: 'Asia/Kolkata' }).perDay), ['2026-12-21']);
+  assert.deepEqual(on(u.costSplit(rows, [], { ...o, tz: 'America/New_York' }).perDay), ['2026-12-20'], '15:30 the day before');
+  assert.deepEqual(on(u.summarize(rows, o).daily), ['2026-12-20'], 'without a zone: the UTC day, as before');
+});
+
 test('actually paid: calls paid per use at their list price; Claude accounts and local models cost nothing', async () => {
   const { setPriceList, parseOpenRouter } = await import('./prices.ts');
   setPriceList(parseOpenRouter({ data: [{ id: 'deepseek/deepseek-v4-pro', pricing: { prompt: '0.000001', completion: '0.000002' } }] }, 5));

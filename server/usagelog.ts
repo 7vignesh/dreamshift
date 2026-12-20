@@ -74,6 +74,14 @@ export function tokensOfRow(r: LedgerRow): number {
 
 export const usageDir = () => path.join(DATA_DIR, 'usage');
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** The day a report counts a call on: where the person is (`tz`), else the UTC day of the ledger's files. */
+export const usageDay = (t: number, tz?: string | null) => (tz ? new Date(wallOf(t, tz)).toISOString().slice(0, 10) : dayOf(t));
+/** The days from `from` to `to` (ms) as a report counts them, at least the last one. */
+function reportDayList(from: number, to: number, tz?: string | null): string[] {
+  const days: string[] = [];
+  for (let d = Date.parse(usageDay(from, tz)), last = Date.parse(usageDay(to, tz)); d <= last; d += 86_400_000) days.push(dayOf(d));
+  return days.length ? days : [usageDay(to, tz)];
+}
 
 // ---- cost ----
 
@@ -567,7 +575,7 @@ export function whyExpensive(a: Agg & { opus: number; kinds?: Partial<Record<Usa
  * The summary of `rows` (already the rows the person may see). `names`: person id → name; `title`: the title of a
  * task or outside session id.
  */
-export function summarize(rows: UsageRow[], o: { from: number; to: number; names?: (id: string) => string; title?: (id: string) => string | undefined; category?: (id: string) => Category | undefined; now?: number; zoneOf?: (person: string) => string | null | undefined }): UsageSummary {
+export function summarize(rows: UsageRow[], o: { from: number; to: number; names?: (id: string) => string; title?: (id: string) => string | undefined; category?: (id: string) => Category | undefined; now?: number; zoneOf?: (person: string) => string | null | undefined; /** the zone the days are counted in (the viewer's); none: UTC */ tz?: string | null }): UsageSummary {
   const total = blank();
   const people = new Map<string, Agg>();
   const kinds = new Map<string, Agg>();
@@ -607,7 +615,7 @@ export function summarize(rows: UsageRow[], o: { from: number; to: number; names
     if (cat === 'unsorted') unsorted += c;
     add(get(cats, cat), r, c);
     if (r.k !== 'orchestrator' && r.k !== 'taskdesk') add(get(ctx, CTX.find(([lim]) => ctxOf(r) < lim)![1]), r, c);
-    const d = dayOf(r.t);
+    const d = usageDay(r.t, o.tz);
     const dd = daily.get(d) ?? (daily.set(d, { cost: 0, paid: 0, byPerson: {} }), daily.get(d)!);
     dd.cost += c;
     dd.paid += pc;
@@ -753,20 +761,25 @@ type CostSplitOptions = {
   label?: (kind: string) => string;
   names?: (id: string) => string;
   title?: (id: string) => string | undefined;
+  /** The zone the days are counted in (the viewer's); none: UTC. */
+  tz?: string | null;
 };
 
 type UsageLocation = { t: number; p?: string; task?: string; s?: string; k?: UsageKind };
 
 /** Each person's tokens, per day and in the period: the same in both breakdowns (tokens are not dollars). */
 type TokenTally = { perDay: Map<string, Record<string, number>>; perPerson: Map<string, number> };
-// Reuse the report's UTC dates across calls, token counts and fee allocations.
-function reportDays(days: string[]) {
-  const first = Date.parse(days[0]);
-  return (at: number) => days[Math.floor((at - first) / 86_400_000)];
+// Reuse the report's dates (in its zone) across calls, token counts and fee allocations.
+function reportDays(days: string[], tz?: string | null) {
+  const shown = new Set(days);
+  return (at: number) => {
+    const day = usageDay(at, tz);
+    return shown.has(day) ? day : '';
+  };
 }
 
-function tokenTally(days: string[]) {
-  const date = reportDays(days);
+function tokenTally(days: string[], tz?: string | null) {
+  const date = reportDays(days, tz);
   const t: TokenTally = { perDay: new Map(days.map((day) => [day, {} as Record<string, number>])), perPerson: new Map() };
   return {
     t,
@@ -782,7 +795,7 @@ function tokenTally(days: string[]) {
 
 /** Collect the same dollars in each breakdown. The task table shows the top 30 plus any unassigned subscription cost. */
 function breakdown(days: string[], o: CostSplitOptions, tokens: TokenTally) {
-  const date = reportDays(days);
+  const date = reportDays(days, o.tz);
   const daily = new Map(days.map((day) => [day, {} as Record<string, number>]));
   const dailyPeople = new Map(days.map((day) => [day, {} as Record<string, number>]));
   const people = new Map<string, number>();
@@ -844,10 +857,8 @@ export function costSplit(rows: UsageRow[], fees: FeeLike[], o: CostSplitOptions
   type P = { perUse: number; calls: number; value: number; paidRows: number; planRows: number };
   const prov = new Map<string, P>();
   const getP = (k: string) => prov.get(k) ?? (prov.set(k, { perUse: 0, calls: 0, value: 0, paidRows: 0, planRows: 0 }), prov.get(k)!);
-  const days: string[] = [];
-  for (let d = Date.parse(dayOf(o.from)); d <= o.to; d += 86_400_000) days.push(dayOf(d));
-  if (!days.length) days.push(dayOf(o.to));
-  const tally = tokenTally(days);
+  const days = reportDayList(o.from, o.to, o.tz);
+  const tally = tokenTally(days, o.tz);
   const list = breakdown(days, o, tally.t);
   const actual = breakdown(days, o, tally.t);
   type PlanUsage = { row: UsageLocation; value: number; tokens: number };

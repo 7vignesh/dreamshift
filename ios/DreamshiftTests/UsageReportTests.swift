@@ -55,6 +55,13 @@ final class UsageReportTests: XCTestCase {
         XCTAssertTrue(UsageReport.people(s).isEmpty)
     }
 
+    /// Today is the server's (the viewer's zone): 02:00 on the 21st in India is the 21st, not the UTC 20th.
+    func testTodayIsTheServersDay() {
+        let at = Date(timeIntervalSince1970: 1_797_798_600) // 2026-12-20 20:30 UTC
+        XCTAssertEqual(UsageReport.today(summary(#","today":"2026-12-21""#), at), "2026-12-21")
+        XCTAssertEqual(UsageReport.today(summary(), at), "2026-12-20", "an older server without today: the UTC day")
+    }
+
     func testProviderBadgeAndCost() {
         let p = summary().providers!
         XCTAssertEqual(UsageReport.paidAs(p[0]), "Subscription")

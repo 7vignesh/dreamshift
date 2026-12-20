@@ -1615,6 +1615,8 @@ export type UsageBreakdown = {
 export type UsageSummary = UsageBreakdown & {
   from: number;
   to: number;
+  /** Today as the days are counted (the viewer's zone; servers before 2026-12-21 send none). */
+  today?: string;
   days: number;
   scope: 'all' | 'mine';
   /** `paid`: what was really paid in the days shown, `perUse` (calls paid per use) + `subscriptions` (the accounts' monthly

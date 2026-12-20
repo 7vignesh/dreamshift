@@ -21,9 +21,12 @@ const ago = (at: number) => {
   return h < 1 ? t("less than an hour ago") : Math.round(h) < 48 ? t("{n} h ago", { n: Math.round(h) }) : t("{n} days ago", { n: Math.round(h / 24) });
 };
 
-/** `YYYY-MM` of a date (UTC, like the ledger's days) and the month `by` steps away from it. */
-const monthOf = (d: Date) => d.toISOString().slice(0, 7);
-const shiftMonth = (m: string, by: number) => monthOf(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)) - 1 + by, 1)));
+/** `YYYY-MM` of a date where this device is (before the server's `today` came) and the month `by` steps away from it. */
+const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const shiftMonth = (m: string, by: number) => {
+  const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1 + by;
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+};
 const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString(loc(), { month: "long", year: "numeric", timeZone: "UTC" });
 /** Tokens short: 950, 12K, 3.4M, 1.2B. */
 const tokens = (n: number) => (n < 1000 ? String(Math.round(n)) : n.toLocaleString(loc(), { notation: "compact", maximumFractionDigits: n < 10_000 || (n >= 1e6 && n < 1e7) || (n >= 1e9 && n < 1e10) ? 1 : 0 }));
@@ -198,11 +201,11 @@ function PerDay({ rows, providers, people, by }: { rows: UsageBreakdown["perDay"
 /** Who worked when: one row per person with a cell per day of the period, the darker the more tokens that day (the
  *  same scale for everyone, so rows compare by eye), and their tokens in the period on the right. A day's tokens and
  *  work on hover. Under the rows the day numbers, as under Per day. */
-function PeopleDays({ rows, people, listPrice }: { rows: UsageBreakdown["perDay"]; people: UsageBreakdown["perPerson"]; /** costs at API prices, else as paid */ listPrice: boolean }) {
+function PeopleDays({ rows, people, listPrice, today }: { rows: UsageBreakdown["perDay"]; people: UsageBreakdown["perPerson"]; /** costs at API prices, else as paid */ listPrice: boolean; /** the server's today, in the zone of the days */ today?: string }) {
   const tr = useT();
   const max = Math.max(0, ...rows.flatMap((d) => Object.values(d.tokensByPerson ?? {}))) || 1;
   const dense = rows.length > 14;
-  const today = new Date().toISOString().slice(0, 10);
+  const shownToday = today ?? new Date().toISOString().slice(0, 10);
   return (
     <div className={`aic-who ${dense ? "dense" : ""}`} role="table" aria-label={tr("Tokens per person and day")}>
       {people.map((p) => {
@@ -224,7 +227,7 @@ function PeopleDays({ rows, people, listPrice }: { rows: UsageBreakdown["perDay"
                   <span
                     key={d.day}
                     role="cell"
-                    className={`aic-who-cell ${n ? "on" : ""} ${d.day === today ? "today" : ""}`}
+                    className={`aic-who-cell ${n ? "on" : ""} ${d.day === shownToday ? "today" : ""}`}
                     style={n ? { background: `color-mix(in srgb, ${color} ${level.toFixed(0)}%, transparent)` } : undefined}
                     data-tip={n ? tr(listPrice ? "{day} · {person}: {tokens} tokens · {cost} at API prices" : "{day} · {person}: {tokens} tokens · {cost}", { day: `${weekDay(d.day)} ${dayName(d.day)}`, person: p.label, tokens: tokens(n), cost: money(w) }) : tr("{day} · {person}: nothing", { day: `${weekDay(d.day)} ${dayName(d.day)}`, person: p.label })}
                   />
@@ -299,8 +302,9 @@ export function UsagePage({ onOpenTask, onLimits }: { onOpenTask?: (id: string) 
   const [days, setDays] = useState(30);
   // A calendar month (YYYY-MM) instead of the last N days; null = the last N days.
   const [month, setMonth] = useState<string | null>(null);
-  const thisMonth = monthOf(new Date());
   const [s, setS] = useState<UsageSummary | null>(null);
+  // The month of the server's today (the zone the days are counted in), else this device's.
+  const thisMonth = s?.today?.slice(0, 7) ?? monthOf(new Date());
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [actual, setActual] = useState(true);
@@ -496,7 +500,7 @@ export function UsagePage({ onOpenTask, onLimits }: { onOpenTask?: (id: string) 
           {!provisional && people.length > 0 && (
             <SetGroup title={tr("Per person")} tip={whoWhen ? (actual ? tr("Who worked when: the darker a day, the more tokens. On the right each person's tokens and their cost.") : tr("Who worked when: the darker a day, the more tokens. On the right each person's tokens and their work at API prices.")) : workTip}>
               {whoWhen ? (
-                <PeopleDays rows={split.perDay} people={people} listPrice={!actual} />
+                <PeopleDays rows={split.perDay} people={people} listPrice={!actual} today={s?.today} />
               ) : (
                 people.map((p) => <ShareRow key={p.id} name={p.label} lead={<Avatar person={p.id === "unknown" ? null : p.id} size={20} />} share={p.share} cost={p.cost} color="var(--ink-muted)" />)
               )}

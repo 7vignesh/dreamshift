@@ -123,7 +123,7 @@ fun UsageReportScreen(
                     Chip(role = androidx.compose.ui.semantics.Role.RadioButton, on = days == 0, onClick = { days = 0 }, label = tr("Month"))
                 }
             }
-            if (days == 0) item { MonthStepper(month) { month = it } }
+            if (days == 0) item { MonthStepper(month, s?.today) { month = it } }
             if (view?.actual != null) item {
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip(role = androidx.compose.ui.semantics.Role.RadioButton, on = actual, onClick = { actual = true }, label = tr("Actual cost"))
@@ -252,9 +252,9 @@ private fun UsageReportSkeleton(actual: Boolean) {
 }
 
 @Composable
-private fun MonthStepper(month: String, set: (String) -> Unit) {
+private fun MonthStepper(month: String, today: String?, set: (String) -> Unit) {
     val p = LocalPalette.current
-    val now = UsageRules.monthOf()
+    val now = today?.take(7) ?: UsageRules.monthOf()
     Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { set(UsageRules.shiftMonth(month, -1)) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Previous month")) }
         Text(UsageRules.monthName(month), color = p.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(150.dp))
@@ -422,7 +422,7 @@ private fun PeopleDays(s: UsageSummary, rows: List<UsageSummary.Share>, people: 
     val p = LocalPalette.current
     val max = UsageRules.tokenMax(s)
     val gap = if (s.perDay.size > 14) 2.dp else 3.dp
-    val today = UsageRules.today()
+    val today = UsageRules.today(s)
     Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("Tokens per person and day") }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.forEach { r ->
             val own = people[r.id]

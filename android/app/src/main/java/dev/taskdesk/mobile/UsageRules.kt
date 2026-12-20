@@ -148,15 +148,15 @@ object UsageRules {
     fun personText(s: UsageSummary, p: UsageSummary.Share, listPrice: Boolean = true): String =
         tr(if (listPrice) "{tokens} tokens on {n} of {days} days · {cost} at API prices, {share} of the work" else "{tokens} tokens on {n} of {days} days · {cost}, {share} of the cost", "tokens" to NumberFormat.getIntegerInstance(I18n.locale).format(p.tokens.roundToLong()), "n" to activeDays(s, p.id), "days" to s.perDay.size, "cost" to money(p.cost), "share" to pct(p.share))
 
-    /** Today as the ledger's day (UTC), outlined in the strip. */
-    fun today(now: Instant = Instant.now()): String = now.atZone(ZoneOffset.UTC).toLocalDate().toString()
+    /** Today as the server counts the days (the viewer's zone), outlined in the strip; an older server's: the UTC day. */
+    fun today(s: UsageSummary? = null, now: Instant = Instant.now()): String = s?.today ?: now.atZone(ZoneOffset.UTC).toLocalDate().toString()
 
     /** The day's split, read out by TalkBack (the web's hover tip): "12-10: $3.69 · Claude $3.18 · …". */
     fun dayText(d: UsageSummary.Day, s: UsageSummary): String =
         (listOf(d.day.takeLast(5) + ": " + money(d.cost)) + s.providers.filter { (d.byProvider[it.kind] ?: 0.0) > 0 }.map { "${it.label} ${money(d.byProvider.getValue(it.kind))}" }).joinToString(" · ")
 
-    /** `YYYY-MM` of now (UTC, like the ledger's days) and the month `by` steps away. */
-    fun monthOf(now: Instant = Instant.now()): String = YearMonth.from(now.atZone(ZoneOffset.UTC)).toString()
+    /** `YYYY-MM` of now where this device is (before the server's `today` came) and the month `by` steps away. */
+    fun monthOf(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String = YearMonth.from(now.atZone(zone)).toString()
     fun shiftMonth(m: String, by: Int): String = YearMonth.parse(m).plusMonths(by.toLong()).toString()
     /** The month's name in the app's language ("December 2026"). */
     fun monthName(m: String): String = YearMonth.parse(m).format(DateTimeFormatter.ofPattern("LLLL yyyy", I18n.locale))
