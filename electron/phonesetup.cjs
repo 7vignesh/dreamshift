@@ -10,7 +10,7 @@
 //
 // host: {
 //   request({url, method, headers, body}) → Promise<{status, body}>   the app's own HTTP (https only)
-//   emit(msg)                    {type: 'model', model} | {type: 'watch', view} | {type: 'join', code, control, ip}
+//   emit(msg)                    {type: 'model', model} | {type: 'watch', view} | {type: 'join', code, control, ip, auto}
 //                                | {type: 'end', why, view} | {type: 'persist', key, value} | {type: 'texts', texts}
 //   saved: {pending, setup, created}   what `persist` wrote before (the app hands it back at start)
 //   tz, channel                  the phone's time zone; the app's update channel (stable, beta, edge)
@@ -22,7 +22,7 @@
 const cc = require('./cloudcreate.cjs');
 const claim = require('./setupclaim.cjs');
 const { createFlow } = require('./createflow.cjs');
-const { createWatcher, healthCheck } = require('./setupwatch.cjs');
+const { createWatcher, healthCheck, joinsAtOnce } = require('./setupwatch.cjs');
 
 const HOSTS_OK = /^https:\/\//;
 
@@ -78,7 +78,8 @@ function phoneSetup(host) {
       token: s.claim,
       expect: s.server && s.server.ip ? { ip: s.server.ip } : {},
       onView: (view) => host.emit({ type: 'watch', view }),
-      onJoin: (code, view) => host.emit({ type: 'join', code, control: view.join ? view.join.host : '', ip: (s.server && s.server.ip) || '' }),
+      // `auto`: a server this flow created joins without asking (joinsAtOnce); any other setup asks once.
+      onJoin: (code, view) => host.emit({ type: 'join', code, control: view.join ? view.join.host : '', ip: (s.server && s.server.ip) || '', auto: joinsAtOnce(s.server, view) }),
       onEnd: (why, view) => {
         watcher = null;
         host.emit({ type: 'end', why, view });

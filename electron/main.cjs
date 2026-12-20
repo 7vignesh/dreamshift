@@ -3085,12 +3085,14 @@ function openSetup(token, { trusted = true, fresh = false, server: made = null, 
         Promise.resolve().then(onReport).catch(() => console.log('[create] could not remove the post-install script'));
       }
     },
-    // A token made or pasted here asks to join at once (the dialog names the server); a linked one waits for a click.
-    onJoin: (code) => {
+    // A token made or pasted here asks to join at once (the dialog names the server; a server this app created joins
+    // without it); a linked one waits for a click.
+    onJoin: (code, joinView) => {
       console.log('[setup] the invite link is there');
       // The install takes a while: someone who went to another window hears that the server is ready.
       if (win && !win.isFocused() && Notification.isSupported()) {
-        const n = new Notification({ title: L('Your Dreamshift server is ready'), body: trusted ? L('Dreamshift asks once, then connects to it.') : L('Open Dreamshift to connect to it.') });
+        const auto = trusted && setupWatch.joinsAtOnce(made, joinView);
+        const n = new Notification({ title: L('Your Dreamshift server is ready'), body: auto ? L('Dreamshift connects to it now.') : trusted ? L('Dreamshift asks once, then connects to it.') : L('Open Dreamshift to connect to it.') });
         n.on('click', () => win?.show());
         keepNotification(n);
         n.show();
@@ -3116,10 +3118,13 @@ async function setupJoin(code) {
   const srv = v.server || {};
   const made = setupModel.made;
   const reported = [srv.ip, srv.meshHost].filter(Boolean).join(' · ');
+  // A server this app created (Create my server) joins without a second question: the person picked it and paid for
+  // it, and a Cancel here would leave them with a server they cannot reach. Only when it reported the provider's IPv4.
+  const auto = setupWatch.joinsAtOnce(made, v);
   const expect = made
     ? L('You created this server at {provider}, and it reported {reported}.', { provider: made.ip ? `${made.providerName} (${made.ip})` : made.providerName, reported })
     : L('Your setup reported this server: {reported}.', { reported });
-  if (!(await confirmJoin(code, { expect }))) {
+  if (!auto && !(await confirmJoin(code, { expect }))) {
     if (setupModel) setupModel = { ...setupModel, joining: false };
     return renderSetup();
   }

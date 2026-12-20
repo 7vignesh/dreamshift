@@ -152,6 +152,7 @@ const DE = {
   // A server this app created (main.cjs: cloudItems, askCreated, createdNotice) and the setup watch's notification (onJoin)
   'Your Dreamshift server is ready': 'Dein Dreamshift-Server ist bereit',
   'Dreamshift asks once, then connects to it.': 'Dreamshift fragt einmal nach und verbindet sich dann mit ihm.',
+  'Dreamshift connects to it now.': 'Dreamshift verbindet sich jetzt mit ihm.',
   'Open Dreamshift to connect to it.': 'Öffne Dreamshift, um dich mit ihm zu verbinden.',
   'This setup link does not work': 'Dieser Einrichtungslink funktioniert nicht',
   'You created this server at {provider}, and it reported {reported}.': 'Du hast diesen Server bei {provider} erstellt, und er hat {reported} gemeldet.',
@@ -576,6 +577,7 @@ const ES = {
   "Run on this computer?": "¿Ejecutar en este ordenador?",
   "Your Dreamshift server is ready": "Tu servidor de Dreamshift está listo",
   "Dreamshift asks once, then connects to it.": "Dreamshift pregunta una vez y luego se conecta.",
+  "Dreamshift connects to it now.": "Dreamshift se conecta ahora.",
   "Open Dreamshift to connect to it.": "Abre Dreamshift para conectarte a él.",
   "This setup link does not work": "Este enlace de configuración no funciona",
   "You created this server at {provider}, and it reported {reported}.": "Creaste este servidor en {provider}, e informó {reported}.",
@@ -961,6 +963,7 @@ const FR = {
   "Run on this computer?": "Exécuter sur cet ordinateur ?",
   "Your Dreamshift server is ready": "Votre serveur Dreamshift est prêt",
   "Dreamshift asks once, then connects to it.": "Dreamshift demande une fois, puis s’y connecte.",
+  "Dreamshift connects to it now.": "Dreamshift s’y connecte maintenant.",
   "Open Dreamshift to connect to it.": "Ouvrez Dreamshift pour vous y connecter.",
   "This setup link does not work": "Ce lien de configuration ne fonctionne pas",
   "You created this server at {provider}, and it reported {reported}.": "Vous avez créé ce serveur chez {provider}, et il a signalé {reported}.",

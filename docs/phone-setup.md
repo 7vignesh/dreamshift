@@ -38,7 +38,9 @@ What only a phone has: **Try the demo** below S1, and on J1 the invite link can 
   that company with its setup text; at Hostinger also “Let Dreamshift set it up with an API key” (S3 for a VPS bought
   there). **S8** the one command. **S9** the prompt for a coding agent. These four start the engine's setup watch
   (`setupStart`) and move on to S5 by themselves once the server reports.
-- **S5** the install, live; Connect to my server asks once (“Connect to your new server?”) and joins. **J1** the invite
+- **S5** the install, live; a server the phone created (Create my server) joins by itself once its invite link is there
+  (`joinsAtOnce` in `electron/setupwatch.cjs`); any other setup's Connect to my server asks once (“Connect to your new
+  server?”) and joins. **J1** the invite
   link, pasted or scanned.
 
 A setup that already runs opens at S5 (the app was closed). Back is on every screen that has a screen before it.

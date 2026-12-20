@@ -244,7 +244,7 @@ export const SCREENS: readonly ScreenDef[] = [
     title: 'Setting up your server', // i18n-ignore
     primary: 'Connect to my server',
     shown: (c) => c.app && !c.onServer,
-    next: [{ to: 'practice', via: 'Connect to my server', commit: true, connect: true, dialog: 'D1 the desktop app asks once: Connect to taskdesk-…?' }],
+    next: [{ to: 'practice', via: 'Connect to my server', commit: true, connect: true, dialog: 'D1 the desktop app asks once: Connect to taskdesk-…? (a server Dreamshift created joins without asking)' }],
   },
   {
     id: 'invite',

@@ -24,7 +24,7 @@ final class PhoneSetupEngine: NSObject, ObservableObject, WKScriptMessageHandler
     @Published private(set) var watch: WatchState?
     /// The watch ended (joined elsewhere, expired, gone): its last view.
     @Published private(set) var ended: WatchState?
-    /// The new server's join code arrived: the app asks the person before it joins.
+    /// The new server's join code arrived: the app asks the person before it joins (a server it created joins at once).
     @Published var join: JoinOffer?
     /// A message of the page (`error`), shown on the screen.
     @Published private(set) var failure: String?
@@ -40,6 +40,8 @@ final class PhoneSetupEngine: NSObject, ObservableObject, WKScriptMessageHandler
         var code: String
         var control: String
         var ip: String
+        /// A server this app created (phonesetup.cjs `joinsAtOnce`): joined without asking.
+        var auto = false
         var id: String { code }
     }
 
@@ -218,7 +220,7 @@ final class PhoneSetupEngine: NSObject, ObservableObject, WKScriptMessageHandler
             }
         case "join":
             let code = o["code"] as? String ?? ""
-            if !code.isEmpty { join = JoinOffer(code: code, control: o["control"] as? String ?? "", ip: o["ip"] as? String ?? "") }
+            if !code.isEmpty { join = JoinOffer(code: code, control: o["control"] as? String ?? "", ip: o["ip"] as? String ?? "", auto: o["auto"] as? Bool ?? false) }
         case "end":
             ended = (o["view"] as? [String: Any]).map(WatchState.init) ?? WatchState([:])
             watch = nil

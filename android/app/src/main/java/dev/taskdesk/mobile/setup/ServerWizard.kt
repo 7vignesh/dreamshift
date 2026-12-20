@@ -181,6 +181,18 @@ fun ServerWizard(joining: Boolean, joinError: String?, onPair: (String) -> Boole
     // A code from the camera app or a link: the invite screen; the new server's join offer: its progress.
     LaunchedEffect(joining, joinError) { if ((joining || joinError != null) && at != "invite" && at != "progress") jump("invite") }
     LaunchedEffect(ask) { if (ask != null && at != "progress") jump("progress") }
+    // A server Dreamshift created (Create my server) joins without asking: the person picked it and paid for it, and a
+    // Not now there would leave a server nobody reaches. On its own once; after a failure the button connects. A setup
+    // from a link or by hand still asks.
+    var autoJoined by rememberSaveable { mutableStateOf(false) }
+    var autoConnecting by remember { mutableStateOf(false) }
+    LaunchedEffect(ask) {
+        val a = ask ?: return@LaunchedEffect
+        if (!a.auto || autoConnecting || (autoJoined && !a.fromButton)) return@LaunchedEffect
+        autoJoined = true
+        autoConnecting = true
+        onConnect(a.code) { ok -> autoConnecting = false; if (ok) PhoneSetup.forget(joined = true) else PhoneSetup.dismissJoin() }
+    }
 
     // S6–S9 need the watcher started (one token for all of them); never on the rent path.
     val needsSetup = at == "host-other" || at == "manual" || at == "command" || at == "agent"
@@ -273,7 +285,7 @@ fun ServerWizard(joining: Boolean, joinError: String?, onPair: (String) -> Boole
             }
         }
     }
-    ask?.let { a ->
+    ask?.takeIf { !it.auto }?.let { a ->
         var connecting by remember(a) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { if (!connecting) PhoneSetup.dismissJoin() },

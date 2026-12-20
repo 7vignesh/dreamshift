@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
 const claim = require('./setupclaim.cjs');
-const { createWatcher, stunCheck, healthCheck } = require('./setupwatch.cjs');
+const { createWatcher, stunCheck, healthCheck, joinsAtOnce } = require('./setupwatch.cjs');
 const { until } = require('../server/testuntil.ts');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -159,4 +159,15 @@ test('health check: only Headscale’s {"status":"pass"} counts', async () => {
   assert.equal(await healthCheck('h.example.com', { fetchImpl: async () => new Response('{"status":"fail"}', { status: 500 }) }), false);
   assert.equal(await healthCheck('h.example.com', { fetchImpl: async () => new Response('<html>', { status: 200 }) }), false);
   assert.equal(await healthCheck('h.example.com', { fetchImpl: async () => { throw new Error('ECONNREFUSED'); } }), false);
+});
+
+test('a server Dreamshift created joins at once; a linked or hand-made setup asks', () => {
+  const view = { server: { ip: '203.0.113.9' }, join: { code: 'taskdesk://join?x' } };
+  assert.equal(joinsAtOnce({ provider: 'hetzner', ip: '203.0.113.9' }, view), true);
+  // No server made here (a link, the steps, a coding agent): the question stays.
+  assert.equal(joinsAtOnce(null, view), false);
+  assert.equal(joinsAtOnce({ provider: 'hetzner', ip: '' }, view), false);
+  // A report from another address than the provider named, or no invite link yet.
+  assert.equal(joinsAtOnce({ provider: 'hetzner', ip: '203.0.113.10' }, view), false);
+  assert.equal(joinsAtOnce({ provider: 'hetzner', ip: '203.0.113.9' }, { server: { ip: '203.0.113.9' } }), false);
 });

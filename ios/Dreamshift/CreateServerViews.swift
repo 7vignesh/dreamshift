@@ -39,6 +39,8 @@ struct SetupWizardView: View {
     @State private var flash: String?
     // S5 and J1: the join.
     @State private var askJoin = false
+    /// A server Dreamshift created joined by itself once (`JoinOffer.auto`); after a failure the button connects.
+    @State private var autoJoined = false
     @State private var joining = false
     @State private var joinError: String?
     @State private var invite = ""
@@ -118,6 +120,14 @@ struct SetupWizardView: View {
         }
         .onChange(of: engine.model) { _, m in modelChanged(m) }
         .onChange(of: engine.watch?.phase) { _, _ in reported() }
+        // A server Dreamshift created (Create my server) joins without asking: the person picked it and paid for it, and a
+        // Not now there would leave a server nobody reaches. Once; a setup from a link or by hand still asks.
+        .onChange(of: engine.join, initial: true) { _, offer in
+            guard let offer, offer.auto, !autoJoined, !joining else { return }
+            autoJoined = true
+            if flow.at != .progress { jump(.progress) }
+            connect(offer)
+        }
         // The new server's join code: joined only on the person's yes, named with its address.
         .alert(tr("Connect to your new server?"), isPresented: $askJoin, presenting: engine.join) { offer in
             Button(tr("Connect")) { connect(offer) }
@@ -654,7 +664,7 @@ struct SetupWizardView: View {
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading).raisedCard()
             }
             SetupPrimaryButton(title: joining ? tr("Connecting…") : tr(SetupFlow.screen(.progress).primary), disabled: !canConnect, busy: joining) {
-                askJoin = true
+                if let offer = engine.join, offer.auto { connect(offer) } else { askJoin = true }
             }
             // Start over: when it stopped, and where no Back leads out (a setup that was running when the app opened).
             if failed || !SetupFlow.canBack(flow) {

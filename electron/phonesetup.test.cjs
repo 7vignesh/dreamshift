@@ -164,7 +164,8 @@ test('Hetzner from the phone: token only to the provider, nothing kept with it, 
   const code = `taskdesk://join?control=${encodeURIComponent(`https://${host}`)}&target=taskdesk%3A80&key=${'k'.repeat(48)}`;
   report = await claim.seal({ v: 1, id: t.id, seq: 3, server: { ip: '203.0.113.9', meshHost: host, provider: 'hetzner' }, steps: [{ id: 'join', status: 'done' }], join: { code, until: Date.now() + 600_000 } }, keys);
   await until('the join code', () => p.last('join'), 5000);
-  assert.deepEqual({ ...p.last('join') }, { type: 'join', code, control: host, ip: '203.0.113.9' });
+  // A server this flow created joins at once (`auto`): the person already chose it and paid for it.
+  assert.deepEqual({ ...p.last('join') }, { type: 'join', code, control: host, ip: '203.0.113.9', auto: true });
 
   // Joined: the setup and the server leave the lists.
   p.send({ type: 'forget', joined: true });

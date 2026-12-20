@@ -110,7 +110,7 @@ Rules: Back always returns to exactly the screen shown before, with the answers 
 
 - Phase: Server. Main button: “Connect to my server”.
 - Shown only: in the desktop app before it has a server.
-- Connect to my server → P0 `practice` (dialog: D1 the desktop app asks once: Connect to taskdesk-…?) ⛔ ↗
+- Connect to my server → P0 `practice` (dialog: D1 the desktop app asks once: Connect to taskdesk-…? (a server Dreamshift created joins without asking)) ⛔ ↗
 
 ### J1 `invite`: Connect to your server
 
