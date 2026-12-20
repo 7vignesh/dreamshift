@@ -168,8 +168,6 @@
   "Only you, on your own devices": "Nur du, auf deinen eigenen Geräten",
   "Open the {portal} and make a {app} (any name, e.g. Dreamshift).": "Öffne das {portal} und erstelle eine {app} (beliebiger Name, z. B. Dreamshift).",
   "Open {bot} in {name} and send it this code in a direct message:": "Öffne {bot} in {name} und sende ihm diesen Code in einer Direktnachricht:",
-  "Open {bot} in {name} and tap Start, or send it this code:": "Öffne {bot} in {name} und tippe auf Start, oder sende ihm diesen Code:",
-  "Open {bot} in {name} or send it this code:": "Öffne {bot} in {name} oder sende ihm diesen Code:",
   "Optional features": "Zusatzfunktionen",
   "Optional folder when the payload does not pass one": "Optionaler Ordner, wenn die Anfrage keinen angibt",
   "Optional: imap.example.com": "Optional: imap.example.com",

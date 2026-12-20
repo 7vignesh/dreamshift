@@ -433,8 +433,6 @@ export const DE_MESSENGERS: Record<string, string> = {
   "Link your account": "Konto verknüpfen",
   "Links the address you send the code from. Do it once per address.": "Verknüpft die Adresse, von der du den Code sendest. Einmal pro Adresse.",
   "Links the {name} account you send the code from. Do it once per account.": "Verknüpft das {name}-Konto, von dem du den Code sendest. Einmal pro Konto.",
-  "Open {bot} in {name} and tap Start, or send it this code:": "Öffne {bot} in {name} und tippe auf Start, oder sende ihm diesen Code:",
-  "Open {bot} in {name} or send it this code:": "Öffne {bot} in {name} oder sende ihm diesen Code:",
   "Open {bot} in {name} and send it this code in a direct message:": "Öffne {bot} in {name} und sende ihm diesen Code in einer Direktnachricht:",
   "This page shows “Linked” by itself. The code works for {n} min.": "Diese Seite zeigt von selbst „Verbunden“. Der Code gilt {n} Min.",
   "Link another address": "Weitere Adresse verknüpfen",

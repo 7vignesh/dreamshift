@@ -695,8 +695,6 @@ internal fun MessengerPage(call: SettingsCall, id: String, offline: Boolean, ope
                 val bot = spec.botWord(s.bot)
                 val first = when {
                     spec.email -> tr("From your own address, write a mail to {address} with this code (as the subject or the text):", "address" to bot)
-                    s.link != null && spec.linkTaps -> tr("Open {bot} in {name} and tap Start, or send it this code:", "bot" to bot, "name" to name)
-                    spec.linkTaps -> tr("Open {bot} in {name} or send it this code:", "bot" to bot, "name" to name)
                     else -> tr("Open {bot} in {name} and send it this code in a direct message:", "bot" to bot, "name" to name)
                 }
                 Steps(listOfNotNull(

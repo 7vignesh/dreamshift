@@ -98,8 +98,6 @@
   "Link your address": "Vincular tu dirección",
   "Link your account": "Vincula tu cuenta",
   "From your own address, write a mail to {address} with this code (as the subject or the text):": "Desde tu propia dirección, escribe un correo a {address} con este código (como asunto o en el texto):",
-  "Open {bot} in {name} and tap Start, or send it this code:": "Abre {bot} en {name} y toca Iniciar, o envíale este código:",
-  "Open {bot} in {name} or send it this code:": "Abre {bot} en {name} o envíale este código:",
   "Open {bot} in {name} and send it this code in a direct message:": "Abre {bot} en {name} y envíale este código por mensaje directo:",
   "This page shows “Linked” by itself. The code works for {n} min.": "Esta página mostrará “Vinculado” automáticamente. El código vale durante {n} min.",
   "Links the address you send the code from. Do it once per address.": "Vincula la dirección desde la que envías el código. Hazlo una vez por dirección.",

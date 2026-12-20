@@ -422,8 +422,6 @@ export const FR_MESSENGERS: Record<string, string> = {
   "Link your account": "Associer votre compte",
   "Links the address you send the code from. Do it once per address.": "Lie l’adresse depuis laquelle vous envoyez le code. À faire une fois par adresse.",
   "Links the {name} account you send the code from. Do it once per account.": "Lie le compte {name} depuis lequel vous envoyez le code. À faire une fois par compte.",
-  "Open {bot} in {name} and tap Start, or send it this code:": "Ouvrez {bot} dans {name} et appuyez sur Démarrer, ou envoyez-lui ce code :",
-  "Open {bot} in {name} or send it this code:": "Ouvrez {bot} dans {name} ou envoyez-lui ce code :",
   "Open {bot} in {name} and send it this code in a direct message:": "Ouvrez {bot} dans {name} et envoyez-lui ce code en message direct :",
   "This page shows “Linked” by itself. The code works for {n} min.": "Cette page affiche « Lié » automatiquement. Le code est valable {n} min.",
   "Link another address": "Lier une autre adresse",

@@ -171,8 +171,6 @@
   "Only you, on your own devices": "Solo tú, en tus propios dispositivos",
   "Open the {portal} and make a {app} (any name, e.g. Dreamshift).": "Abre el {portal} y crea una {app} (cualquier nombre, p. ej. Dreamshift).",
   "Open {bot} in {name} and send it this code in a direct message:": "Abre {bot} en {name} y envíale este código por mensaje directo:",
-  "Open {bot} in {name} and tap Start, or send it this code:": "Abre {bot} en {name} y toca Iniciar, o envíale este código:",
-  "Open {bot} in {name} or send it this code:": "Abre {bot} en {name} o envíale este código:",
   "Optional features": "Funciones opcionales",
   "Optional folder when the payload does not pass one": "Carpeta opcional cuando la petición no indica ninguna",
   "Optional: imap.example.com": "Opcional: imap.example.com",

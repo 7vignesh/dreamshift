@@ -401,10 +401,6 @@ export function MessengerPage({ id, onChanged, flash, inboxOn }: { id: ChannelId
                 <li>
                   {spec.linkStep
                     ? spec.linkStep(st)
-                    : st.link && spec.linkTaps
-                    ? tn("Open {bot} in {name} and tap Start, or send it this code:", { bot: botLink, name })
-                    : spec.linkTaps
-                    ? tn("Open {bot} in {name} or send it this code:", { bot: botLink, name })
                     : tn("Open {bot} in {name} and send it this code in a direct message:", { bot: botLink, name })}
                 </li>
                 <li>{tr("This page shows “Linked” by itself. The code works for {n} min.", { n: minutes })}</li>

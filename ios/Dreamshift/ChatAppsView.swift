@@ -671,13 +671,11 @@ struct MessengerView: View {
         }
     }
 
-    /// The link step's first line (web/Messenger.tsx): a mail with the code, tap Start, or send the code.
+    /// The link step's first line (web/Messenger.tsx): a mail with the code, or send the code.
     private func linkStep(_ st: ChannelStatus) -> String {
         let botText = spec.botWord(st.bot ?? "")
         let bot = st.link.map { "[" + botText + "](" + $0 + ")" } ?? botText
         if spec.email { return tr("From your own address, write a mail to {address} with this code (as the subject or the text):", ["address": bot]) }
-        if st.link != nil, spec.linkTaps { return tr("Open {bot} in {name} and tap Start, or send it this code:", ["bot": bot, "name": name]) }
-        if spec.linkTaps { return tr("Open {bot} in {name} or send it this code:", ["bot": bot, "name": name]) }
         return tr("Open {bot} in {name} and send it this code in a direct message:", ["bot": bot, "name": name])
     }
 
