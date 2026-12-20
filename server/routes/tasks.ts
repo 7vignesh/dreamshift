@@ -322,6 +322,7 @@ function actionOf(method: string, action: string | undefined, body: Record<strin
     case 'model':
     case 'place':
     case 'brief':
+      return action;
     case 'archive':
       return body.endJobs === true ? 'schedule' : 'archive';
     case 'unarchive':

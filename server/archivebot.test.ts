@@ -98,3 +98,12 @@ test('a plain chat is still archived', async () => {
   await post(id, 'archive', {});
   assert.equal(task(id).status, 'archived');
 });
+
+test('Archive on a Bot is its team\'s, its model and place stay the owner\'s; a teammate still asks for a brief', async () => {
+  const id = await reportingBot();
+  assert.equal((await callApi(ctx('bob'), 'POST', `/api/tasks/${id}/model`, { model: 'sonnet' })).status, 403);
+  assert.equal((await callApi(ctx('bob'), 'POST', `/api/tasks/${id}/place`, { place: 'mac' })).status, 403);
+  assert.equal(task(id).model, 'opus');
+  const { id: plain } = store.createTask({ prompt: 'x', cwd: path.join(dir, 'home', 'td-ann'), model: 'opus', owner: 'ann' });
+  await post(plain, 'brief', {}, ctx('bob'));
+});
