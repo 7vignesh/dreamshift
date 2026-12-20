@@ -1393,6 +1393,14 @@ export function closeOpenDone(taskId: string, why: string): boolean {
   return true;
 }
 
+/** Undo after Back to Bots: the card it closed is open again. Returns whether there was one. */
+export function reopenDone(taskId: string): boolean {
+  const done = [...getEvents(taskId)].reverse().find((e) => e.kind === 'done' && !e.hidden);
+  if (!done || done.kind !== 'done' || done.closed !== 'Back to Bots') return false;
+  patchEvent(taskId, done.id, { closed: undefined });
+  return true;
+}
+
 export function patchEvent(taskId: string, eventId: string, fields: Record<string, unknown>) {
   if (deleted.has(taskId)) return;
   const list = storedEvents(taskId);
