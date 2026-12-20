@@ -523,6 +523,7 @@
   "{what}: request replaced by a newer one": "{what}: solicitud sustituida por una más reciente",
   "{why} Trying again in {s} s ({tries}/{max}).": "{why} Reintentando en {s} s ({tries}/{max}).",
   "⚠️ Dreamshift could not load a file from your message (a bot gets files up to 20 MB).": "⚠️ Dreamshift no pudo cargar un archivo de tu mensaje (un bot admite archivos de hasta 20 MB).",
+  "⚠️ Dreamshift could not load a file from your message (files up to 100 MB).": "⚠️ Dreamshift no pudo cargar un archivo de tu mensaje (archivos de hasta 100 MB).",
   "⚠️ Dreamshift could not start the chat ({error}).": "⚠️ Dreamshift no pudo iniciar el chat ({error}).",
   "⚠️ Dreamshift could not take this message ({error}).": "⚠️ Dreamshift no pudo aceptar este mensaje ({error}).",
   "🔑 {name}: {reason} (and {n} more). Sign in again in Settings › Connectors.": "🔑 {name}: {reason} (y {n} más). Vuelve a iniciar sesión en Ajustes › Conectores.",

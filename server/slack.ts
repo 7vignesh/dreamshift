@@ -499,18 +499,26 @@ async function handleMessageEvent(person: string | null, token: string, ev: MsgE
   }
   let audio: Buffer | undefined;
   const got: string[] = [];
+  // A file that cannot be loaded never takes the message and its text with it.
+  let lost = false;
   for (const f of ev.files ?? []) {
-    if (!f.url_private_download || (f.size ?? 0) > 100_000_000) continue;
-    // The bot token goes only to Slack's own file host (an external file may point anywhere).
-    if (!/^https:\/\/files\.slack\.com\//.test(f.url_private_download) && !process.env.TASKDESK_SLACK_API) continue;
-    const r = await fetch(f.url_private_download, { headers: { authorization: `Bearer ${token}` } });
-    // Without access Slack answers with its sign-in page: not a file.
-    if (!r.ok || /text\/html/.test(r.headers.get('content-type') ?? '')) continue;
-    const buf = Buffer.from(await r.arrayBuffer());
-    // An audio clip recorded in Slack is a voice note; other audio files stay files.
-    if (!audio && (f.subtype === 'slack_audio' || /^audio\//.test(f.mimetype ?? '')) && !text) audio = buf;
-    else got.push(saveFile(buf, f.name ?? `slack-${f.id}`, 'sl', person));
+    try {
+      if ((f.size ?? 0) > 100_000_000) throw new Error('over 100 MB');
+      // The bot token goes only to Slack's own file host (an external file may point anywhere).
+      if (!f.url_private_download || (!/^https:\/\/files\.slack\.com\//.test(f.url_private_download) && !process.env.TASKDESK_SLACK_API)) throw new Error("not on Slack's file host");
+      const r = await fetch(f.url_private_download, { headers: { authorization: `Bearer ${token}` } });
+      // Without access Slack answers with its sign-in page: not a file.
+      if (!r.ok || /text\/html/.test(r.headers.get('content-type') ?? '')) throw new Error(r.ok ? 'no access' : `HTTP ${r.status}`);
+      const buf = Buffer.from(await r.arrayBuffer());
+      // An audio clip recorded in Slack is a voice note; other audio files stay files.
+      if (!audio && (f.subtype === 'slack_audio' || /^audio\//.test(f.mimetype ?? '')) && !text) audio = buf;
+      else got.push(saveFile(buf, f.name ?? `slack-${f.id}`, 'sl', person));
+    } catch (e) {
+      console.error(`[slack] ${keyOf(person)}: a file did not load: ${(e as Error).message}`);
+      lost = true;
+    }
   }
+  if (lost) void say(person, ownWords(person, '⚠️ Dreamshift could not load a file from your message (files up to 100 MB).'), [], { via: slackChannel });
   await inbound(person, 'slack', { text: asCommand(text), audio, files: got, native: { channel: ev.channel, ts: ev.ts } });
 }
 

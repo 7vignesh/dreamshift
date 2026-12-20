@@ -524,6 +524,7 @@
   "{what}: request replaced by a newer one": "{what}: Anfrage durch eine neuere ersetzt",
   "{why} Trying again in {s} s ({tries}/{max}).": "{why} Neuer Versuch in {s} s ({tries}/{max}).",
   "⚠️ Dreamshift could not load a file from your message (a bot gets files up to 20 MB).": "⚠️ Dreamshift konnte eine Datei aus deiner Nachricht nicht laden (ein Bot bekommt Dateien bis 20 MB).",
+  "⚠️ Dreamshift could not load a file from your message (files up to 100 MB).": "⚠️ Dreamshift konnte eine Datei aus deiner Nachricht nicht laden (Dateien bis 100 MB).",
   "⚠️ Dreamshift could not start the chat ({error}).": "⚠️ Dreamshift konnte den Chat nicht starten ({error}).",
   "⚠️ Dreamshift could not take this message ({error}).": "⚠️ Dreamshift konnte diese Nachricht nicht annehmen ({error}).",
   "🔑 {name}: {reason} (and {n} more). Sign in again in Settings › Connectors.": "🔑 {name}: {reason} (und {n} weitere). Melde dich unter Einstellungen › Konnektoren erneut an.",

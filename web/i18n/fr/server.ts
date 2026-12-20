@@ -541,6 +541,7 @@ export const FR_SERVER: Record<string, string> = {
   "What you can write here": "Ce que vous pouvez écrire ici",
   "That question is closed already.": "Cette question est déjà fermée.",
   "⚠️ Dreamshift could not load a file from your message (a bot gets files up to 20 MB).": "⚠️ Dreamshift n’a pas pu charger un fichier de votre message (un bot accepte les fichiers jusqu’à 20 Mo).",
+  "⚠️ Dreamshift could not load a file from your message (files up to 100 MB).": "⚠️ Dreamshift n’a pas pu charger un fichier de votre message (fichiers jusqu’à 100 Mo).",
   "⚠️ Dreamshift could not take this message ({error}).": "⚠️ Dreamshift n’a pas pu prendre en charge ce message ({error}).",
   "⚠️ Dreamshift could not start the chat ({error}).": "⚠️ Dreamshift n’a pas pu démarrer la discussion ({error}).",
   "Linked. This chat is your Dreamshift agent now. Write to start. /help shows the commands.": "Associé. Cette discussion est maintenant votre agent Dreamshift. Écrivez pour commencer. /help affiche les commandes.",

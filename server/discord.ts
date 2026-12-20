@@ -410,16 +410,24 @@ async function onMessage(person: string | null, token: string, msg: Message) {
   if (who === 'joined') return say(person, ownWords(person, 'Linked. This chat is your Dreamshift agent now. Write to start. /help shows the commands.'), [], { via: discordChannel });
   let audio: Buffer | undefined;
   const got: string[] = [];
+  // A file that cannot be loaded never takes the message and its text with it.
+  let lost = false;
   for (const a of msg.attachments ?? []) {
-    if (!a.url || (a.size ?? 0) > 100_000_000) continue;
-    // Attachments are on Discord's CDN only; anything else is not fetched.
-    if (!/^https:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(a.url) && !process.env.TASKDESK_DISCORD_API) continue;
-    const r = await fetch(a.url);
-    if (!r.ok) continue;
-    const buf = Buffer.from(await r.arrayBuffer());
-    if (!audio && (msg.flags ?? 0) & VOICE_FLAG) audio = buf;
-    else got.push(saveFile(buf, a.filename ?? `discord-${a.id}`, 'dc', person));
+    try {
+      if ((a.size ?? 0) > 100_000_000) throw new Error('over 100 MB');
+      // Attachments are on Discord's CDN only; anything else is not fetched.
+      if (!a.url || (!/^https:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(a.url) && !process.env.TASKDESK_DISCORD_API)) throw new Error("not on Discord's CDN");
+      const r = await fetch(a.url);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (!audio && (msg.flags ?? 0) & VOICE_FLAG) audio = buf;
+      else got.push(saveFile(buf, a.filename ?? `discord-${a.id}`, 'dc', person));
+    } catch (e) {
+      console.error(`[discord] ${keyOf(person)}: a file did not load: ${(e as Error).message}`);
+      lost = true;
+    }
   }
+  if (lost) void say(person, ownWords(person, '⚠️ Dreamshift could not load a file from your message (files up to 100 MB).'), [], { via: discordChannel });
   await inbound(person, 'discord', {
     text: asCommand(text),
     audio,

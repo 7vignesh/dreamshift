@@ -47,6 +47,7 @@ const api = http.createServer((req, res) => {
       res.statusCode = status;
       res.end(j === undefined ? '' : JSON.stringify(j));
     };
+    if (req.url === '/gone') return send(404);
     if (auth !== `Bot ${TOKEN}`) return send(401, { message: '401: Unauthorized', code: 0 });
     if (route === '/users/@me') return send(200, { id: BOT_ID, username: 'taskdesk', bot: true });
     if (route === '/applications/@me') return send(200, { id: '500000000000000001' });
@@ -198,6 +199,16 @@ test('a slash command from the owner shows as their line and runs', async () => 
   await until('itok4 callback', () => calls.some((c) => /itok4\/callback$/.test(c.route)), 3000);
   assert.deepEqual(calls.find((c) => /itok4\/callback$/.test(c.route))!.body, { type: 4, data: { content: '/help' } });
   await until('new task reply posted', () => posted().some((c) => /new/.test((c.body as { content: string }).content)), 3000);
+});
+
+test('a file that does not load is said so, and the message still counts', async () => {
+  // Over the limit, refused, and a connection that breaks.
+  for (const a of [{ size: 150_000_000, url: 'http://127.0.0.1:1/big' }, { url: `http://127.0.0.1:${port}/gone` }, { url: 'http://127.0.0.1:1/broken' }]) {
+    calls.length = 0;
+    dm(ADA, 'new', { attachments: [{ id: '1', filename: 'shot.png', ...a }] });
+    const sent = (re: RegExp) => posted().some((c) => re.test((c.body as { content: string }).content));
+    await until('both replies sent', () => sent(/could not load a file/) && sent(/fresh chat/), 3000);
+  }
 });
 
 test('direct messages sent while Dreamshift was away run on the next session, in order and once', async () => {

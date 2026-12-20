@@ -31,6 +31,7 @@ const api = http.createServer((req, res) => {
     const body = Object.fromEntries(new URLSearchParams(raw)) as Record<string, string>;
     calls.push({ method, body });
     const send = (j: unknown) => res.end(JSON.stringify(j));
+    if (method === 'gone') return void res.writeHead(404).end();
     if (method === 'apps.connections.open') return send(token === APP ? { ok: true, url: `ws://127.0.0.1:${port}/socket` } : { ok: false, error: 'invalid_auth' });
     if (token !== BOT) return send({ ok: false, error: 'invalid_auth' });
     if (method === 'auth.test') return send({ ok: true, user: 'taskdesk', user_id: 'UBOT00001', team: 'Test Team', team_id: 'T000TEST', bot_id: 'B0001' });
@@ -157,6 +158,17 @@ test('/dreamshift (the new name) and /taskdesk are both in the manifest and do t
     sock!.send(JSON.stringify({ type: 'slash_commands', envelope_id: `sc-${command}`, payload: { command, user_id: 'UADA00001', channel_id: 'D0000009', text: 'help' } }));
     await until(`${command} help answered`, () => posted().some((c) => /new/.test(c.body.text ?? '')), 3000);
     assert.ok(posted().every((c) => c.body.channel === 'D0002'), command);
+  }
+});
+
+test('a file that does not load is said so, and the message still counts', async () => {
+  // Over the limit, refused, and a connection that breaks.
+  for (const f of [{ size: 150_000_000, url_private_download: 'http://127.0.0.1:1/big' }, { url_private_download: `http://127.0.0.1:${port}/gone` }, { url_private_download: 'http://127.0.0.1:1/broken' }]) {
+    calls.length = 0;
+    const event = { type: 'message', subtype: 'file_share', channel: 'D0001', channel_type: 'im', user: 'UADA00001', text: 'new', ts: `${Date.now() / 1000 + ++n}`, files: [{ id: 'F1', name: 'shot.png', ...f }] };
+    sock!.send(JSON.stringify({ type: 'events_api', envelope_id: `e${n}`, payload: { event } }));
+    const sent = (re: RegExp) => posted().some((c) => re.test(c.body.text));
+    await until('both replies sent', () => sent(/could not load a file/) && sent(/fresh chat/), 3000);
   }
 });
 

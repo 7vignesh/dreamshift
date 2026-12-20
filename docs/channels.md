@@ -73,7 +73,7 @@ Now write to the app in its direct message.
 - Text with formatting (bold, italic, strike, code, links), long answers in several messages.
 - Questions come with buttons; tap one, or answer with a number or in your own words. The buttons go once a choice is taken; a button of a question that is closed already answers nothing.
 - Done reports list the next steps as buttons.
-- Audio clips are written down; photos and files reach the agent as files, and the agent can send pictures and videos back.
+- Audio clips are written down; photos and files reach the agent as files (up to 100 MB; the bot says so when one does not load), and the agent can send pictures and videos back.
 - The agent reacts to your message with an emoji.
 - Commands: `new` starts a fresh chat, `stop` stops the agent, `help` lists them, as a plain message or as `/taskdesk new|stop|help` (Slack refuses `/new`, so the slash command has the app's name).
 - What you type in the Dreamshift app in the assistant's chat also shows in Slack ("💻 In Dreamshift: …").
@@ -113,7 +113,7 @@ Now write to the bot in its direct message. Write there, not in a server channel
 - Text with formatting (bold, italic, strike, code, links), long answers in several messages.
 - Questions come with buttons; tap one, or answer with a number or in your own words. The buttons go once a choice is taken; a button of a question that is closed already answers nothing.
 - Done reports list the next steps as buttons.
-- Voice messages are written down; photos and files reach the agent as files, and the agent can send pictures and videos back.
+- Voice messages are written down; photos and files reach the agent as files (up to 100 MB; the bot says so when one does not load), and the agent can send pictures and videos back.
 - "typing…" while the agent works, and the agent reacts to your message with an emoji.
 - Commands: `/new` starts a fresh chat, `/stop` stops the agent, `/help` lists them (slash commands, or the same words as a plain message).
 - What you type in the Dreamshift app in the assistant's chat also shows in Discord ("💻 In Dreamshift: …").

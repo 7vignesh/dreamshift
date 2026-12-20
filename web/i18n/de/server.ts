@@ -597,6 +597,7 @@ export const DE_SERVER: Record<string, string> = {
   'What you can write here': 'Was du hier schreiben kannst',
   'That question is closed already.': 'Diese Frage ist schon geschlossen.',
   '⚠️ Dreamshift could not load a file from your message (a bot gets files up to 20 MB).': '⚠️ Dreamshift konnte eine Datei aus deiner Nachricht nicht laden (ein Bot bekommt Dateien bis 20 MB).',
+  '⚠️ Dreamshift could not load a file from your message (files up to 100 MB).': '⚠️ Dreamshift konnte eine Datei aus deiner Nachricht nicht laden (Dateien bis 100 MB).',
   'Dreamshift was away. Your messages from more than 24 hours ago did not run: send them again if you still need them.': 'Dreamshift war nicht erreichbar. Deine Nachrichten, die älter als 24 Stunden sind, wurden nicht ausgeführt: Schick sie noch mal, wenn du sie noch brauchst.',
   '⚠️ Dreamshift could not take this message ({error}).': '⚠️ Dreamshift konnte diese Nachricht nicht annehmen ({error}).',
   '⚠️ Dreamshift could not start the chat ({error}).': '⚠️ Dreamshift konnte den Chat nicht starten ({error}).',
