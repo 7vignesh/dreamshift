@@ -554,6 +554,8 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     const hasTime = /[hs]/i.test(bare);
     const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
     const hour = d.getUTCHours();
+    const hourOnly = /^\s*(hh?)\s*$/i.exec(bare);
+    if (hourOnly) return pad(hour, hourOnly[1]!.length);
     const amPm = /(\s*)AM\/PM/i.exec(bare);
     // A clock without hours ("mm:ss", built-in 45 and 47) starts at the minutes: 65 seconds is 01:05, not 00:01:05.
     const hasHour = /h/i.test(bare);

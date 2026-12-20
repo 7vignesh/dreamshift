@@ -593,3 +593,11 @@ test('pptx: line charts honor the presentation setting for blank cells', () => {
     }
   }
 });
+
+test('Excel hour-only clocks omit minutes and honor the hour token width', () => {
+  const morning = (6 * 60 + 23) / 1440;
+  assert.equal(formatNumber(morning, 'h'), '6');
+  assert.equal(formatNumber(morning, 'hh'), '06');
+  assert.equal(formatNumber(morning + 0.5, 'h'), '18');
+  assert.equal(formatNumber(morning + 0.5, 'hh AM/PM'), '06 PM');
+});
