@@ -255,6 +255,8 @@ test('Disconnect forgets the token, who may write and open link codes', async ()
 
 test('markdown out, readable text in', () => {
   assert.equal(dc.toDiscord('#### Deep\n**bold**'), '**Deep**\n**bold**');
+  assert.equal(dc.toDiscord('Write `![alt](https://example.com/a.png)` in Markdown'), 'Write `![alt](https://example.com/a.png)` in Markdown');
+  assert.equal(dc.toDiscord('#### **Summary**'), '**Summary**');
   assert.equal(dc.fromDiscord(`hi <@${ADA}> and <@!${ZED}>`, { [ADA]: 'Ada Lovelace' }), `hi @Ada Lovelace and @${ZED}`);
   assert.ok(dc.isBotToken(TOKEN));
   assert.ok(!dc.isBotToken('xoxb-1'));

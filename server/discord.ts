@@ -18,7 +18,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
+import { botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, type Channel } from './channels.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -83,10 +83,14 @@ async function call<T = Record<string, unknown>>(token: string, method: string, 
 /** Markdown as Discord shows it: nearly the same; images become their address, deep headings bold, tables code. */
 export function toDiscord(md: string): string {
   const blocks: string[] = [];
-  let s = md.replace(/\r/g, '').replace(/```[\s\S]*?```/g, (m) => `\u0000${blocks.push(m) - 1}\u0000`);
+  const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
+  let s = md
+    .replace(/\r/g, '')
+    .replace(/```[\s\S]*?```/g, aside)
+    .replace(/`([^`\n]+)`/g, aside);
   s = s
     .replace(/!\[[^\]]*\]\(([^)\s]+)\)/g, '$1')
-    .replace(/^#{4,6}\s+(.+)$/gm, '**$1**')
+    .replace(/^#{4,6}\s+(.+)$/gm, (_m, h: string) => `**${unbold(h)}**`)
     // A markdown table: Discord draws none, so it goes as a code block (columns stay aligned).
     .replace(/(^\|.*\|[ \t]*\n\|[ \t:|-]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*)/gm, (t) => `\`\`\`\n${t.replace(/\n$/, '')}\n\`\`\`\n`)
     .replace(/\n{3,}/g, '\n\n');
