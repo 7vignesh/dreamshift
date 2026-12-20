@@ -16,6 +16,7 @@ import { type ChatEvent, type Proposal, type Task, DATA_DIR, addEvent, askEvents
 import { isMultiplayer, listPeople } from './people.ts';
 import { getSettings } from './settings.ts';
 import { computerWord } from './macchannel.ts';
+import { standingBot } from './bots.ts';
 import { clip } from '../web/imagerefs.ts';
 
 /** One line of text (markdown marks and line breaks out), at most `max` characters. */
@@ -299,6 +300,8 @@ export function checkCollisions(now = Date.now()): number {
       if (now - (s.proposed[key] ?? -Infinity) < PAIR_AGAIN) continue;
       if ([a, b].some((t) => openProposals(t.id).some((p) => p.proposal?.kind === 'merge'))) continue;
       const [older, newer] = a.createdAt <= b.createdAt ? [a, b] : [b, a];
+      // Merge archives the chat it is answered in: in a Bot's chat that would end the Bot (only End Bot does, #5791).
+      if (standingBot(newer)) continue;
       proposeMerge(newer, older, c.reason, now);
       lastCard.set(person ?? '', now);
       made++;
