@@ -83,6 +83,12 @@ export function restoreScript(top: string, commit: string, dry: boolean, dir = t
     `fi`,
     `git cat-file -e ${commit}^{commit} 2>/dev/null || { echo "${MARK} gone"; exit 0; }`,
     ...ignoredThen(commit),
+    // checkout-index -f can remove a whole directory to put a file back (or the reverse). Every file in
+    // the way must be in the current temporary index, so the preview and the explicit removals cover it.
+    `GIT_INDEX_FILE="$idx.snap" git ls-files --killed -z -- "\${sub:-.}" > "$tmp/killed" || { echo "${MARK} failed conflicts"; exit 0; }`,
+    `while IFS= read -r -d '' f; do`,
+    `  GIT_INDEX_FILE="$idx" git --literal-pathspecs ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || { printf '${MARK} blocked %q\\n' "$f"; exit 0; }`,
+    `done < "$tmp/killed"`,
     `git diff --no-renames --name-only -z "$cur" ${commit} -- "\${sub:-.}" | while IFS= read -r -d '' f; do printf '%s n %s\\n' ${MARK} "$f"; done`,
     `git diff --no-renames --numstat "$cur" ${commit} -- "\${sub:-.}" | awk -v m=${MARK} '{ if ($1 != "-") { i += $1; d += $2 } } END { printf "%s stat %d %d\\n", m, i, d }'`,
     ...(dry
@@ -126,6 +132,8 @@ export function parseRestore(out: string): Restore {
   const ls = lines(out);
   if (ls.includes('gone')) return { canRewind: false, error: 'The snapshot of the code for this message is gone (its git refs were removed).' };
   if (ls.includes('nogit')) return { canRewind: false, error: 'The chat\'s folder is no longer a git checkout.' };
+  const blocked = ls.find((l) => l.startsWith('blocked '));
+  if (blocked) return { canRewind: false, error: `Restoring the code would delete ${blocked.slice(8)}. Move it somewhere safe and try again.` };
   const failed = ls.find((l) => l.startsWith('failed'));
   if (failed || !ls.includes('done')) return { canRewind: false, error: `Dreamshift could not restore the code (${failed ? failed.slice(7) : 'no answer from git'}).` };
   const files = ls.filter((l) => l.startsWith('n ')).map((l) => l.slice(2));

@@ -92,6 +92,51 @@ test('restore keeps ignored files after the agent removes the ignore rules', () 
   assert.equal(fs.existsSync(path.join(dir, 'made.ts')), false);
 });
 
+test('restore refuses to replace a folder containing ignored work before changing any files', () => {
+  const dir = repo();
+  const config = path.join(dir, 'config');
+  fs.writeFileSync(config, 'original\n');
+  const snap = parseSnapshot(sh(snapshotScript(dir, 'config', 1)))!;
+  fs.unlinkSync(config);
+  fs.mkdirSync(config);
+  const local = path.join(config, 'secret.env');
+  fs.writeFileSync(local, 'only copy\n');
+  fs.writeFileSync(path.join(config, 'defaults.ts'), 'new\n');
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'my edit\n');
+
+  for (const dry of [true, false]) {
+    const result = parseRestore(sh(restoreScript(dir, snap.commit, dry)));
+    assert.equal(result.canRewind, false);
+    assert.match(result.error!, /config\/secret\.env/);
+    assert.equal(fs.readFileSync(local, 'utf8'), 'only copy\n');
+    assert.equal(fs.readFileSync(path.join(config, 'defaults.ts'), 'utf8'), 'new\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8'), 'my edit\n');
+  }
+
+  fs.renameSync(local, path.join(dir, 'secret.env'));
+  assert.equal(parseRestore(sh(restoreScript(dir, snap.commit, false))).canRewind, true);
+  assert.equal(fs.readFileSync(config, 'utf8'), 'original\n');
+  assert.equal(fs.readFileSync(path.join(dir, 'secret.env'), 'utf8'), 'only copy\n');
+});
+
+test('an ignored file in place of a folder blocks only a restore that would replace it', () => {
+  const dir = repo();
+  const config = path.join(dir, 'config');
+  fs.mkdirSync(config);
+  fs.writeFileSync(path.join(config, 'index.ts'), 'source\n');
+  const snap = parseSnapshot(sh(snapshotScript(dir, 'config', 1)))!;
+  fs.rmSync(config, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'config\n');
+  fs.writeFileSync(config, 'only copy\n');
+  const src = path.join(dir, 'src');
+  fs.writeFileSync(path.join(src, 'b.ts'), 'changed\n');
+
+  assert.equal(parseRestore(sh(restoreScript(dir, snap.commit, false, src))).canRewind, true);
+  assert.equal(fs.readFileSync(path.join(src, 'b.ts'), 'utf8'), 'export const b = 1;\n');
+  assert.equal(parseRestore(sh(restoreScript(dir, snap.commit, false))).canRewind, false);
+  assert.equal(fs.readFileSync(config, 'utf8'), 'only copy\n');
+});
+
 test('no git checkout, a gone snapshot, and pruning', () => {
   const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'td-nogit-'));
   assert.equal(parseSnapshot(sh(snapshotScript(plain, 't3'))), null);
