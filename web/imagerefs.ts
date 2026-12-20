@@ -172,7 +172,9 @@ export function dropSpot(text: string, at: number): number {
   while (a > 0 && !/\s/.test(text[a - 1])) a--;
   while (b < text.length && !/\s/.test(text[b])) b++;
   i = i - a <= b - i ? a : b;
-  return i;
+  // That edge can itself lie inside a label (the label's own space ended the scan): step out of it.
+  const r = labelAround(text, i);
+  return r ? (i - r[0] <= r[1] - i ? r[0] : r[1]) : i;
 }
 
 /**

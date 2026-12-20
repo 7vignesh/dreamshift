@@ -74,6 +74,8 @@ test('dropSpot lands on a word edge, never inside a word or a label', () => {
   assert.equal(dropSpot(t, 11), 9); // inside the label: its start
   assert.equal(dropSpot(t, 17), 19); // inside the label: its end
   assert.equal(dropSpot('a\nbc', 3), 2); // a line break is an edge too
+  // The nearer word edge can itself lie inside a label (the label's own space ended the scan): step out of it.
+  assert.equal(dropSpot('x[image #1]yyyy', 11), 11);
 });
 
 test('moveRef moves a label to another place and keeps the spaces tidy', () => {
@@ -88,6 +90,8 @@ test('moveRef moves a label to another place and keeps the spaces tidy', () => {
   assert.equal(moveRef(t, 8, t.indexOf(' the'))?.text, 'Look at and fix [image #1] the button');
   // Before it in the text.
   assert.equal(moveRef(t, 8, 4)?.text, 'Look [image #1] at and fix the button');
+  // Into a word that runs between two labels: it never lands inside one of them.
+  assert.equal(moveRef('wordé[image #2]éé[image #1]😀\n', 17, 16)?.text, 'wordé[image #2] [image #1] éé😀\n');
 });
 
 test('moveRef: no change for a drop onto itself or right next to it, or without a label', () => {
