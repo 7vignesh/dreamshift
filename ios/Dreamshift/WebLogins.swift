@@ -664,6 +664,7 @@ struct AddVaultSheet: View {
                     }
                 }
                 if let error { Section { Text(error).foregroundStyle(.red).font(.subheadline) } }
+                ConnectGuideSection(manager: "onepassword") // i18n-ignore: id
             }
             .navigationTitle(tr("Add a vault"))
             .navigationBarTitleDisplayMode(.inline)
@@ -780,6 +781,7 @@ struct OtherManagerSheet: View {
                     Text(LocalizedStringKey(how + " " + tr("Put only logins there that agents may use without asking you. Passwords and keys are checked, kept on this server only, and never shown or sent back.")))
                 }
                 if let error { Section { Text(error).foregroundStyle(.red).font(.subheadline) } }
+                ConnectGuideSection(manager: manager)
             }
             .navigationTitle(tr(SettingsTree.Passwords.connectManager))
             .navigationBarTitleDisplayMode(.inline)

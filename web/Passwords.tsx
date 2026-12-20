@@ -5,7 +5,7 @@
 // (checked and stored on the server, never shown or sent back). Vaults that ask each time are set up on the phone or the
 // computer, where their tokens stay sealed.
 import { useRef, useState, type ReactNode } from "react";
-import { api } from "./api.ts";
+import { api, type PwConnectGuide } from "./api.ts";
 import { CopyForm, countOf, Devices, LOGINS, PwCell, PwNum, hasDevices, ImportFile, loginVaults, NewVault, SyncRows, usePwPage, useVaultAction, VaultPage, VaultList, BackTo } from "./PasswordVaults.tsx";
 import { useSiteLogins } from "./Mac.tsx";
 import { SetGroup, SetRow, SetTitle, SubpageRow } from "./Settings.tsx";
@@ -13,6 +13,7 @@ import { Notice, Segmented, Button, Card, IconButton, SkeletonRows } from "./ui.
 import { I } from "./icons.tsx";
 import { PW_APPS, PwAppLogo } from "./pwapps.tsx";
 import { Input } from "./components/ui/input.tsx";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/ui/collapsible.tsx";
 import { useT, useTN } from "./i18n.ts";
 import { useConfirm } from "./ConfirmDialog.tsx";
 
@@ -62,6 +63,37 @@ function howOf(m: Manager, tr: (k: string) => string, tn: ReturnType<typeof useT
       },
     );
   return tr("A KeePass database (.kdbx) on this server, e.g. one you keep in sync with KeePassXC. Only entries in the group you name are ever read; the recycle bin and old versions never.");
+}
+
+/** "Step by step" under the Connect form: the manager's guide from the server (server/pwguides.ts; the same on the
+ *  iPhone, ConnectGuideView, and Android, ConnectGuide): what you need, the steps in their order, what goes wrong.
+ *  Closed at first, so the form stays short; nothing while the server sends none (an older server). */
+function ConnectSteps({ guide }: { guide?: PwConnectGuide }) {
+  const tr = useT();
+  if (!guide) return null;
+  return (
+    <Collapsible className="disclosure pw-guide" key={guide.manager}>
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" size="sm" className="disclosure-btn">
+          <I.chevron /> {tr("Step by step")}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="disclosure-body pw-guide-body">
+        <b className="small">{tr("You need")}</b>
+        <ul className="small">{guide.needs.map((t) => <li key={t}>{tr(t)}</li>)}</ul>
+        <ol className="small">{guide.steps.map((t) => <li key={t}>{tr(t)}</li>)}</ol>
+        <b className="small">{tr("If something goes wrong")}</b>
+        <ul className="small muted">{guide.pitfalls.map((t) => <li key={t}>{tr(t)}</li>)}</ul>
+        <div className="pw-guide-links small">
+          {guide.links.map((l) => (
+            <a key={l.url} href={l.url} target="_blank" rel="noreferrer">
+              {tr(l.label)}
+            </a>
+          ))}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
 }
 
 export function PasswordsPage({ flash, top }: { flash: (text: string) => void; /** right under the title: the row that opens Keys */ top?: ReactNode }) {
@@ -238,6 +270,7 @@ export function PasswordsPage({ flash, top }: { flash: (text: string) => void; /
             </Button>
           </div>
           {error && <Notice tone="danger" inline>{error}</Notice>}
+          <ConnectSteps guide={pw?.available ? pw.connectGuides?.managers.find((g) => g.manager === manager) : undefined} />
         </div>
       )}
     </SetGroup>

@@ -934,7 +934,8 @@ through keepassxc-cli, the logins flow on a Bitwarden vault).
 
 ## Connect a password manager step by step
 
-The agent leads the person through connecting 1Password, Bitwarden / Vaultwarden or KeePassXC with the guides in
+The person sees these guides as "Step by step" under the Connect form (web, iPhone, Android, translated), and the agent
+leads the person through connecting 1Password, Bitwarden / Vaultwarden or KeePassXC with the same guides in
 `server/pwguides.ts` (`connectGuides` of `GET /api/passwords`; the Passwords setup item and `login_list` point there).
 Each guide has what the person needs, the steps in their order, the pitfalls and links, plus shared rules (one step
 per card, never a credential in the chat, `login_list` as the check). The order matters most in 1Password: a new vault

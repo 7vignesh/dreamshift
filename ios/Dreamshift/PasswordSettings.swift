@@ -38,6 +38,61 @@ struct PwOverview: Decodable {
     var toSetUp: [ToSetUp]?
     var anyComputer: Bool?
     var connected: [Connected]?
+    /// How to connect each password manager, step by step (server/pwguides.ts); nil on an older server.
+    var connectGuides: PwConnectGuides?
+}
+
+/// The Connect sheets' "Step by step" (server/pwguides.ts; the web's ConnectSteps, Android's ConnectGuide): English
+/// texts from the server, translated by `tr`.
+struct PwConnectGuides: Decodable { var managers: [PwConnectGuide] }
+struct PwConnectGuide: Decodable {
+    struct Link: Decodable { var label: String; var url: String }
+    var manager: String
+    var needs: [String]
+    var steps: [String]
+    var pitfalls: [String]
+    var links: [Link]
+}
+
+/// "Step by step" as a closed section of a Connect sheet: what you need, the steps in their order, what goes wrong.
+/// Loads the guide from GET /api/passwords (shimmer while it loads); nothing when the server has none.
+struct ConnectGuideSection: View {
+    @EnvironmentObject var store: Store
+    let manager: String
+    @State private var guide: PwConnectGuide?
+    @State private var loading = true
+    @State private var open = false
+
+    var body: some View {
+        Group {
+            if loading {
+                Section { ShimmerText(tr("Step by step")) }
+            } else if let g = guide {
+                Section {
+                    DisclosureGroup(tr("Step by step"), isExpanded: $open) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(tr("You need")).font(.subheadline.weight(.semibold))
+                            ForEach(g.needs, id: \.self) { t in Text("• " + tr(t)).font(.subheadline) } // i18n-ignore: bullet
+                            ForEach(Array(g.steps.enumerated()), id: \.offset) { i, t in
+                                Text("\(i + 1). " + tr(t)).font(.subheadline) // i18n-ignore: step number
+                            }
+                            Text(tr("If something goes wrong")).font(.subheadline.weight(.semibold)).padding(.top, 4)
+                            ForEach(g.pitfalls, id: \.self) { t in Text("• " + tr(t)).font(.subheadline).foregroundStyle(Palette.inkMuted) } // i18n-ignore: bullet
+                            ForEach(g.links, id: \.url) { l in
+                                if let u = URL(string: l.url) { Link(tr(l.label), destination: u).font(.subheadline) }
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+        }
+        .task {
+            defer { loading = false }
+            guide = (try? await store.api?.passwordsOverview())?.connectGuides?.managers.first { $0.manager == manager }
+        }
+    }
 }
 
 /// What an export file holds before it goes in (POST /api/passwords/preview).
