@@ -28,6 +28,9 @@ test('Windows: PowerShell 7 when it is on the PATH, else Windows PowerShell; no 
   assert.equal(with7.bin, pwsh);
   assert.deepEqual(with7.args.slice(0, 5), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command']);
   assert.match(with7.args[5], /OutputEncoding = \[System\.Text\.Encoding\]::UTF8; .*Get-Date\n/);
+  // PowerShell 7 colours even a pipe (an error record, a table header): off, so no ESC text reaches the agent (#5897).
+  // Guarded, since $PSStyle exists only there and not in Windows PowerShell 5.1.
+  assert.match(with7.args[5], /if \(\$PSStyle\) \{ \$PSStyle\.OutputRendering = 'PlainText' \}; /);
   assert.equal(a.shellFor('windows', 'Get-Date', env, () => false).bin, 'powershell.exe');
 });
 

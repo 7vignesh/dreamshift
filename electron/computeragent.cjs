@@ -82,7 +82,11 @@ function onPath(name, env = process.env, exists = fs.existsSync, platform = proc
 function shellFor(platform, command, env = process.env, exists = fs.existsSync) {
   if (platform === 'windows') {
     const pwsh = onPath('pwsh', env, exists, 'win32');
-    const script = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = New-Object System.Text.UTF8Encoding($false); ${command}\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }`;
+    // PowerShell 7 colours its own output (an error record, a table's header, Select-String) even into a pipe, and
+    // those escapes would reach the agent's tool result as text: plain text, as Windows PowerShell writes (#5897).
+    // $PSStyle is null in Windows PowerShell 5.1, which has no colour.
+    const plain = `if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }; `;
+    const script = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = New-Object System.Text.UTF8Encoding($false); ${plain}${command}\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }`;
     return { bin: pwsh || 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script] };
   }
   return { bin: env.SHELL || (platform === 'mac' ? '/bin/zsh' : '/bin/bash'), args: ['-lc', command] };
