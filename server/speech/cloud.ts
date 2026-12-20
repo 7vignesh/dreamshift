@@ -12,6 +12,7 @@ import { isMultiplayer } from '../people.ts';
 import { internalAddress } from '../netaddr.ts';
 import type { Cloud, CloudProvider } from './prefs.ts';
 import { openaiUrl } from './openaibase.ts';
+import { clip } from '../../web/imagerefs.ts';
 
 export const KEY_NAMES: Record<CloudProvider, string> = {
   openai: 'OPENAI_API_KEY',
@@ -178,7 +179,8 @@ export async function cloudTranscribe(c: Cloud, person: string | null | undefine
   if (custom) await checkCustomHost(url);
   // A custom address's answer stays out of the error.
   const res = await speechFetch(url, init, custom, opts.signal ? AbortSignal.any([AbortSignal.timeout(90_000), opts.signal]) : AbortSignal.timeout(90_000));
-  if (!res.ok) throw new Error(`${CLOUD_LABELS[c.provider]} ${res.status}${custom ? '' : `: ${(await res.text()).slice(0, 200)}`}`);
+  // clip, not slice: the provider's words never end in half an emoji.
+  if (!res.ok) throw new Error(`${CLOUD_LABELS[c.provider]} ${res.status}${custom ? '' : `: ${clip(await res.text(), 200)}`}`);
   return cloudText(c.provider, await res.json()).replace(/\s+/g, ' ').trim();
 }
 

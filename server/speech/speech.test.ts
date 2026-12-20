@@ -375,3 +375,19 @@ test('learnSpeechWords: adds cleaned words, skips builtins, keeps hand-added cas
   assert.deepEqual(r2.added, []);
   assert.equal(speechPrefs(null).words[1]?.term, 'acmecorp');
 });
+
+test('a cloud error cut at 200 keeps a whole emoji', async () => {
+  const { cloudTranscribe } = await import('./cloud.ts')
+  const real = globalThis.fetch
+  process.env.TASKDESK_SECRET_OPENAI_API_KEY = 'test-key'
+  globalThis.fetch = (async () => new Response(`${'a'.repeat(199)}📅tail`, { status: 500 })) as typeof fetch
+  try {
+    await assert.rejects(cloudTranscribe({ provider: 'openai' }, null, Buffer.from('RIFF'), 'en', []), (e: Error) => {
+      assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(e.message), 'no half of a surrogate pair')
+      return true
+    })
+  } finally {
+    globalThis.fetch = real
+    delete process.env.TASKDESK_SECRET_OPENAI_API_KEY
+  }
+})
