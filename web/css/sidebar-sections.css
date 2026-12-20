@@ -13,8 +13,10 @@
    height instead (interpolate-size; a browser without it opens the drawer at once). */
 .side-drawers > .side-drawer > .side-drawer-body { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; height: 0; interpolate-size: allow-keywords; transition: height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s ease; }
 .side-drawers > .side-drawer.open > .side-drawer-body { height: auto; }
-.side-drawers > .side-drawer > .side-drawer-body > .side-drawer-inner { flex: 0 1 auto; min-height: 0; }
-.side-drawers > .side-drawer.open > .side-drawer-body > .side-drawer-inner { overflow-y: auto; overscroll-behavior: contain; }
+.side-drawers > .side-drawer > .side-drawer-body > .side-drawer-inner { flex: 0 1 auto; min-height: 0; overflow-y: hidden; }
+/* The bar only once the 0.22 s opening (the height) has ended: while it grows, the content is taller than the box and a
+   bar flashes in for a moment. Closing hides it at once, as the open rule (with its transition) is gone. */
+.side-drawers > .side-drawer.open > .side-drawer-body > .side-drawer-inner { overflow-y: auto; overscroll-behavior: contain; transition: overflow-y 0s 0.22s allow-discrete; }
 .side-drawer-chev { order: 10; margin-left: 2px; display: inline-grid; place-items: center; width: 12px; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .side-drawer-chev svg { width: 12px; height: 12px; }
 .side-drawer-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s ease; pointer-events: none; }
