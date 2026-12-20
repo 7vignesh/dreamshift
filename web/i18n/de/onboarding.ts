@@ -404,7 +404,7 @@ export const DE_ONBOARDING: Record<string, string> = {
   "Set up the phone app": "Handy-App einrichten",
   "Opens Settings › Environments › Add phone: get the app, then scan the code": "Öffnet Einstellungen › Umgebungen › Handy hinzufügen: App holen, dann den Code scannen",
   "Show phone invite link": "Einladungslink fürs Handy zeigen",
-  "Talk to your agents from WhatsApp, Telegram, Slack, Discord or email.": "Sprich mit deinen Agenten über WhatsApp, Telegram, Slack, Discord oder E-Mail.",
+  "Talk to your agents from Telegram, WhatsApp, Slack, Discord or email.": "Sprich mit deinen Agenten über Telegram, WhatsApp, Slack, Discord oder E-Mail.",
   "Open Messenger apps": "Messenger-Apps öffnen",
   "Pick a messenger in Settings › Messenger apps.": "Wähle einen Messenger unter Einstellungen › Messenger-Apps.",
   "Follow its steps there, then add yourself as the one who may write.": "Folge dort seinen Schritten und trag dich dann als die Person ein, die schreiben darf.",
