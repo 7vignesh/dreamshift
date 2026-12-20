@@ -32,7 +32,7 @@
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif; --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
   --radius-full: 999px;
-  --z-sticky: 10; --z-dropdown: 20; --z-popover: 70; --z-overlay: 50; --z-dialog: 60; --z-menu: 80; --z-toast: 90; --z-top: 120; --z-tooltip: 1000;
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 50; --z-top: 120; --z-float: 200; --z-toast: 300; --z-tooltip: 1000;
   --dur-fast: 120ms; --dur: 150ms; --dur-slow: 240ms;
   --beat: 1.6s;
   --ease: cubic-bezier(0.2, 0, 0, 1);

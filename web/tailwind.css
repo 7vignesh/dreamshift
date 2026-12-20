@@ -115,12 +115,10 @@
   [data-slot=collapsible-content][hidden] { display: none !important; }
 }
 
-/* z-index layers of the tokens (z-dropdown, z-popover, …). */
+/* z-index layers of the tokens (z-dropdown, z-float, …); the rules are in web/layers.test.ts. */
 @utility z-dropdown { z-index: var(--z-dropdown); }
-@utility z-popover { z-index: var(--z-popover); }
 @utility z-overlay { z-index: var(--z-overlay); }
-@utility z-dialog { z-index: var(--z-dialog); }
-@utility z-menu { z-index: var(--z-menu); }
+@utility z-float { z-index: var(--z-float); }
 @utility z-toast { z-index: var(--z-toast); }
 @utility z-tooltip { z-index: var(--z-tooltip); }
 @utility h-control { height: var(--control-h); }

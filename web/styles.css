@@ -18,7 +18,7 @@ button > svg, .icon-btn svg, .rowact svg { display: block; flex: none; }
    it is placed from the element's box, opens above when there is no room below and stays inside the window. */
 [data-tip] { position: relative; }
 .tip-pill {
-  position: fixed; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); width: max-content;
+  position: fixed; z-index: var(--z-tooltip); max-width: min(320px, calc(100vw - 16px)); width: max-content;
   padding: 4px 8px; border-radius: var(--radius-xs); background: var(--pill-bg); color: var(--pill-ink); font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 400; line-height: 16px;
   white-space: normal; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transition: opacity 120ms ease-out;
 }
@@ -312,7 +312,7 @@ button > svg, .icon-btn svg, .rowact svg { display: block; flex: none; }
 .term-body { flex: 1; min-height: 0; padding: 6px 4px 4px 12px; }
 
 /* Dialogs and toast */
-.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: start center; padding-top: 12vh; z-index: 50; }
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: start center; padding-top: 12vh; z-index: var(--z-float); }
 .dialog { width: min(620px, calc(100vw - 32px)); background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-dialog); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .dialog h2 { margin: 0; font-size: var(--fs-lg); }
 .dialog-lede { margin: -6px 0 0; font-size: var(--fs-sm); color: var(--ink-muted); }
@@ -326,7 +326,7 @@ button > svg, .icon-btn svg, .rowact svg { display: block; flex: none; }
 .dialog-bar .composer-hint { padding: 0; min-width: 0; margin: 0 auto 0 0; }
 .pal-keygroup { display: inline-flex; gap: inherit; align-items: center; }
 .pal-then { font-size: var(--fs-2xs); color: var(--ink-muted); }
-.toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); translate: -50% 0; animation: td-enter var(--dur-slow) var(--ease) both; background: color-mix(in srgb, var(--pill-bg) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: color-mix(in srgb, var(--pill-ink) 90%, transparent); padding: 2px 10px; min-height: 22px; border-radius: 12px; font-size: var(--fs-xs); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); z-index: 90; display: flex; align-items: center; gap: 8px; white-space: nowrap; -webkit-app-region: no-drag; }
+.toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); translate: -50% 0; animation: td-enter var(--dur-slow) var(--ease) both; background: color-mix(in srgb, var(--pill-bg) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: color-mix(in srgb, var(--pill-ink) 90%, transparent); padding: 2px 10px; min-height: 22px; border-radius: 12px; font-size: var(--fs-xs); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); z-index: var(--z-toast); display: flex; align-items: center; gap: 8px; white-space: nowrap; -webkit-app-region: no-drag; }
 /* The toast sits right below the open task's head bar, centered over the chat (never over the title or the head's
    buttons); without an open task (or anchor positioning) at the top of the window. */
 @supports (position-anchor: --a) { .toast { position-anchor: --chat-head; left: anchor(center, 50%); top: anchor(bottom, calc(env(safe-area-inset-top) + 2px)); margin-top: 6px; } }
@@ -338,7 +338,7 @@ button > svg, .icon-btn svg, .rowact svg { display: block; flex: none; }
 .toast { pointer-events: none; }
 .toast button { pointer-events: auto; }
 /* Shortcut hint (KeyHint.tsx): smaller and quieter than the toast, in its place; below it while a toast shows. */
-.key-hint { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translateX(-50%); z-index: 89; pointer-events: none; display: flex; align-items: center; gap: 5px; white-space: nowrap; padding: 2px 10px; min-height: 22px; border-radius: 12px; background: color-mix(in srgb, var(--pill-bg) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: color-mix(in srgb, var(--pill-ink) 85%, transparent); font-size: var(--fs-xs); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); animation: key-hint 2.6s ease-out forwards; }
+.key-hint { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translateX(-50%); z-index: calc(var(--z-toast) - 1); pointer-events: none; display: flex; align-items: center; gap: 5px; white-space: nowrap; padding: 2px 10px; min-height: 22px; border-radius: 12px; background: color-mix(in srgb, var(--pill-bg) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: color-mix(in srgb, var(--pill-ink) 85%, transparent); font-size: var(--fs-xs); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); animation: key-hint 2.6s ease-out forwards; }
 .key-hint kbd { font: inherit; font-size: var(--fs-2xs); font-weight: 600; color: var(--pill-ink); background: transparent; min-width: 0; height: auto; line-height: 1.4; border: 1px solid color-mix(in srgb, var(--pill-ink) 35%, transparent); border-radius: var(--radius-2xs); padding: 0 4px; }
 .key-hint.below { margin-top: 30px; }
 @supports (position-anchor: --a) { .key-hint { position-anchor: --chat-head; left: anchor(center, 50%); top: anchor(bottom, calc(env(safe-area-inset-top) + 2px)); margin-top: 8px; } .key-hint.below { margin-top: 38px; } }
@@ -377,7 +377,7 @@ button.pill:hover, button.pill.on { background: var(--surface-hover); color: var
 .caret { width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-top: 4px solid currentColor; opacity: 0.7; flex: none; }
 .new .composer-hint { justify-content: center; }
 .new-error { margin-top: 8px; text-align: center; }
-.pick { position: absolute; z-index: 45; top: calc(100% + 6px); left: 0; width: min(460px, 100%); background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-dialog); display: flex; flex-direction: column; overflow: hidden; outline: none; }
+.pick { position: absolute; z-index: var(--z-float); top: calc(100% + 6px); left: 0; width: min(460px, 100%); background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-dialog); display: flex; flex-direction: column; overflow: hidden; outline: none; }
 .pick.small { width: 220px; }
 .pick.right { left: auto; right: 0; }
 .pick-search { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 11px 14px; font: inherit; font-size: var(--fs-sm); color: var(--ink); outline: none; }
@@ -554,7 +554,7 @@ textarea.polishing, input.polishing { color: var(--ink-faint); transition: color
 .lightbox-nav.prev { left: 12px; }
 .lightbox-nav.next { right: 12px; }
 /* Conductor style: the chat stays visible behind, blurred; the image sits on it with a shadow; a strip of previews below. */
-.lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; animation: td-fade var(--dur-slow) var(--ease) both; background: rgb(10 9 8 / .62); backdrop-filter: blur(14px) saturate(.9); -webkit-backdrop-filter: blur(14px) saturate(.9); width: auto; max-width: none; padding: 0; gap: 0; border-radius: 0; box-shadow: none; flex-direction: row; }
+.lightbox { position: fixed; inset: 0; z-index: var(--z-float); display: flex; align-items: center; justify-content: center; animation: td-fade var(--dur-slow) var(--ease) both; background: rgb(10 9 8 / .62); backdrop-filter: blur(14px) saturate(.9); -webkit-backdrop-filter: blur(14px) saturate(.9); width: auto; max-width: none; padding: 0; gap: 0; border-radius: 0; box-shadow: none; flex-direction: row; }
 .lightbox-stage img, .lightbox-stage video { box-shadow: 0 24px 70px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .06); }
 .lightbox:has(.lightbox-strip) .lightbox-stage { bottom: 104px; }
 .lightbox-strip { position: absolute; left: 50%; bottom: 20px; translate: -50% 0; max-width: calc(100% - 32px); display: flex; gap: 8px; padding: 4px; overflow-x: auto; scrollbar-width: none; animation: td-fade var(--dur-slow) var(--ease) both; }
@@ -2151,7 +2151,7 @@ button.mrow.team-more { border-top: 1px solid var(--line); }
 .star-actions .star-main { background: var(--ink); color: var(--surface); }
 .star-actions .star-main:hover { opacity: 0.88; }
 .star-actions .star-main[disabled] { opacity: 0.6; cursor: default; }
-.star-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 120; }
+.star-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: var(--z-top); }
 
 /* Quiet sidebar bottom: only the account row stays. The CPU / RAM / disk line (and the other computers) floats above it
    while the pointer is on the bottom or it has focus; when something is near its limit it shows in the list instead. */
@@ -2571,7 +2571,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 .infotip-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-faint); cursor: pointer; }
 .infotip-btn:hover, .infotip.open .infotip-btn, .infotip-btn:focus-visible { color: var(--ink); background: var(--surface-hover); }
 .infotip-card {
-  display: none; position: absolute; top: 100%; left: -8px; z-index: 90; width: max-content; max-width: 340px; margin-top: 6px;
+  display: none; position: absolute; top: 100%; left: -8px; z-index: var(--z-float); width: max-content; max-width: 340px; margin-top: 6px;
   padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-dialog);
   font-size: var(--fs-sm); font-weight: 400; line-height: 19px; letter-spacing: 0; text-transform: none; white-space: normal; text-align: left; cursor: auto;
 }

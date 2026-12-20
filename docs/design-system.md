@@ -30,7 +30,12 @@ what checks them.
    optimization. Keep keyboard focus visible and the touch target easy to hit. Spell out commitments and
    destructive consequences in the confirmation step. Keep command names searchable in the command palette.
 2. Style with tokens only: `var(--ink-muted)`, `var(--fs-sm)`, `var(--radius-sm)`, `var(--space-3)`,
-   `var(--z-popover)`. No hex or rgb colors, no pixel font sizes or radii, no z-index of 10 or more as a number.
+   `var(--z-float)`. No hex or rgb colors, no pixel font sizes or radii, no z-index of 10 or more as a number.
+   Layers: everything that opens over the app (popover, menu, select, dialog and its scrim, the ⓘ card, the lightbox)
+   is on the one layer `--z-float`, in a portal on `<body>`, so whatever opened last is on top, also when it opens
+   from inside another one. Only the app's own screens and bars sit below it (`--z-sticky` … `--z-top` or a small
+   number), only toasts (`--z-toast`) and the hover pill (`--z-tooltip`, never clickable) above it. No layer per kind:
+   a lower kind opened from a higher one went under it. `web/layers.test.ts` checks it.
 3. New CSS goes into a file of its own in `web/css/` (loaded by itself, `web/featurestyles.ts`), not at the end of
    `web/styles.css`.
 4. A value that is not a token yet: add it to `design/tokens.json`, run `node scripts/tokens.mjs`, and use the

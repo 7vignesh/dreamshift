@@ -14,7 +14,7 @@ export function PopoverContent({ className, align = "start", sideOffset = 4, col
       <PopoverPrimitive.Content onEscapeKeyDown={(e) => {
         onEscapeKeyDown?.(e);
         if (e.target instanceof HTMLInputElement && e.target.closest(".search-field")) e.preventDefault();
-      }} data-slot="popover-content" align={align} sideOffset={sideOffset} collisionPadding={collisionPadding} className={cn("z-popover max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-16px)] overflow-y-auto rounded-sm border border-line bg-popover p-3 text-13 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", className)} {...props} />
+      }} data-slot="popover-content" align={align} sideOffset={sideOffset} collisionPadding={collisionPadding} className={cn("z-float max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-16px)] overflow-y-auto rounded-sm border border-line bg-popover p-3 text-13 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", className)} {...props} />
     </PopoverPrimitive.Portal>
   );
 }

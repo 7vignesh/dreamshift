@@ -1,6 +1,6 @@
 /* Snippets in the Inbox (web/Snippets.tsx, docs/inbox.md "Snippets"), like Superhuman's: the picker fades and scales
    in from 0.98 in about 120 ms (ease-out); with reduced motion it is simply there. */
-.snip-picker { position: fixed; z-index: var(--z-popover); display: flex; flex-direction: column; width: min(380px, calc(100vw - 16px)); max-height: 320px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line); overflow: hidden; transform-origin: top left; animation: snip-in var(--dur-fast) ease-out; }
+.snip-picker { position: fixed; z-index: var(--z-float); display: flex; flex-direction: column; width: min(380px, calc(100vw - 16px)); max-height: 320px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line); overflow: hidden; transform-origin: top left; animation: snip-in var(--dur-fast) ease-out; }
 .snip-picker.up { transform-origin: bottom left; }
 @keyframes snip-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .snip-picker { animation: none; } }

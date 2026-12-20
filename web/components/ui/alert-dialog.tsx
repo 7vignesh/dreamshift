@@ -12,7 +12,7 @@ export const AlertDialog = (props: Omit<ComponentProps<typeof DialogPrimitive.Ro
 export const AlertDialogPortal = (props: ComponentProps<typeof DialogPrimitive.Portal>) => <DialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />;
 
 export function AlertDialogOverlay({ className, ...props }: ComponentProps<"div">) {
-  return <div data-slot="alert-dialog-overlay" data-state="open" className={cn("fixed inset-0 z-overlay bg-(--scrim) data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", className)} {...props} />;
+  return <div data-slot="alert-dialog-overlay" data-state="open" className={cn("fixed inset-0 z-float bg-(--scrim) data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", className)} {...props} />;
 }
 
 export function AlertDialogContent({ className, onKeyDown, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
@@ -36,7 +36,7 @@ export function AlertDialogContent({ className, onKeyDown, ...props }: Component
           cancel.focus();
         }}
         onKeyDown={(e) => (onKeyDown?.(e), trapTab(e, box.current))}
-        className={cn("fixed top-1/2 left-1/2 z-dialog flex w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-md border border-border bg-surface p-5 text-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]", className)}
+        className={cn("fixed top-1/2 left-1/2 z-float flex w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-md border border-border bg-surface p-5 text-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]", className)}
         {...props}
       />
     </AlertDialogPortal>

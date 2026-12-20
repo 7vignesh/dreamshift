@@ -8,7 +8,7 @@ const merge = extendTailwindMerge<"z-layer">({
   extend: {
     classGroups: {
       "font-size": [{ text: ["2xs", "13"] }],
-      "z-layer": ["z-dropdown", "z-popover", "z-overlay", "z-dialog", "z-menu", "z-toast", "z-tooltip"],
+      "z-layer": ["z-dropdown", "z-overlay", "z-float", "z-toast", "z-tooltip"],
       h: ["h-control", "h-control-sm"],
     },
   },

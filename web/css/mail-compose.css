@@ -13,7 +13,7 @@
 .mc-subject { flex: 1; font-weight: 600; }
 .mc-from-one { font-size: var(--fs-sm); }
 .mc-from { min-width: 220px; }
-.mc-suggest { z-index: var(--z-menu); width: min(420px, calc(var(--radix-popover-trigger-width) + 8px)); padding: 4px; border: 0; background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line); }
+.mc-suggest { z-index: var(--z-float); width: min(420px, calc(var(--radix-popover-trigger-width) + 8px)); padding: 4px; border: 0; background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line); }
 .mc-opt { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: var(--radius-xs); cursor: default; font-size: var(--fs-sm); }
 .mc-opt.on { background: var(--surface-hover); }
 .mc-opt-name { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -14,7 +14,7 @@ export const DialogClose = (props: ComponentProps<typeof DialogPrimitive.Close>)
 /** The scrim. Children are allowed (the content sits inside it, so a long dialog scrolls with the scrim). */
 export function DialogOverlay({ className, ...props }: ComponentProps<"div">) {
   // A plain element: Radix draws its overlay only for a modal dialog.
-  return <div data-slot="dialog-overlay" data-state="open" className={cn("fixed inset-0 z-overlay grid place-items-start justify-center overflow-y-auto bg-(--scrim) pt-[12vh] pb-6 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", className)} {...props} />;
+  return <div data-slot="dialog-overlay" data-state="open" className={cn("fixed inset-0 z-float grid place-items-start justify-center overflow-y-auto bg-(--scrim) pt-[12vh] pb-6 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", className)} {...props} />;
 }
 
 export function DialogContent({ className, onKeyDown, onEscapeKeyDown, ref, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
@@ -27,7 +27,7 @@ export function DialogContent({ className, onKeyDown, onEscapeKeyDown, ref, ...p
   return <DialogPrimitive.Content onEscapeKeyDown={(e) => {
         onEscapeKeyDown?.(e);
         if (e.target instanceof HTMLInputElement && e.target.closest(".search-field")) e.preventDefault();
-      }} ref={setRef} data-slot="dialog-content" aria-modal="true" onKeyDown={(e) => (onKeyDown?.(e), trapTab(e, box.current))} className={cn("relative z-dialog flex w-[min(620px,calc(100vw-32px))] flex-col gap-3 rounded-md bg-surface p-5 text-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]", className)} {...props} />;
+      }} ref={setRef} data-slot="dialog-content" aria-modal="true" onKeyDown={(e) => (onKeyDown?.(e), trapTab(e, box.current))} className={cn("relative z-float flex w-[min(620px,calc(100vw-32px))] flex-col gap-3 rounded-md bg-surface p-5 text-foreground shadow-lg outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]", className)} {...props} />;
 }
 
 export const DialogTitle = ({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) => <DialogPrimitive.Title data-slot="dialog-title" className={cn("m-0 text-lg font-semibold", className)} {...props} />;

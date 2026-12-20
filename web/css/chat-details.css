@@ -565,7 +565,7 @@
 }
 
 .dialog.chat-details-sheet .chat-details-panel { border: 0; }
-.app:has(.chat-details-sheet) :is(.toast, .key-hint) { z-index: calc(var(--z-overlay) - 1); }
+.app:has(.chat-details-sheet) :is(.toast, .key-hint) { z-index: calc(var(--z-float) - 1); }
 .app.phone .panel-toggles.normal-details-toggles { display: flex; }
 
 @keyframes chat-details-sheet-in {

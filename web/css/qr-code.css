@@ -10,7 +10,7 @@
 .qr-open:hover .qr-expand, .qr-open:focus-visible .qr-expand { transform: scale(1.1); }
 @media (prefers-reduced-motion: reduce) { .qr-open img, .qr-expand { transition: none; } .qr-open:hover img { transform: none; } }
 
-.qr-full { position: fixed; inset: 0; z-index: var(--z-top); display: block; width: auto; max-width: none; padding: 0; gap: 0; border-radius: 0; box-shadow: none; background: var(--bg); cursor: zoom-out; }
+.qr-full { position: fixed; inset: 0; z-index: var(--z-float); display: block; width: auto; max-width: none; padding: 0; gap: 0; border-radius: 0; box-shadow: none; background: var(--bg); cursor: zoom-out; }
 .qr-full-bar { position: absolute; top: 0; left: 0; right: 0; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 20px; }
 .qr-full-name { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qr-full-stage { position: absolute; inset: 52px 12px 12px; display: grid; place-items: center; container-type: size; }

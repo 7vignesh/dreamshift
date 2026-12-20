@@ -13,7 +13,7 @@
 .snd-remind { position: relative; display: inline-flex; align-items: center; }
 .snd-chip { display: inline-flex; align-items: center; gap: 2px; padding-left: 8px; border-radius: var(--radius-full); background: var(--info-soft); color: var(--info); font-size: var(--fs-xs); }
 .snd-chip-btn { display: inline-flex; align-items: center; gap: 6px; height: var(--control-h-sm); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.snd-menu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: var(--z-menu); min-width: 220px; }
+.snd-menu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: var(--z-float); min-width: 220px; }
 .snd-menu button.on { background: var(--surface-hover); }
 .snd-menu-head { display: block; padding: 6px 10px 4px; font-size: var(--fs-2xs); color: var(--ink-faint); }
 

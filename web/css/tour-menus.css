@@ -1,7 +1,0 @@
-/* Menus, selects and popovers open in a portal on <body> (Radix) at --z-menu/--z-popover, below the tour's z-index 90
-   (.tour in web/styles.css): while the tour covers the window they go above it, or S4's Location list
-   (web/ServerWizard.tsx) opens unseen behind the setup screen. The confirm dialog (web/ConfirmDialog.tsx, the setup's
-   "Finish setup later?") too, with its scrim, above the menus. */
-body:has(.tour) { --z-popover: 92; --z-menu: 93; }
-body:has(.tour) [data-slot=alert-dialog-overlay] { z-index: calc(var(--z-menu) + 1); }
-body:has(.tour) [data-slot=alert-dialog-content] { z-index: calc(var(--z-menu) + 2); }
