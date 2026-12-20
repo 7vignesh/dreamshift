@@ -16,6 +16,10 @@ export function partKeys(parts: ImportPart[]): Partial<Record<ImportPartId, stri
   return out;
 }
 
+/** After an import the list ends there (Done), so nobody imports the same parts again and again: Back to the list
+ *  shows only when a part failed, and ticks only the failed parts (what is in already stays unticked). */
+export const retryTicks = (results: ImportResult[]): Set<ImportPartId> => new Set(results.filter((r) => r.state === "failed").map((r) => r.id));
+
 /** The tour's one primary button: import and go on while something is ticked, else go on. After an import: go on. */
 export function tourButton(o: { ticked: number; busy: boolean; reading?: boolean; unread?: boolean; failed?: boolean; results: ImportResult[] | null }): { label: string; keys: string; action: "import" | "next" | "wait" | "scan" } {
   if (o.busy) return { label: o.reading ? t("Reading…") : t("Importing…"), keys: "", action: "wait" };

@@ -171,6 +171,7 @@ extension API {
 /// vault picked there).
 struct ImportComputerView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
     @State private var state: ImportComputerState?
     @State private var scan: ImportComputerState.Scan?
     @State private var ticks: Set<String> = []
@@ -228,7 +229,16 @@ struct ImportComputerView: View {
                 if let results {
                     Text(tr("{done} imported · {skipped} skipped · {failed} failed", ["done": results.filter { $0.state == "done" }.count, "skipped": results.filter { $0.state == "skipped" }.count, "failed": results.filter { $0.state == "failed" }.count]))
                         .font(.subheadline)
-                    Button(tr("Back to the list")) { self.results = nil }
+                    // The results end the list (Done), never the same ticks again: people imported again and again.
+                    // Back to the list only when a part failed, with only the failed parts ticked (web/importcomputer.ts retryTicks).
+                    if results.contains(where: { $0.state == "failed" }) {
+                        Button(tr("Back to the list")) {
+                            ticks = Set(results.filter { $0.state == "failed" }.map(\.id))
+                            self.results = nil
+                        }
+                    }
+                    Button(tr("Done")) { dismiss() }
+                        .fontWeight(.semibold)
                 } else {
                     Button {
                         Task { await run(scan) }

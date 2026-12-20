@@ -239,6 +239,8 @@ export const ES_ONBOARDING: Record<string, string> = {
   "{n} ticked": "{n} marcados",
   "Tick what to import": "Marca qué quieres importar",
   "Import the ticked parts · ⌘↵": "Importar las partes marcadas · ⌘↵",
+  "Back to Your computer · ⌘↵": "Volver a Tu ordenador · ⌘↵",
+  "Only the failed parts ticked": "Solo las partes que fallaron, marcadas",
   "Importing…": "Importando…",
   "Import": "Importar",
   "{done} imported · {skipped} skipped · {failed} failed": "{done} importados · {skipped} omitidos · {failed} fallidos",

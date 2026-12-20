@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstTicks, partBadge, partKeys, tourButton } from "./importcomputer.ts";
+import { firstTicks, partBadge, partKeys, retryTicks, tourButton } from "./importcomputer.ts";
 import type { ImportPart } from "./api.ts";
 
 const part = (id: ImportPart["id"], importable: boolean, tick: boolean): ImportPart => ({ id, title: id, detail: "", importable, tick });
@@ -33,4 +33,9 @@ test("nothing found and not available are told apart", () => {
   assert.equal(partBadge({ ...part("claudeMd", false, false), none: true }), "none");
   assert.equal(partBadge({ ...part("connectors", false, false), why: "Could not read Claude’s settings on your computer: scan again" }), "unavailable");
   assert.equal(partBadge({ ...part("connectors", false, false), none: true, why: "x" }), "unavailable");
+});
+
+test("after an import only the failed parts can go again; what is in stays unticked", () => {
+  assert.deepEqual([...retryTicks([{ id: "connectors", state: "done", detail: "" }, { id: "memory", state: "failed", detail: "" }, { id: "git", state: "skipped", detail: "" }])], ["memory"]);
+  assert.equal(retryTicks([{ id: "connectors", state: "done", detail: "" }, { id: "memory", state: "done", detail: "" }]).size, 0);
 });

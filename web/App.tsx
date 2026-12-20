@@ -8009,6 +8009,7 @@ export function App() {
             <SetTitle title={tr("Import from your computer")} sub={tr("Connectors and their keys, memory, your rules and git from your paired computer. Logins are not copied: sign in here once.")} />
             <ImportComputer
               serverHost={location.hostname}
+              onDone={() => setSettings("mac")}
               onOpen={(what) => {
                 if (what === "accounts") setAccounts(true);
                 else if (what === "github") startTermFromSettings(tr("GitHub: sign in"), () => api.githubLogin(starOnSignIn));

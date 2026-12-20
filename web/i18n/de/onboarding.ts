@@ -243,6 +243,8 @@ export const DE_ONBOARDING: Record<string, string> = {
   "{n} ticked": "{n} angehakt",
   "Tick what to import": "Hak an, was importiert werden soll",
   "Import the ticked parts · ⌘↵": "Angehakte Teile importieren · ⌘↵",
+  "Back to Your computer · ⌘↵": "Zurück zu Dein Computer · ⌘↵",
+  "Only the failed parts ticked": "Nur die fehlgeschlagenen Teile angehakt",
   "Importing…": "Importiert…",
   "Import": "Importieren",
   "{done} imported · {skipped} skipped · {failed} failed": "{done} importiert · {skipped} übersprungen · {failed} fehlgeschlagen",

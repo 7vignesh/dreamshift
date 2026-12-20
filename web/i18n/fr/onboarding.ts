@@ -239,6 +239,8 @@ export const FR_ONBOARDING: Record<string, string> = {
   "{n} ticked": "{n} cochés",
   "Tick what to import": "Cochez ce qu’il faut importer",
   "Import the ticked parts · ⌘↵": "Importer les éléments cochés · ⌘↵",
+  "Back to Your computer · ⌘↵": "Retour à Votre ordinateur · ⌘↵",
+  "Only the failed parts ticked": "Seuls les éléments en échec sont cochés",
   "Importing…": "Importation…",
   "Import": "Importer",
   "{done} imported · {skipped} skipped · {failed} failed": "{done} importés · {skipped} ignorés · {failed} en échec",

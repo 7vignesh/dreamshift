@@ -8,3 +8,6 @@
    enough to read off this screen and type on the computer. */
 .tm-remote { display: flex; flex-direction: column; gap: 8px; }
 .tm-device-code { font-family: var(--font-mono); font-size: var(--fs-xl); font-weight: 600; letter-spacing: 0.08em; color: var(--ink); padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface-hover); user-select: all; }
+
+/* The results bar after an import: Back to the list (only after a failed part) and Done side by side. */
+.import-bar-end { display: flex; align-items: center; gap: 8px; }

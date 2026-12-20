@@ -463,7 +463,7 @@ internal fun ImportComputerPage(vm: VaultModel, onBack: () -> Unit) {
     fun scan() = scope.launch {
         busy = "scan"; error = null
         runCatching { json.decodeFromString(ImportState.Scan.serializer(), vm.raw("/api/import-computer/scan", "POST", emptyMap(), long = true)) }
-            .onSuccess { s -> take((st ?: ImportState()).copy(scan = s)) }.onFailure { error = it.message }
+            .onSuccess { s -> take((st ?: ImportState()).copy(scan = s)); results = null }.onFailure { error = it.message }
         busy = null
     }
     fun run() = scope.launch {
@@ -495,8 +495,9 @@ internal fun ImportComputerPage(vm: VaultModel, onBack: () -> Unit) {
                         Panel {
                             parts.forEachIndexed { i, part ->
                                 if (i > 0) HorizontalDivider(color = p.line)
-                                Row(Modifier.fillMaxWidth().clickable(enabled = part.importable) { ticks = if (part.id in ticks) ticks - part.id else ticks + part.id }, verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(part.id in ticks, { on -> ticks = if (on) ticks + part.id else ticks - part.id }, enabled = part.importable)
+                                val tickable = part.importable && results == null && busy == null
+                                Row(Modifier.fillMaxWidth().clickable(enabled = tickable) { ticks = if (part.id in ticks) ticks - part.id else ticks + part.id }, verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(part.id in ticks, { on -> ticks = if (on) ticks + part.id else ticks - part.id }, enabled = tickable)
                                     Column(Modifier.weight(1f)) {
                                         Text(part.title, color = if (part.importable) p.ink else p.inkFaint)
                                         Text(part.why ?: part.detail, style = MaterialTheme.typography.bodySmall, color = p.inkFaint, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -508,13 +509,21 @@ internal fun ImportComputerPage(vm: VaultModel, onBack: () -> Unit) {
                             }
                         }
                     }
-                    item {
+                    val r = results
+                    if (r == null) item {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                             androidx.compose.material3.Button(onClick = ::run, enabled = busy == null && ticks.isNotEmpty() && s.computer.online) { Text(if (busy == "run") tr("Importing…") else tr("Import")) }
                         }
-                    }
-                    results?.let { r ->
+                    } else {
+                        // The results end the list (Done), never the same ticks again: people imported again and again.
+                        // Back to the list only when a part failed, with only the failed parts ticked (web/importcomputer.ts retryTicks).
                         item { Foot(tr("{done} imported · {skipped} skipped · {failed} failed", "done" to r.count { it.state == "done" }, "skipped" to r.count { it.state == "skipped" }, "failed" to r.count { it.state == "failed" })) }
+                        item {
+                            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (r.any { it.state == "failed" }) OutlinedButton(onClick = { ticks = r.filter { it.state == "failed" }.map { it.id }.toSet(); results = null }) { Text(tr("Back to the list")) }
+                                androidx.compose.material3.Button(onClick = onBack) { Text(tr("Done")) }
+                            }
+                        }
                     }
                 }
             }
