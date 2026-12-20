@@ -1081,6 +1081,9 @@ test('gmailNew and gmailReply: a list with semicolons, as Outlook copies it, goe
   assert.deepEqual(all('undisclosed-recipients:;').cc, [])
   assert.deepEqual(all('Team: a@example.com, "Doe: Max" <max@example.com>;, me@example.com').cc, ['a@example.com', '"Doe: Max" <max@example.com>'])
   assert.deepEqual(s.splitAddresses('Team: a@example.com, b@example.com; c@example.com'), ['a@example.com', 'b@example.com', 'c@example.com'])
+  // A quoted name may hold an escaped quote (parseAddress reads it): the comma after it is still in the name.
+  assert.deepEqual(s.splitAddresses('"A \\" B, C" <x@y>, z@w'), ['"A \\" B, C" <x@y>', 'z@w'])
+  assert.deepEqual(s.splitAddresses('"A \\" B" <x@y>, z@w'), ['"A \\" B" <x@y>', 'z@w'])
 })
 
 test('composeMail: sends a new Gmail thread (no threadId), errors named, a lost answer is "not sure"', async () => {

@@ -949,7 +949,20 @@ export function splitAddresses(v) {
   const out = []
   let cur = ''
   let quoted = false
+  let escaped = false
   for (const ch of String(v ?? '')) {
+    // In quotes a backslash escapes the next character ("Doe \"Max\", Jr." <x@y>): that quote does not close the name,
+    // as parseAddress reads it. Before, it closed it, so the comma after it split the name (or no comma did).
+    if (escaped) {
+      cur += ch
+      escaped = false
+      continue
+    }
+    if (quoted && ch === '\\') {
+      cur += ch
+      escaped = true
+      continue
+    }
     if (ch === '"') quoted = !quoted
     if (ch === ':' && !quoted && !/[@<]/.test(cur)) cur = ''
     else if ((ch === ',' || ch === ';') && !quoted) {
