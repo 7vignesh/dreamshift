@@ -63,14 +63,20 @@ function stripComments(raw) {
   return out
 }
 
-/** Local files a source file imports or requires (relative specifiers only). */
+/** Local files a source file imports or requires (relative specifiers only), also a CommonJS module loaded in one
+ *  expression: `createRequire(import.meta.url)('../electron/agentsready.cjs')` (the server loads the desktop app's
+ *  modules this way, so a change of one must select the tests of the file that loads it). */
 export function importsOf(file, read = (f) => readFileSync(f, 'utf8'), exists = (f) => existsSync(f) && statSync(f).isFile()) {
+  const src = read(file)
   const out = new Set()
-  for (const m of read(file).matchAll(/(?:from|import|require)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
-    const base = resolve(dirname(file), m[1])
+  const add = (spec) => {
+    const base = resolve(dirname(file), spec)
     const hit = EXT.map((e) => base + e).find(exists)
     if (hit) out.add(hit)
   }
+  for (const m of src.matchAll(/(?:from|import|require)\s*\(?\s*['"](\.[^'"]+)['"]/g)) add(m[1])
+  // The path after the call createRequire(...) makes, when it is written out: a computed one (join(ROOT, 'x.cjs')) is not.
+  for (const m of src.matchAll(/createRequire\s*\([^()]*\)\s*\(\s*['"](\.[^'"]+)['"]/g)) add(m[1])
   return out
 }
 

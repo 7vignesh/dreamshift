@@ -21,6 +21,9 @@ const raw = {
   'server/cases.test.ts': "readFileSync('web/cases.json')",
   'server/spawn.test.ts': "import { spawn } from 'node:child_process'; spawn('node', ['server/c.ts'])",
   'server/spawn-entry.test.ts': "import { spawn } from 'node:child_process'; spawn('node', ['server/entry.ts'])",
+  'electron/bridge.cjs': 'module.exports = { ok: 1 }',
+  'server/uses.ts': "import { createRequire } from 'node:module'; const r = createRequire(import.meta.url)('../electron/bridge.cjs'); export const u = r",
+  'server/uses.test.ts': "import './uses.ts'",
 }
 const files = Object.fromEntries(Object.entries(raw).map(([f, text]) => [at(f), text]))
 const opts = { read: (f) => files[f], exists: (f) => f in files, root: ROOT }
@@ -32,6 +35,8 @@ const names = (sel) => (sel === 'ALL' ? 'ALL' : sel.map((f) => path.relative(ROO
 test('a changed file selects the tests that import it, directly or through other files', () => {
   assert.deepEqual(names(pick('server/a.ts')), ['server/a.test.ts', 'server/b.test.ts'])
   assert.deepEqual(names(pick('server/b.ts')), ['server/b.test.ts'])
+  // A CommonJS module loaded by createRequire(...) in one expression (#6137): its loader's tests run too.
+  assert.deepEqual(names(pick('electron/bridge.cjs')), ['server/uses.test.ts'])
 })
 
 test('a file named by path (a cases file, a script a test starts) selects that test', () => {
