@@ -2280,7 +2280,9 @@ export function register(router: Router) {
           return json(res, 200, { ok: true });
         }
         if (action === 'rename') {
-          const title = clip(String(body.title ?? task.title), 90);
+          // No title, or a blank one, keeps the name: a blank title would stay as the chat's name.
+          const given = String(body.title ?? task.title);
+          const title = given.trim() ? clip(given, 90) : task.title;
           if (title !== task.title) activity(task.id, 'rename', `Renamed to “${title}”`, { by: byOf(ctx, task.id) });
           updateTask(task.id, { title });
           return json(res, 200, { ok: true });

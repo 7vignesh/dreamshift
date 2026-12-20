@@ -1134,6 +1134,8 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
     def('set_title', `Name the chat (3-5 words, at most 38 characters, so it fits the sidebar in one line) when it has no name yet. A chat is named once: when it already has one (Dreamshift names new chats by itself), this does nothing; only ${n} renames it.`, { title: z.string() }, async (args) => {
       const t = getTask(taskId);
       if (t && !mayRetitle(t)) return text(`The chat already has its name ("${t.title}"); it stays.`);
+      // A blank name would count as the chat's name: it is no longer the automatic one, so no later name could replace it.
+      if (!args.title.trim()) return text('The title is empty. Give the chat a name of 3 to 5 words.');
       updateTask(taskId, { title: clip(args.title, 90) });
       return text('Title set.');
     }),

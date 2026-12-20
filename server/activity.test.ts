@@ -199,6 +199,18 @@ test('a title cut at its limit never ends in half an emoji (the iPhone cannot re
   assert.doesNotMatch(store.getTask(fresh.id)!.title, /[\ud800-\udbff]$/);
 });
 
+test('a blank title is refused: the chat keeps its name and can still be named', async () => {
+  const fresh = store.createTask({ prompt: 'Fix the cart', cwd: dir, model: 'opus' });
+  const was = store.getTask(fresh.id)!.title;
+  assert.match((await tools(fresh.id).set_title({ title: '  ' })).content[0].text, /empty/);
+  assert.equal(store.getTask(fresh.id)!.title, was, 'set_title: the automatic name stays');
+  await tools(fresh.id).set_title({ title: 'Cart checkout fix' });
+  assert.equal(store.getTask(fresh.id)!.title, 'Cart checkout fix', 'a real name still works afterwards');
+  const b = task('Cart bug');
+  await tools(task('Landing page').id).task_action({ taskId: b.id, action: 'rename', title: '  ' });
+  assert.equal(store.getTask(b.id)!.title, 'Cart bug', 'rename: the name stays');
+});
+
 test('clearing the conversation leaves the row the app says, in German too', async () => {
   const t = task('Long chat');
   store.updateTask(t.id, { sessionId: 's-1' });
