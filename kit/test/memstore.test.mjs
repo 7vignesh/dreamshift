@@ -2,6 +2,7 @@
 // Claude Code's own memory and pointing Claude Code at the store; and the sync passing a forget to the other side.
 // Run: node --test test/*.test.mjs
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -320,6 +321,22 @@ test('runOp is what `taskdesk memory <op> --json` runs: save, search, list, forg
   assert.equal(list.notes.length, 1)
   assert.equal(list.notes[0].body, undefined, 'the list has no bodies')
   assert.throws(() => runOp('nope', {}, { home }), /unknown memory operation/)
+  // No name at all: a line that says how to give one, not a TypeError (#5859).
+  assert.throws(() => runOp('get', {}, { home }), /get needs a note name: memory get <name>/)
+})
+
+test('the memory command takes the note name as the argument too: memory get <name>', () => {
+  const { home, store } = fresh()
+  runOp('save', { ...fb, name: 'tado' }, { home })
+  const bin = path.join(import.meta.dirname, '..', 'bin', 'dreamshift')
+  const env = { ...process.env, HOME: home, USERPROFILE: home, TASKDESK_KIT_HOME: path.join(home, '.config', 'taskdesk'), TASKDESK_KIT_SECRETS: 'file', TASKDESK_KIT_NO_UPDATE: '1' }
+  const get = (...args) => spawnSync(process.execPath, [bin, 'memory', ...args, '--dir', store.dir], { encoding: 'utf8', input: '', env })
+  const got = get('get', 'tado', '--json')
+  assert.equal(got.status, 0, got.stderr)
+  assert.equal(JSON.parse(got.stdout).name, 'tado')
+  const none = get('get')
+  assert.equal(none.status, 1)
+  assert.match(none.stderr, /get needs a note name: memory get <name>/)
 })
 
 test('sync: a note forgotten on one side goes to the other side\'s trash and out of both indexes', () => {

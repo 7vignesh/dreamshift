@@ -165,9 +165,10 @@ Accounts
   memory setup <ssh host> [--user u] [--remote dir] [--local dir] | memory off | memory
                              where it syncs to (export-to sets it); memory: show the setting
   memory list|get|search|brief|save|forget|restore|reindex|lint|import [--adopt] [--json]
+                             the memory store every engine shares (~/.taskdesk/memory, docs/memory.md); input as JSON on stdin,
+                             and get, forget and restore also take the note's name: memory get <name>
   sessions list [--days n] | sessions show <claude|codex|antigravity> <id>
                              this computer's own Claude Code, Codex and Antigravity sessions as JSON (Dreamshift takes them over)
-                             the memory store every engine shares (~/.taskdesk/memory, docs/memory.md); input as JSON on stdin
 
 Setup
   setup [--profile a,b] [--profile-dir d,…] [--strict|--strict=all|--no-strict] [--focus|--no-focus] [--awake|--no-awake]
@@ -872,6 +873,8 @@ async function main() {
           if (raw) input = JSON.parse(raw)
         }
         if (sub === 'import' && flag('--adopt')) input.adopt = true
+        // The note's name as the help says (memory get <name>); JSON on stdin wins when it names one.
+        if (host && !('name' in input) && ['get', 'forget', 'restore'].includes(sub)) input.name = host
         try {
           const out = runMemoryOp(sub, input, opt('--dir') ? { dir: opt('--dir') } : {})
           console.log(flag('--json') ? JSON.stringify(out) : JSON.stringify(out, null, 2))

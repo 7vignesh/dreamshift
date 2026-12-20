@@ -954,6 +954,12 @@ export function unadoptClaude({ home = os.homedir(), store = STORE_SETTING } = {
 
 // ---------- the command line (`taskdesk memory <op> --json`, input as JSON on stdin) ----------
 
+/** The note's name for get, forget and restore: given as the argument or in the JSON; else a line that says how. */
+function named(op, name) {
+  if (typeof name === 'string' && name.trim()) return name.trim()
+  throw new Error(`${op} needs a note name: memory ${op} <name>, or {"name": "..."} as JSON on stdin`)
+}
+
 /** One operation for the server (server/memory.ts). Every answer is JSON-safe. */
 export function runOp(op, input = {}, { home = os.homedir(), dir = null } = {}) {
   const store = new Store(dir ? expand(dir, home) : storeDir(home), home)
@@ -961,7 +967,7 @@ export function runOp(op, input = {}, { home = os.homedir(), dir = null } = {}) 
     case 'list':
       return { dir: store.dir, notes: store.notes().map(({ body, ...n }) => n), lint: store.lint({ home }), trash: store.trash().slice(0, 50) }
     case 'get':
-      return store.get(input.name)
+      return store.get(named(op, input.name))
     case 'search':
       return store.search(input.query ?? '', { limit: input.limit, project: input.project ?? null })
     case 'brief':
@@ -969,9 +975,9 @@ export function runOp(op, input = {}, { home = os.homedir(), dir = null } = {}) 
     case 'save':
       return store.save(input, { tz: input.tz ?? null })
     case 'forget':
-      return store.forget(input.name)
+      return store.forget(named(op, input.name))
     case 'restore':
-      return store.restore(input.name)
+      return store.restore(named(op, input.name))
     case 'reindex':
       return { index: store.reindex() }
     case 'lint':
