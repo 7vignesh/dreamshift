@@ -161,7 +161,7 @@ export function keysUsed(app, files) {
     let m;
     while ((m = re.exec(src))) {
       if (/\\\(|\$\{|\$[a-zA-Z]/.test(m[1])) { out.push({ file, key: m[1], interpolated: true }); continue; }
-      out.push({ file, key: m[1].replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\\\/g, '\\') });
+      out.push({ file, key: m[1].replace(/\\(["n\\])/g, (_, c) => (c === 'n' ? '\n' : c)) });
     }
   }
   return out;
