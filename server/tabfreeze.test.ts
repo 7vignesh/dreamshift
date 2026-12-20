@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { CdpCaller, CdpMux as CdpMuxT } from './cdpmux.ts';
 import type { ServerBrowser as ServerBrowserT } from './browser.ts';
+import { until } from './testuntil.ts';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'td-tabfreeze-test-'));
 process.env.TASKDESK_DATA = path.join(TMP, 'data');
@@ -103,7 +104,7 @@ test('the mux: a message for a frozen tab waits for the thaw, the order stays, o
   const attach = (c: typeof agent, targetId: string) => c.send(JSON.stringify({ id: 100, method: 'Target.attachToTarget', params: { targetId, flatten: true } }));
   attach(agent, 'tab-a');
   attach(agent, 'tab-b');
-  await sleep(20);
+  await until('the agent holds a session of both tabs', () => agent.sessions.has('s-tab-a') && agent.sessions.has('s-tab-b'));
   freezer.sessions.add('s-f');
   mux.targets.set('s-f', 'tab-a');
   let thawed = false;
@@ -117,11 +118,11 @@ test('the mux: a message for a frozen tab waits for the thaw, the order stays, o
   // a frame of tab-a, attached under its session, belongs to tab-a too
   chrome.emit('message', JSON.stringify({ method: 'Target.attachedToTarget', sessionId: 's-tab-a', params: { sessionId: 's-frame', targetInfo: { targetId: 'frame-1', type: 'iframe' } } }));
   assert.equal(mux.tabOf('s-frame'), 'tab-a');
-  await sleep(20);
+  await sleep(20); // allow: the agent's calls must still wait here; the freezer's went out as it was sent
   assert.deepEqual(sent(), ['Page.setWebLifecycleState@s-f'], 'the agent waits for the thaw (also its call on another tab, to keep its order); the freezer does not');
   assert.ok(mux.isFrozen('tab-a'));
   release();
-  await sleep(20);
+  await until("the agent's two calls reached Chrome", () => sent().length >= 3);
   assert.ok(thawed);
   assert.equal(mux.isFrozen('tab-a'), false);
   assert.deepEqual(sent().slice(1), ['Runtime.evaluate@s-tab-a', 'Page.navigate@s-tab-b'], 'then in order');
@@ -130,9 +131,9 @@ test('the mux: a message for a frozen tab waits for the thaw, the order stays, o
   let again = false;
   mux.markFrozen('tab-b', async () => void (again = true));
   agent.send(JSON.stringify({ id: 4, method: 'Target.activateTarget', params: { targetId: 'tab-b' } }));
-  await sleep(20);
+  // The mux shows the thawed tab once more first (redraw), then sends the agent's own call.
+  await until("the agent's switch reached Chrome", () => sent().at(-1) === `Target.activateTarget@${agent.browserSession}`, 10_000, { detail: () => sent().join(', ') });
   assert.ok(again);
-  assert.equal(sent().at(-1), `Target.activateTarget@${agent.browserSession}`);
 });
 
 
