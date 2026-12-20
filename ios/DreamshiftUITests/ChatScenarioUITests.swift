@@ -103,7 +103,9 @@ final class ChatScenarioUITests: XCTestCase {
 
     /// Taps a text field, dismisses the simulator's first-run keyboard banner if shown, and types text.
     private func typeInto(_ field: XCUIElement, in app: XCUIApplication, text: String) {
-        field.tap()
+        // A tap on a field that already has the keyboard (a form's first field takes it when the card comes in) opens
+        // the edit menu ("AutoFill") over the card, and the first keys then went to closing it.
+        if !hasKeyboardFocus(field) { field.tap() }
         let cont = app.buttons["Continue"]
         if cont.waitForExistence(timeout: 2) {
             cont.tap()
@@ -111,6 +113,23 @@ final class ChatScenarioUITests: XCTestCase {
             field.tap()
         }
         field.typeText(text)
+    }
+
+    private func hasKeyboardFocus(_ element: XCUIElement) -> Bool {
+        (element.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+    }
+
+    /// Waits until the element stays at the same place for a moment and can be tapped: a tap computed while the chat
+    /// still moves lands where the element was, not where it is (a card that grows a Send row moves up).
+    private func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 5) {
+        let end = Date().addingTimeInterval(timeout)
+        var last = element.exists ? element.frame : .null
+        while Date() < end {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.exists ? element.frame : .null
+            if now == last, !now.isNull, element.isHittable { return }
+            last = now
+        }
     }
 
     /// Every scenario in `scripts/chat-canary.scenarios.json` must be covered here.
@@ -174,6 +193,10 @@ final class ChatScenarioUITests: XCTestCase {
         XCTAssertTrue(blue.waitForExistence(timeout: 10), "ask-multi Blue visible")
         waitUntilSettled(app)
         red.tap()
+        // The first tick adds the Send row under the options and the chat moves the card up: Blue is tapped only once
+        // it stands still, else the tap landed on the new "Send 1" and sent Red alone.
+        XCTAssertTrue(findButton(app, containing: "Send 1").waitForExistence(timeout: 10), "ask-multi Send 1 after the first tick")
+        waitUntilStill(blue)
         blue.tap()
         let send = findButton(app, containing: "Send 2")
         XCTAssertTrue(send.waitForExistence(timeout: 10), "ask-multi Send 2 button visible")
