@@ -433,8 +433,8 @@ function textAround(section: string, cur: string | undefined): [string, string] 
 
 /** The text a format section shows without its number: quoted and escaped text, plain characters, the currency of
  *  `[$€-407]`. `_x` pads with a space, `*x` fills with one x, `?` is a space; colours and conditions are dropped.
- *  Null for a broken section (an unclosed quote or bracket): the cell then shows its number. */
-function sectionText(section: string): string | null {
+ *  `@` stands for the original text when formatting a text cell. Null for a broken section. */
+function sectionText(section: string, value?: string): string | null {
   let out = '';
   for (let i = 0; i < section.length; i++) {
     const ch = section[i]!;
@@ -453,9 +453,9 @@ function sectionText(section: string): string | null {
       out += ' ';
       i++;
     } else if (ch === '?') out += ' ';
-    else if (ch !== '@') out += ch;
+    else out += ch === '@' ? value ?? '' : ch;
   }
-  return out.trim();
+  return value === undefined ? out.trim() : out;
 }
 
 /** A comparison in the leading format tags, alongside tags such as colours and locales. */
@@ -475,11 +475,7 @@ function numberFormatCondition(section: string, value: number): boolean | undefi
   }
 }
 
-/** A cell's number as Excel would show it with that format (the common cases: dates, times, decimals, thousands,
- *  percent, a currency sign; anything else falls back to the plain number). Pure. */
-export function formatNumber(v: number, code: string | undefined, date1904 = false): string {
-  const general = () => (Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(11))));
-  if (!code || /^general$/i.test(code) || code === '@') return general();
+function splitFormatSections(code: string): string[] {
   const sec: string[] = [];
   let start = 0;
   let quoted = false;
@@ -493,6 +489,28 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     }
   }
   sec.push(code.slice(start));
+  return sec;
+}
+
+function textFormatSection(sections: string[]): string | undefined {
+  const last = sections.at(-1)!;
+  return sections.length === 4 || last.replace(/"[^"]*"|\[[^\]]*\]|[\\_*]./g, '').includes('@') ? last : undefined;
+}
+
+function formatCellText(value: string, code: string | undefined): string {
+  if (!value || !code || code === '@') return value;
+  const section = textFormatSection(splitFormatSections(code));
+  return section === undefined || /^general$/i.test(section.trim()) ? value : sectionText(section, value) ?? value;
+}
+
+/** A cell's number as Excel would show it with that format (the common cases: dates, times, decimals, thousands,
+ *  percent, a currency sign; anything else falls back to the plain number). Pure. */
+export function formatNumber(v: number, code: string | undefined, date1904 = false): string {
+  const general = () => (Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(11))));
+  if (!code || /^general$/i.test(code) || code === '@') return general();
+  const sec = splitFormatSections(code);
+  if (textFormatSection(sec) !== undefined) sec.pop();
+  if (!sec.length) return general();
   // The section goes by how many there are, an empty one too: it shows nothing, so `0;-0;;@` (Microsoft's way to hide
   // zero values) hides a zero and `0;` a negative number.
   let pick = v < 0 && sec.length > 1 ? sec[1] : v === 0 && sec.length > 2 ? sec[2] : sec[0]!;
@@ -501,9 +519,7 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const secondMatches = numberFormatCondition(sec[1] ?? '', v);
   if (firstMatches !== undefined || secondMatches !== undefined) {
     // Excel tests conditions in order. The remaining numeric section handles values outside the conditions.
-    const last = sec[sec.length - 1]!;
-    const hasTextSection = sec.length === 4 || (sec.length > 1 && last.replace(/"[^"]*"|\\./g, '').includes('@'));
-    const numericCount = sec.length - (hasTextSection ? 1 : 0);
+    const numericCount = sec.length;
     let index: number;
     if (firstMatches) index = 0;
     else if (secondMatches) index = 1;
@@ -736,10 +752,11 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
       const style = styles[Number(c.attrs.s ?? 0)];
       let text = '';
       let num = false;
-      if (type === 's') text = shared[Number(v)] ?? '';
-      else if (type === 'inlineStr') text = textOf(child(c, 'is') ?? c);
+      if (type === 's') text = formatCellText(shared[Number(v)] ?? '', style?.fmt);
+      else if (type === 'inlineStr') text = formatCellText(textOf(child(c, 'is') ?? c), style?.fmt);
       else if (type === 'b') text = v === '1' ? 'TRUE' : 'FALSE';
-      else if (type === 'e' || type === 'str') text = v;
+      else if (type === 'str') text = formatCellText(v, style?.fmt);
+      else if (type === 'e') text = v;
       else if (type === 'd') text = v.replace('T', ' ').replace(/(\.000)?Z?$/, '');
       else if (v !== '') {
         const n = Number(v);

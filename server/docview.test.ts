@@ -351,6 +351,30 @@ test('xlsx: custom number format conditions choose the displayed scale', () => {
   assert.deepEqual(shown, ['12', '999', '1.0K', '1.2K', '1.0M', '2.5M']);
 });
 
+test('xlsx: custom text formats label stored strings and cached formula results', () => {
+  const formats = ['0;-0;0;"SKU; "@', '0;"Order "@', '"["@"]"', '0;"literal @"0', '0;-0;0;'];
+  const buf = zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Orders" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`,
+    'xl/sharedStrings.xml': '<sst><si><t>0042</t></si></sst>',
+    'xl/styles.xml': `<styleSheet><numFmts>${formats.map((fmt, i) => `<numFmt numFmtId="${164 + i}" formatCode="${fmt.replace(/"/g, '&quot;')}"/>`).join('')}</numFmts><cellXfs><xf/>${formats.map((_, i) => `<xf numFmtId="${164 + i}"/>`).join('')}</cellXfs></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1">
+      <c r="A1" t="s" s="1"><v>0</v></c>
+      <c r="B1" t="inlineStr" s="2"><is><t>0091</t></is></c>
+      <c r="C1" t="str" s="3"><f>TEXT(42,"0000")</f><v>0042</v></c>
+      <c r="D1" t="inlineStr" s="4"><is><t>plain</t></is></c>
+      <c r="E1" t="inlineStr" s="5"><is><t>hidden</t></is></c>
+      <c r="F1" s="2"><v>-42</v></c>
+      <c r="G1" s="3"><v>42</v></c>
+      <c r="H1" t="e" s="1"><v>#VALUE!</v></c>
+    </row></sheetData></worksheet>`,
+  });
+  const html = xlsxPage('orders.xlsx', buf, '');
+  const shown = [...html.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].slice(0, 8).map((m) => m[1]);
+  assert.deepEqual(shown, ['SKU; 0042', 'Order 0091', '[0042]', 'plain', '', '-42', '42', '#VALUE!']);
+  assert.match(html, /data-f="TEXT\(42,&quot;0000&quot;\)"[^>]*>\[0042\]</);
+});
+
 test('xlsx: hidden rows and columns are left out, as Excel shows the sheet', () => {
   const cell = (r: string, v: string) => `<c r="${r}" t="inlineStr"><is><t>${v}</t></is></c>`;
   const buf = zip({
