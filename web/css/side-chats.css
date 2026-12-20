@@ -14,8 +14,9 @@
 /* The sidebar row of a task with side chats: how many chats it holds. */
 .srow-sides { flex: none; margin-left: 6px; font-size: var(--fs-2xs); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 /* The side panel's Side chat tab on a wide screen (App.tsx): one tab per side chat on top, the chat picked there below,
-   filling the tab and scrolling inside (no chat header: the tabs name it). */
-.rp-pane.rp-chat { overflow: hidden; display: flex; flex-direction: column; }
+   filling the tab and scrolling inside (no chat header: the tabs name it). Only while shown: a hidden Side chat tab
+   must not win over `.rp-pane[hidden]` (right-panel.css, same weight), or it takes half the panel under another tab. */
+.rp-pane.rp-chat:not([hidden]) { overflow: hidden; display: flex; flex-direction: column; }
 .side-chat-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .side-chat-pane > .side-tabs { padding: 0 6px; }
 .side-chat-pane > .chat { flex: 1; min-height: 0; height: auto; }

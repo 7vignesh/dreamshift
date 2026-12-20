@@ -4,6 +4,8 @@ What changed for the person who uses Dreamshift (formerly Taskdesk; entries befo
 
 ## Unreleased
 
+- The local browser fills the whole side panel again while a Side chat tab is open next to it, instead of stopping halfway with the rest of the panel black.
+
 ## 0.6.3 (2026-12-20)
 
 - Bots: Back to Bots closes the open done card, so its button goes away, and Undo brings the card back.
