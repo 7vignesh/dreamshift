@@ -40,9 +40,11 @@ test('suggestions rank the history and leave out removed pages', async () => {
   const { root, dir } = await fakeProfile();
   assert.deepEqual((await suggestFor(root, 'tim', dir, 'git')).map((e) => e.url), ['https://github.com/', 'https://github.com/dreamshiftdev/dreamshift']);
   assert.deepEqual(await suggestFor(root, 'tim', dir, '   '), []);
+  hide(root, 'tim', 'https://github.com/');
+  assert.deepEqual((await suggestFor(root, 'tim', dir, 'git', 1)).map((e) => e.url), ['https://github.com/dreamshiftdev/dreamshift']);
   hide(root, 'tim', 'https://docs.example.com/guide#x');
   hide(root, 'tim', 'javascript:alert(1)');
-  assert.deepEqual([...hiddenOf(root, 'tim')], ['https://docs.example.com/guide']);
+  assert.deepEqual([...hiddenOf(root, 'tim')], ['https://github.com/', 'https://docs.example.com/guide']);
   assert.deepEqual(await suggestFor(root, 'tim', dir, 'guide'), []);
   fs.rmSync(root, { recursive: true, force: true });
 });

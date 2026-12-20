@@ -67,7 +67,7 @@ test('an address opens, words search', () => {
 test('rows: what was typed first, then open tabs, then history without the tabs again', () => {
   const h = [e('https://github.com/a', 'Repo A', 2), e('https://github.com/b', 'Repo B', 1)];
   const tabs = [{ id: 't1', url: 'https://github.com/a', title: 'Repo A' }, { id: 't2', url: 'about:blank', title: '' }];
-  const rows = suggestions('github', h, tabs, NOW);
+  const rows = suggestions('github', matches(h, 'github', NOW), tabs, NOW);
   assert.deepEqual(rows.map((r) => [r.kind, r.url]), [['search', 'github'], ['tab', 'https://github.com/a'], ['history', 'https://github.com/'], ['history', 'https://github.com/b']]);
   assert.equal(rows[1].tab, 't1');
   assert.equal(suggestions('github.com/b', h, [], NOW)[0].kind, 'url');
@@ -110,4 +110,9 @@ test('the preview bar opens an address, else searches Google for the words', () 
   assert.equal(addressOrSearch('https://x.y/z'), 'https://x.y/z');
   assert.equal(addressOrSearch('what is 1.5'), 'https://www.google.com/search?q=what%20is%201.5');
   assert.equal(addressOrSearch(' taskdesk '), 'https://www.google.com/search?q=taskdesk');
+});
+
+test('rows preserve ranked history without recreating a removed start page', () => {
+  const deep = e('https://example.com/guide', 'Guide', 5);
+  assert.deepEqual(suggestions('example', [deep], [], NOW).filter((row) => row.kind === 'history').map((row) => row.url), [deep.url]);
 });

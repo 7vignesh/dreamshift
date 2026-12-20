@@ -101,8 +101,8 @@ export function siteEntries(list: HistEntry[], q: string): HistEntry[] {
 }
 
 /** The history's pages that fit the input, best first. */
-export function matches(list: HistEntry[], q: string, now: number, limit = 8): HistEntry[] {
-  const sites = siteEntries(list, q);
+export function matches(list: HistEntry[], q: string, now: number, limit = 8, hidden: ReadonlySet<string> = new Set()): HistEntry[] {
+  const sites = siteEntries(list, q).filter((e) => !hidden.has(e.url));
   const roots = new Set(sites.map((e) => bare(e.url)));
   return [...sites, ...list.filter((e) => !roots.has(bare(e.url)))]
     .map((e) => ({ e, s: score(e, q, now) }))
@@ -139,7 +139,7 @@ export function looksLikeUrl(q: string): boolean {
 
 /**
  * The rows under the address bar: what was typed (open it, or search for it) first, then open tabs that fit, then
- * history. An address already shown as a tab is not shown again as history.
+ * history in the order its provider returned it. An address already shown as a tab is not shown again as history.
  */
 export function suggestions(q: string, hist: HistEntry[], tabs: { id: string; url: string; title: string }[], now: number, limit = 8): Suggestion[] {
   const s = q.trim();
@@ -151,7 +151,8 @@ export function suggestions(q: string, hist: HistEntry[], tabs: { id: string; ur
     seen.add(t.url.split('#')[0]);
     rows.push({ kind: 'tab', url: t.url, title: t.title, tab: t.id });
   }
-  for (const e of matches(hist, s, now, limit)) {
+  for (const e of hist) {
+    if (!score(e, s, now)) continue;
     if (seen.has(e.url) || rows.length >= limit) continue;
     seen.add(e.url);
     rows.push({ kind: 'history', url: e.url, title: e.title });
