@@ -44,6 +44,28 @@ test('a change nothing refers to selects nothing; a test file selects itself', (
   assert.deepEqual(names(pick('server/a.test.ts')), ['server/a.test.ts'])
 })
 
+test('a test that walks folders says what it reads in a `// scans:` line, its own or the walking script\'s: a change of such a file selects it', () => {
+  const walkers = {
+    'scripts/walk.mjs': '// The pages and the phone apps.\n// scans: web/*.tsx ios/**\nexport const walk = 1',
+    'web/pages.test.ts': "import '../scripts/walk.mjs'",
+    'scripts/sleeps.test.mjs': '// scans: **/*.test.ts\nreaddirSync(dir)',
+    'web/other.test.ts': 'export {}',
+    'web/Page.tsx': '',
+    'web/ui/Part.tsx': '',
+    'web/notes.md': '',
+    'ios/App/View.swift': '',
+  }
+  const own = Object.fromEntries(Object.entries(walkers).map(([f, text]) => [at(f), text]))
+  const sel = (...c) => names(affected(Object.keys(own).filter((f) => /\.test\.[a-z]+$/.test(f)), c, { read: (f) => own[f], exists: (f) => f in own, root: ROOT }))
+  // Through the script that walks; "**" crosses folders, "*" stays in one, and only the named kind of file counts.
+  assert.deepEqual(sel('web/Page.tsx'), ['web/pages.test.ts'])
+  assert.deepEqual(sel('ios/App/View.swift'), ['web/pages.test.ts'])
+  assert.deepEqual(sel('web/ui/Part.tsx'), [])
+  assert.deepEqual(sel('web/notes.md'), [])
+  // The test's own line: a changed test file selects itself and the guard over every test file.
+  assert.deepEqual(sel('web/other.test.ts'), ['scripts/sleeps.test.mjs', 'web/other.test.ts'])
+})
+
 test('files every test depends on select every test', () => {
   for (const f of ['package.json', 'pnpm-lock.yaml', 'server/testenv.ts', '.github/workflows/ci.yml', 'scripts/affected-tests.mjs']) assert.equal(pick(f, 'server/c.ts'), 'ALL')
 })

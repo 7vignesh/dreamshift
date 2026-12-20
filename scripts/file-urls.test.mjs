@@ -8,6 +8,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+// A pull request that changes a file in these folders runs this test (scripts/affected-tests.mjs).
+// scans: server/** web/** kit/** scripts/** electron/** push-relay/** setup-relay/** hosted/**
 const DIRS = ['server', 'web', 'kit', 'scripts', 'electron', 'push-relay', 'setup-relay', 'hosted']
 const SKIP = new Set(['node_modules', 'dist', 'build', 'out'])
 const CODE = /\.(ts|tsx|mjs|cjs|js)$/
