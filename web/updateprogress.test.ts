@@ -25,6 +25,7 @@ test("updateView: after the Mac's restart, the kit and tools show as their own s
   assert.equal(v.line, "Setting up connectors and tools…");
   assert.deepEqual(v.steps.map((s) => [s.label, s.state]), [["Download", "done"], ["Install", "done"], ["Build", "done"], ["Restart", "done"], ["Finish", "now"]]);
   assert.equal(parseMacProgress('{"phase":"finishing","at":1000}', 0)?.phase, "finishing");
+  assert.equal(parseMacProgress(JSON.stringify({ phase: 'failed', message: `${'a'.repeat(299)}📅tail`, at: 3000 }), 0)?.message, 'a'.repeat(299));
 });
 
 test("updateView: the Mac's git download shows its percent", () => {
