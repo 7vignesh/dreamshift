@@ -192,6 +192,8 @@ jobs:
       - name: Desktop app tests
         run: node --test electron/window.test.cjs electron/platform.test.cjs electron/connect.test.cjs electron/approval.test.cjs electron/updater.test.cjs electron/appversion.test.cjs electron/computeragent.test.cjs electron/mesh.test.cjs electron/cuadriver.test.cjs scripts/windows-sign.test.mjs scripts/windows-setup.test.mjs
       - name: Cua Driver installs for real (checksums, signatures)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/windows-cua-check.mjs
       - name: Sign in to Azure (Artifact Signing)
         if: vars.AZURE_CLIENT_ID != ''
