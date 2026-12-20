@@ -83,3 +83,32 @@ test('a handover drops the old owner\'s kept routines', async () => {
   assert.deepEqual(jobs(id), []);
 });
 
+test('Restore Bot brings an ended Bot\'s routines back, and its Undo ends it again', async () => {
+  // Given: ann's Bot with two routines, the first paused, ended by ann
+  const id = await makeBot();
+  const before = structuredClone(jobs(id));
+  await post(id, 'archive', { endJobs: true });
+  // When: Restore Bot
+  await post(id, 'unarchive', {});
+  // Then
+  assert.equal(store.getTask(id)!.status, 'input');
+  assert.deepEqual(jobs(id), before);
+  assert.equal(store.getTask(id)!.endedJobs, null);
+  // When: its Undo
+  await post(id, 'restore', { status: 'archived', pending: null });
+  // Then
+  assert.deepEqual(jobs(id), []);
+  assert.equal(store.getTask(id)!.endedJobs?.length, 2);
+});
+
+test('a teammate\'s Restore Bot does not start the owner\'s routines', async () => {
+  // Given: ann's Bot with bob on its team, ended by ann
+  const id = await makeBot();
+  await post(id, 'bot', { team: ['bob'] });
+  await post(id, 'archive', { endJobs: true });
+  // When
+  await post(id, 'unarchive', {}, ctx('bob'));
+  // Then
+  assert.deepEqual(jobs(id), []);
+  assert.equal(store.getTask(id)!.endedJobs?.length, 2);
+});

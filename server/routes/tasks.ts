@@ -1016,6 +1016,17 @@ async function taskOptions(task: Task): Promise<OptionDescriptor[]> {
   return (await providerModels(p, task.owner).catch(() => [])).find((m) => m.id === task.model)?.options ?? [];
 }
 
+// End Bot's kept routines back on the schedule (Undo of End Bot, Restore Bot): a routine at a time already set stays
+// out, a goal check by its id, and a time that passed while the Bot was ended is not made up.
+function keptJobsBack(task: Task, now: number): Partial<Task> {
+  const set = task.workflow?.jobs ?? [];
+  const goalIds = new Set(metrics(task.bot).map((g) => g.id));
+  const back = (task.endedJobs ?? [])
+    .filter((j) => !set.some((x) => (goalIds.has(j.id) ? x.id === j.id : !goalIds.has(x.id) && normalizeCron(x.cron) === normalizeCron(j.cron))))
+    .map((j) => (j.nextRunAt > now ? j : { ...j, nextRunAt: nextCron(j.cron, now, jobZone(task, j)) ?? j.nextRunAt }));
+  return { ...(back.length ? { workflow: { jobs: [...set, ...back] } } : {}), endedJobs: null };
+}
+
 const nextInFlight = new Set<string>();
 
 export function register(router: Router) {
@@ -1895,7 +1906,9 @@ export function register(router: Router) {
         if (action === 'unarchive') {
           // The phones' Undo of Back to Bots is this call too: its done card opens again.
           const card = task.status !== 'archived' && standingBot(task) && reopenDone(task.id);
-          updateTask(task.id, { status: 'input', pending: card ? 'done' : 'reply', remindAt: null });
+          // Restore Bot starts the kept routines only for whoever may change the schedule: they run as the owner.
+          const maySchedule = standingBot(task) && (can(ctx, task, 'schedule') || isAdmin(ctx));
+          updateTask(task.id, { status: 'input', pending: card ? 'done' : 'reply', remindAt: null, ...(maySchedule ? keptJobsBack(task, Date.now()) : {}) });
           if (task.status !== 'archived' && standingBot(task)) undoBackToBots(task.id);
           activity(task.id, 'unarchive', 'Unarchived', { by: byOf(ctx, task.id) });
           return json(res, 200, { ok: true });
@@ -1936,13 +1949,9 @@ export function register(router: Router) {
             : null;
           // The state before the undo, read before updateTask changes the task.
           const was = { status: task.status, remindAt: task.remindAt };
-          const now = Date.now();
-          const set = task.workflow?.jobs ?? [];
-          const goalIds = new Set(metrics(task.bot).map((g) => g.id));
-          const back = (body.jobs === true ? (task.endedJobs ?? []) : [])
-            .filter((j) => !set.some((x) => (goalIds.has(j.id) ? x.id === j.id : !goalIds.has(x.id) && normalizeCron(x.cron) === normalizeCron(j.cron))))
-            .map((j) => (j.nextRunAt > now ? j : { ...j, nextRunAt: nextCron(j.cron, now, jobZone(task, j)) ?? j.nextRunAt }));
-          updateTask(task.id, { status, pending, remindAt, remindThen, ...(back.length ? { workflow: { jobs: [...set, ...back] } } : {}), ...(body.jobs === true ? { endedJobs: null } : {}) });
+          // Undo of Restore Bot ends the Bot again, as End Bot does, for whoever may change the schedule.
+          const endAgain = standingBot(task) && body.status === 'archived' && was.status !== 'archived' && !!task.workflow?.jobs.length && (can(ctx, task, 'schedule') || isAdmin(ctx));
+          updateTask(task.id, { status, pending, remindAt, remindThen, ...(body.jobs === true ? keptJobsBack(task, Date.now()) : {}), ...(endAgain ? { workflow: null, endedJobs: task.workflow?.jobs } : {}) });
           if (pending === 'done' && standingBot(task)) reopenDone(task.id);
           if (standingBot(task) && was.status !== 'archived' && status !== 'archived') undoBackToBots(task.id);
           if (body.status === 'archived' && was.status !== 'archived') archiveSideChats(task);
