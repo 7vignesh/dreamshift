@@ -118,6 +118,16 @@ $info = (Get-Item (Join-Path $root "app-$VersionA\Taskdesk.exe")).VersionInfo
 if ($info.ProductName -notin @('Dreamshift', 'Taskdesk')) { throw "ProductName is '$($info.ProductName)'" }
 if (-not $info.FileVersion.StartsWith($VersionA)) { throw "FileVersion is '$($info.FileVersion)'" }
 Write-Host "ok: Taskdesk.exe $($info.FileVersion)"
+# Update.exe is what Windows Startup apps and its sign-in toast read (#5737). Checked on -Starter (the current build),
+# not when -A is an older published release in the update check.
+if ($Starter) {
+  $updateInfo = (Get-Item (Join-Path $root 'Update.exe')).VersionInfo
+  foreach ($field in @('ProductName', 'FileDescription', 'CompanyName')) {
+    if ($updateInfo.$field -cne 'Dreamshift') { throw "Update.exe $field is '$($updateInfo.$field)'" }
+  }
+  if (-not $updateInfo.FileVersion.StartsWith($VersionA)) { throw "Update.exe FileVersion is '$($updateInfo.FileVersion)'" }
+  Write-Host "ok: Update.exe $($updateInfo.FileDescription) ($($updateInfo.CompanyName)) $($updateInfo.FileVersion)"
+}
 
 # 3. The installed app starts and draws its first page.
 $p = Start-Process -FilePath (Join-Path $root "app-$VersionA\Taskdesk.exe") -PassThru -Wait
