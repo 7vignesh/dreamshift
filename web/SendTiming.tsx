@@ -13,7 +13,7 @@ import { t, useT, whenAt } from "./i18n.ts";
 import { history, record, recordCant, undoable, type UndoStep } from "./undo.ts";
 import { INBOX_COMPOSE } from "./inboxcommands.ts";
 import { remindAtOf, suggestWhen } from "./when.ts";
-import { attemptKey, cancelInFlight, endAttempt, isNetworkError, UNDO_DEFAULT } from "./sendlater.ts";
+import { attemptKey, cancelInFlight, endAttempt, isNetworkError, restoreOnScheduleUndo, UNDO_DEFAULT } from "./sendlater.ts";
 import { SetRow } from "./Settings.tsx";
 import { failedList, localZone, REMIND_PRESETS, scheduledList, scheduledOf, secondsLeft, sendLaterPresets, waitingFollowUp, type FollowUp, type OutBody, type OutItem, type OutKind, type Remind, type UndoSeconds } from "./sendlater.ts";
 import { channelName, type InboxSource, type InboxThread } from "./inbox-rules.ts";
@@ -208,14 +208,14 @@ export async function sendTimed(o: { kind: "reply" | "compose"; thread?: string;
 }
 
 /** Cancel (or Edit: its text back into the compose) of a send later. Z brings it back (`restore`). */
-export function cancelHeld(item: OutItem, edit: boolean, quietly = false): Promise<unknown> {
+export function cancelHeld(item: OutItem, edit: boolean, undoSchedule = false): Promise<unknown> {
   const run = () =>
     api.inboxOutCancel(item.id).then((r) => {
-      if (edit) giveBack(r.item);
+      if (edit || (undoSchedule && restoreOnScheduleUndo(r.item, () => localStorage.getItem("inbox:compose")))) giveBack(r.item);
       loadOutbox();
       return r;
     });
-  if (quietly) return run();
+  if (undoSchedule) return run();
   return undoable(edit ? t("Took the scheduled send back to edit it") : t("Cancelled a scheduled send"), run, () => api.inboxOutRestore(item.id).then(() => loadOutbox()));
 }
 

@@ -239,6 +239,17 @@ export function endAttempt(scope: string, key?: string): void {
   if (key === undefined || attempts.get(scope)?.key === key) attempts.delete(scope);
 }
 
+/** Replies get their draft back on the server. New mail has one local draft slot, which may
+ *  have been filled while the cancellation was in flight. */
+export function restoreOnScheduleUndo(item: OutItem, read: () => string | null): boolean {
+  if (item.kind !== "compose") return false;
+  try {
+    return !read();
+  } catch {
+    return false;
+  }
+}
+
 /** The reply box when a send's text comes back (Undo, Edit of a send later, a failure): what is in the box now (a newer
  *  draft, or text typed since) stays under it, so neither is lost. The service keeps a newer draft too (inboxsend.ts). */
 export function givenBackText(back: string, now: string): string {
