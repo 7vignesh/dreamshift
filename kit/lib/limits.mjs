@@ -167,7 +167,7 @@ export function parseLiveUsage(u) {
   const windows = []
   for (const [key, label, name] of LIVE_WINDOWS) {
     const w = u?.[key]
-    if (!w || typeof w.utilization !== 'number') continue
+    if (!w || !Number.isFinite(w.utilization)) continue
     const r = Date.parse(w.resets_at ?? '')
     windows.push({ key, label, name, used: w.utilization, resetsAt: Number.isFinite(r) ? r : null })
   }
@@ -195,6 +195,8 @@ export function applyLive(email, parsed, now = Date.now()) {
     writeJson(LIMITS_FILE, all)
     return 'blocked'
   }
+  // An empty response or a full window with an unknown reset does not show that usage is available.
+  if (!parsed.extraOpen && (!parsed.windows.length || parsed.windows.some(w => w.used >= 100))) return null
   if (!old || now - Date.parse(old.at) < FRESH_BLOCK_MS) return null
   delete all[email]
   writeJson(LIMITS_FILE, all)

@@ -185,3 +185,14 @@ test('checkAccountsUsage reads every account with its own login: live for the ac
   assert.deepEqual(res.map(r => [r.email, r.ok, r.ok ? r.change : r.err]), [['a@example.com', true, null], ['b@example.com', true, 'blocked'], ['c@example.com', false, 'no valid access token right now']])
   assert.equal(limits.blockOf('b@example.com', now).until, now + H)
 })
+
+test('an inconclusive usage response leaves an existing account block in place', () => {
+  clear()
+  const now = Date.now()
+  limits.block('a', now + H, '5-hour limit', now)
+  for (const usage of [{}, { five_hour: { utilization: 100, resets_at: null } }]) {
+    assert.equal(limits.applyLive('a', limits.parseLiveUsage(usage), now + 5 * 60e3), null)
+    assert.equal(limits.blockOf('a', now).until, now + H)
+  }
+  assert.equal(limits.applyLive('a', limits.parseLiveUsage({ five_hour: { utilization: 10 } }), now + 5 * 60e3), 'freed')
+})

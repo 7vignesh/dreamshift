@@ -1,6 +1,8 @@
 ---
 paths:
   - "server/accounts.ts"
+  - "kit/lib/limits.mjs"
+  - "kit/test/limits.test.mjs"
   - "server/claudefromcomputer.ts"
   - "server/tokenstore.ts"
   - "server/claudethere.ts"
@@ -8,6 +10,8 @@ paths:
   - "server/signinoncomputer.ts"
   - "web/signinoncomputer.ts"
 ---
+
+The kit keeps a Claude account’s recorded limit when a usage response contains no usable windows or reports a full window without a known reset. Positive evidence of available usage can clear an older limit (`kit/test/limits.test.mjs`).
 
 `server/accounts.ts`: Claude accounts and usage (taskdesk, else the terminal login), Chrome profiles, connectors from `~/.claude.json`.
 
