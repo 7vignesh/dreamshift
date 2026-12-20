@@ -24,7 +24,8 @@ export function chromeInstalled(o: ChromeLookup = {}): boolean {
   const env = o.env ?? process.env;
   const home = o.home ?? os.homedir();
   const platform = o.platform ?? process.platform;
-  if (platform === 'darwin') return exists('/Applications/Google Chrome.app') || exists(path.join(home, 'Applications/Google Chrome.app'));
+  // A Mac's path with a Mac's rules (path.posix, as the Linux branch below), whatever the host running this is.
+  if (platform === 'darwin') return exists('/Applications/Google Chrome.app') || exists(path.posix.join(home, 'Applications/Google Chrome.app'));
   if (platform === 'win32') return [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA].some((dir) => !!dir && exists(path.win32.join(dir, WIN_EXE)));
   if ([...LINUX_BINS, path.posix.join(home, '.local/share/flatpak/exports/bin/com.google.Chrome')].some((p) => exists(p))) return true;
   return (env.PATH ?? '').split(':').filter(Boolean).some((dir) => LINUX_NAMES.some((name) => exists(path.posix.join(dir, name))));
