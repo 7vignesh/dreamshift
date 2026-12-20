@@ -75,6 +75,10 @@ test('chartSvg: a line chart’s axis labels keep the tick step, so each label i
   assert.deepEqual(labels([120500, 124000, 128000, 132000]), ['120k', '122.5k', '125k', '127.5k', '130k', '132.5k']);
   assert.deepEqual(labels([12100, 12600, 12900, 13200]), ['12k', '12.25k', '12.5k', '12.75k', '13k', '13.25k']);
   assert.deepEqual(labels([998100, 998600, 999000, 999200]), ['998k', '998.25k', '998.5k', '998.75k', '999k', '999.25k']);
+  // 1,000 to 9,999 too: air pressure in hPa or a price near 2,000 must not repeat a label.
+  assert.deepEqual(labels([1012.4, 1013.1, 1013.8]), ['1,012', '1,012.5', '1,013', '1,013.5', '1,014']);
+  assert.deepEqual(labels([2000.1, 2000.4, 2000.9]), ['2,000', '2,000.2', '2,000.4', '2,000.6', '2,000.8', '2,001']);
+  assert.deepEqual(labels([1201, 1224, 1238, 1262]), ['1,200', '1,220', '1,240', '1,260', '1,280']);
 });
 
 test('scatter charts do not invent an x coordinate for an uncached point', () => {

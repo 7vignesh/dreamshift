@@ -110,7 +110,7 @@ export function shortNum(v: number, pct = false, step?: number): string {
   if (pct) return `${Math.round(v)}%`;
   const a = Math.abs(v);
   if (a < 1000) return String(Number(v.toFixed(step ? places(step) : a >= 10 ? 1 : 2)));
-  if (a < 1e4) return Math.round(v).toLocaleString('en-US');
+  if (a < 1e4) return step ? Number(v.toFixed(places(step))).toLocaleString('en-US', { maximumFractionDigits: 4 }) : Math.round(v).toLocaleString('en-US');
   const units = [1e3, 1e6, 1e9];
   let u = a >= 1e9 ? 2 : a >= 1e6 ? 1 : 0;
   const label = () => {
