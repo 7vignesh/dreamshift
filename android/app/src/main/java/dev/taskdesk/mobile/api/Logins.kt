@@ -3,12 +3,13 @@ package dev.taskdesk.mobile.api
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.jsonObject
+import dev.taskdesk.mobile.firstChar
 import dev.taskdesk.mobile.tr
 
 /** Someone on a shared server (GET /api/people): names, colors and profile pictures (`avatar`, server/avatars.ts: its
  *  address, when the person has one; else the initial shows) for owners and authors. Single-user: nobody. */
 @Serializable data class PersonItem(val id: String = "", val name: String = "", val color: String? = null, val avatar: String? = null) {
-    val initial: String get() = name.take(1).uppercase()
+    val initial: String get() = firstChar(name).uppercase()
 }
 
 /**

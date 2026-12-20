@@ -51,6 +51,7 @@ import dev.taskdesk.mobile.LiveText
 import dev.taskdesk.mobile.Pairing
 import dev.taskdesk.mobile.ServerInfo
 import dev.taskdesk.mobile.SettingsRules
+import dev.taskdesk.mobile.firstChar
 import dev.taskdesk.mobile.SettingsTree
 import dev.taskdesk.mobile.DreamshiftApp
 import dev.taskdesk.mobile.api.AccountUsage
@@ -311,7 +312,7 @@ private fun ProfileRow(name: String?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(28.dp).background(p.surfaceStrong, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-            Text(n.firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = p.ink) // i18n-ignore: an initial
+            Text(firstChar(n).uppercase().ifEmpty { "?" }, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = p.ink) // i18n-ignore: an initial
         }
         Text(tr(SettingsTree.profile.label), color = p.ink, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.inkFaint, modifier = Modifier.padding(start = 4.dp).size(IconSize.row))

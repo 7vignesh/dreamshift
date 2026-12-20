@@ -16,6 +16,7 @@ import { agoText } from "./ago.ts";
 import { api, nowText, type Issue, type IssueFields, type IssueGroup, type IssueList, type IssueStatus, type Task } from "./api.ts";
 import { fold, hasFolded } from "./find.ts";
 import { terms } from "./search.ts";
+import { firstChar } from "./team.ts";
 import { I } from "./icons.tsx";
 import { ShowWho } from "./SideSort.tsx";
 import { Badge, Button, Chip, Dot, Empty, Highlight, IconButton, SearchEmpty, SearchField, Segmented, Select, Kbd } from "./ui.tsx";
@@ -183,7 +184,7 @@ function Avatar({ who, people, task }: { who: string | null; people: IssueList["
   const name = people.find((p) => p.id === who)?.name ?? who;
   return (
     <span className="is-av person" data-tip={name === "You" ? tr("I do it") : name}>
-      {(name === "You" ? tr("Y") : name[0] ?? "?").toUpperCase()}
+      {(name === "You" ? tr("Y") : firstChar(name) || "?").toUpperCase()}
     </span>
   );
 }

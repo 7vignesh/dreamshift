@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.taskdesk.mobile.I18n
+import dev.taskdesk.mobile.firstChar
 import dev.taskdesk.mobile.SettingsTree
 import dev.taskdesk.mobile.api.AdminPerson
 import dev.taskdesk.mobile.api.BrowserRoutes
@@ -1004,7 +1005,7 @@ private fun UsedCell(r: SecretRow) {
             shown.forEach { u ->
                 val n = u.label.substringAfterLast("›").trim().ifEmpty { u.label }
                 Box(Modifier.size(20.dp).background(p.surfaceStrong, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-                    Text(n.take(1).uppercase(), style = MaterialTheme.typography.labelSmall, color = p.inkMuted, fontWeight = FontWeight.SemiBold)
+                    Text(firstChar(n).uppercase(), style = MaterialTheme.typography.labelSmall, color = p.inkMuted, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (r.usedBy.size > shown.size) Text("+${r.usedBy.size - shown.size}", style = MaterialTheme.typography.labelSmall, color = p.inkMuted) // i18n-ignore: a count

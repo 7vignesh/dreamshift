@@ -152,7 +152,7 @@ function Who({ onOpen, sel }: { onOpen: () => void; sel: boolean }) {
         <Avatar person={me} size={22} />
       ) : (
         <span className="settings-me-pic" aria-hidden="true">
-          {name ? name.slice(0, 1).toUpperCase() : <I.user />}
+          {name ? firstChar(name).toUpperCase() : <I.user />}
         </span>
       )}
       <span className="settings-item-label">{tr("Profile settings")}</span>

@@ -9,6 +9,7 @@ import { useConfirm } from "./ConfirmDialog.tsx";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { api, type PwComputer, type PwToSetUp, type PwItem, type PwLevel, type PwPage, type PwPreview, type PwSecrets, type PwSplitSuggestion } from "./api.ts";
 import { filterBy, rankBy, terms } from "./search.ts";
+import { firstChar } from "./team.ts";
 import { SetGroup, SetRow, SetTitle } from "./Settings.tsx";
 import { I } from "./icons.tsx";
 import { Select, Notice, Segmented, Badge, Button, Dot, IconButton, Highlight, SearchEmpty, SearchField, type DotTone, SkeletonRows } from "./ui.tsx";
@@ -609,7 +610,7 @@ export function VaultPage({ vault, all, flash, reload, onBack, phone }: { vault:
               shown.slice(0, 500).map((i) => (
                 <button /* design-lint: allow a list row that opens its item */ key={i.id} type="button" className={`pw-item${sel === i.id && !edit ? " on" : ""}`} onClick={() => (setSel(i.id), setEdit(null))}>
                   <span className="pw-av" aria-hidden>
-                    {(i.title[0] ?? "?").toUpperCase()}
+                    {(firstChar(i.title) || "?").toUpperCase()}
                   </span>
                   <span className="pw-item-text">
                     <span className="pw-item-title"><Highlight text={i.title} query={q} /></span>
@@ -681,7 +682,7 @@ function ItemDetail({ vault, item, onEdit, onRestore, flash }: { vault: Vault; i
     <div className="pw-card">
       <div className="pw-card-head">
         <span className="pw-av big" aria-hidden>
-          {(item.title[0] ?? "?").toUpperCase()}
+          {(firstChar(item.title) || "?").toUpperCase()}
         </span>
         <div className="pw-card-title">
           <b>{item.title}</b>
