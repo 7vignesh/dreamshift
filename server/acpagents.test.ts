@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGENTS, AGENTS_ROOT, AGENT_ID, WRAPPER_MODES, agentEnv, agentSpec, antigravityModel, fullAccessCalls, learn, learnedOptions, lowReasoningCalls, modelCall, readOnlyCalls, readPlan, resumeWay, sessionModels, sessionOptions, traitCalls, withConfig, withInstructions, type AcpSession } from './acpagents.ts';
+import { AGENTS, AGENTS_ROOT, AGENT_ID, WRAPPER_MODES, agentAuthEnv, agentEnv, agentSpec, keyAuth, antigravityModel, fullAccessCalls, learn, learnedOptions, lowReasoningCalls, modelCall, readOnlyCalls, readPlan, resumeWay, sessionModels, sessionOptions, traitCalls, withConfig, withInstructions, type AcpSession } from './acpagents.ts';
 import { ENGINES, can } from './engines.ts';
 import { runAsCommand } from './runas.ts';
 import { AGENT_VENDOR, vendorOf } from '../web/vendors.ts';
@@ -348,6 +348,15 @@ test('probe: one session tells signed in and the models, and the options are lea
   assert.equal(out.signedOut, true);
   delete process.env.TASKDESK_ACP_OPENCODE_BIN;
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('Gemini CLI: a key Dreamshift supplies wins over a saved Google sign-in (#5801)', () => {
+  const gemini = agentSpec('gemini')!;
+  const key = { GEMINI_API_KEY: 'k' };
+  assert.deepEqual(agentAuthEnv(gemini, key), { ...key, GEMINI_CLI_AUTH_OVERRIDE: 'gemini-api-key' });
+  assert.deepEqual(keyAuth(gemini, key), { methodId: 'gemini-api-key' });
+  assert.equal(keyAuth(gemini, undefined), null);
+  assert.equal(keyAuth(null, key), null);
 });
 
 test('Antigravity maps a legacy model variant to its ACP model and effort', () => {

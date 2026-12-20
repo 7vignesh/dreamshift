@@ -143,7 +143,8 @@ function acpMethods(p: { kind: string; agent?: string }, spec: AcpAgentSpec, pla
     if (m.type === 'env_var' && agentKeysHere(place))
       for (const v of m.vars ?? []) if (!out.some((x) => x.keyName === agentStoreKey(p, v))) out.push({ id: `acp:${m.id}:${v}`, label: m.name, kind: 'key', keyName: agentStoreKey(p, v), hint: m.description || `The agent gets it as ${v}; no sign-in needed.`, ...(m.link ? { link: m.link, linkFromAgent: true } : {}) });
   }
-  if (spec.keyEnv && agentKeysHere(place) && !out.some((x) => x.keyName === agentStoreKey(p, spec.keyEnv!))) out.push({ id: 'key', label: `${spec.label} API key`, kind: 'key', keyName: agentStoreKey(p, spec.keyEnv), hint: `The agent gets it as ${spec.keyEnv}; no sign-in needed.`, ...(spec.docs ? { link: spec.docs } : {}) });
+  const keyLink = spec.keyLink ?? spec.docs;
+  if (spec.keyEnv && agentKeysHere(place) && !out.some((x) => x.keyName === agentStoreKey(p, spec.keyEnv!))) out.push({ id: 'key', label: `${spec.label} API key`, kind: 'key', keyName: agentStoreKey(p, spec.keyEnv), hint: `The agent gets it as ${spec.keyEnv}; no sign-in needed.`, ...(keyLink ? { link: keyLink } : {}) });
   return out;
 }
 

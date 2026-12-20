@@ -434,7 +434,8 @@ if [ "$secrets" -gt 0 ] && [ -t 0 ]; then die "--secrets needs stdin that is not
 # is a fixed string; the count and argv are positional parameters. bash reads a pipe byte by byte, so everything
 # after the secret lines stays in stdin for the child.
 # shellcheck disable=SC2016  # expanded inside the unit, not here
-# $2 is 1 for an agent mode (agy, acp-*): it may also get its own API key (the name rule of loginmethods.ts agentEnvOk).
+# $2 is the agent of an agent mode (agy, acp-*), else 0: it may also get its own API key (the name rule of loginmethods.ts
+# agentEnvOk). Gemini CLI with its key starts on the key, not on a saved Google sign-in (acpagents.ts agentAuthEnv).
 SECRET_SHIM='n=$1; agent=$2; shift 2; i=0
 while [ "$i" -lt "$n" ]; do
   IFS= read -r kv || { echo "taskdesk-as: missing secret line" >&2; exit 2; }
@@ -442,18 +443,19 @@ while [ "$i" -lt "$n" ]; do
   case "$k" in
     CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|GH_TOKEN|CODEX_API_KEY|TASKDESK_MCP_TOKEN) ;;
     *)
-      if [ "$agent" = 1 ] && [[ $k =~ ^[A-Z][A-Z0-9_]{0,59}_(KEY|TOKEN)$ ]] \
+      if [ "$agent" != 0 ] && [[ $k =~ ^[A-Z][A-Z0-9_]{0,59}_(KEY|TOKEN)$ ]] \
         && ! [[ $k =~ ^(ANTHROPIC|CLAUDE|TASKDESK|OPENROUTER|OPENAI|CODEX|APNS|FCM|VAPID|LINEAR|GH|GITHUB|AWS|AZURE|AGENT|CUSTOM|SLACK|TELEGRAM|DISCORD|STRIPE|NPM|NODE|SSH)_ ]]; then :
       else echo "taskdesk-as: secret key not allowed" >&2; exit 2; fi ;;
   esac
   [ -n "${kv#*=}" ] || { echo "taskdesk-as: empty secret" >&2; exit 2; }
+  [ "$agent" = acp-gemini ] && [ "$k" = GEMINI_API_KEY ] && export GEMINI_CLI_AUTH_OVERRIDE=gemini-api-key
   export "$kv"; i=$((i + 1))
 done
 unset kv n i k agent
 exec "$@"'
 agent_secrets=0
-case "$mode" in agy|acp-*) agent_secrets=1 ;; esac
-[ "$mode" = incognito ] && case "$engine" in agy|acp-*) agent_secrets=1 ;; esac
+case "$mode" in agy|acp-*) agent_secrets=$mode ;; esac
+[ "$mode" = incognito ] && case "$engine" in agy|acp-*) agent_secrets=$engine ;; esac
 
 # ---- incognito -------------------------------------------------------------------------------------------------------
 # A box is what a new computer with a new Claude Code is: an empty home /home/user, a user "user" with a uid of its

@@ -131,7 +131,7 @@
   "GitHub Copilot's agent with your Copilot plan (start copilot and type /login).": "El agente de GitHub Copilot con tu plan de Copilot (inicia copilot y escribe /login).",
   "Google Antigravity agent (Gemini): sign in with your Google account and its Google AI plan (Pro or Ultra for Gemini 4 Neon).": "Agente Google Antigravity (Gemini): inicia sesión con tu cuenta de Google y su plan de Google AI (Pro o Ultra para Gemini 4 Neon).",
   "An agent that speaks the Agent Client Protocol (Kiro, OpenCode, Cursor, Gemini CLI, GitHub Copilot, Grok Build, Pi, goose, Qwen Code, …), signed in with its own account.": "Un agente que habla el Agent Client Protocol (Kiro, OpenCode, Cursor, Gemini CLI, GitHub Copilot, Grok Build, Pi, goose, Qwen Code, …), con la sesión iniciada en su propia cuenta.",
-  "Google's Gemini CLI: sign in with your Google account or a Gemini API key.": "Gemini CLI de Google: inicia sesión con tu cuenta de Google o una clave API de Gemini.",
+  "For a personal Google account, use a Gemini API key from Google AI Studio or choose Google Antigravity.": "Para una cuenta personal de Google, usa una clave API de Gemini de Google AI Studio o elige Google Antigravity.",
   "Handover to {name} taken back": "Entrega a {name} retirada",
   "Headscale made no key.": "Headscale no ha generado ninguna clave.",
   "Incognito: the agent runs in an empty box. It knows nothing of you, your files or this server.": "Incógnito: el agente se ejecuta en un entorno vacío. No sabe nada de ti, de tus archivos ni de este servidor.",

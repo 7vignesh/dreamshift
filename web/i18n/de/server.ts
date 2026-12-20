@@ -406,7 +406,7 @@ export const DE_SERVER: Record<string, string> = {
   "Amazon's Kiro agent: sign in with kiro-cli login (AWS Builder ID or your company login).": "Amazons Kiro-Agent: Anmeldung mit kiro-cli login (AWS Builder ID oder dein Firmen-Login).",
   "The open-source OpenCode agent with the providers you connect in it (opencode auth login).": "Der Open-Source-Agent OpenCode mit den Anbietern, die du darin verbindest (opencode auth login).",
   "Cursor's agent with your Cursor plan (cursor-agent login).": "Cursors Agent mit deinem Cursor-Tarif (cursor-agent login).",
-  "Google's Gemini CLI: sign in with your Google account or a Gemini API key.": "Googles Gemini CLI: Anmeldung mit deinem Google-Konto oder einem Gemini-API-Schlüssel.",
+  "For a personal Google account, use a Gemini API key from Google AI Studio or choose Google Antigravity.": "Für ein privates Google-Konto nimm einen Gemini-API-Schlüssel aus Google AI Studio oder wähle Google Antigravity.",
   "GitHub Copilot's agent with your Copilot plan (start copilot and type /login).": "Der Agent von GitHub Copilot mit deinem Copilot-Tarif (copilot starten und /login eingeben).",
   "The Pi agent through its ACP adapter (start pi and type /login).": "Der Pi-Agent über seinen ACP-Adapter (pi starten und /login eingeben).",
   "Meta's Muse Code agent (muse login).": "Metas Muse-Code-Agent (muse login).",

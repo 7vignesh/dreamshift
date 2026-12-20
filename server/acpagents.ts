@@ -55,6 +55,8 @@ export type AcpAgentSpec = {
   docs?: string;
   /** An API key the agent reads from this environment variable instead of a sign-in (KIRO_API_KEY, CURSOR_API_KEY, …). */
   keyEnv?: string;
+  /** Where to create the key, when different from the agent's docs. */
+  keyLink?: string;
   /** Sign-in files under the home. The run-as wrapper copies only these for `--shared-from` (deploy/taskdesk-as). */
   authFiles?: string[];
   /** `_meta` of a turn's session/new, session/load and session/resume (Grok: `yoloMode`, full access without asking for
@@ -166,10 +168,11 @@ export const AGENTS: AcpAgentSpec[] = [
     // A plain start signs in (a Google link, then a code) and stays open: the person types /quit after.
     login: [],
     fullAccessModes: ['yolo'],
-    hint: 'Google\'s Gemini CLI: sign in with your Google account or a Gemini API key.',
+    hint: 'For a personal Google account, use a Gemini API key from Google AI Studio or choose Google Antigravity.',
     short: 'Use a Gemini API key.',
     docs: 'https://geminicli.com',
     keyEnv: 'GEMINI_API_KEY',
+    keyLink: 'https://aistudio.google.com/apikey',
     limitMark: 'none',
     authFiles: ['.gemini/oauth_creds.json'],
   },
@@ -289,6 +292,20 @@ export const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** The run-as wrapper's mode for an agent (deploy/taskdesk-as maps each to its fixed `system` file). */
 export const wrapperMode = (id: string) => `acp-${id}` as const;
 export const WRAPPER_MODES = AGENTS.map((a) => wrapperMode(a.id));
+
+/**
+ * Gemini CLI keeps a saved Google sign-in (`security.auth.selectedType`) over its key and then does not start (#5801).
+ * With a key Dreamshift supplies it starts on the key (GEMINI_CLI_AUTH_OVERRIDE; deploy/taskdesk-as sets the same on a
+ * shared server), and `authenticate` right after `initialize` (keyAuth) saves the key as its choice: it reads the
+ * override only once, and its settings again for a session in another folder or 10 s later. Antigravity takes the same
+ * key and keeps its own way.
+ */
+const geminiKey = (spec: AcpAgentSpec | null | undefined, key?: Record<string, string>) => spec?.id === 'gemini' && !!key?.GEMINI_API_KEY;
+export function agentAuthEnv(spec: AcpAgentSpec, key?: Record<string, string>): Record<string, string> {
+  return geminiKey(spec, key) ? { ...key, GEMINI_CLI_AUTH_OVERRIDE: 'gemini-api-key' } : key ?? {};
+}
+/** The params of the `authenticate` after `initialize` that keeps the agent on the key it started with, or null. */
+export const keyAuth = (spec: AcpAgentSpec | null | undefined, key?: Record<string, string>) => (geminiKey(spec, key) ? { methodId: 'gemini-api-key' } : null);
 
 /** The environment an agent starts with on top of the person's (its fixed env and PATH folders). */
 export function agentEnv(spec: AcpAgentSpec, basePath: string): Record<string, string> {

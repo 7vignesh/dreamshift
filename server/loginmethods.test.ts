@@ -50,6 +50,16 @@ test('OpenRouter: the PKCE sign-in and a key; custom endpoints a key unless keyl
   assert.deepEqual(loginMethodsOf({ kind: 'lmstudio' }, computer), []);
 });
 
+test('Gemini CLI points personal accounts to a key in AI Studio', () => {
+  const p = { kind: 'acp', agent: 'gemini' };
+  for (const place of [computer, shared]) {
+    const m = loginMethodsOf(p, place, { acp: 'gemini' });
+    assert.match(m[0].hint ?? '', /personal Google account.*Gemini API key/);
+    assert.equal(m[1].keyName, 'AGENT_GEMINI_GEMINI_API_KEY');
+    assert.equal(m[1].link, 'https://aistudio.google.com/apikey');
+  }
+});
+
 test('ACP agents: their sign-in in a terminal, the agent\'s own methods, their key env (also on a shared server)', () => {
   const kiro = loginMethodsOf({ kind: 'acp', agent: 'kiro' }, computer, { acp: "'kiro-cli' 'login'", acpStart: "'kiro-cli' 'acp'" });
   assert.deepEqual(ids(kiro), ['login', 'key']);

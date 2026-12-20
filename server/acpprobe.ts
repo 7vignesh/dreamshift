@@ -16,7 +16,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { engineRelay, runAs, type RunAsChild } from './runas.ts';
 import { Acp, acpExited, rejectPermission, type AcpChild } from './antigravity.ts';
 import { acpFailure } from './turnfailure.ts';
-import { agentEnv, learn, readPlan, wrapperMode, type AcpAgentSpec, type AcpPlan, type AcpSession, type Learned } from './acpagents.ts';
+import { agentAuthEnv, agentEnv, keyAuth, learn, readPlan, wrapperMode, type AcpAgentSpec, type AcpPlan, type AcpSession, type Learned } from './acpagents.ts';
 import type { OptionDescriptor } from '../web/modeloptions.ts';
 import { acpAuthMethods, type AcpAuthMethod } from './loginmethods.ts';
 
@@ -79,7 +79,7 @@ export function acpSpawn(spec: AcpAgentSpec, person: string | null | undefined, 
   // `o.env`: the provider's own API key (KIRO_API_KEY, …; providers.ts agentKeyEnv).
   // `o.zone`: the person's TZ for an agent turn (runner.ts sessionZoneEnv, #2864).
   const basePath = binRuntimePath(bin, base.PATH ?? '');
-  const env = { ...base, ...(basePath ? { PATH: basePath } : {}), ...agentEnv(spec, basePath), ...(o.zone ?? {}), ...(o.env ?? {}) };
+  const env = { ...base, ...(basePath ? { PATH: basePath } : {}), ...agentEnv(spec, basePath), ...(o.zone ?? {}), ...agentAuthEnv(spec, o.env) };
   return spawn(bin, args, { cwd: o.cwd ?? os.homedir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
@@ -241,6 +241,8 @@ async function probeNow(spec: AcpAgentSpec, person: string | null | undefined, k
   try {
     const init = await acp.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
     if (isFresh()) auths.set(`${spec.id}\0${person ?? ''}`, acpAuthMethods(init));
+    const auth = keyAuth(spec, env);
+    if (auth) await acp.request('authenticate', auth);
     const cwd = perPerson() && person ? homeOf(getPerson(person)?.linuxUser ?? '') : os.homedir();
     const s = await acp.request<AcpSession>('session/new', { cwd, mcpServers: [] });
     if (isFresh()) remember(spec, s, '', person, true);
