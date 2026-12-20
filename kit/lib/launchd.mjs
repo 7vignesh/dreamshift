@@ -72,11 +72,14 @@ export function restartAgent(label) {
 
 /** Stops the agent and deletes its plist. */
 export function removeAgent(label) {
-  tryRun('launchctl', ['bootout', `gui/${process.getuid()}/${label}`])
+  const uid = process.getuid?.()
+  if (uid !== undefined) tryRun('launchctl', ['bootout', `gui/${uid}/${label}`])
   fs.rmSync(PLIST(label), { force: true })
 }
 
 export function agentStatus(label) {
-  const r = tryRun('launchctl', ['print', `gui/${process.getuid()}/${label}`])
+  // launchd exists on a Mac; Windows has no process.getuid (and no launchctl).
+  const uid = process.getuid?.()
+  const r = uid === undefined ? { ok: false } : tryRun('launchctl', ['print', `gui/${uid}/${label}`])
   return r.ok ? 'loaded' : 'not loaded'
 }
