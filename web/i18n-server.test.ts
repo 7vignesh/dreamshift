@@ -47,6 +47,12 @@ test('English passes through unchanged, unknown text too', () => {
 });
 
 test('German: exact texts, templates and translated parts', () => {
+  // Four rows of a chat: an approval request that ran out (its label is translated too), a webhook, a Bot's limit, a report.
+  assert.equal(serverTextIn('de', 'Approval request expired: Use your Mac?'), 'Freigabe-Anfrage abgelaufen: Deinen Mac nutzen?');
+  assert.equal(serverTextIn('de', 'Incoming webhook “GitHub”'), 'Eingehender Webhook „GitHub“');
+  assert.equal(serverTextIn('de', 'Scheduled runs paused: AI usage limit (80% of subscription) reached'), 'Geplante Läufe pausiert: KI-Nutzungslimit (80 % des Abos) erreicht');
+  assert.equal(serverTextIn('de', 'Scheduled runs paused: AI usage limit ($50 actual spend) reached'), 'Geplante Läufe pausiert: KI-Nutzungslimit (50 $ tatsächliche Ausgaben) erreicht');
+  assert.equal(serverTextIn('de', 'Reported to Dreamshift: bahn.de blocks the server browser'), 'An Dreamshift gemeldet: bahn.de blockiert den Server-Browser');
   assert.equal(serverTextIn('de', 'Archived'), 'Archiviert');
   assert.equal(serverTextIn('de', 'Orchestrator failed: no answer'), 'Orchestrator fehlgeschlagen: no answer');
   assert.equal(serverTextIn('de', 'Moved to server-1'), 'Verschoben nach server-1');
