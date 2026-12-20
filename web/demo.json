@@ -1,5 +1,6 @@
 {
   "_about": [
+    "`connectGuides` is the phone demos' answer to the Connect dialogs' Step by step (GET /api/passwords): a copy of CONNECT_GUIDES in server/pwguides.ts without the labels (server/pwguides.test.ts checks they match).",
     "The demo's sample tasks: one file for every app (the desktop app's and the web's demo, web/demo.ts; the welcome tour's practice, demo.html?practice=1 with web/practice.ts; the iPhone's Demo.swift; Android's Demo.kt). Change them here, and every app shows the change.",
     "Times are relative, so the demo always looks fresh: `ago` (ms before now) gives `updatedAt` of a task and `at` of a to-do or an issue (and its `updatedAt`); `remindInDays` puts a task in Later until 08:00 UTC that many days from today; `pinnedAgo` pins a task since then; `dueInDays` (+ `dueTime`, HH:MM) is a local date that many days from today; `doneAgo` gives `doneAt`. An event's `at` is only its place in the chat (1, 2, 5), never a time: the web gives the last event the task's time and the ones before it a minute per step earlier (`eventsOf` in web/demo.ts).",
     "A task's `folder` is a folder under `dir`. `working` lists the tasks that work when the demo starts, with how long (ms) before they come back with the `done` card. Every reply or picked next step makes a task work for `workMs`, then the `done` card comes.",
@@ -150,5 +151,105 @@
     { "task": "t1", "need": "option" },
     { "task": "t12", "need": "later" },
     { "task": "t3", "need": "reply" }
-  ]
+  ],
+  "connectGuides": {
+    "managers": [
+      {
+        "manager": "onepassword",
+        "needs": [
+          "A 1Password account in which you may make service accounts: owner or administrator on Business or Teams, family organizer on Families.",
+          "1Password.com in a browser: service accounts are made there, not in the 1Password app."
+        ],
+        "steps": [
+          "Make a new vault just for agents, e.g. “Agents”. Your Private vault cannot be used: 1Password never gives it to a service account.",
+          "Move the logins agents may use into that vault (select them, right-click › Move). To keep a login in Private as well, duplicate it first and move the copy. Keep banking and cards out.",
+          "Only now make the service account: 1Password.com › Developer › Directory › Service account. Name it “Dreamshift”, pick the vault “Agents” and allow only “Read items”.",
+          "Copy the token (it starts with ops_). 1Password shows it only once: keep the page open until it is pasted here.",
+          "Here: type the vault name exactly as in 1Password, paste the token and press Add."
+        ],
+        "pitfalls": [
+          "You cannot pick your Private vault: no service account can get Private, Personal, Employee or a family’s Shared vault. Make a new vault and move the logins in.",
+          "The service account has the wrong vault, or was made before the vault: its vaults cannot be changed later. Make a new service account and delete the old one.",
+          "No “Service account” under Developer: only an owner, administrator or family organizer can make one.",
+          "The token does not read the vault: check the name letter by letter, capitals and spaces too.",
+          "Token lost: it cannot be shown again. Make a new service account and delete the old one."
+        ],
+        "links": [
+          {
+            "label": "Service accounts in 1Password",
+            "url": "https://developer.1password.com/docs/service-accounts/get-started"
+          },
+          {
+            "label": "Move items to another vault",
+            "url": "https://support.1password.com/move-copy-items/"
+          }
+        ]
+      },
+      {
+        "manager": "bitwarden",
+        "needs": [
+          "Your Bitwarden account (bitwarden.com, bitwarden.eu or your own Vaultwarden on https), open in the web vault.",
+          "Best: a second email address for a separate agents account, because a Bitwarden API key opens the whole account."
+        ],
+        "steps": [
+          "Make a second Bitwarden account for agents, with the second email address and on the same server as yours.",
+          "In your own account: make an organization (the free plan is enough) and in it a collection “Agents”.",
+          "Invite the agents account to the organization with access to only “Agents”, “Can view”. Accept the invitation from its mailbox.",
+          "Back in your account: Members › the agents account › Confirm. Until then it sees nothing.",
+          "Move the logins agents may use into the collection “Agents”. Keep banking out.",
+          "Signed in as the agents account: Settings › Security › Keys › View API key. It shows client_id and client_secret.",
+          "Here: “Agents” as the collection, the server (empty for bitwarden.com), client_id, client_secret and the agents account’s master password, then Add."
+        ],
+        "pitfalls": [
+          "Quicker without a second account: a folder “Agents” in your own account and your own API key. Dreamshift reads only that folder, but the key could open the whole account.",
+          "An EU account: the server must be https://vault.bitwarden.eu.",
+          "The agents account sees nothing: the invitation was not accepted or the member not confirmed.",
+          "Logins moved into an organization cannot be moved back into your own vault, only cloned.",
+          "A self-hosted server must be on https with a valid certificate.",
+          "The master password changes later: connect it again with the new one."
+        ],
+        "links": [
+          {
+            "label": "Bitwarden API key",
+            "url": "https://bitwarden.com/help/personal-api-key/"
+          },
+          {
+            "label": "Organizations",
+            "url": "https://bitwarden.com/help/about-organizations/"
+          },
+          {
+            "label": "Collections",
+            "url": "https://bitwarden.com/help/about-collections/"
+          }
+        ]
+      },
+      {
+        "manager": "keepassxc",
+        "needs": [
+          "KeePassXC on your computer.",
+          "A way to get the .kdbx file onto this server, best a sync folder (Syncthing, Nextcloud) so changes arrive."
+        ],
+        "steps": [
+          "Make a separate database only for agents (Database › New database, e.g. agents.kdbx), with a password, not a hardware key.",
+          "Add the logins agents may use to it, in a group “Agents”. Keep banking out.",
+          "Put the file on this server, e.g. in a sync folder. A key file goes there too.",
+          "Here: the group “Agents”, the path of the file on this server, the database password (and the key file’s path), then Add."
+        ],
+        "pitfalls": [
+          "A database locked with a YubiKey cannot be opened on the server. Use a password, and a key file if you like.",
+          "Your existing database works too, with a group “Agents”, but then the whole file with all its passwords lies on the server.",
+          "The path is the one on this server, not on your computer.",
+          "Changes do not show up: the file on the server is an old copy. A sync folder keeps it current.",
+          "No logins: the group name must match exactly; a subgroup as “Agents/Deep”.",
+          "Payment cards are never read from KeePassXC."
+        ],
+        "links": [
+          {
+            "label": "KeePassXC user guide",
+            "url": "https://keepassxc.org/docs/KeePassXC_UserGuide"
+          }
+        ]
+      }
+    ]
+  }
 }

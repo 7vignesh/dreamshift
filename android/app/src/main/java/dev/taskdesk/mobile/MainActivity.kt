@@ -1392,6 +1392,11 @@ class MainActivity : ComponentActivity() {
         }
         // `am start … --ez demo true --es open devices` (CI screenshots): the in-app demo, straight to Settings › Environments.
         if (intent?.getBooleanExtra("demoLists", false) == true) Demo.lists = true
+        // `--es demoPwConnect bitwarden --ez demoPwGuide true` (CI screenshots): a Connect dialog with its Step by step.
+        intent?.getStringExtra("demoPwConnect")?.let { dev.taskdesk.mobile.ui.ConnectGuideShot.manager = it }
+        if (intent?.getBooleanExtra("demoPwGuide", false) == true) dev.taskdesk.mobile.ui.ConnectGuideShot.open = true
+        // `--es demoLang de` (CI screenshots): the app in that language.
+        intent?.getStringExtra("demoLang")?.let { I18n.set(this, it) }
         // `--ez demoRestart true` (CI screenshots): the task list while the server updates itself.
         if (intent?.getBooleanExtra("demoRestart", false) == true) RestartNotice.demo = true
         if (intent?.getBooleanExtra("demo", false) == true && store.pairing.value == null) store.tryDemo()

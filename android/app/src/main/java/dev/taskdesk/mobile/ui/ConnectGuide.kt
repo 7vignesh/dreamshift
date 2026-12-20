@@ -34,6 +34,10 @@ import kotlinx.serialization.Serializable
 data class PwConnectGuide(val manager: String, val needs: List<String> = emptyList(), val steps: List<String> = emptyList(), val pitfalls: List<String> = emptyList(), val links: List<GuideLink> = emptyList()) {
     @Serializable data class GuideLink(val label: String, val url: String)
 }
+/** CI screenshots only (scripts/android-shots.sh): `--es demoPwConnect <manager>` opens that Connect dialog on Settings ›
+ *  Passwords and keys, `--ez demoPwGuide true` with its Step by step open. Set by MainActivity from the intent. */
+object ConnectGuideShot { @Volatile var manager: String? = null; @Volatile var open = false }
+
 @Serializable private data class GuidesPage(val connectGuides: Guides? = null) { @Serializable data class Guides(val managers: List<PwConnectGuide> = emptyList()) }
 
 /**
@@ -47,7 +51,7 @@ fun ConnectGuide(vm: VaultModel, manager: String) {
     val uri = LocalUriHandler.current
     var loading by remember { mutableStateOf(true) }
     var guide by remember { mutableStateOf<PwConnectGuide?>(null) }
-    var open by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(ConnectGuideShot.open) }
     LaunchedEffect(manager) {
         guide = runCatching { json.decodeFromString(GuidesPage.serializer(), vm.raw("/api/passwords")).connectGuides?.managers?.firstOrNull { it.manager == manager } }.getOrNull()
         loading = false
@@ -61,10 +65,13 @@ fun ConnectGuide(vm: VaultModel, manager: String) {
         }
         if (open) {
             Text(tr("You need"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-            g.needs.forEach { HelpText("• " + tr(it), color = p.ink) } // i18n-ignore: bullet
-            g.steps.forEachIndexed { i, s -> HelpText("${i + 1}. " + tr(s), color = p.ink) } // i18n-ignore: step number
-            Text(tr("If something goes wrong"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-            g.pitfalls.forEach { HelpText("• " + tr(it)) } // i18n-ignore: bullet
+            // Plain Text, never HelpText: HelpText folds a long line into its first sentence and an info button,
+            // and every step and pitfall here has to be read in full.
+            val small = MaterialTheme.typography.bodySmall
+            g.needs.forEach { Text("• " + tr(it), style = small, color = p.ink) } // i18n-ignore: bullet
+            g.steps.forEachIndexed { i, s -> Text("${i + 1}. " + tr(s), style = small, color = p.ink) } // i18n-ignore: step number
+            Text(tr("If something goes wrong"), style = small, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+            g.pitfalls.forEach { Text("• " + tr(it), style = small, color = p.inkMuted) } // i18n-ignore: bullet
             g.links.forEach { l -> TextButton(onClick = { uri.openUri(l.url) }) { Text(tr(l.label)) } }
         }
     }

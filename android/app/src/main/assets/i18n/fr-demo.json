@@ -93,5 +93,11 @@
   "Export invoices as CSV": "Exporter les factures en CSV",
   "Register the company for VAT": "Immatriculer l’entreprise à la TVA",
   "Sign the bank's account forms": "Signer les formulaires d’ouverture de compte de la banque",
-  "Drop the v1 endpoints": "Supprimer les endpoints v1"
+  "Drop the v1 endpoints": "Supprimer les endpoints v1",
+  "Service accounts in 1Password": "Comptes de service dans 1Password",
+  "Move items to another vault": "Déplacer des éléments vers un autre coffre",
+  "Bitwarden API key": "Clé API Bitwarden",
+  "Organizations": "Organisations",
+  "Collections": "Collections",
+  "KeePassXC user guide": "Guide d’utilisation de KeePassXC"
 }

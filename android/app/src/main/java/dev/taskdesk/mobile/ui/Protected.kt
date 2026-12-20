@@ -525,8 +525,8 @@ private fun ConnectedManagers(vm: VaultModel, page: LoginsPage, busy: String?) {
 @Composable
 private fun LoginsSetup(vm: VaultModel, page: LoginsPage, busy: String?) {
     val p = LocalPalette.current
-    var adding by remember { mutableStateOf(false) }
-    var other by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(ConnectGuideShot.manager == "onepassword") }
+    var other by remember { mutableStateOf(ConnectGuideShot.manager?.takeIf { it == "bitwarden" || it == "keepassxc" }) }
     val mine = LoginsKey.existing()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!LoginsKey.supported) Text(tr("Website logins on request need Android 12 or newer on this phone. Free vaults fill without it."), style = MaterialTheme.typography.bodySmall, color = p.inkFaint)

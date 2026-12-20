@@ -29,6 +29,7 @@ OUT="$ROOT/ios-shots"; DATA="$(mktemp -d)"; IP="${SHOTS_IP:-127.0.0.1}"; PORT="$
 # SHOTS_ONLY=store for the raw App Store screenshots: the in-app demo (Demo.swift, DemoLive.swift), the same story as
 # Android's. Named store-*; store/compose.py frames them.
 # SHOTS_ONLY=german for the app in German (the person's setting `language`), shots named de-*.
+# SHOTS_ONLY=pwguide for the Connect a password manager sheets with their Step by step, closed and open, English and German.
 # SHOTS_ONLY=projects for the list in projects and a project's page (on the in-app demo).
 # SHOTS_ONLY=environments for Settings › Environments as a map, and its Add computer code sheet (-demoJoinCode).
 # SHOTS_ONLY=settings for the Settings tab, its Sessions and Profile pages, and Settings in dark mode.
@@ -875,6 +876,24 @@ if [ "${SHOTS_ONLY:-}" = connect ]; then
   kill "$server_pid" 2>/dev/null || true
   for _ in $(seq 1 30); do kill -0 "$server_pid" 2>/dev/null || break; sleep 1; done
   kill -9 "$server_pid" 2>/dev/null || true
+  exit 0
+fi
+# SHOTS_ONLY=pwguide: Settings › Passwords and keys › Connect a password manager, each manager's sheet with its Step by step
+# closed and open (ConnectGuideSection; the in-app demo's guides from web/demo.json), scrolled with -demoPwAnchor; then the
+# open guides in German (-taskdesk-lang de last: the app keeps the language it was given).
+if [ "${SHOTS_ONLY:-}" = pwguide ]; then
+  for lang in en de; do
+    lang_arg=()
+    [ "$lang" = en ] || lang_arg=(-taskdesk-lang "$lang")
+    for m in onepassword bitwarden keepassxc; do
+      if [ "$lang" = en ]; then
+        shot "pwguide/$lang-$m-closed" 14 ${lang_arg[@]+"${lang_arg[@]}"} -demoApp 1 -demoSettings 1 -demoPage passwords -demoPwConnect "$m" -demoPwAnchor bottom
+      fi
+      shot "pwguide/$lang-$m-open-center" 14 ${lang_arg[@]+"${lang_arg[@]}"} -demoApp 1 -demoSettings 1 -demoPage passwords -demoPwConnect "$m" -demoPwGuide 1 -demoPwAnchor center
+      shot "pwguide/$lang-$m-open-bottom" 14 ${lang_arg[@]+"${lang_arg[@]}"} -demoApp 1 -demoSettings 1 -demoPage passwords -demoPwConnect "$m" -demoPwGuide 1 -demoPwAnchor bottom
+    done
+  done
+  kill %1 2>/dev/null || true
   exit 0
 fi
 # SHOTS_ONLY=lists: Settings lists with icon columns (in-app demo).

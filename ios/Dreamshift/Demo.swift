@@ -835,7 +835,9 @@ enum Demo {
                        ["publicKey": "k2", "host": "studio-pc", "label": "Studio PC", "mac": "m2", "online": true, "linked": true, "toShare": 2, "platform": "windows"],
                        ["publicKey": "k3", "host": "lab", "label": "Lab workstation", "online": false, "linked": false, "toShare": 0, "platform": "linux"]],
          "toSetUp": [Any](), "anyComputer": true,
-         "connected": [["slug": "op-work", "name": "Work", "manager": "onepassword", "tier": "free", "items": 48]]]
+         "connected": [["slug": "op-work", "name": "Work", "manager": "onepassword", "tier": "free", "items": 48]],
+         // The Connect sheets' Step by step (server/pwguides.ts), from web/demo.json.
+         "connectGuides": sample?["connectGuides"] ?? [String: Any]()]
     }
     private static func ownVaults() -> [Obj] {
         func item(_ i: Int, _ kind: String) -> Obj { ["id": "\(kind)\(i)", "kind": kind, "title": "\(kind) \(i)", "urls": [String](), "hosts": [String](), "updatedAt": 0, "archived": false, "fields": [String: Any]()] }

@@ -41,3 +41,9 @@ test('every text of the guides is translated on the web, the iPhone and Android'
   ];
   for (const [name, d] of dicts) for (const t of guideTexts()) assert.ok(d[t], `${name}: ${t}`);
 });
+
+test('the phone demos show the same guides as the server (web/demo.json connectGuides)', () => {
+  const demo = JSON.parse(fs.readFileSync(new URL('../web/demo.json', import.meta.url), 'utf8'));
+  const want = CONNECT_GUIDES.map((g) => ({ manager: g.manager, needs: g.needs, steps: g.steps, pitfalls: g.pitfalls, links: g.links }));
+  assert.deepEqual(demo.connectGuides.managers, want, 'web/demo.json connectGuides is out of date: copy CONNECT_GUIDES there without the labels');
+});

@@ -367,8 +367,9 @@ struct WebLoginsSections: View {
     let reload: () async -> Void
     @State private var busy: String?
     @State private var note: (ok: Bool, text: String)?
-    @State private var adding = false
-    @State private var other: String?
+    /// `-demoPwConnect onepassword|bitwarden|keepassxc` (simulator shots, scripts/ios-shots.sh pwguide): that Connect sheet open.
+    @State private var adding = UserDefaults.standard.string(forKey: "demoPwConnect") == "onepassword"
+    @State private var other: String? = UserDefaults.standard.string(forKey: "demoPwConnect").flatMap { $0 == "bitwarden" || $0 == "keepassxc" ? $0 : nil }
     @State private var removing: LoginVaultInfo?
 
     /// The connected password managers' vaults (Dreamshift's own vaults are under Your vaults).
@@ -666,6 +667,7 @@ struct AddVaultSheet: View {
                 if let error { Section { Text(error).foregroundStyle(.red).font(.subheadline) } }
                 ConnectGuideSection(manager: "onepassword") // i18n-ignore: id
             }
+            .demoPwScroll() // simulator shots only (-demoPwAnchor); nothing otherwise
             .navigationTitle(tr("Add a vault"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -783,6 +785,7 @@ struct OtherManagerSheet: View {
                 if let error { Section { Text(error).foregroundStyle(.red).font(.subheadline) } }
                 ConnectGuideSection(manager: manager)
             }
+            .demoPwScroll() // simulator shots only (-demoPwAnchor); nothing otherwise
             .navigationTitle(tr(SettingsTree.Passwords.connectManager))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

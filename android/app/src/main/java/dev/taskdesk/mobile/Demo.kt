@@ -824,6 +824,8 @@ object Demo {
         ),
         "toSetUp" to emptyList<Any>(), "anyComputer" to true,
         "connected" to listOf(mapOf("slug" to "op-work", "name" to "Work", "manager" to "onepassword", "tier" to "free", "items" to 48)),
+        // The Connect dialogs' Step by step (server/pwguides.ts), from web/demo.json.
+        "connectGuides" to sample()["connectGuides"],
     ))
 
     private fun ownVaultsDemo(): List<Map<String, Any?>> {

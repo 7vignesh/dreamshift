@@ -125,4 +125,32 @@ open_list connectors 4-connectors "google-work"
 open_list keys 5-keys "OPENAI_API_KEY"
 open_list computer 6-computer "Alice"
 open_list passwords 7-passwords "Alice"
+
+# Settings › Passwords and keys › Connect a password manager: each manager's dialog with its Step by step closed, then open
+# and scrolled down (ConnectGuide.kt; the demo's guides from web/demo.json), English, then German (`--es demoLang de` last:
+# the app keeps the language it was given).
+pw_dialog() {
+  local lang="$1" m="$2" open="$3" name="$4"
+  adb shell am force-stop "$pkg"
+  adb shell am start -n "$activity" --ez demo true --ez demoLists true --es open passwords --es demoPwConnect "$m" --ez demoPwGuide "$open" --es demoLang "$lang"
+  for _ in $(seq 1 15); do
+    if dump_ui && grep -Fq 'android.widget.EditText' "$out/ui.xml"; then break; fi
+    sleep 2
+  done
+  sleep 1
+  shot "$name-1"
+  local width height
+  read -r width height < <(adb shell wm size | tail -1 | tr -d '\r' | awk '{split($NF, size, "x"); print size[1], size[2]}')
+  for i in 2 3 4 5; do
+    adb shell input swipe "$((width / 2))" "$((height * 3 / 5))" "$((width / 2))" "$((height / 4))" 400
+    sleep 1
+    shot "$name-$i"
+  done
+}
+for m in onepassword bitwarden keepassxc; do
+  pw_dialog en "$m" false "9-pwguide-en-$m-closed"
+  pw_dialog en "$m" true "9-pwguide-en-$m-open"
+done
+for m in onepassword bitwarden keepassxc; do pw_dialog de "$m" true "9-pwguide-de-$m-open"; done
+adb shell am force-stop "$pkg"
 rm -f "$out/ui.xml"

@@ -56,12 +56,44 @@ struct PwConnectGuide: Decodable {
 
 /// "Step by step" as a closed section of a Connect sheet: what you need, the steps in their order, what goes wrong.
 /// Loads the guide from GET /api/passwords (shimmer while it loads); nothing when the server has none.
+/// Launch arguments of the Connect sheets' simulator shots (scripts/ios-shots.sh pwguide).
+enum DemoShot {
+    /// `-demoPwAnchor top|center|bottom`: where the Connect sheet's form scrolls to in the open Step by step (it is at the end).
+    static var pwAnchor: UnitPoint? {
+        switch UserDefaults.standard.string(forKey: "demoPwAnchor") {
+        case "top": return .top
+        case "center": return .center
+        case "bottom": return .bottom
+        default: return nil
+        }
+    }
+}
+
+/// Scrolls a Connect sheet's form to the open Step by step (`DemoShot.pwAnchor`), once it has loaded.
+private struct DemoPwScroll: ViewModifier {
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.task {
+                guard let anchor = DemoShot.pwAnchor else { return }
+                try? await Task.sleep(for: .seconds(3))
+                proxy.scrollTo(ConnectGuideSection.bodyId, anchor: anchor)
+            }
+        }
+    }
+}
+
+extension View {
+    func demoPwScroll() -> some View { modifier(DemoPwScroll()) }
+}
+
 struct ConnectGuideSection: View {
+    static let bodyId = "connect-guide-body"
     @EnvironmentObject var store: Store
     let manager: String
     @State private var guide: PwConnectGuide?
     @State private var loading = true
-    @State private var open = false
+    /// `-demoPwGuide 1` (simulator shots, scripts/ios-shots.sh pwguide): open from the start.
+    @State private var open = UserDefaults.standard.bool(forKey: "demoPwGuide")
 
     var body: some View {
         Group {
@@ -84,6 +116,7 @@ struct ConnectGuideSection: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, 4)
+                        .id(Self.bodyId)
                     }
                 }
             }
