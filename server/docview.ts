@@ -369,7 +369,7 @@ export function delimitedPage(name: string, text: string, sep: string, shim: str
 // ---------- Excel ----------
 
 const DATE_IDS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
-const BUILTIN_FMT: Record<number, string> = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 11: '0.00E+00', 14: 'yyyy-mm-dd', 15: 'd-mmm-yy', 16: 'd-mmm', 17: 'mmm-yy', 18: 'h:mm AM/PM', 19: 'h:mm:ss AM/PM', 20: 'h:mm', 21: 'h:mm:ss', 22: 'yyyy-mm-dd h:mm', 37: '#,##0 ;(#,##0)', 38: '#,##0 ;[Red](#,##0)', 39: '#,##0.00;(#,##0.00)', 40: '#,##0.00;[Red](#,##0.00)', 45: 'mm:ss', 46: '[h]:mm:ss', 47: 'mm:ss.0', 49: '@' };
+const BUILTIN_FMT: Record<number, string> = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 11: '0.00E+00', 14: 'yyyy-mm-dd', 15: 'd-mmm-yy', 16: 'd-mmm', 17: 'mmm-yy', 18: 'h:mm AM/PM', 19: 'h:mm:ss AM/PM', 20: 'h:mm', 21: 'h:mm:ss', 22: 'yyyy-mm-dd h:mm', 37: '#,##0 ;(#,##0)', 38: '#,##0 ;[Red](#,##0)', 39: '#,##0.00;(#,##0.00)', 40: '#,##0.00;[Red](#,##0.00)', 45: 'mm:ss', 46: '[h]:mm:ss', 47: 'mm:ss.0', 48: '##0.0E+0', 49: '@' };
 /** Built-in ids of other locales (East Asian, Thai) that a file uses without writing their format out: the format they
  *  stand for here, as SheetJS reads them. 27-31 and 50-58 are dates in Chinese, Japanese and Korean Excel (56 a time),
  *  72-81 the Thai dates, times and minutes, 59-62 and 67-68 its numbers and percents. Without this such a date showed as
@@ -601,12 +601,14 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   let s: string;
   if (sci) {
     // The exponent has as many digits as the format's 0s after E (1.23E+04 for "0.00E+00"); a + shows only with "E+".
+    // Several digits before the point keep the exponent a multiple of their count ("##0.0E+0": 12345 is 12.3E+3).
+    const group = Math.max(1, (/^[^.E]*/i.exec(bare)?.[0].match(/[0#?]/g) ?? []).length);
     const [m, e] = n.toExponential(14).split('e');
-    let mant = roundShown(Number(m), Math.max(0, dec));
-    let exp = Number(e);
-    if (mant >= 10) {
-      mant /= 10;
-      exp++;
+    let exp = Math.floor(Number(e) / group) * group;
+    let mant = roundShown(Number(`${m}e${Number(e) - exp}`), Math.max(0, dec));
+    if (mant >= 10 ** group) {
+      exp += group;
+      mant = roundShown(Number(`${m}e${Number(e) - exp}`), Math.max(0, dec));
     }
     const expDigits = /E[+-](0+)/i.exec(bare)?.[1]?.length ?? 1;
     s = `${mant.toFixed(Math.max(0, dec))}E${exp < 0 ? '-' : /E\+/i.test(bare) ? '+' : ''}${pad(Math.abs(exp), expDigits)}`;

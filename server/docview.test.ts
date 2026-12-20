@@ -105,6 +105,9 @@ test('number formats: dates, times, decimals, thousands, percent, currency', () 
   assert.equal(formatNumber(12345, '0.00E+00'), '1.23E+04');
   assert.equal(formatNumber(0.000123, '0.00E+00'), '1.23E-04');
   assert.equal(formatNumber(9.995, '0.00E+00'), '1.00E+01');
+  // Engineering notation (#6129): the exponent is a multiple of the digits before the point.
+  assert.equal(formatNumber(12345, '##0.0E+0'), '12.3E+3');
+  assert.equal(formatNumber(999.96, '##0.0E+0'), '1.0E+3');
   // Only #s after the point (#2829 follow-up): pad and group like fixed decimals; over 100 decimals no longer throws.
   assert.equal(formatNumber(5.5678, '000.##'), '005.57');
   assert.equal(formatNumber(1234.5, '#,##0.##'), '1,234.5');
