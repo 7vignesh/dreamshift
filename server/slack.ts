@@ -557,8 +557,10 @@ export const slackChannel: Channel = {
       const data = readMediaFor(person, f, MEDIA_MAX);
       if (!data) continue;
       const up = await call<{ upload_url: string; file_id: string }>(sec.bot, 'files.getUploadURLExternal', { filename: path.basename(f), length: data.length });
-      // The upload itself takes the raw bytes.
-      await fetch(up.upload_url, { method: 'POST', body: data });
+      // The upload itself takes the raw bytes. Slack answers 200 when it took them; anything else is a failure, and the
+      // file is not completed as if it had been sent (the agent, with strict, hears that it did not go out).
+      const r = await fetch(up.upload_url, { method: 'POST', body: data });
+      if (!r.ok) throw new Error(`Slack did not take ${path.basename(f)}: HTTP ${r.status}`);
       await call(sec.bot, 'files.completeUploadExternal', { files: [{ id: up.file_id, title: IMAGE.has(path.extname(f).toLowerCase()) ? '' : path.basename(f) }], channel_id: chat });
     }
   },

@@ -32,6 +32,8 @@ const api = http.createServer((req, res) => {
     calls.push({ method, body });
     const send = (j: unknown) => res.end(JSON.stringify(j));
     if (method === 'gone') return void res.writeHead(404).end();
+    if (method === 'upload-refused') return void res.writeHead(500).end();
+    if (method === 'files.getUploadURLExternal') return send({ ok: true, upload_url: `http://127.0.0.1:${port}/upload-refused`, file_id: 'F0UP' });
     if (method === 'apps.connections.open') return send(token === APP ? { ok: true, url: `ws://127.0.0.1:${port}/socket` } : { ok: false, error: 'invalid_auth' });
     if (token !== BOT) return send({ ok: false, error: 'invalid_auth' });
     if (method === 'auth.test') return send({ ok: true, user: 'taskdesk', user_id: 'UBOT00001', team: 'Test Team', team_id: 'T000TEST', bot_id: 'B0001' });
@@ -170,6 +172,17 @@ test('a file that does not load is said so, and the message still counts', async
     const sent = (re: RegExp) => posted().some((c) => re.test(c.body.text));
     await until('both replies sent', () => sent(/could not load a file/) && sent(/fresh chat/), 3000);
   }
+});
+
+test('a file Slack refuses to take is not completed as sent, and the sender hears it', async () => {
+  const { say } = await import('./channels.ts');
+  const shot = path.join(dir, 'ui-walkthroughs', 'shot.png');
+  fs.mkdirSync(path.dirname(shot), { recursive: true });
+  fs.writeFileSync(shot, Buffer.from('89504e470d0a1a0a', 'hex'));
+  calls.length = 0;
+  await assert.rejects(say(null, 'the screenshot', [shot], { strict: true, via: sl.slackChannel }), /Slack did not take shot\.png: HTTP 500/);
+  assert.ok(calls.some((c) => c.method === 'upload-refused'), 'the bytes were sent');
+  assert.ok(!calls.some((c) => c.method === 'files.completeUploadExternal'), 'a refused file is not completed');
 });
 
 test('the allowlist takes member ids only', () => {
