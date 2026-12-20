@@ -196,5 +196,3 @@ Dreamshift is not affiliated with Anthropic or OpenAI. It uses the Claude Agent 
 Also from the Dreamshift team: [Linedesk](https://github.com/linedesk/linedesk), the open-source AI receptionist.
 
 <sub>Psst, you made it to the end. If Dreamshift saved you some time, <a href="https://github.com/dreamshiftdev/dreamshift">a star on GitHub</a> helps others find it.</sub>
-
-<a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" width="216" height="16" alt="As seen on Open Source Alternatives"></a>
