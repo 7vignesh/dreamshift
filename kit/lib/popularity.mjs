@@ -67,13 +67,15 @@ export const SHARED_HOSTS = new Set([
 /** Second levels that are not a registrable domain on their own (co.uk). */
 const PUBLIC_SECOND = /^(co|com|net|org|gov|edu|ac|or|ne|go)\.[a-z]{2}$/
 
-/** A domain's rank: the name itself, else its parents up to the registrable domain (never a shared host). */
+/** A domain's rank: the name itself, else its parents up to the registrable domain (never under a shared host, nor a public second level). */
 export function rankOf(domain, ranks) {
   if (!domain) return null
   const labels = domain.toLowerCase().replace(/\.$/, '').split('.').filter(Boolean)
+  // A name on a shared host (someone.vercel.app) is the customer's, never a service's reach, even when that name has a rank.
+  if (labels.some((_, i) => SHARED_HOSTS.has(labels.slice(i).join('.')))) return null
   for (let i = 0; labels.length - i >= 2; i++) {
     const d = labels.slice(i).join('.')
-    if (SHARED_HOSTS.has(d) || PUBLIC_SECOND.test(d)) return null
+    if (PUBLIC_SECOND.test(d)) return null
     const r = ranks(d)
     if (typeof r === 'number' && r > 0) return { domain: d, rank: r }
   }

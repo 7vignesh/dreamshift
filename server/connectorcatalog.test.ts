@@ -231,10 +231,11 @@ test('popularity: reach from a trusted domain counts 80 %, usage from stars or d
   assert.deepEqual(popularityOf({ stars: 12, domain: 'wix.com', rank: 30 }), { stars: 12, domain: 'wix.com', rank: 30, downloads: null, usage: 0.203, reach: 0.353, popularity: 0.323 });
   assert.equal(popularityOf({ domain: 'zoom.us', rank: 30 }).reach, reachScore(30), 'no own numbers: full reach');
   assert.ok(popularityOf({ stars: 12, domain: 'wix.com', rank: 30 }).popularity < popularityOf({ stars: 4_700, domain: 'notion.com', rank: 1066 }).popularity);
-  const ranks = (d: string) => ({ 'figma.com': 861, 'chrome.com': 900, 'vercel.app': 555, 'co.uk': 3 })[d] ?? null;
+  const ranks = (d: string) => ({ 'figma.com': 861, 'chrome.com': 900, 'vercel.app': 555, 'co.uk': 3, 'someone.vercel.app': 10, 'sub.someone.workers.dev': 5 })[d] ?? null;
   assert.deepEqual(rankOf('mcp.figma.com', ranks), { domain: 'figma.com', rank: 861 });
   assert.deepEqual(rankOf('developer.chrome.com', ranks), { domain: 'chrome.com', rank: 900 });
   assert.equal(rankOf('someone.vercel.app', ranks), null, 'a shared host is nobody’s reach');
+  assert.equal(rankOf('sub.someone.workers.dev', ranks), null, 'not even when the customer name itself has a rank');
   assert.equal(rankOf('shop.example.co.uk', ranks), null);
   assert.equal(trustedDomain({ source: 'registry', registryName: 'com.figma.mcp/mcp' }), 'mcp.figma.com');
   assert.equal(trustedDomain({ source: 'github', registryName: 'io.github.figma/mcp' }), null, 'never io.github.*');
