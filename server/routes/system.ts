@@ -22,7 +22,7 @@ import { broadcast, createTask, getEvents, getTask, listTasks } from '../store.t
 import { OWNER_AVATAR, avatarState, avatarUrl, setUpload, withAvatars } from '../avatars.ts';
 import { readRoutes, routeOutcomes } from '../routelog.ts';
 import { readAuthEvents, summarizeAuthEvents } from '../authevents.ts';
-import { boxDraftOf, cleanup, dictationStatus, finishText, guessLanguage, transcribe } from '../dictate.ts';
+import { boxDraftOf, cleanup, dictationStatus, finishText, heardLanguage, transcribe } from '../dictate.ts';
 import { applySnippets, spokenMarks } from '../dictformat.ts';
 import { languagesOf, speechPrefs } from '../speech/prefs.ts';
 import { saveVoice, voiceOf, voiceText } from '../voice.ts';
@@ -345,7 +345,7 @@ export function register(router: Router) {
         try {
           const text = await transcribe(Buffer.concat(chunks), /^(auto|[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)$/.test(lang) ? lang : 'auto', { person: ctx.person });
           // `language`: what the text is in, so the next request of the same dictation can skip detection.
-          return json(res, 200, { text, language: guessLanguage(text) });
+          return json(res, 200, { text, language: heardLanguage(text, ctx.person) });
         } catch (e) {
           return json(res, 503, { error: (e as Error).message });
         }

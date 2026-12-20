@@ -11,7 +11,8 @@ process.env.HOME = dir;
 process.env.TASKDESK_DATA = path.join(dir, 'data');
 delete process.env.TASKDESK_SECRET_OPENROUTER_KEY;
 process.env.TASKDESK_SECRET_OPENAI_KEY = 'test-key';
-const { speechSeconds, hasSpeech, looksCut, transcribe, guessLanguage, legacyLanguage, needsCleanup, whisperThreads } = await import('./dictate.ts');
+const { speechSeconds, hasSpeech, looksCut, transcribe, guessLanguage, heardLanguage, legacyLanguage, needsCleanup, whisperThreads } = await import('./dictate.ts');
+const { setSpeechPrefs } = await import('./speech/prefs.ts');
 
 /** A 16 kHz mono 16-bit WAV: `loud` seconds of a 220 Hz tone at about -10 dBFS, then `quiet` seconds of silence. */
 function wav(loud: number, quiet = 0): Buffer {
@@ -264,12 +265,28 @@ test("legacyLanguage: Whisper's two-letter code, else auto", () => {
   assert.equal(legacyLanguage('xx'), 'auto');
 });
 
-test('guessLanguage: German, English, or unsure', () => {
+test('guessLanguage: German, English, or unsure; /api/dictate answers it only for a person who speaks those', () => {
   assert.equal(guessLanguage('Kannst du das bitte morgen erledigen und mir Bescheid geben?'), 'de');
   assert.equal(guessLanguage('Ich will den Pull Request heute mergen, also deploy auf Staging.'), 'de');
   assert.equal(guessLanguage('Can you please ship the fix today and tell the team?'), 'en');
   assert.equal(guessLanguage('Okay, Dreamshift.'), null);
   assert.equal(guessLanguage('Merge Staging Deploy Sentry Slack Linear'), null);
+  // It knows no other language: French and Spanish have "on" and "a" too, and read as English to it. The desktop app
+  // asks for the answered language for the rest of the dictation, so a person who speaks them gets no answer.
+  const french = 'On a un problème avec la page de connexion';
+  const spanish = 'Voy a revisar el error y a subir el arreglo';
+  assert.equal(guessLanguage(french), 'en');
+  try {
+    setSpeechPrefs(null, { languages: ['fr'] });
+    assert.equal(heardLanguage(french), null);
+    setSpeechPrefs(null, { languages: ['es', 'en'] });
+    assert.equal(heardLanguage(spanish), null);
+    setSpeechPrefs(null, { languages: ['de', 'en'] });
+    assert.equal(heardLanguage('Can you please ship the fix today and tell the team?'), 'en');
+  } finally {
+    setSpeechPrefs(null, { languages: [] });
+  }
+  assert.equal(heardLanguage('Kannst du das bitte morgen erledigen und mir Bescheid geben?'), 'de');
 });
 
 test('needsCleanup: only text with something to fix goes to the model', () => {

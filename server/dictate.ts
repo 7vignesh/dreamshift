@@ -710,6 +710,15 @@ export function guessLanguage(text: string): 'de' | 'en' | null {
   return null;
 }
 
+/** What /api/dictate says a dictation's first words are in; the desktop app asks for that language for the rest of the
+ *  recording. guessLanguage tells German from English and knows no other language: a French "On a un problème …" or a
+ *  Spanish "Voy a revisar …" reads as English to it ("on" and "a" are among its English words). So it answers only for
+ *  a person whose dictation languages are German, English or both; anyone else keeps the languages of Settings › Voice. */
+export function heardLanguage(text: string, person?: string | null): 'de' | 'en' | null {
+  const mine = languagesOf(speechPrefs(person), getSettings(person ?? null).language);
+  return mine.every((l) => /^(de|en)(-|$)/i.test(l)) ? guessLanguage(text) : null;
+}
+
 async function llmUp(): Promise<boolean> {
   try {
     const r = await fetch(`http://127.0.0.1:${LLM_PORT}/health`, { signal: AbortSignal.timeout(500) });
