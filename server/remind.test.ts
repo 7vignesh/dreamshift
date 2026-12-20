@@ -396,6 +396,49 @@ test("an error after the same turn's done report still ends the agent's own remi
   assert.equal(store.getTask(t.id)!.remindAt, null);
 });
 
+test('rewinding past a reminder stops the agent from acting on the removed part of the chat', async () => {
+  const { addProvider } = await import('./providers.ts');
+  const provider = addProvider({ kind: 'antigravity' });
+  const t = store.createTask({ prompt: 'Check the build', cwd: dir, model: '', provider: provider.id });
+  const message = (text: string) => store.addEvent(t.id, { kind: 'user', text, by: 'person', mode: 'continue' });
+  const before = message('Check the build');
+  await tools(t.id)('ask_user').handler({
+    question: 'The build is still running. Check again?',
+    options: [{ label: 'In an hour', kind: 'remind', at: '+1h', reply: 'Check the build again' }, { label: 'No' }],
+  });
+  const ask = store.getEvents(t.id).find((e) => e.kind === 'ask')!;
+  const post = (action: string, body: Record<string, unknown>) => callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/${action}`, body);
+  assert.equal((await post('remind', { askId: ask.id, option: 0 })).status, 200);
+  const due = store.getTask(t.id)!.remindAt!;
+  const rewind = (eventId: string) => post('rewind', { eventId, code: false, conversation: true });
+  assert.equal((await rewind(message('Which branch?').id)).status, 200);
+  assert.equal(store.getTask(t.id)!.remindThen?.askId, ask.id, 'the reminder before the rewind point stays');
+  assert.equal(store.getTask(t.id)!.remindAt, due);
+
+  assert.equal((await rewind(before.id)).status, 200);
+  assert.ok(!store.getEvents(t.id).some((e) => e.id === ask.id));
+  assert.equal(store.getTask(t.id)!.remindAt, null);
+  assert.equal(store.getTask(t.id)!.remindThen, null);
+  const sent: string[] = [];
+  fireReminders(due, async (id, text) => { if (id === t.id) sent.push(text); });
+  assert.deepEqual(sent, []);
+});
+
+test('rewinding an older reminder leaves a newer follow-up and a plain snooze alone', async () => {
+  const t = newTask();
+  const remind = (reply?: string) => callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/remind`, { until: Date.now() + H, reply });
+  await remind('Check the build');
+  const older = store.getEvents(t.id).find((e) => e.kind === 'activity' && e.act === 'remind')!;
+  await remind('Check the release');
+  store.patchEvent(t.id, older.id, { hidden: 'rewound' });
+  assert.equal(store.getTask(t.id)!.remindThen?.reply, 'Check the release');
+  await remind();
+  const snooze = store.getEvents(t.id).findLast((e) => e.kind === 'activity' && e.act === 'remind')!;
+  const due = store.getTask(t.id)!.remindAt;
+  store.patchEvent(t.id, snooze.id, { hidden: 'rewound' });
+  assert.equal(store.getTask(t.id)!.remindAt, due);
+});
+
 test('a reminder that came due while Dreamshift was off still notifies', async (ctx) => {
   const { startPush } = await import('./push.ts');
   const { addWebSub } = await import('./webpush.ts');

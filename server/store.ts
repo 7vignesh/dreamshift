@@ -1395,8 +1395,15 @@ export function closeOpenDone(taskId: string, why: string): boolean {
 
 export function patchEvent(taskId: string, eventId: string, fields: Record<string, unknown>) {
   if (deleted.has(taskId)) return;
-  const ev = storedEvents(taskId).find((e) => e.id === eventId);
+  const list = storedEvents(taskId);
+  const ev = list.find((e) => e.id === eventId);
   if (!ev) return;
+  // Rewinding the instruction to wake the agent must also stop its timer. A newer reminder can have
+  // arrived while the code was being restored, so only the last visible reminder owns the follow-up.
+  if (fields.hidden === 'rewound' && ev.kind === 'activity' && ev.act === 'remind' && getTask(taskId)?.remindThen?.reply) {
+    const latest = list.findLast((e) => !e.hidden && e.kind === 'activity' && e.act === 'remind');
+    if (latest === ev) updateTask(taskId, { remindAt: null, remindThen: null });
+  }
   patchCount.set(taskId, eventPatches(taskId) + 1);
   revs.set(taskId, eventsRev(taskId) + 1);
   noteChange(taskId, eventId);
