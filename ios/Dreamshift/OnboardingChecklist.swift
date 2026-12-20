@@ -19,8 +19,17 @@ struct SetupItemRow: Decodable, Equatable, Identifiable {
     /// todo | running | done | skipped | declined | na
     var state: String
     var detail: String?
+    /// Cua Driver's next try by itself after a failed install on Windows (with `detail` saying why).
+    var retryAt: Double?
 
     var isOpen: Bool { state == "todo" || state == "running" }
+
+    /// A failed Cua Driver install on Windows (server/setupitems.ts `serverCuaState`): why, and when it tries again by itself.
+    static func cuaFailedLine(_ detail: String, _ retryAt: Double, now: Date = Date()) -> String {
+        retryAt > now.timeIntervalSince1970 * 1000
+            ? tr(detail) + " " + tr("Dreamshift tries again on its own: {when}.", ["when": RemindTime.text(retryAt)])
+            : tr(detail)
+    }
 }
 
 extension API {
@@ -132,6 +141,7 @@ struct SetupChecklistSheet: View {
                         .foregroundStyle(item.state == "skipped" || item.state == "declined" ? Palette.inkFaint : Palette.ink)
                     if let about = item.about, !about.isEmpty { Text(tr(about)).font(.footnote).foregroundStyle(Palette.inkMuted) }
                     if let d = item.detail, !d.isEmpty, item.state != "todo" { Text(d).font(.caption).foregroundStyle(Palette.inkFaint) }
+                    if let d = item.detail, !d.isEmpty, item.state == "todo", let at = item.retryAt { Text(SetupItemRow.cuaFailedLine(d, at)).font(.caption).foregroundStyle(Palette.inkMuted) }
                 }
                 Spacer(minLength: 0)
             }

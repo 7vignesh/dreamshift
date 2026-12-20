@@ -305,6 +305,9 @@ function updateFields(update) {
   return { ...(feed && Date.now() - (Number(feed.at) || 0) < 30 * 60_000 ? { update: feed } : {}), ...(typeof available === 'boolean' ? { available } : {}) };
 }
 
+/** A failed first install of Cua Driver (cuadriver.cjs `installStatus`), for the server's setup checklist. */
+const cuaFailedOf = (f) => (f ? { cuaFailed: f } : {});
+
 /** The hello: who this computer is and what it can do. */
 function helloOf({ platform = platformName(), host = os.hostname(), label = labelHere(platform), version = '', agent, home = os.homedir(), cua = false, device = null, claude, channel = null, chromePort = 0, update = null, awake = null } = {}) {
   const ch = channel ? channelNow(channel) : null;
@@ -422,7 +425,7 @@ function killTree(p, signal = 'SIGTERM') {
  * The agent. `confirm({task, command, kind})` asks the person on this computer and resolves true (allowed for the
  * task) or false; `refused` are files file.read/file.write never touch (the app's own data).
  */
-function createAgent({ server, platform = platformName(), host = os.hostname(), version = '', home = os.homedir(), confirm = async () => false, refused = [], log = () => {}, WebSocketImpl = globalThis.WebSocket, onStatus = () => {}, onBusy = () => {}, toolLeaseMs = TOOL_LEASE_MS, headers = () => ({}), cua = () => null, device = null, kitPath = [], channel = null, chromePort = () => 0, agents = createAgentsCheck({ home }), update = null, awake = null } = {}) {
+function createAgent({ server, platform = platformName(), host = os.hostname(), version = '', home = os.homedir(), confirm = async () => false, refused = [], log = () => {}, WebSocketImpl = globalThis.WebSocket, onStatus = () => {}, onBusy = () => {}, toolLeaseMs = TOOL_LEASE_MS, headers = () => ({}), cua = () => null, device = null, kitPath = [], channel = null, chromePort = () => 0, agents = createAgentsCheck({ home }), update = null, awake = null, cuaFailed = () => null } = {}) {
   const AGENT = randomUUID();
   const status = { state: 'off', server: server || null, error: null, since: null, runs: 0 };
   const jobs = new Map();
@@ -753,7 +756,7 @@ function createAgent({ server, platform = platformName(), host = os.hostname(), 
 
   const statsOf = () => {
     const ch = channel ? channelNow(channel) : null;
-    return { t: 'stats', caps: capsFor(platform, !!cua(), !!device, !!channel, !!update, !!awake), ...(ch ? { channel: ch } : {}), ...(device ? { guard: device.guardInfo() } : {}), ...machine(home), claude: claudeHere(home), ...agentsOf(agents), ...chromePortOf(chromePort()), ...updateFields(update), ...awakeFields(awake) };
+    return { t: 'stats', caps: capsFor(platform, !!cua(), !!device, !!channel, !!update, !!awake), ...(ch ? { channel: ch } : {}), ...(device ? { guard: device.guardInfo() } : {}), ...machine(home), claude: claudeHere(home), ...agentsOf(agents), ...chromePortOf(chromePort()), ...updateFields(update), ...awakeFields(awake), ...cuaFailedOf(cuaFailed()) };
   };
 
   /**
@@ -800,7 +803,7 @@ function createAgent({ server, platform = platformName(), host = os.hostname(), 
     sock.addEventListener('open', () => {
       retry = 2_000;
       status.error = null;
-      send({ ...helloOf({ platform, host, version, agent: AGENT, home, cua: !!cua(), device, claude: claudeHere(home), channel, chromePort: chromePort(), update, awake }), ...agentsOf(agents) });
+      send({ ...helloOf({ platform, host, version, agent: AGENT, home, cua: !!cua(), device, claude: claudeHere(home), channel, chromePort: chromePort(), update, awake }), ...agentsOf(agents), ...cuaFailedOf(cuaFailed()) });
       // The caps go along: Cua Driver may come (or go) while the app runs.
       stats = setInterval(() => send(statsOf()), 60_000);
       beat = setInterval(() => {

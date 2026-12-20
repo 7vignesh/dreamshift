@@ -359,6 +359,16 @@ function createKeeper({ platform, arch = process.arch, env = process.env, stateF
   };
   const bin = () => find({ platform, env, exists, read, home, appsDir });
 
+  /** A failed first install on Windows, for the setup checklist: whether GitHub's rate limit refused it and when the
+   *  next try by itself is (`retryAt`, else a day after the try). Null when the driver is there or nothing failed. */
+  function installStatus() {
+    if (platform !== 'windows' || !wanted(env).install || bin()) return null;
+    const state = readState();
+    if (!state.failed) return null;
+    const limited = Number(state.retryAt) > 0;
+    return { rateLimit: limited, retryAt: limited ? Number(state.retryAt) : Number(state.checked) + DAY };
+  }
+
   async function installedVersion(p) {
     const r = await run(p, ['--version'], { env: TELEMETRY_OFF, timeout: 20_000 });
     return r.code === 0 ? versionOf(r.out) : null;
@@ -695,6 +705,7 @@ function createKeeper({ platform, arch = process.arch, env = process.env, stateF
     request,
     serveRequest,
     onYes,
+    installStatus,
     /** The driver's path when it is there (and not turned off), else null. */
     path: bin,
     start() {

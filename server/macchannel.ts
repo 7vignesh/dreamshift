@@ -407,7 +407,7 @@ export function setAwayMs(ms: number) {
 const BEAT_MS = 25_000;
 const SILENT_MS = 75_000;
 /** What the Mac told about itself (hello, then every minute): what it can do, its home folder, memory and load. */
-export type MacInfo = { caps: string[]; home: string | null; /** Cua Driver installed on that Mac, with its two macOS switches (macagent.ts `cuaHere`); missing when it is not there. */ cua?: { accessibility: boolean; screenRecording: boolean }; /** Keep awake on that computer (macagent.ts `awakeHere`): its switches hold it awake for the server's sessions (`on`), and it may (`ready`: the sudoers rule on macOS). Missing: a Windows or Linux desktop app (it holds itself awake while it works, no setup) or an older service. */ awake?: { on: boolean; ready: boolean }; /** Apple's on-device speech to text is there (macagent.ts `speechHere`, macOS 26): the Mac app dictates with it. */ appleSpeech?: boolean; /** When its CPU, memory and disk numbers last came (hello, stats): the apps say how old they are. */ statsAt?: number; /** Its own install's update channel (hello, stats): a Mac's service, or the Windows and Linux desktop app. */ channel?: 'stable' | 'beta' | 'edge'; /** The step of an update of its own install that runs or just ended (computerupdate.ts; hello, stats, update-progress). */ update?: ComputerFeed | null; /** A newer version of its channel is out (true), or it is up to date (false); missing when it cannot say. */ available?: boolean; /** Its service's port and Node (an agent's tool bridges there, cap mcp-relay). */ port?: number; node?: string; guard?: { on: boolean; paired: boolean; phone?: string; mac: string; grants?: string[]; /** minutes one approval there lasts (0: one step) */ window?: number }; memTotalMb?: number; memAvailableMb?: number; cpus?: number; load?: number; cpuPct?: number; diskFree?: number; diskTotal?: number; /** Claude Code there (claudefromcomputer.ts `claudeOfConfig`): installed, signed in
+export type MacInfo = { caps: string[]; home: string | null; /** A failed first install of Cua Driver on a Windows desktop app (electron/cuadriver.cjs `installStatus`): GitHub's rate limit or another failure, and when it tries again by itself. Sent with hello and stats while it lasts. */ cuaFailed?: CuaFailed; /** Cua Driver installed on that Mac, with its two macOS switches (macagent.ts `cuaHere`); missing when it is not there. */ cua?: { accessibility: boolean; screenRecording: boolean }; /** Keep awake on that computer (macagent.ts `awakeHere`): its switches hold it awake for the server's sessions (`on`), and it may (`ready`: the sudoers rule on macOS). Missing: a Windows or Linux desktop app (it holds itself awake while it works, no setup) or an older service. */ awake?: { on: boolean; ready: boolean }; /** Apple's on-device speech to text is there (macagent.ts `speechHere`, macOS 26): the Mac app dictates with it. */ appleSpeech?: boolean; /** When its CPU, memory and disk numbers last came (hello, stats): the apps say how old they are. */ statsAt?: number; /** Its own install's update channel (hello, stats): a Mac's service, or the Windows and Linux desktop app. */ channel?: 'stable' | 'beta' | 'edge'; /** The step of an update of its own install that runs or just ended (computerupdate.ts; hello, stats, update-progress). */ update?: ComputerFeed | null; /** A newer version of its channel is out (true), or it is up to date (false); missing when it cannot say. */ available?: boolean; /** Its service's port and Node (an agent's tool bridges there, cap mcp-relay). */ port?: number; node?: string; guard?: { on: boolean; paired: boolean; phone?: string; mac: string; grants?: string[]; /** minutes one approval there lasts (0: one step) */ window?: number }; memTotalMb?: number; memAvailableMb?: number; cpus?: number; load?: number; cpuPct?: number; diskFree?: number; diskTotal?: number; /** Claude Code there (claudefromcomputer.ts `claudeOfConfig`): installed, signed in
  *  with a Claude account (its config names one; no secret is read), and that account's email. Sent with hello and stats. */ claude?: ClaudeThere; /** The agent commands
  *  installed there (and signed in, where a file tells it), of those the server named in `ready` (agentready.ts). */ agents?: AgentsThere; /** The loopback port of the desktop app's
  *  Chrome relay there on the Dreamshift network (electron/chromerelay.cjs), so the phone app can make a connect code
@@ -784,6 +784,7 @@ function attach(ws: WebSocket, person: string | null, node: MacNode) {
       const before = conn.info.caps?.join(',');
       conn.info = { ...conn.info, ...macInfo(m), ...(typeof (m as { memTotalMb?: unknown }).memTotalMb === 'number' ? { statsAt: Date.now() } : {}) };
       if ('cua' in m && !cuaThereOf(m.cua)) delete conn.info.cua; // explicit null: Cua Driver gone or computer use off
+      if (!cuaFailedOf(m.cuaFailed)) delete conn.info.cuaFailed; // said with every hello and stats while it lasts
       if (m.appleSpeech !== true) delete conn.info.appleSpeech; // said with every hello and stats while it is there
       if (m.t === 'stats') rememberGuard(key, conn);
       // New caps on a live channel (a helper replaced without a service restart, macagent.ts capsHere): the apps read
@@ -1954,12 +1955,20 @@ function macInfo(m: Partial<Record<keyof MacInfo, unknown>>): Partial<MacInfo> {
   const ag = agentsThereOf(m.agents);
   if (ag) out.agents = ag;
   if (Number.isInteger(m.chromePort) && (m.chromePort as number) >= 1024 && (m.chromePort as number) <= 65535) out.chromePort = m.chromePort as number;
+  const cuaFailed = cuaFailedOf(m.cuaFailed);
+  if (cuaFailed) out.cuaFailed = cuaFailed;
   const cua = cuaThereOf(m.cua);
   if (cua) out.cua = cua;
   const awake = awakeThereOf(m.awake);
   if (awake) out.awake = awake;
   if (m.appleSpeech === true) out.appleSpeech = true;
   return out;
+}
+
+export type CuaFailed = { rateLimit: boolean; retryAt: number };
+function cuaFailedOf(v: unknown): CuaFailed | undefined {
+  const f = v as Partial<CuaFailed> | null;
+  if (f && typeof f === 'object' && typeof f.rateLimit === 'boolean' && Number.isFinite(f.retryAt)) return { rateLimit: f.rateLimit, retryAt: Number(f.retryAt) };
 }
 
 /** Cua Driver on a Mac (macagent.ts `cuaHere`): installed, with its two macOS switches. Missing: not installed there, or a

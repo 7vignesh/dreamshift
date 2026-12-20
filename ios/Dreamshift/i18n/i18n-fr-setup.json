@@ -440,5 +440,8 @@
   "Pay per use or on this server": "Paiement à l’usage ou sur ce serveur",
   "More agents ({n})": "Plus d’agents ({n})",
   "Sign in with {name}": "Se connecter avec {name}",
-  "Use a plan you already pay for. You can add more later in Settings › AI providers.": "Utilisez un forfait que vous payez déjà. Vous pourrez en ajouter d’autres plus tard dans Réglages › Fournisseurs d’IA."
+  "Use a plan you already pay for. You can add more later in Settings › AI providers.": "Utilisez un forfait que vous payez déjà. Vous pourrez en ajouter d’autres plus tard dans Réglages › Fournisseurs d’IA.",
+  "GitHub's rate limit stopped the Cua Driver install on your computer.": "La limite de requêtes de GitHub a interrompu l’installation de Cua Driver sur votre ordinateur.",
+  "Cua Driver could not be installed on your computer.": "Cua Driver n’a pas pu être installé sur votre ordinateur.",
+  "Dreamshift tries again on its own: {when}.": "Dreamshift réessaie de lui-même : {when}."
 }

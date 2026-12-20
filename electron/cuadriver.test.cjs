@@ -523,6 +523,17 @@ test('GitHub\'s rate limit: tried again once it resets, not the next day (#5750)
   assert.equal((await w.keeper.check()).did, 'installed');
 });
 
+test('a failed first install on Windows tells the setup checklist why and when it tries again', async () => {
+  let answer = { ok: false, status: 429, headers: new Headers() };
+  const w = world({ refuse: () => answer });
+  await w.keeper.check();
+  assert.deepEqual(w.keeper.installStatus(), { rateLimit: true, retryAt: NOW + 3600_000 });
+  answer = { ok: false, status: 503 };
+  w.tick(3600_000);
+  await w.keeper.check();
+  assert.deepEqual(w.keeper.installStatus(), { rateLimit: false, retryAt: NOW + 3600_000 + DAY });
+});
+
 test('an unsigned driver is never used', async () => {
   const w = world({ unsigned: true });
   const r = await w.keeper.check();

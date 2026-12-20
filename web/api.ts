@@ -726,6 +726,8 @@ export type SetupItemView = {
   by?: 'agent' | 'person' | 'detected';
   detail?: string;
   at?: number;
+  /** Cua Driver's next try by itself after a failed install on Windows (with `detail` saying why). */
+  retryAt?: number;
 };
 /** A Bot's settings (server/bots.ts). `level`: 0 watch and tell, 1 propose, 2 merge on green, 3 deploy. */
 /** `budget`: USD a month of real company spend (domains, mailboxes, tools), not AI use; `spends`: what it paid. */

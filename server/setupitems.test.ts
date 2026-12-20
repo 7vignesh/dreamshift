@@ -277,6 +277,9 @@ test('computer use on a server: about the person\'s computer, back on the list a
   assert.deepEqual(serverCuaState({ allowed: false, computer: true, cua: false, mac: { accessibility: true, screenRecording: true } }), { ok: false, detail: 'Waiting for your yes to computer use' }, 'no yes, no tick');
   // A yes with Cua Driver not installed yet: an open item the setup agent offers, not gone.
   assert.equal(resolveOne('cua', serverCuaState({ allowed: true, computer: true, cua: false }), empty).state, 'todo');
+  // A failed first install on a Windows desktop app: why, and when it tries again by itself.
+  const failed = resolveOne('cua', serverCuaState({ allowed: true, computer: true, cua: false, windows: { rateLimit: true, retryAt: 5 } }), empty);
+  assert.deepEqual([failed.state, failed.detail, failed.retryAt], ['todo', "GitHub's rate limit stopped the Cua Driver install on your computer.", 5]);
 });
 
 test('#1334: setup prompt and security item keep internal notes and tool names out of the chat', async () => {

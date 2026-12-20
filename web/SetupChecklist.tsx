@@ -8,7 +8,7 @@ import { StarTick } from "./StarPrompt.tsx";
 import { I } from "./icons.tsx";
 import { Button, Dialog, IconButton, Progress, Skeleton, SkeletonRows, StatusMark } from "./ui.tsx";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/ui/collapsible.tsx";
-import { SETUP_ITEMS_EVENT, forDevice, progress, progressLine, railGroups, stateLine, withBrowser } from "./setupItems.ts";
+import { SETUP_ITEMS_EVENT, cuaFailedLine, forDevice, progress, progressLine, railGroups, stateLine, withBrowser } from "./setupItems.ts";
 import { clientOs } from "./device.ts";
 import { useT } from "./i18n.ts";
 
@@ -150,6 +150,7 @@ export function SetupRail({ onOpenSection, onTerminal, flash, onHide, sheet = fa
             {i.state !== "todo" && <p className={i.by === "agent" ? "agent" : ""}>{stateLine(i)}</p>}
             {i.state === "todo" && (
               <>
+                {i.retryAt && i.detail && <p role="status">{cuaFailedLine(i.detail, i.retryAt)}</p>}
                 {i.manual.steps.length > 0 && (
                   <ol className="sc-steps">
                     {i.manual.steps.map((st) => (

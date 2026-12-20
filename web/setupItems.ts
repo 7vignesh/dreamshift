@@ -2,7 +2,7 @@
 // the counts, and when the sidebar shows the checklist. The items themselves are coded in server/setupitems.ts.
 import type { SetupChecklist, SetupItemView } from "./api.ts";
 import type { ClientOs } from "./device.ts";
-import { t } from "./i18n.ts";
+import { t, whenAt } from "./i18n.ts";
 
 export const SETUP_ITEMS_EVENT = "taskdesk:setup-items";
 
@@ -93,6 +93,11 @@ export function stateLine(i: SetupItemView): string {
   if (i.state === "declined") return t("Not wanted");
   if (i.state === "na") return `${t("Not available here")}${d}`;
   return i.optional ? t("Optional") : t("To do");
+}
+
+/** A failed Cua Driver install on Windows (server/setupitems.ts `serverCuaState`): why, and when it tries again by itself. */
+export function cuaFailedLine(detail: string, retryAt: number, now = Date.now()): string {
+  return retryAt > now ? `${t(detail)} ${t("Dreamshift tries again on its own: {when}.", { when: whenAt(retryAt, now) })}` : t(detail);
 }
 
 /** The next item to look at after a change: the first open one after `from`, else the first open one. */

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.taskdesk.mobile.RemindTimes
 import dev.taskdesk.mobile.api.Api
 import dev.taskdesk.mobile.tr
 import dev.taskdesk.mobile.ui.StatusKind
@@ -46,6 +47,8 @@ import dev.taskdesk.mobile.ui.qrBitmap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import dev.taskdesk.mobile.ui.ShimmerMark
 
 /** The setup checklist's pure parts (GET /api/setup-items, server/setupitems.ts), tested in PhoneSetupTest. */
@@ -62,6 +65,9 @@ object Checklist {
         val counted = states.filter { it != "na" && it != "declined" }
         return counted.count { it == "done" } to counted.size
     }
+    /** A failed Cua Driver install on Windows (server/setupitems.ts `serverCuaState`): why, and when it tries again by itself. */
+    fun cuaFailedLine(detail: String, retryAt: Long, now: Long = System.currentTimeMillis()): String =
+        if (retryAt > now) tr(detail) + " " + tr("Dreamshift tries again on its own: {when}.", "when" to RemindTimes.text(retryAt, now)) else tr(detail)
 }
 
 /** The setup's progress as a small ring (the setup chat's top bar button; web `SetupRing`, iPhone `SetupRing`). */
@@ -157,6 +163,10 @@ private fun Item(api: Api, item: JsonObject, busy: Boolean, act: (String, String
             Text(tr(item.str("title")), color = if (muted || state == "done") p.inkFaint else p.ink, fontWeight = FontWeight.Medium)
         }
         item.str("about").takeIf { it.isNotEmpty() }?.let { Text(tr(it), color = p.inkMuted, style = MaterialTheme.typography.bodySmall) }
+        val retryAt = (item["retryAt"] as? JsonPrimitive)?.doubleOrNull?.toLong()
+        if (state == "todo" && retryAt != null && item.str("detail").isNotEmpty()) {
+            Text(Checklist.cuaFailedLine(item.str("detail"), retryAt), color = p.inkMuted, style = MaterialTheme.typography.bodySmall)
+        }
         item.str("phone").takeIf { it.isNotEmpty() && Checklist.open(state) }?.let { why -> ComputerCode(api, why) }
         if (Checklist.open(state)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
