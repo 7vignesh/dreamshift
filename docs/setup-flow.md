@@ -7,7 +7,7 @@ Rules: Back always returns to exactly the screen shown before, with the answers 
 
 ## Phases
 
-- **Server**: S1 Your agents need a computer that never sleeps · S2b Is Dreamshift already on your server? · S2 Which hosting company should run your server? · S3 Connect your {company} account · S4 Choose your server · S6 Which hosting company? · S7 Create your server at {company} · S8 Run one command on your server · S9 Let your coding agent set it up · S5 Setting up your server · J1 Connect to your server
+- **Server**: S1 Your agents need a computer that never sleeps · S2b Is Dreamshift already on your server? · S2 Which hosting company should run your server? · S3 Connect your {company} account · S4 Choose your server · S6 Which hosting company? · S7 Create your server at {company} · S8 Run one command on your server · S9 Let your AI agent set it up · S5 Setting up your server · J1 Connect to your server
 - **You**: P0 Try the keys in the demo · P1 What should your agents call you?
 - **AI account**: P2 Connect your AI account
 - **Extras**: P3 Connect GitHub · P4 Bring your work from this computer · P5 Let agents use apps on this computer? · P6 Allow two macOS permissions
@@ -36,7 +36,7 @@ Rules: Back always returns to exactly the screen shown before, with the answers 
         - Hostinger: Set up a VPS you bought there with an API key → **S3** Connect your {company} account (see above)
     - Another hosting company → **S6** Which hosting company?
       - AWS Lightsail, Hostinger, OVHcloud, Google Cloud, … → **S7** Create your server at {company} (see above)
-      - Let my coding agent do it → **S9** Let your coding agent set it up
+      - Let my AI agent do it → **S9** Let your AI agent set it up
         - I started my agent → **S5** Setting up your server (see above)
   - I already have a server → **S2b** Is Dreamshift already on your server?
     - Dreamshift is not on it yet → **S8** Run one command on your server
@@ -85,7 +85,7 @@ Rules: Back always returns to exactly the screen shown before, with the answers 
 - Phase: Server. Main button: “Continue”.
 - Shown only: in the desktop app before it has a server.
 - AWS Lightsail, Hostinger, OVHcloud, Google Cloud, … → S7 `manual`
-- Let my coding agent do it → S9 `agent`
+- Let my AI agent do it → S9 `agent`
 
 ### S7 `manual`: Create your server at {company}
 
@@ -100,7 +100,7 @@ Rules: Back always returns to exactly the screen shown before, with the answers 
 - Shown only: in the desktop app before it has a server.
 - I ran the command → S5 `progress`
 
-### S9 `agent`: Let your coding agent set it up
+### S9 `agent`: Let your AI agent set it up
 
 - Phase: Server. Main button: “I started my agent”.
 - Shown only: in the desktop app before it has a server.

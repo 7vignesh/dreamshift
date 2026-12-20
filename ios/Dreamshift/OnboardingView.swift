@@ -248,7 +248,7 @@ struct OnboardingView: View {
                     Button { withAnimation(.snappy) { agentsOpen.toggle() } } label: {
                         HStack(spacing: 6) {
                             Image(systemName: agentsOpen ? "chevron.down" : "chevron.right").iconSize(.small, weight: .semibold)
-                            Text(tr("More coding agents ({n})", ["n": groups.agentCount])).font(.subheadline.weight(.semibold))
+                            Text(tr("More agents ({n})", ["n": groups.agentCount])).font(.subheadline.weight(.semibold))
                         }
                         .foregroundStyle(Palette.ink)
                     }

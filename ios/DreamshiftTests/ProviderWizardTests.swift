@@ -9,7 +9,7 @@ final class ProviderWizardTests: XCTestCase {
         CatalogEntry(kind: "openrouter", agent: nil, label: "OpenRouter", hint: "Pay per token.", vendor: nil, docs: nil, installed: true, install: nil, multi: true, account: false),
         CatalogEntry(kind: "ollama", agent: nil, label: "Ollama", hint: "Local models.", vendor: nil, docs: nil, installed: true, install: nil, multi: true, account: false),
         CatalogEntry(kind: "anthropic", agent: nil, label: "Anthropic-compatible", hint: "Custom endpoint.", vendor: nil, docs: nil, installed: true, install: nil, multi: true, account: false),
-        CatalogEntry(kind: "acp", agent: "kiro", label: "Kiro", hint: "ACP coding agent.", vendor: "AWS", docs: nil, installed: false, install: "npm i -g kiro", multi: false, account: false),
+        CatalogEntry(kind: "acp", agent: "kiro", label: "Kiro", hint: "ACP agent.", vendor: "AWS", docs: nil, installed: false, install: "npm i -g kiro", multi: false, account: false),
     ]
 
     func testVisibleEntriesAndMoreCount() {

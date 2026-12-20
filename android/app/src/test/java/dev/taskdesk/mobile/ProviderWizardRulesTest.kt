@@ -14,7 +14,7 @@ class ProviderWizardRulesTest {
         CatalogEntry(kind = "codex", label = "OpenAI Codex", hint = "Your ChatGPT subscription.", multi = false, account = true),
         CatalogEntry(kind = "ollama", label = "Ollama", hint = "Local models.", multi = true),
         CatalogEntry(kind = "anthropic", label = "Anthropic-compatible", hint = "Custom endpoint.", multi = true),
-        CatalogEntry(kind = "acp", agent = "kiro", label = "Kiro", hint = "ACP coding agent.", installed = false, multi = false),
+        CatalogEntry(kind = "acp", agent = "kiro", label = "Kiro", hint = "ACP agent.", installed = false, multi = false),
     )
 
     @Test fun visibleEntriesAndMoreCount() {

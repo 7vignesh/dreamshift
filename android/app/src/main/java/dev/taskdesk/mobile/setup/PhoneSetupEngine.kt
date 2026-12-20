@@ -89,7 +89,7 @@ object PhoneSetup {
     /** The watch ended (`why` and the last view). */
     val end = MutableStateFlow<JsonObject?>(null)
     /** The setup texts for a server Dreamshift does not rent (S6–S9): `providers` (each with id, name, where, url, kind,
-     *  field, plan, fw, more, steps, userData, prompt), `line` (the one command) and `prompt` (a coding agent's). */
+     *  field, plan, fw, more, steps, userData, prompt), `line` (the one command) and `prompt` (an AI agent's). */
     val texts = MutableStateFlow<JsonObject?>(null)
     /** The page's last error message (a broken action). */
     val error = MutableStateFlow<String?>(null)

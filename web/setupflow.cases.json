@@ -114,7 +114,7 @@
       "phone": true,
       "words": [
         "Any other hosting company",
-        "Let my coding agent do it"
+        "Let my AI agent do it"
       ]
     },
     {
@@ -145,7 +145,7 @@
       "id": "agent",
       "code": "S9",
       "phase": "server",
-      "title": "Let your coding agent set it up",
+      "title": "Let your AI agent set it up",
       "primary": "I started my agent",
       "optional": false,
       "phone": true,
@@ -212,7 +212,7 @@
       "phone": true,
       "words": [
         "With your plan",
-        "More coding agents ({n})",
+        "More agents ({n})",
         "Sign in with ChatGPT",
         "Sign in with Google"
       ]

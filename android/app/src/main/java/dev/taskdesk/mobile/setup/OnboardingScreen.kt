@@ -339,7 +339,7 @@ private fun Tick(on: Boolean, title: String, about: String, monogram: String? = 
 
 /**
  * P2: the AI account, required on a server (no Skip), from the provider catalog (TourModel, the same groups as the web's
- * tour): "With your plan", "Pay per use or on this server" and "More coding agents". Every pick opens Settings › AI
+ * tour): "With your plan", "Pay per use or on this server" and "More agents". Every pick opens Settings › AI
  * providers' add flow on that entry; this screen goes on once a model is connected: it checks every few seconds.
  */
 @Composable
@@ -404,7 +404,7 @@ private fun ModelScreen(api: Api, onAdd: (String) -> Unit, onContinue: ((String?
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(if (agentsOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.ink, modifier = Modifier.size(dev.taskdesk.mobile.ui.IconSize.inline))
-                Text(tr("More coding agents ({n})", "n" to groups.agentCount), color = p.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Text(tr("More agents ({n})", "n" to groups.agentCount), color = p.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
             }
             if (agentsOpen) groups.agents.forEach { part ->
                 Text(if (part.open) tr("Open source") else part.vendors.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)

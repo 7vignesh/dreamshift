@@ -1,5 +1,5 @@
 /* The tour's AI account picker (web/TourModel.tsx): the provider catalog in groups (web/tourmodel.ts): two groups of
-   cards, then "More coding agents" as a list in the style of Settings' Add list. Loads after styles.css, so it refines
+   cards, then "More agents" as a list in the style of Settings' Add list. Loads after styles.css, so it refines
    the older .tm-grid / .tm-card rules there. */
 .tm-pick { display: flex; flex-direction: column; }
 .tm-group { margin: 14px 0 8px; font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }

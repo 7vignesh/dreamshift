@@ -106,7 +106,7 @@ object SetupFlow {
             Edge("host-key"),
         )),
         Screen("command", "S8", "server", "Run one command on your server", "I ran the command", shown = noServer, next = listOf(Edge("progress"))),
-        Screen("agent", "S9", "server", "Let your coding agent set it up", "I started my agent", shown = noServer, next = listOf(Edge("progress"))),
+        Screen("agent", "S9", "server", "Let your AI agent set it up", "I started my agent", shown = noServer, next = listOf(Edge("progress"))),
         Screen("progress", "S5", "server", "Setting up your server", "Connect to my server", shown = noServer, next = listOf(
             Edge("practice", commit = true, connect = true),
         )),

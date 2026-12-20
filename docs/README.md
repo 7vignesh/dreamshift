@@ -64,5 +64,5 @@ Let an AI agent install the desktop app from one prompt: [AGENTS-SETUP.md](AGENT
 - [onboarding-research.md](onboarding-research.md): what the setup checklist takes from other tools' onboarding
 - [RELEASING.md](RELEASING.md): versions, update channels, releases
 - [maintainers/](maintainers/): for the people who build and release Dreamshift: the Android app's plan and Play release ([android.md](maintainers/android.md)), TestFlight and the App Store ([iphone.md](maintainers/iphone.md)), the voice model tests ([voice-transcription.md](maintainers/voice-transcription.md)), why agents use Chrome DevTools ([chrome.md](maintainers/chrome.md))
-- [CLAUDE.md](../CLAUDE.md) and [.claude/rules/](../.claude/rules/): the map of the code and one note per feature (written for coding agents, useful for people too)
+- [CLAUDE.md](../CLAUDE.md) and [.claude/rules/](../.claude/rules/): the map of the code and one note per feature (written for AI agents, useful for people too)
 - [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md)

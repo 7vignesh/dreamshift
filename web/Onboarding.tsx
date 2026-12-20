@@ -1,6 +1,6 @@
 // The welcome tour: the setup wizard of web/setupflow.ts in one shell (web/SetupShell.tsx: phase bar, the same footer on
 // every screen). In the desktop app before it has a server the server phase comes first (web/ServerWizard.tsx: rent a
-// server, the steps at another hosting company, one command for a server the person has, a coding agent's prompt, an
+// server, the steps at another hosting company, one command for a server the person has, an AI agent's prompt, an
 // invite link; no "only this computer": the agents need a server, and Finish later there pauses the setup). Nothing is
 // installed up front: the AI account step installs Claude Code when Claude is picked, the GitHub step the GitHub CLI.
 // Then for everyone, on a server too (where the server phase shows ticked): the name and use, the AI account, the extras (GitHub for code, bringing

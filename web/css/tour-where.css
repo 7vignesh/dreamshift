@@ -34,7 +34,7 @@
 /* The provider list's two groups: the ones Dreamshift creates with an API key ("Automatic"), then the ones with steps. */
 .tw-prov-group { margin: 6px 0 0; font-size: var(--fs-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-faint); }
 .tw-prov-group:first-child { margin-top: 0; }
-/* One quiet line under the providers: the prompt for a coding agent (a server the person has, or any provider). */
+/* One quiet line under the providers: the prompt for an AI agent (a server the person has, or any provider). */
 .tw-agent-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tw-agent-line svg { width: 16px; height: 16px; color: var(--ink-faint); }
 /* Provider logos (web/providerlogos.tsx): white marks on the brand's color, in the list and the chosen one's head. */

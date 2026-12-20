@@ -66,7 +66,7 @@ export function cleanSteps(v: unknown, mac: boolean, server = false): StepId[] |
 export const TITLES: Record<StepId, string> = {
   hello: 'Your name',
   use: 'How you use Dreamshift',
-  model: 'Connect your AI account (Claude, OpenAI Codex, Google Antigravity, OpenRouter, a local model, a custom endpoint or another coding agent)',
+  model: 'Connect your AI account (Claude, OpenAI Codex, Google Antigravity, OpenRouter, a local model, a custom endpoint or another AI agent)',
   github: 'GitHub (optional)',
   computer: 'Computer use on this computer (optional)',
   access: 'Computer use permissions (macOS)',

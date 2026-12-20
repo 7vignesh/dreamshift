@@ -1,10 +1,10 @@
-// The setup progress' "Copy the problem for my coding agent" (the wizard's S5, web/ServerWizard.tsx): the problem as a
-// prompt for a coding agent, in English like every prompt. electron/setupprompt.cjs keeps a copy of these builders;
+// The setup progress' "Copy the problem for my AI agent" (the wizard's S5, web/ServerWizard.tsx): the problem as a
+// prompt for an AI agent, in English like every prompt. electron/setupprompt.cjs keeps a copy of these builders;
 // web/setupprompt.test.ts runs both on the same views, so change them together (#1333).
 import type { CreateView, SetupModel, SetupView } from './setupapp.ts';
 import type { ScreenId } from './setupflow.ts';
 
-/** For a coding agent: the failed step and the server's log, to find out what went wrong. */
+/** For an AI agent: the failed step and the server's log, to find out what went wrong. */
 export function failurePrompt(v: SetupView): string {
   const failed = v.steps.find((s) => s.status === 'failed');
   return [
@@ -22,7 +22,7 @@ export function failurePrompt(v: SetupView): string {
     .join('\n');
 }
 
-/** For a coding agent: the server is not reachable (firewall) or the watch shows an error; what to open and where. */
+/** For an AI agent: the server is not reachable (firewall) or the watch shows an error; what to open and where. */
 export function fixPrompt(v: SetupView): string {
   const where = [v.server.ip, v.server.meshHost, v.server.provider !== 'other' ? v.server.providerName : ''].filter(Boolean).join(' · ');
   const port = (x?: string) => (x === 'ok' ? 'open' : x === 'fail' ? 'closed' : 'not checked yet');

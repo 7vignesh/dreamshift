@@ -273,7 +273,7 @@ export function ProviderWizard({ initialKind, initialAgent, existing, onClose, o
           </div>
           {!shown.length && <SearchEmpty query={query} things={tr('providers or agents')} onClear={() => setQuery('')} />}
           {!query && moreCount(catalog.entries) > 0 && (
-            <Chip size="sm" on={more} className="wiz-more" onClick={() => setMore((m) => !m)} data-tip={tr('More coding agents (ACP) · M')} aria-keyshortcuts={ariaKeys("M")}>
+            <Chip size="sm" on={more} className="wiz-more" onClick={() => setMore((m) => !m)} data-tip={tr('More agents (ACP) · M')} aria-keyshortcuts={ariaKeys("M")}>
               {more ? tr('Show fewer') : tr('Show more ({n})', { n: moreCount(catalog.entries) })} <Kbd hint>M</Kbd>
             </Chip>
           )}

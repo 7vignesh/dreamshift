@@ -33,7 +33,7 @@ final class PhoneSetupEngine: NSObject, ObservableObject, WKScriptMessageHandler
     /// Counts up each time the flow says the person left it (Back on the provider list, Cancel).
     @Published private(set) var left = 0
     /// The texts of a server Dreamshift does not rent (the wizard's S6–S9, `setupStart`): each hosting company's steps and
-    /// setup text, the one command and the coding agent's prompt, for the setup token being watched.
+    /// setup text, the one command and the AI agent's prompt, for the setup token being watched.
     @Published private(set) var texts: SetupTexts?
 
     struct JoinOffer: Identifiable, Equatable {
@@ -462,7 +462,7 @@ struct SetupTexts: Equatable {
     var providers: [Provider]
     /// The one command for a server the person has (S8).
     var line: String
-    /// The prompt for a coding agent (S9).
+    /// The prompt for an AI agent (S9).
     var prompt: String
 
     init(_ o: [String: Any]) {

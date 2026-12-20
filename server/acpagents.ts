@@ -146,7 +146,7 @@ export const AGENTS: AcpAgentSpec[] = [
     args: ['acp'],
     login: ['login'],
     status: ['status'],
-    hint: 'Cursor\'s coding agent with your Cursor plan (cursor-agent login).',
+    hint: 'Cursor\'s agent with your Cursor plan (cursor-agent login).',
     short: 'Sign in with your Cursor plan.',
     docs: 'https://cursor.com/docs/cli/acp',
     keyEnv: 'CURSOR_API_KEY',
@@ -224,7 +224,7 @@ export const AGENTS: AcpAgentSpec[] = [
     path: [`${AGENTS_ROOT}/pi-acp/path`],
     // pi-acp without arguments is the ACP server itself (a terminal would only wait): --terminal-login starts pi.
     login: ['--terminal-login'],
-    hint: 'The Pi coding agent through its ACP adapter (start pi and type /login).',
+    hint: 'The Pi agent through its ACP adapter (start pi and type /login).',
     short: 'Bring any model.',
     docs: 'https://github.com/svkozak/pi-acp',
     // pi-acp drops the error: the turn ends without a word of it.

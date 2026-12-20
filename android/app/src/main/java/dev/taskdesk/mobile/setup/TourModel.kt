@@ -7,7 +7,7 @@ import dev.taskdesk.mobile.api.CatalogEntry
  * The welcome tour's AI account picker (web/tourmodel.ts; the iPhone's TourModel.swift; the same cases in
  * web/tourmodel.cases.json): built from the provider catalog Settings' Add uses (GET /api/providers/catalog), so the
  * names, logos and hints are the same everywhere. "With your plan", "Pay per use or on this server", and every other
- * coding agent the server can run under "More coding agents", the makers' agents first and open source last.
+ * AI agent the server can run under "More agents", the makers' agents first and open source last.
  */
 object TourModel {
     /** "With your plan": the agents that sign in with a subscription. */
@@ -29,7 +29,7 @@ object TourModel {
 
     fun vendorOf(agent: String?): String = AGENT_VENDOR[agent.orEmpty()] ?: "open"
 
-    /** One part of "More coding agents": the makers' agents ([vendors] names them), then open source. */
+    /** One part of "More agents": the makers' agents ([vendors] names them), then open source. */
     data class Part(val open: Boolean, val vendors: List<String>, val entries: List<CatalogEntry>)
 
     data class Choices(val plan: List<CatalogEntry>, val pay: List<CatalogEntry>, val agents: List<Part>, val agentCount: Int)

@@ -1,6 +1,6 @@
 // The setup wizard's server phase (web/setupflow.ts S1…S9 and J1): where the agents work, renting a
 // server with the person's API key (electron/createflow.cjs through the desktop app's create:* calls), the manual steps
-// at a hosting company, the one install command for a server the person has, the prompt for a coding agent, the
+// at a hosting company, the one install command for a server the person has, the prompt for an AI agent, the
 // setup's live progress (electron/setupwatch.cjs through setup:*) and connecting with an invite link. web/Onboarding.tsx
 // and web/where.tsx (the desktop app's own page while it has no server) own the flow and the shell; this part draws
 // the server screens, does their desktop calls and handles their keys. Every desktop call is feature-detected.
@@ -331,7 +331,7 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, preset }: Serve
     if (!help) return;
     void copyText(help);
     didCopy('help');
-    say(tr('Copied. Paste it into Claude Code, Codex or another coding agent.'));
+    say(tr('Copied. Paste it into Claude Code, Codex or another AI agent.'));
   }, [help, tr]);
   const startOver = useCallback(() => {
     void Promise.resolve(app?.serverSetupForget?.()).finally(() => {
@@ -559,7 +559,7 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, preset }: Serve
               </TourChoice>
             ))}
           <TourChoice on={pick === 'other'} k={String(list.length)} title={tr('Another hosting company')} icon={<ProviderLogo id="other" />} className="tw-prov-item" onPick={() => setHost('other')}>
-            {tr('AWS, Hostinger, OVHcloud and more, or let a coding agent do it.')}
+            {tr('AWS, Hostinger, OVHcloud and more, or let an AI agent do it.')}
           </TourChoice>
         </div>
       ),
@@ -716,7 +716,7 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, preset }: Serve
     screen = {
       mascot: tr('Plenty of choice out there.'),
       title: tr('Which hosting company?'),
-      lede: tr('You create the server there yourself, with a short setup text from Dreamshift. Or a coding agent does it for you.'),
+      lede: tr('You create the server there yourself, with a short setup text from Dreamshift. Or an AI agent does it for you.'),
       wide: true,
       foot: { back: backFoot, primary: { label: tr('Continue'), onClick: () => go({ other: pick }), disabled: !others.length && pick !== 'agent' } },
       body: (
@@ -729,8 +729,8 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, preset }: Serve
               </TourChoice>
             ))}
           </div>
-          <TourChoice on={pick === 'agent'} k="A" title={tr('Let my coding agent do it')} icon={<I.terminal />} className="tw-prov-item wz-agent" onPick={() => setOther('agent')}>
-            {tr('Claude Code, Codex or another coding agent creates the server for you.')}
+          <TourChoice on={pick === 'agent'} k="A" title={tr('Let my AI agent do it')} icon={<I.terminal />} className="tw-prov-item wz-agent" onPick={() => setOther('agent')}>
+            {tr('Claude Code, Codex or another AI agent creates the server for you.')}
           </TourChoice>
         </>
       ),
@@ -856,9 +856,9 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, preset }: Serve
     };
   } else if (at === 'agent') {
     screen = {
-      mascot: tr('Your coding agent can handle this.'),
-      title: tr('Let your coding agent set it up'),
-      lede: tr('Paste this into Claude Code, Codex or another coding agent. It creates a server or uses one you have, and installs Dreamshift on it.'),
+      mascot: tr('Your AI agent can handle this.'),
+      title: tr('Let your AI agent set it up'),
+      lede: tr('Paste this into Claude Code, Codex or another AI agent. It creates a server or uses one you have, and installs Dreamshift on it.'),
       foot: { back: backFoot, primary: { label: tr('I started my agent'), onClick: () => go(), disabled: !prompt } },
       body: prompt ? (
         <div className="tw-paste">
@@ -1201,12 +1201,12 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, preset }: Serve
   );
 }
 
-/** "Copy the problem for my coding agent" next to a problem on the progress screen (A). */
+/** "Copy the problem for my AI agent" next to a problem on the progress screen (A). */
 function HelpButton({ on, onClick }: { on: boolean; onClick: () => void }) {
   const tr = useT();
   return (
-    <Button size="sm" onClick={onClick} tip={tr('Copy the problem as a prompt for Claude Code, Codex or another coding agent (A)')}>
-      {on ? tr('Copied') : tr('Copy the problem for my coding agent')}
+    <Button size="sm" onClick={onClick} tip={tr('Copy the problem as a prompt for Claude Code, Codex or another AI agent (A)')}>
+      {on ? tr('Copied') : tr('Copy the problem for my AI agent')}
     </Button>
   );
 }

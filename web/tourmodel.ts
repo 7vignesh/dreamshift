@@ -1,7 +1,7 @@
 // The welcome tour's AI account picker (web/TourModel.tsx; the phone apps' TourModel.swift / TourModel.kt run the same
 // rule on web/tourmodel.cases.json): built from the provider catalog Settings' Add uses (GET /api/providers/catalog), so
 // the names, logos and hints are the same everywhere. Two groups of cards ("With your plan", "Pay per use or on this
-// computer") and every other coding agent the server can run under "More coding agents", the makers' agents first and
+// computer") and every other agent the server can run under "More agents", the makers' agents first and
 // open source last (vendorOrder). Pure, tested in tourmodel.test.ts.
 import type { CatalogEntry } from './api.ts';
 import { entryKey } from './providerwizard.ts';
@@ -14,7 +14,7 @@ export const PAY_KINDS = ['openrouter', 'ollama', 'lmstudio', 'anthropic'] as co
 
 type Entry = Pick<CatalogEntry, 'kind' | 'agent' | 'label' | 'installed'> & { installable?: boolean; vendor?: string };
 
-/** One part of the "More coding agents" list: the makers' agents (`vendors` names them), then open source. */
+/** One part of the "More agents" list: the makers' agents (`vendors` names them), then open source. */
 export type AgentPart<E extends Entry = Entry> = { open: boolean; vendors: string[]; entries: E[] };
 
 export type TourChoices<E extends Entry = Entry> = { plan: E[]; pay: E[]; agents: AgentPart<E>[]; agentCount: number };

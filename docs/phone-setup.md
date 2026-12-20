@@ -34,9 +34,9 @@ What only a phone has: **Try the demo** below S1, and on J1 the invite link can 
 - **S2** the hosting companies Dreamshift rents at (Hetzner in Europe, DigitalOcean elsewhere first) and Another
   hosting company (S6). **S3** the company's API key (pasted, sent once to the engine), or Create the server by hand
   instead (S7). **S4** location and size, Rent server for {price}/month: it cannot be undone, Back does not lead behind it.
-- **S6** the other hosting companies (each with its setup text) or Let my coding agent do it (S9). **S7** the steps at
+- **S6** the other hosting companies (each with its setup text) or Let my AI agent do it (S9). **S7** the steps at
   that company with its setup text; at Hostinger also “Let Dreamshift set it up with an API key” (S3 for a VPS bought
-  there). **S8** the one command. **S9** the prompt for a coding agent. These four start the engine's setup watch
+  there). **S8** the one command. **S9** the prompt for an AI agent. These four start the engine's setup watch
   (`setupStart`) and move on to S5 by themselves once the server reports.
 - **S5** the install, live; a server the phone created (Create my server) joins by itself once its invite link is there
   (`joinsAtOnce` in `electron/setupwatch.cjs`); any other setup's Connect to my server asks once (“Connect to your new

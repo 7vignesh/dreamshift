@@ -1,7 +1,7 @@
 // The tour's agent connection: pick a model account and connect it right here, without leaving the tour.
 // The choices come from the provider catalog Settings' Add uses (GET /api/providers/catalog, grouped by web/tourmodel.ts):
 // Claude, OpenAI Codex or Google Antigravity (sign in), OpenRouter (a key), Ollama or LM Studio (a model here), and the
-// custom endpoint and every coding agent the server can run, which open Settings' add wizard on that entry.
+// custom endpoint and every agent the server can run, which open Settings' add wizard on that entry.
 // Sign-in opens in the browser. The terminal is an alternative, and keys go straight to the key store.
 // On a server with the paired computer online, ChatGPT, Google and OpenRouter can open their page on that computer
 // ("Sign in on <computer>", server/signinoncomputer.ts); the sign-in itself still runs on the server.
@@ -30,7 +30,7 @@ import { TourMore } from './TourChoice.tsx';
 
 // 'computer': "Use Claude from <computer>" (server/claudefromcomputer.ts), first and recommended when the person's
 // computer is online and signed in to Claude Code there; Claude's own sign-in stays the next card.
-// `acp:<agent>`: a coding agent of the catalog (tourKey); it and the custom endpoint ('anthropic') open the add wizard.
+// `acp:<agent>`: an AI agent of the catalog (tourKey); it and the custom endpoint ('anthropic') open the add wizard.
 type Pick = 'computer' | 'claude' | 'codex' | 'antigravity' | 'openrouter' | 'ollama' | 'lmstudio' | 'anthropic' | `acp:${string}`;
 /** The kinds this tour connects inline (sign-in, key, local model); the rest open Settings' add wizard on their entry. */
 const INLINE = new Set<string>(['claude', 'codex', 'antigravity', 'openrouter', 'ollama', 'lmstudio']);
@@ -373,7 +373,7 @@ export function ConnectModel({ server, shared, admin = false, claudeInstalled, o
           </>
         )}
         {groups.agentCount > 0 && (
-          <TourMore className="tm-more" open={moreOpen} onOpenChange={setMoreOpen} summary={tr('More coding agents ({n})', { n: groups.agentCount })}>
+          <TourMore className="tm-more" open={moreOpen} onOpenChange={setMoreOpen} summary={tr('More agents ({n})', { n: groups.agentCount })}>
             <div className="tm-agents">
               {groups.agents.map((part) => (
                 <div key={part.open ? 'open' : 'makers'} className="tm-agent-part">

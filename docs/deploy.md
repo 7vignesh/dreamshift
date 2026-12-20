@@ -22,7 +22,7 @@ About 15 minutes, most of it waiting.
 have a Dreamshift server?": **No, set one up for me** shows the providers. At Hetzner, DigitalOcean, Vultr and Akamai
 the app creates the server for you with an API key from that provider (**Create it for me**, the same Create my server
 as below); at the others it opens their create page with the user data on your clipboard (or copies one prompt for
-your coding agent to do it). Either way it shows the install live and connects by itself. Later:
+your AI agent to do it). Either way it shows the install live and connects by itself. Later:
 the start page › **Set up a new server** (File › Set Up a New Server… on every computer, or
 [dreamshift.dev/setup/](https://dreamshift.dev/setup/)). It gives you the user data for step 1
 with a setup token inside, shows the install live and ends with your **invite link** (`taskdesk://join?…`), which the app

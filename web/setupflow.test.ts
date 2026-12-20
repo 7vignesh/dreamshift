@@ -125,7 +125,7 @@ test('renting cannot be walked back; the company follows the path', () => {
   assert.equal(done.flow.at, 'practice');
 });
 
-test('another hosting company: its steps, Hostinger’s API key, the coding agent', () => {
+test('another hosting company: its steps, Hostinger’s API key, the AI agent', () => {
   const c = windowsStart;
   let f = forward(forward(begin(c), c, { where: 'rent' }).flow, c, { host: 'other' }).flow;
   assert.equal(f.at, 'host-other');

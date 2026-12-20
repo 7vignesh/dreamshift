@@ -151,7 +151,7 @@ enum SetupFlow {
         ScreenDef(id: .command, code: "S8", phase: .server, title: "Run one command on your server", primary: "I ran the command", shown: serverShown, next: [ // i18n-ignore: a key of tr
             Edge(to: .progress),
         ]),
-        ScreenDef(id: .agent, code: "S9", phase: .server, title: "Let your coding agent set it up", primary: "I started my agent", shown: serverShown, next: [ // i18n-ignore: a key of tr
+        ScreenDef(id: .agent, code: "S9", phase: .server, title: "Let your AI agent set it up", primary: "I started my agent", shown: serverShown, next: [ // i18n-ignore: a key of tr
             Edge(to: .progress),
         ]),
         ScreenDef(id: .progress, code: "S5", phase: .server, title: "Setting up your server", primary: "Connect to my server", shown: serverShown, next: [ // i18n-ignore: a key of tr

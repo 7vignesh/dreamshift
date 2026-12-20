@@ -251,7 +251,7 @@ struct SetupWizardView: View {
         case .hostOther?: return tr("Plenty of choice out there.")
         case .manual?: return tr("Take your time, I’ll wait here.")
         case .command?: return tr("One line, and the server does the rest.")
-        case .agent?: return tr("Your coding agent can handle this.")
+        case .agent?: return tr("Your AI agent can handle this.")
         case .progress?:
             let m = engine.model
             let w = engine.watch
@@ -318,7 +318,7 @@ struct SetupWizardView: View {
                                badge: h.id == rec ? tr("Recommended") : "",
                                monogram: hostMonogram(h.id)) { host = h.id }
             }
-            SetupChoiceRow(selected: pick == "other", title: tr("Another hosting company"), subtitle: tr("AWS, Hostinger, OVHcloud and more, or let a coding agent do it."), systemImage: "ellipsis.circle") { host = "other" }
+            SetupChoiceRow(selected: pick == "other", title: tr("Another hosting company"), subtitle: tr("AWS, Hostinger, OVHcloud and more, or let an AI agent do it."), systemImage: "ellipsis.circle") { host = "other" }
             SetupPrimaryButton(title: tr(SetupFlow.screen(.host).primary)) {
                 if pick != "other" {
                     key = ""
@@ -504,19 +504,19 @@ struct SetupWizardView: View {
         (engine.texts?.providers ?? []).filter { !SetupFlow.rent.contains($0.id) }
     }
 
-    /// S6: another hosting company (its steps), or a coding agent.
+    /// S6: another hosting company (its steps), or an AI agent.
     private var otherScreen: some View {
         let list = others
         let ids = list.map(\.id) + ["agent"]
         let pick = ids.contains(other) ? other : (ids.contains(flow.answers.other ?? "") ? flow.answers.other! : (ids.first ?? "agent"))
         return VStack(alignment: .leading, spacing: 14) {
-            heading(tr(SetupFlow.screen(.hostOther).title), tr("You create the server there yourself, with a short setup text from Dreamshift. Or a coding agent does it for you."))
+            heading(tr(SetupFlow.screen(.hostOther).title), tr("You create the server there yourself, with a short setup text from Dreamshift. Or an AI agent does it for you."))
             if list.isEmpty { SkeletonRows(count: 3) }
             ForEach(list) { p in
                 SetupChoiceRow(selected: pick == p.id, title: p.id == "other" ? tr("Any other hosting company") : p.name,
                                subtitle: p.id == "other" ? tr("Any server with Ubuntu 24.04.") : tr(p.place)) { other = p.id }
             }
-            SetupChoiceRow(selected: pick == "agent", title: tr("Let my coding agent do it"), subtitle: tr("Claude Code, Codex or another coding agent creates the server for you.")) { other = "agent" }
+            SetupChoiceRow(selected: pick == "agent", title: tr("Let my AI agent do it"), subtitle: tr("Claude Code, Codex or another AI agent creates the server for you.")) { other = "agent" }
             SetupPrimaryButton(title: tr(SetupFlow.screen(.hostOther).primary), disabled: list.isEmpty && pick != "agent") {
                 go(SetupFlow.Answers(other: pick))
             }
@@ -599,11 +599,11 @@ struct SetupWizardView: View {
         }
     }
 
-    /// S9: the prompt for a coding agent.
+    /// S9: the prompt for an AI agent.
     private var agentScreen: some View {
         let prompt = engine.texts?.prompt ?? ""
         return VStack(alignment: .leading, spacing: 14) {
-            heading(tr(SetupFlow.screen(.agent).title), tr("Paste this into Claude Code, Codex or another coding agent. It creates a server or uses one you have, and installs Dreamshift on it."))
+            heading(tr(SetupFlow.screen(.agent).title), tr("Paste this into Claude Code, Codex or another AI agent. It creates a server or uses one you have, and installs Dreamshift on it."))
             if prompt.isEmpty {
                 Skeleton(height: 120, radius: 10)
             } else {

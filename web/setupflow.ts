@@ -74,7 +74,7 @@ export type Answers = {
   host?: string;
   /** S3: "Create the server by hand instead". */
   byHand?: boolean;
-  /** S6: another hosting company's id (setup steps), or 'agent' (the coding agent's prompt). */
+  /** S6: another hosting company's id (setup steps), or 'agent' (the AI agent's prompt). */
   other?: string;
   /** S7 at Hostinger: set a VPS bought there up with an API key instead. */
   useKey?: boolean;
@@ -202,7 +202,7 @@ export const SCREENS: readonly ScreenDef[] = [
     shown: (c) => c.app && !c.onServer,
     next: [
       { to: 'manual', when: (_, a) => a.other !== 'agent', via: 'AWS Lightsail, Hostinger, OVHcloud, Google Cloud, …' },
-      { to: 'agent', via: 'Let my coding agent do it' },
+      { to: 'agent', via: 'Let my AI agent do it' },
     ],
     choices: () => [{ other: 'lightsail' }, { other: 'hostinger' }, { other: 'agent' }],
   },
@@ -232,7 +232,7 @@ export const SCREENS: readonly ScreenDef[] = [
     id: 'agent',
     code: 'S9',
     phase: 'server',
-    title: 'Let your coding agent set it up', // i18n-ignore
+    title: 'Let your AI agent set it up', // i18n-ignore
     primary: 'I started my agent',
     shown: (c) => c.app && !c.onServer,
     next: [{ to: 'progress', via: 'I started my agent' }],
@@ -636,7 +636,7 @@ export const WORDS: Record<ScreenId | 'common', string[]> = {
   host: ['Another hosting company'],
   'host-key': ['API key', 'Create the server by hand instead'],
   'host-plan': ['Location', 'Size'],
-  'host-other': ['Any other hosting company', 'Let my coding agent do it'],
+  'host-other': ['Any other hosting company', 'Let my AI agent do it'],
   manual: ['Copy setup text'],
   command: ['Copy command'],
   agent: ['The prompt'],
@@ -644,7 +644,7 @@ export const WORDS: Record<ScreenId | 'common', string[]> = {
   invite: ['Invite link'],
   practice: [],
   hello: ['First name', 'What will you use Dreamshift for? Pick one or both.', 'Everyday work', 'Coding'],
-  model: ['With your plan', 'More coding agents ({n})', 'Sign in with ChatGPT', 'Sign in with Google'],
+  model: ['With your plan', 'More agents ({n})', 'Sign in with ChatGPT', 'Sign in with Google'],
   github: ['Skip for now'],
   bring: [],
   computer: [],
