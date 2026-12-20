@@ -66,6 +66,12 @@ func fakeServer(t *testing.T, s *seen) *httptest.Server {
 			http.SetCookie(w, &http.Cookie{Name: "sess", Value: r.URL.Path, Path: "/"})
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			io.WriteString(w, "set")
+		case strings.HasSuffix(r.URL.Path, "/setscoped"):
+			// The server sees the share's own paths: /s/<id>/app/setscoped is /app/setscoped to the app.
+			http.SetCookie(w, &http.Cookie{Name: "scoped", Value: "1", Path: "/app"})
+			http.SetCookie(w, &http.Cookie{Name: "secure", Value: "1", Path: "/", Secure: true})
+			http.SetCookie(w, &http.Cookie{Name: "dom", Value: "1", Path: "/", Domain: "127.0.0.1"})
+			io.WriteString(w, "set")
 		case strings.HasSuffix(r.URL.Path, "/echo"):
 			b, _ := io.ReadAll(r.Body)
 			io.WriteString(w, r.Method+":"+string(b)+":"+r.Header.Get("Cookie"))
@@ -388,6 +394,32 @@ func TestShareListenersAreIsolated(t *testing.T) {
 	}
 	if _, body := get(t, "POST", baseB+"/echo", cB, "yo"); body != "POST:yo:" {
 		t.Fatalf("B got A's cookie: %q", body)
+	}
+}
+
+func TestShareKeepsCookiesWithPathSecureAndDomain(t *testing.T) {
+	var s seen
+	srv := fakeServer(t, &s)
+	p := previewFor(t, addrOf(srv))
+	base, ck := openShare(t, p, shareA)
+	c := map[string]string{"Cookie": ck.Name + "=" + ck.Value}
+	get(t, "GET", base+"/app/setscoped", c, "")
+	// A cookie of Path=/app, a Secure one and one with Domain=127.0.0.1 come back as the server's own session does.
+	_, inApp := get(t, "POST", base+"/app/echo", c, "x")
+	for _, name := range []string{"scoped=1", "secure=1", "dom=1"} {
+		if !strings.Contains(inApp, name) {
+			t.Errorf("/app/echo lost %s: %q", name, inApp)
+		}
+	}
+	// The Path=/app cookie stays out of other paths.
+	_, elsewhere := get(t, "POST", base+"/other/echo", c, "x")
+	if strings.Contains(elsewhere, "scoped=") {
+		t.Errorf("/other/echo got the Path=/app cookie: %q", elsewhere)
+	}
+	for _, name := range []string{"secure=1", "dom=1"} {
+		if !strings.Contains(elsewhere, name) {
+			t.Errorf("/other/echo lost %s: %q", name, elsewhere)
+		}
 	}
 }
 

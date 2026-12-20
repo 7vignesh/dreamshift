@@ -172,6 +172,81 @@ test('forwardHeaders strips Dreamshift credentials, forwarded headers, and hop-b
   assert.equal(h.host, '127.0.0.1:5173');
 });
 
+test('forwardHeaders passes on only the app\'s own cookies, never Dreamshift\'s or the bearer token', () => {
+  const inHeaders = { authorization: 'Bearer secret', cookie: 'sess=1; X-Taskdesk-Net=s3cret; tds_0123456789abcdef=x' };
+  assert.equal(forwardHeaders(inHeaders, 5173).cookie, undefined);
+  assert.equal(forwardHeaders(inHeaders, 5173, { cookies: true }).cookie, 'sess=1');
+  assert.equal(forwardHeaders(inHeaders, 5173, { upgrade: true, cookies: true }).cookie, 'sess=1');
+  assert.equal(forwardHeaders(inHeaders, 5173, { cookies: true }).authorization, undefined);
+  assert.equal(forwardHeaders({ cookie: 'X-Taskdesk-Net=s3cret' }, 5173, { cookies: true }).cookie, undefined);
+});
+
+test('a share app gets its own cookies back on its origin, host-only, and none in the same-origin fallback', async () => {
+  const upstream = http.createServer((req, res) => {
+    res.setHeader('set-cookie', ['sess=new; Path=/; Domain=share.localhost; HttpOnly', 'wide=1; domain=.localhost']);
+    res.writeHead(200, { 'content-type': 'text/plain' }).end(`cookie=${req.headers.cookie ?? 'none'} auth=${req.headers.authorization ?? 'none'}`);
+  });
+  await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));
+  const share = createShare({ port: (upstream.address() as { port: number }).port, owner: 'td-alice' });
+  const front = http.createServer((req, res) => {
+    const u = new URL(req.url || '/', 'http://127.0.0.1');
+    if (parseShareHost(req.headers.host || '', null) === share.id) return proxyShare(req, res, share, u.pathname, u.search);
+    proxyShare(req, res, share, parseSharePath(u.pathname)!.rest, u.search, { prefix: true, sandbox: true });
+  });
+  await new Promise<void>((r) => front.listen(0, '127.0.0.1', r));
+  const fport = (front.address() as { port: number }).port;
+  const get = (p: string, host: string) =>
+    new Promise<{ body: string; setCookie?: string[] }>((resolve, reject) => {
+      const headers = { host, cookie: 'sess=abc; X-Taskdesk-Net=s3cret', authorization: 'Bearer secret' };
+      http
+        .get({ host: '127.0.0.1', port: fport, path: p, headers }, (res) => {
+          let b = '';
+          res.on('data', (d) => (b += d));
+          res.on('end', () => resolve({ body: b, setCookie: res.headers['set-cookie'] }));
+        })
+        .on('error', reject);
+    });
+  try {
+    const own = await get('/', `${share.id}.share.localhost:${fport}`);
+    assert.equal(own.body, 'cookie=sess=abc auth=none');
+    // Without Domain the browser keeps them for this share's origin alone: never Dreamshift's, never another share's.
+    assert.deepEqual(own.setCookie, ['sess=new; Path=/; HttpOnly', 'wide=1']);
+    const fallback = await get(`/s/${share.id}/`, `127.0.0.1:${fport}`);
+    assert.equal(fallback.body, 'cookie=none auth=none');
+    assert.equal(fallback.setCookie, undefined);
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
+test('servePhoneShare passes the app\'s own cookies on to the app, and still never the bearer token', async () => {
+  const upstream = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' }).end(`cookie=${req.headers.cookie ?? 'none'} auth=${req.headers.authorization ?? 'none'}`);
+  });
+  await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));
+  const port = (upstream.address() as { port: number }).port;
+  const share = createShare({ port, owner: 'td-alice', people: [] });
+  const front = http.createServer((req, res) => servePhoneShare(req, res, new URL(req.url ?? '/', 'http://x'), 'td-alice', false));
+  await new Promise<void>((r) => front.listen(0, '127.0.0.1', r));
+  const fport = (front.address() as { port: number }).port;
+  try {
+    const body = await new Promise<string>((resolve, reject) => {
+      http
+        .get({ host: '127.0.0.1', port: fport, path: `/s/${share.id}/app`, headers: { cookie: 'sess=abc', authorization: 'Bearer secret' } }, (res) => {
+          let b = '';
+          res.on('data', (d) => (b += d));
+          res.on('end', () => resolve(b));
+        })
+        .on('error', reject);
+    });
+    assert.equal(body, 'cookie=sess=abc auth=none');
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
 test('proxyShare forwards on isolated origin without prefix and sandboxes same-origin fallback', async () => {
   const seen: { path?: string; auth?: string } = {};
   const upstream = http.createServer((req, res) => {

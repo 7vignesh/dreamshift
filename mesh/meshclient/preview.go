@@ -377,7 +377,7 @@ func (l *previewListener) rewrite(r *httputil.ProxyRequest) {
 		p := "/s/" + l.share + in.URL.EscapedPath()
 		out.URL.Path, _ = url.PathUnescape(p)
 		out.URL.RawPath = p
-		if cs := l.jar.Cookies(upstreamCookieURL); len(cs) > 0 {
+		if cs := l.jar.Cookies(l.shareCookieURL(out.URL.Path)); len(cs) > 0 {
 			for _, c := range cs {
 				out.AddCookie(c)
 			}
@@ -397,8 +397,17 @@ func (l *previewListener) rewrite(r *httputil.ProxyRequest) {
 	}
 }
 
-// upstreamCookieURL keys a share's cookie jar: its cookies belong to the share, whatever the server's name is.
-var upstreamCookieURL = &url.URL{Scheme: "http", Host: "share.invalid", Path: "/"}
+// shareCookieURL keys a share's cookie jar: its cookies belong to the share, whatever the server's name is. upstreamPath
+// is the path of a request to the server (/s/<id>/app/x); the app knows it as /app/x, so a cookie with Path=/app
+// matches there. The scheme is https so that Secure cookies, which the loopback hop to the server does not make
+// unsafe, are sent back too.
+func (l *previewListener) shareCookieURL(upstreamPath string) *url.URL {
+	p := strings.TrimPrefix(upstreamPath, "/s/"+l.share)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return &url.URL{Scheme: "https", Host: "share.invalid", Path: p}
+}
 
 func (l *previewListener) modify(res *http.Response) error {
 	h := res.Header
@@ -413,7 +422,15 @@ func (l *previewListener) modify(res *http.Response) error {
 		}
 	}
 	if l.share != "" {
-		l.jar.SetCookies(upstreamCookieURL, res.Cookies())
+		// The server names itself 127.0.0.1:<port>, which is not the jar's host: that Domain attribute would reject the
+		// cookie, so the jar keeps it for the share's one host. Any other Domain is not this share's and stays refused.
+		cookies := res.Cookies()
+		for _, c := range cookies {
+			if strings.TrimPrefix(c.Domain, ".") == "127.0.0.1" {
+				c.Domain = ""
+			}
+		}
+		l.jar.SetCookies(l.shareCookieURL(res.Request.URL.Path), cookies) // set by ReverseProxy to the request it sent
 		// A share's page is its own origin: another page cannot read it through CORS.
 		for k := range h {
 			if strings.HasPrefix(strings.ToLower(k), "access-control-") {
