@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import { PICKED_HEAD, pickBlock, pickLines, pickName, pickScript, sourceOf, splitPicks, type Picked } from './picker.ts';
 import { excerptOf } from './quote.ts';
 
+/** Whether the text holds half an emoji: an unpaired surrogate (not text, and strict APIs refuse it). */
+const halfEmoji = (s: string) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
+
 const pick = (over: Partial<Picked> = {}): Picked => ({
   url: 'https://box.example.com:8443/versions.html',
   title: 'Hire a Bot: 4 versions',
@@ -56,6 +59,9 @@ test('a long text and HTML are cut on one line', () => {
   assert.ok(lines[0].length < 200);
   assert.ok(lines[lines.length - 1].length < 1600);
   assert.ok(lines.every((l) => !l.slice(1).includes('\n')));
+  // Never half an emoji at the cut (a lone surrogate is not text): the text cut lands right after a first half.
+  const cut = pickLines(pick({ text: `${'a'.repeat(79)}😀b`, html: `<div>${'x'.repeat(1494)}😀</div>` }), 1);
+  assert.ok(cut.every((l) => !halfEmoji(l)), cut.join('\n'));
 });
 
 test('the block reads back: the text stays the person\'s, each element a row', () => {
@@ -113,6 +119,8 @@ test('pickName: the last step of the selector, short', () => {
   assert.equal(pickName('ul > li:nth-of-type(3)'), 'li');
   assert.equal(pickName('div.a-very-long-class-name-that-goes-on-and-on'), 'div.a-very-long-class-name-…');
   assert.equal(pickName(''), '');
+  // Not half an emoji either.
+  assert.ok(!halfEmoji(pickName(`div.${'😀'.repeat(20)}`)));
 });
 
 test('a marked area says so in the block, after the selector', () => {
