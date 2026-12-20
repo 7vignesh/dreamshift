@@ -248,9 +248,9 @@ async function uiPickMulti(page, labels, shotFile) {
     }, label);
     if (!ok) throw new Error(`checkbox for "${label}" not found`);
   }
-  await waitUntil(() => page.eval(() => !!document.querySelector('.dock-card.ask .picks-bar button')), 'multi-select Send bar');
+  await waitUntil(() => page.eval(() => !!document.querySelector('.dock-card.ask .picks-bar button:not([disabled])')), 'multi-select Send bar');
   if (shotFile) await page.screenshot(shotFile);
-  await page.eval(() => document.querySelector('.dock-card.ask .picks-bar button').click());
+  await page.eval(() => document.querySelector('.dock-card.ask .picks-bar button:not([disabled])').click());
 }
 
 async function uiExplain(page, index, text) {

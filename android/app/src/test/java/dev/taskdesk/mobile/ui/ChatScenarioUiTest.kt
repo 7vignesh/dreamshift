@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -242,6 +243,8 @@ class ChatScenarioUiTest {
                 OpenAskCard(ask, noopActions(pick = { _, indices -> picked = indices }))
             }
         }
+        // Send is there before the first tick (greyed out), so a tick never moves the options.
+        compose.onNodeWithText("Send").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText("Red").performClick()
         compose.onNodeWithText("Blue").performClick()
         compose.onNodeWithText("Send 2").assertIsDisplayed().performClick()

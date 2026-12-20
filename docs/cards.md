@@ -232,7 +232,7 @@ On the iPhone, the one place in a chat that needs the person: pinned between the
   a passkey card, a card with `fields` or pages (there ⌘↵ sends those), nor while the reply box holds text.
 - **Option + note** (off: a pick never takes the reply box's text; it stays until it is sent or deleted. The server still reads `note`): when the reply box had text, the options read "EU + note"; a click sends `{ text: reply, note }`
   and empties the box. Without text a click sends the reply alone.
-- `multi: true`: checkboxes next to the options and "Send N" (⇧1–9, ⇧↵ on the web), as before.
+- `multi: true`: checkboxes next to the options and "Send N" (⇧1–9, ⇧↵ on the web), as before. Send is under the options from the start, greyed out until the first tick (web, iPhone, Android): the first tick never adds a row and moves the options, so a quick second tap lands on the option it was meant for and never on "Send 1".
 - **Explain**: a "?" next to every option and next step (web: shows on hover or focus, always on touch screens; also ⌥1–9; iPhone: always visible, also long-press). On a question card and a done card it points the reply box at the option or step (see "One look for every card").
 - **No text field inside the card.** A card with `input` (or without options) puts the reply box into answer mode: its
   placeholder becomes the card's placeholder (else "Your answer…"), the web opens and focuses the reply box.

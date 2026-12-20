@@ -671,9 +671,18 @@ export function ExplainBtn({ n, keys, what, label, asked, onExplain }: { n: numb
   );
 }
 
+/** The Send bar under a multi-select card's options. It is there from the start (Send greyed out until a tick), so the
+ *  first tick never adds a row and moves the options: a quick second tap still lands on the option it was meant for. */
 export function PicksBar({ count, keys, onSend, onClear, what }: { count: number; keys: boolean; onSend: () => void; onClear: () => void; what: string }) {
   const tr = useT();
-  if (!count) return null;
+  if (!count)
+    return (
+      <div className="picks-bar">
+        <Button variant="primary" size="sm" disabled tip={tr("Pick several, then send them together")}>
+          {tr("Send")}
+        </Button>
+      </div>
+    );
   const sends = what === "options" ? tr("Sends the {n} picked options together", { n: count }) : what === "next steps" ? tr("Sends the {n} picked next steps together", { n: count }) : `Sends the ${count} picked ${what} together`;
   return (
     <div className="picks-bar">

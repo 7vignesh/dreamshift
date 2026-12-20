@@ -559,6 +559,12 @@ if [ "${SHOTS_ONLY:-}" = chat-diff ]; then
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$OUT/chat-diff.md" >> "$GITHUB_STEP_SUMMARY"; fi
   exit 0
 fi
+# SHOTS_ONLY=multi: the multi-select card before and after the first tick (its Send row must not move the options).
+if [ "${SHOTS_ONLY:-}" = multi ]; then
+  shot multi-none 10 -demoOpen demo-multi
+  shot multi-one 10 -demoOpen demo-multi -demoPick 0
+  exit 0
+fi
 if [ "${SHOTS_ONLY:-}" = relink ]; then
   shot relink-before 8 -demoSettings 1
   kill -USR2 "$server_pid"

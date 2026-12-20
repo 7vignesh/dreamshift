@@ -376,8 +376,10 @@ private fun AskCard(card: ChatEvent, a: CardActions, runSecret: ((Int) -> Unit)?
                 QuestionThread(card.qa, i)
             }
         }
-        if (multi && ticked.isNotEmpty()) CardFootRow {
-            CardButton(if (ticked.size == 1) tr("Send") else tr("Send {n}", "n" to ticked.size), { send(ticked); ticked = emptyList() }, primary = true, icon = Icons.AutoMirrored.Filled.Send)
+        // A multi card's Send is there from the start (greyed out until a tick): the first tick never adds a row and moves
+        // the options, so a quick second tap lands on the option it was meant for, not on Send.
+        if (multi) CardFootRow {
+            CardButton(if (ticked.size <= 1) tr("Send") else tr("Send {n}", "n" to ticked.size), { send(ticked); ticked = emptyList() }, primary = true, icon = Icons.AutoMirrored.Filled.Send, enabled = ticked.isNotEmpty())
         }
         if (paged) PagedQuestions(card, link) { a.answer(card, it) }
         val reminds = opts.indices.filter { opts[it].isRemind }
