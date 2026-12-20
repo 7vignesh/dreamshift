@@ -134,6 +134,17 @@ object MeshNode {
     fun isRemovedError(message: String?): Boolean =
         message?.contains("device removed from the network", ignoreCase = true) == true
 
+    /** Why a join failed, for "Cannot connect to the Dreamshift network: …": an invite link that expired or was used
+     *  already in plain words (the control server's "authkey expired" means nothing to a person), any other error as it
+     *  is. iPhone: `MeshNet.joinProblem`. */
+    fun joinProblem(message: String?): String? {
+        val m = message?.lowercase() ?: return message
+        if (!m.contains("authkey")) return message
+        if (m.contains("expired")) return tr("the invite link has expired. Make a new one on a device that is already connected")
+        if (m.contains("already") && m.contains("used")) return tr("the invite link was used already. Make a new one on a device that is already connected")
+        return message
+    }
+
     private val removedEvents = MutableSharedFlow<MeshLink>(extraBufferCapacity = 4)
     /** Emitted when the coordination server says this device was removed from a server's network. */
     val deviceRemoved: SharedFlow<MeshLink> = removedEvents
@@ -199,7 +210,7 @@ object MeshNode {
                 throw StartException(tr("This device was removed from the Dreamshift network. Connect it again to continue."), left = true, removed = true)
             }
             // gomobile turns a Go error into an Exception; its text names no secret.
-            throw StartException(tr("Cannot connect to the Dreamshift network: {error}", "error" to e.message))
+            throw StartException(tr("Cannot connect to the Dreamshift network: {error}", "error" to joinProblem(e.message)))
         }
         parseAnswer(text).also { running = it; runningFor = link; failingSince = 0L }
     }

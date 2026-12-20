@@ -608,5 +608,7 @@
   "Port 443 is already used by another program": "Le port 443 est déjà utilisé par un autre programme",
   "The server has no public IPv4 address": "Le serveur n’a pas d’adresse IPv4 publique",
   "Port 443 is blocked from outside by a firewall in front of the server": "Le port 443 est bloqué depuis l’extérieur par un pare-feu devant le serveur",
-  "The server could not set up the Dreamshift network": "Le serveur n’a pas pu configurer le réseau Dreamshift"
+  "The server could not set up the Dreamshift network": "Le serveur n’a pas pu configurer le réseau Dreamshift",
+  "the invite link has expired. Make a new one on a device that is already connected": "le lien d’invitation a expiré. Créez-en un nouveau sur un appareil déjà connecté",
+  "the invite link was used already. Make a new one on a device that is already connected": "le lien d’invitation a déjà été utilisé. Créez-en un nouveau sur un appareil déjà connecté"
 }

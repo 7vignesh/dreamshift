@@ -402,4 +402,16 @@ class MeshNodeTest {
             worker.join(500)
         }
     }
+
+    /** An invite link that expired or was used already reads in plain words (as on the iPhone, MeshNetTests). */
+    @Test
+    fun joinProblemNamesAnExpiredOrUsedLink() {
+        assertEquals("the invite link has expired. Make a new one on a device that is already connected",
+            MeshNode.joinProblem("meshclient: joining the mesh: tsnet.Up: backend: authkey expired"))
+        assertEquals("the invite link was used already. Make a new one on a device that is already connected",
+            MeshNode.joinProblem("meshclient: joining the mesh: tsnet.Up: backend: AuthKey has already been used"))
+        assertEquals("meshclient: joining the mesh: context deadline exceeded",
+            MeshNode.joinProblem("meshclient: joining the mesh: context deadline exceeded"))
+        assertNull(MeshNode.joinProblem(null))
+    }
 }

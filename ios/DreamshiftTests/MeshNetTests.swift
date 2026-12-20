@@ -284,6 +284,12 @@ final class MeshNetTests: XCTestCase {
 
         XCTAssertTrue(MeshNet.isRemovedError("meshclient: device removed from the network"))
         XCTAssertFalse(MeshNet.isRemovedError("meshclient: joining the mesh: context deadline exceeded"))
+        XCTAssertEqual(MeshNet.joinProblem("meshclient: joining the mesh: tsnet.Up: backend: authkey expired"),
+                       "the invite link has expired. Make a new one on a device that is already connected")
+        XCTAssertEqual(MeshNet.joinProblem("meshclient: joining the mesh: tsnet.Up: backend: AuthKey has already been used"),
+                       "the invite link was used already. Make a new one on a device that is already connected")
+        XCTAssertEqual(MeshNet.joinProblem("meshclient: joining the mesh: context deadline exceeded"),
+                       "meshclient: joining the mesh: context deadline exceeded")
 
         var tries = 0
         let expect = expectation(description: "removed notification")

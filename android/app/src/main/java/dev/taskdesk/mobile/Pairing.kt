@@ -73,7 +73,7 @@ data class Pairing(val host: String, val port: Int, val token: String, val mesh:
          * never pairs by itself, like the iPhone (`Pairing.label` in ios/Dreamshift/API.swift).
          */
         fun offer(link: String): String? =
-            parseJoin(link)?.let { j -> "${URI(j.pairing.mesh!!.control).host} (Dreamshift network)" } // i18n-ignore: as the iPhone shows it
+            parseJoin(link)?.let { j -> "${URI(j.pairing.mesh!!.control).host} (${tr("Dreamshift network")})" } // as the iPhone shows it
 
         /** "<name>:<port>" with a plain host name and a port, or null. */
         fun splitTarget(target: String): Pair<String, Int>? {

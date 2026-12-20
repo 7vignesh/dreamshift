@@ -1273,7 +1273,7 @@ struct Pairing: Equatable {
         return URL(string: "http://\(host):\(port)")
     }
     /// Where the phone is paired, for texts (the network's host).
-    var label: String { mesh.map { "\($0.controlHost) (Dreamshift network)" } ?? "\(host):\(port)" }
+    var label: String { mesh.map { "\($0.controlHost) (\(tr("Dreamshift network")))" } ?? "\(host):\(port)" }
     /// The demo ("Try the demo"): `DemoURLProtocol` answers every call from Demo.swift, nothing leaves the phone.
     var isDemo: Bool { host == Demo.host }
     /// A pairing of an older build that went straight to host:port (over Tailscale, which Dreamshift no longer uses):

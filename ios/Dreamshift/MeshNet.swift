@@ -165,7 +165,7 @@ enum MeshNet {
                 let json = MobileStart(server.control, key, dir.path, hostname, server.target, &err)
                 if let err {
                     if isRemovedError(err.localizedDescription) { return done(.failure(APIError.meshRemoved)) }
-                    return done(.failure(APIError.mesh(err.localizedDescription)))
+                    return done(.failure(APIError.mesh(joinProblem(err.localizedDescription))))
                 }
                 guard let e = endpoint(from: json) else { return done(.failure(APIError.mesh(tr("unexpected answer from the network")))) }
                 let stopNow = lock.withLock { () -> Bool in
@@ -284,6 +284,17 @@ enum MeshNet {
 
     static func isRemovedError(_ message: String) -> Bool {
         message.localizedCaseInsensitiveContains("device removed from the network")
+    }
+
+    /// Why a join failed, for "Cannot connect to the Dreamshift network: …": an invite link that expired or was used
+    /// already in plain words (the control server's "authkey expired" means nothing to a person), any other error as it is.
+    /// Android: `MeshNode.joinProblem`.
+    static func joinProblem(_ message: String) -> String {
+        let m = message.lowercased()
+        guard m.contains("authkey") else { return message }
+        if m.contains("expired") { return tr("the invite link has expired. Make a new one on a device that is already connected") }
+        if m.contains("already") && m.contains("used") { return tr("the invite link was used already. Make a new one on a device that is already connected") }
+        return message
     }
 
     static func notifyRemoved(serverId: String) {

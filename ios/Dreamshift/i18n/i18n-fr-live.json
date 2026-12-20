@@ -549,5 +549,7 @@
   "Update": "Mettre à jour",
   "Channel: {channel}. The server and all your computers follow it from the next check (never back to an older version)": "Canal : {channel}. Le serveur et tous vos ordinateurs le suivent dès la prochaine vérification (jamais vers une version plus ancienne)",
   "Moves to {channel}…": "Passe à {channel}…",
-  "Too old to switch from here: update it there once": "Trop ancien pour changer d’ici : mettez-le à jour une fois sur place"
+  "Too old to switch from here: update it there once": "Trop ancien pour changer d’ici : mettez-le à jour une fois sur place",
+  "the invite link has expired. Make a new one on a device that is already connected": "le lien d’invitation a expiré. Créez-en un nouveau sur un appareil déjà connecté",
+  "the invite link was used already. Make a new one on a device that is already connected": "le lien d’invitation a déjà été utilisé. Créez-en un nouveau sur un appareil déjà connecté"
 }
