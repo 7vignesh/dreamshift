@@ -1294,3 +1294,8 @@ test('readMail: an image named many times stays a cid: address (no copy per ment
   assert.ok(!fetched.some(p => p.includes('/evil/')), 'the image that does not fit is not fetched')
   assert.ok(!news.html.includes('cid:') && news.html.split('data:image/png;base64,').length === 8)
 })
+
+test('slackHit: a snippet cut at its limit keeps an emoji whole', () => {
+  const hit = s.slackHit({ ts: '1', channel: { id: 'C1', name: 'general' }, user: 'U1', text: 'a'.repeat(299) + '🚀' })
+  assert.equal(hit.snippet, 'a'.repeat(299))
+})
