@@ -291,11 +291,11 @@ export function todoGroupsHelp(task: Pick<Task, 'owner'> | undefined): string {
 }
 
 /** A next step's line under its button: the agent's description, else the first sentence of what the click sends
- *  (its reply or prompt) when that says more than the label, else none. */
-export function stepDescription(s: { label: string; description?: string; reply?: string; prompt?: string }): string | undefined {
+ *  (the prompt of a "new" step, else the reply) when that says more than the label, else none. */
+export function stepDescription(s: { label: string; description?: string; reply?: string; prompt?: string; kind?: 'here' | 'new' | 'remind' }): string | undefined {
   const own = s.description?.trim();
   if (own) return own;
-  const from = (s.reply ?? s.prompt ?? '').trim();
+  const from = ((s.kind === 'new' ? s.prompt : s.reply) ?? '').trim();
   if (!from || from.toLowerCase() === s.label.trim().toLowerCase()) return undefined;
   const first = from.split(/(?<=[.!?])\s+/)[0] ?? from;
   return clip(first, 160);

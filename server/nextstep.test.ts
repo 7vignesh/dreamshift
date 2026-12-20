@@ -52,7 +52,7 @@ test('a next step without a description still makes the done card; its line come
   const { stepDescription } = await import('./tools.ts');
   assert.equal(stepDescription({ label: 'Send the code', description: '  Sends it.  ' }), 'Sends it.');
   assert.equal(stepDescription({ label: 'Send the code', reply: 'NEXT-STEP-5521' }), 'NEXT-STEP-5521');
-  assert.equal(stepDescription({ label: 'Fix it', prompt: 'Fix the cache. Then run the tests.' }), 'Fix the cache.');
+  assert.equal(stepDescription({ label: 'Fix it', kind: 'new', prompt: 'Fix the cache. Then run the tests.' }), 'Fix the cache.');
   assert.equal(stepDescription({ label: 'Go on', reply: 'go on' }), undefined);
   assert.equal(stepDescription({ label: 'Go on' }), undefined);
   const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
@@ -66,4 +66,10 @@ test('a next step without a description still makes the done card; its line come
   assert.notEqual(r.isError, true, JSON.stringify(r));
   const done = store.getEvents(t.id).findLast((e) => e.kind === 'done') as { nextSteps?: { description?: string }[] } | undefined;
   assert.equal(done?.nextSteps?.[0]?.description, 'NEXT-STEP-5521');
+});
+
+test('the line under a button comes from what its click sends: the prompt for "new", the reply otherwise (#5903)', async () => {
+  const { stepDescription } = await import('./tools.ts');
+  assert.equal(stepDescription({ label: 'More', kind: 'new', reply: 'Ask about the schedule.', prompt: 'Prepare a report.' }), 'Prepare a report.');
+  assert.equal(stepDescription({ label: 'Go on', kind: 'here', prompt: 'Prepare a report.' }), undefined);
 });
