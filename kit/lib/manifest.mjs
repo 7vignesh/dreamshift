@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CONFIG_DIR, KIT, readJson, slug } from './util.mjs'
 import { profileDir } from './profiles.mjs'
+import { packageKey } from './popularity.mjs'
 
 export const META = 'dev.dreamshift/connector'
 export const SCHEMA = 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json'
@@ -658,9 +659,9 @@ export function currentEntry(item) {
 export function sameServer(a, b) {
   const ua = bare(a?.server?.url).toLowerCase()
   if (ua && ua === bare(b?.server?.url).toLowerCase()) return true
-  const pa = a?.server?.package
-  const pb = b?.server?.package
-  return !!pa?.name && !!pb?.name && pa.type === pb.type && pa.name === pb.name
+  // packageKey reads a PyPI name as PyPI does (case insensitive, - _ . are one), so Workspace_MCP is workspace-mcp.
+  const pa = packageKey(a?.server?.package)
+  return !!pa && pa === packageKey(b?.server?.package)
 }
 
 /** Whether a manifest can run for a person whose connectors run on `platform` (Node's `process.platform`): never an

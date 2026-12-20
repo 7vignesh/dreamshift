@@ -323,4 +323,5 @@ test('sameServer: the same remote address or package, nothing else', () => {
   assert.ok(sameServer({ server: { package: { type: 'npm', name: 'x' } } }, { server: { package: { type: 'npm', name: 'x' } } }))
   assert.ok(!sameServer({ server: { package: { type: 'npm', name: 'x' } } }, { server: { package: { type: 'pypi', name: 'x' } } }))
   assert.ok(!sameServer(a, { server: { url: 'https://mcp.linear.app/other' } }))
+  assert.ok(sameServer({ server: { package: { type: 'pypi', name: 'Workspace_MCP' } } }, { server: { package: { type: 'pypi', name: 'workspace-mcp' } } }))
 })
