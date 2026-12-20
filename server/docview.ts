@@ -765,17 +765,17 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
         num = Number.isFinite(n);
         text = num ? formatNumber(n, style?.fmt ?? (style?.date ? 'yyyy-mm-dd' : undefined), date1904) : v;
       }
-      if (!text && !style?.css) continue;
+      // A formula is selectable in the formula bar even when the workbook has no cached result.
+      if (text || formula) {
+        nCols = Math.max(nCols, colIdx + 1);
+        nRows = Math.max(nRows, rowIdx + 1);
+      } else if (!style?.css) continue;
       const cls = style?.align === 'center' || style?.align === 'centerContinuous' ? 'c' : style?.align === 'right' ? 'r' : style?.align === 'left' ? 'l' : '';
       const fmt = style?.fmt ?? '';
       const isDate = !!style?.date || (/[dmyhs]/i.test(fmt.replace(/"[^"]*"|\[[^\][]*\]/g, '')) && !/^[#0.,%\sE+-]*$/.test(fmt));
       m.set(colIdx, { v: text, num: num && !cls, loc: num && !isDate, f: formula, style: style?.css || undefined, cls: [cls, style?.wrap ? 'w' : ''].filter(Boolean).join(' ') || undefined });
-      if (text) nCols = Math.max(nCols, colIdx + 1);
     }
-    if (m.size) {
-      rows.set(rowIdx, m);
-      if ([...m.values()].some((x) => x.v)) nRows = Math.max(nRows, rowIdx + 1);
-    }
+    if (m.size) rows.set(rowIdx, m);
   }
   // One budget of cell writes for all merges and column widths together: repeated or overlapping ranges cannot add up.
   let budget = MAX_ROWS * MAX_COLS;

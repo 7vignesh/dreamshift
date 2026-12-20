@@ -337,6 +337,17 @@ test('xlsx: sheets as tabs, shared strings, styles, merges; hidden sheets left o
   assert.ok(html.includes('>second<'));
 });
 
+test('xlsx: a formula without a cached result keeps its cell and extends the grid', () => {
+  const buf = zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Formulas" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="70"><c r="AA70"><f>1+2</f><v></v></c></row></sheetData></worksheet>',
+  });
+  const html = xlsxPage('formulas.xlsx', buf, '');
+  assert.ok(html.includes('<th>AA</th>'));
+  assert.match(html, /<tr><th>70<\/th>(?:<td><\/td>){26}<td data-f="1\+2"><\/td>/);
+});
+
 test('xlsx: custom number format conditions choose the displayed scale', () => {
   const fmt = '[>=1000000]0.0,,"M";[>=1000]0.0,"K";0';
   const values = [12, 999, 1000, 1200, 1000000, 2500000];
