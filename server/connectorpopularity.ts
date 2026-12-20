@@ -205,8 +205,9 @@ export class PopularityData implements PopularityLookup {
     const { ranks, bytes } = await readRanks(r.body);
     if (ranks.size < 1000) throw new Error(`only ${ranks.size} domains`);
     this.ranks = ranks;
-    // Kept as one domain per line in rank order (about 1.4 MB for the top 100,000).
-    const lines = [...ranks.entries()].sort((a, b) => a[1] - b[1]).map(([d]) => d);
+    // Kept as rank,domain lines (about 1.4 MB for the top 100,000), so a restart reads the same ranks back: a domain
+    // per line alone would give each one its position, not its rank (the list has gaps).
+    const lines = [...ranks.entries()].sort((a, b) => a[1] - b[1]).map(([d, r]) => `${r},${d}`);
     await fs.promises.mkdir(this.dir, { recursive: true });
     const tmp = `${this.ranksFile}.${process.pid}.tmp`;
     await fs.promises.writeFile(tmp, `${lines.join('\n')}\n`);

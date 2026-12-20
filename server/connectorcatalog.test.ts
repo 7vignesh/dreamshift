@@ -370,7 +370,8 @@ test('popularity data: the Majestic Million weekly (top 100k, streamed, asked wi
   assert.equal(again.rank('slack.com'), 290);
   assert.equal(again.downloads('pypi:workspace-mcp'), 297_000);
   assert.equal(again.rank('site100000.example'), 100_000);
-  assert.equal(fs.readFileSync(path.join(dir, 'connector-domain-ranks.txt'), 'utf8').split('\n')[0], 'google.com');
+  // rank,domain: a restart reads the same ranks back (a domain per line alone would give its position).
+  assert.equal(fs.readFileSync(path.join(dir, 'connector-domain-ranks.txt'), 'utf8').split('\n')[0], '1,google.com');
   // A day later the counts are due, the domain ranks only after a week.
   now += 25 * 60 * 60_000;
   asked.length = 0;
