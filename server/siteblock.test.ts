@@ -123,6 +123,7 @@ test('with a residential IP: Try puts the site on it for 2 hours, Always for goo
   assert.deepEqual(sb.endTrials(process.env, Date.now()), [], 'not over yet');
   assert.deepEqual(sb.endTrials(process.env, until + 1), ['example.net']);
   assert.equal(loadSiteRoutes()['example.net'], undefined, 'back to its old exit');
+  assert.equal(loadSiteRoutes()['challenges.cloudflare.com'], undefined, 'the helper the trial added goes back too');
 
   // Blocked again, this time through the residential IP: a new card that only says so.
   sb.startTrial('example.net');
@@ -174,6 +175,48 @@ test('a trial ends back on the named exit the site had before, not on the server
   assert.deepEqual(sb.endTrials(process.env, Date.now() + 10 * sb.TRIAL_MS), []);
   assert.equal(loadSiteRoutes()['example.org'], 'careful');
   saveSiteRoute('example.org', null);
+  delete process.env.TASKDESK_BROWSER_EXITS;
+});
+
+test('trial helpers: a trial puts the Cloudflare helper on the residential IP, and its end restores the route it had', async () => {
+  const { saveSiteRoute } = await import('./browsernet.ts');
+  process.env.TASKDESK_BROWSER_EXITS = 'careful=http://127.0.0.1:9,vpn=http://127.0.0.1:10';
+  const helper = 'challenges.cloudflare.com';
+  const t0 = 1_700_000_000_000;
+  saveSiteRoute(helper, null);
+
+  // A named exit the helper had before the trial comes back at its end.
+  saveSiteRoute(helper, 'vpn');
+  sb.startTrial('alpha.example', process.env, t0);
+  assert.equal(loadSiteRoutes()[helper], 'careful');
+  assert.deepEqual(sb.endTrials(process.env, t0 + sb.TRIAL_MS + 1), ['alpha.example']);
+  assert.equal(loadSiteRoutes()[helper], 'vpn', 'back to the helper route from before the trial');
+
+  // The helper stays while another trial runs, and goes back to the default with the last one.
+  saveSiteRoute(helper, null);
+  sb.startTrial('alpha.example', process.env, t0);
+  sb.startTrial('beta.example', process.env, t0 + 1000);
+  assert.deepEqual(sb.endTrials(process.env, t0 + sb.TRIAL_MS + 1), ['alpha.example']);
+  assert.equal(loadSiteRoutes()[helper], 'careful', 'beta.example is still on trial');
+  assert.deepEqual(sb.endTrials(process.env, t0 + 1000 + sb.TRIAL_MS + 1), ['beta.example']);
+  assert.equal(loadSiteRoutes()[helper], undefined, 'no trial left: the helper route goes back');
+
+  // A helper route an admin sets during the trial stays.
+  sb.startTrial('gamma.example', process.env, t0);
+  saveSiteRoute(helper, 'vpn');
+  assert.deepEqual(sb.endTrials(process.env, t0 + sb.TRIAL_MS + 1), ['gamma.example']);
+  assert.equal(loadSiteRoutes()[helper], 'vpn');
+
+  // Always during a trial keeps the helper on the residential IP for good.
+  saveSiteRoute(helper, null);
+  sb.startTrial('delta.example', process.env, t0);
+  sb.keepOnHomeIp('delta.example', process.env);
+  assert.deepEqual(sb.endTrials(process.env, t0 + sb.TRIAL_MS + 1), []);
+  assert.equal(loadSiteRoutes()[helper], 'careful');
+  assert.equal(loadSiteRoutes()['delta.example'], 'careful');
+
+  saveSiteRoute(helper, null);
+  saveSiteRoute('delta.example', null);
   delete process.env.TASKDESK_BROWSER_EXITS;
 });
 

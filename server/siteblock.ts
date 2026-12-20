@@ -156,32 +156,40 @@ export function siteBlocked(taskId: string, url: string, how: BlockHow, env: Nod
 export const reportTicked = (e: { tick?: { on: boolean } }): boolean => e.tick?.on !== false;
 
 /** "Try it through the residential IP": the site on it until TRIAL_MS from now (unless it already was on it for good). The
- *  exit it had before (a named exit such as a VPN, `trialFrom`) is kept, so the trial's end puts it back there. */
+ *  exit it had before (a named exit such as a VPN, `trialFrom`) is kept, so the trial's end puts it back there; so is
+ *  the route of every helper the trial itself puts on the residential IP (`trialHelpers`). */
 export function startTrial(site: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()) {
   const f = loadHomeIp(env);
   if (carefulSites(env).includes(site) && !f.trials?.[site]) return;
   const from = loadSiteRoutes(env)[site];
   saveSiteRoute(site, 'careful', env);
-  for (const h of HARD_HELPERS) if (!carefulSites(env).includes(h)) saveSiteRoute(h, 'careful', env);
+  const trialHelpers = { ...(f.trialHelpers ?? {}) };
+  for (const h of HARD_HELPERS) {
+    if (carefulSites(env).includes(h)) continue;
+    if (!(h in trialHelpers)) trialHelpers[h] = loadSiteRoutes(env)[h] ?? null;
+    saveSiteRoute(h, 'careful', env);
+  }
   const trialFrom = { ...(f.trialFrom ?? {}) };
   if (from && from !== 'careful') trialFrom[site] = from;
-  saveHomeIp({ ...f, trials: { ...(f.trials ?? {}), [site]: now + TRIAL_MS }, trialFrom }, env);
+  saveHomeIp({ ...f, trials: { ...(f.trials ?? {}), [site]: now + TRIAL_MS }, trialFrom, trialHelpers }, env);
 }
 
-/** "Always use the residential IP": the site stays on it (a trial of it ends without going back). */
+/** "Always use the residential IP": the site stays on it (a trial of it ends without going back). Helpers this keeps on
+ *  the residential IP are kept there for good too, so no trial's end takes them away. */
 export function keepOnHomeIp(site: string, env: NodeJS.ProcessEnv = process.env) {
   saveSiteRoute(site, 'careful', env);
   for (const h of HARD_HELPERS) if (!carefulSites(env).includes(h)) saveSiteRoute(h, 'careful', env);
   const f = loadHomeIp(env);
-  if (f.trials?.[site] || f.trialFrom?.[site]) {
+  if (f.trials?.[site] || f.trialFrom?.[site] || Object.keys(f.trialHelpers ?? {}).length) {
     const { [site]: _, ...rest } = f.trials ?? {};
     const { [site]: __, ...from } = f.trialFrom ?? {};
-    saveHomeIp({ ...f, trials: rest, trialFrom: from }, env);
+    saveHomeIp({ ...f, trials: rest, trialFrom: from, trialHelpers: {} }, env);
   }
 }
 
 /** Ends the trials that ran out: their sites go back to their old exit (the named exit they had before, while this
- *  server still has it; else the default one). A route an admin set during the trial stays. Returns the sites it ended. */
+ *  server still has it; else the default one). Once no trial is left, the helpers a trial added go back the same way.
+ *  A route an admin set during the trial stays. Returns the sites it ended. */
 export function endTrials(env: NodeJS.ProcessEnv = process.env, now = Date.now()): string[] {
   const f = loadHomeIp(env);
   const over = Object.entries(f.trials ?? {}).filter(([, until]) => until <= now).map(([s]) => s);
@@ -194,7 +202,16 @@ export function endTrials(env: NodeJS.ProcessEnv = process.env, now = Date.now()
   }
   const rest = Object.fromEntries(Object.entries(f.trials ?? {}).filter(([s]) => !over.includes(s)));
   const from = Object.fromEntries(Object.entries(f.trialFrom ?? {}).filter(([s]) => !over.includes(s)));
-  saveHomeIp({ ...f, trials: rest, trialFrom: from }, env);
+  const trialHelpers = { ...(f.trialHelpers ?? {}) };
+  if (!Object.keys(rest).length) {
+    const routes = loadSiteRoutes(env);
+    for (const [h, before] of Object.entries(trialHelpers)) {
+      if (routes[h] !== 'careful') continue;
+      saveSiteRoute(h, before && exits[before] ? before : null, env);
+    }
+    for (const h of Object.keys(trialHelpers)) delete trialHelpers[h];
+  }
+  saveHomeIp({ ...f, trials: rest, trialFrom: from, trialHelpers }, env);
   return over;
 }
 
