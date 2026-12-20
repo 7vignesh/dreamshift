@@ -226,10 +226,15 @@ test('setup session: own server first on a computer, GitHub only for software de
   const ids = (l: { id: string }[]) => l.map((i) => i.id);
   const mac = itemsFor('mac');
   const everyday = sessionItems(mac, { platform: 'mac', developer: false });
-  assert.deepEqual(ids(everyday.ask).slice(0, 6), ['place', 'mail', 'chrome', 'iphone', 'whatsapp', 'dictation']);
+  // Mail and calendar are an option of the connectors card: no step of their own, connectors take their place.
+  assert.deepEqual(ids(everyday.ask).slice(0, 6), ['place', 'connectors', 'chrome', 'iphone', 'whatsapp', 'dictation']);
+  assert.ok(!ids(everyday.ask).includes('mail') && !ids(everyday.later).includes('mail'));
+  // Connectors done already: mail is asked on its own again.
+  assert.ok(ids(sessionItems(mac.filter((i) => i.id !== 'connectors'), { platform: 'mac' }).ask).includes('mail'));
+  assert.ok(!ids(sessionItems(itemsFor('server'), { platform: 'server' }).ask).includes('mail'));
   assert.deepEqual(ids(everyday.later), ['github', 'notify']);
   const dev = sessionItems(mac, { platform: 'mac', developer: true });
-  assert.deepEqual(ids(dev.ask).slice(0, 3), ['place', 'github', 'mail']);
+  assert.deepEqual(ids(dev.ask).slice(0, 3), ['place', 'github', 'connectors']);
   assert.deepEqual(ids(dev.later), ['notify']);
   // Not answered yet: GitHub is still asked.
   assert.ok(ids(sessionItems(mac, { platform: 'mac' }).ask).includes('github'));

@@ -46,8 +46,13 @@ function connectorsHow(): string {
   const first = popularPicks();
   const rest = setupPicks().filter((p) => !first.some((f) => f.add === p.add));
   const ids = [...first, ...rest].map((e) => `${e.title} = \`${e.add}\``).join(', ');
-  return `Ask which services the person uses: one card with \`multi: true\`, the most used ones as options (${first.map((e) => e.title).join(', ')}), and an input field for others (more: ${rest.map((e) => e.title).join(', ')}, or any other service). Add each with the kit: \`taskdesk add <id>\`, ids: ${ids}; other services: \`taskdesk search <service>\`. Keys only through the key store (\`taskdesk secret set <NAME>\` on a command card with \`secret: true\`). Browser sign-ins: the Connectors page (Connect) or the server browser.`;
+  return `Ask which services the person uses: one card with \`multi: true\`, the most used ones as options (${first.map((e) => e.title).join(', ')}; Google Workspace and Microsoft 365 always among them: this card is also the question for mail and calendar, never a card of its own), and an input field for others (more: ${rest.map((e) => e.title).join(', ')}, or any other service). Add each with the kit: \`taskdesk add <id>\`, ids: ${ids}; other services: \`taskdesk search <service>\`. Keys only through the key store (\`taskdesk secret set <NAME>\` on a command card with \`secret: true\`). Browser sign-ins: the Connectors page (Connect) or the server browser. ${MAIL_IN_CONNECTORS}`;
 }
+
+/** Mail and calendar come with the connectors card (one question, not two): what the setup agent does for them. */
+const MAIL_HOW =
+  'follow the brief of `api` GET /api/connectors/prompt?id=google (or id=ms365): it adds each as a connector through the kit and the person signs in (Google in the browser, Microsoft with a device code); for Google it uses a client already here first and never starts a Google Cloud project without the person\'s yes on a card. Every sign-in stays on the server. On a shared server ask whether each chat should ask first: then the person sets its level to "Asks you" in Connectors (only the person sets a level, never you). "Asks you" protects it against agents, not against root on the server.';
+const MAIL_IN_CONNECTORS = `Google Workspace or Microsoft 365 picked (mail and calendar): ask which addresses, then ${MAIL_HOW} That also ticks the \`mail\` item (it is detected). Neither picked: decline \`mail\` too (\`POST /api/setup-items/mail\` \`{"action": "decline"}\`), never ask for mail separately.`;
 
 const REL = 'github.com/dreamshiftdev/dreamshift/releases/download/desktop';
 export const DESKTOP_DOWNLOADS = `Mac: ${REL}/Dreamshift-arm64.dmg (Apple silicon) or ${REL}/Dreamshift-x64.dmg (Intel), open it and drag Dreamshift to Applications; Windows: ${REL}/DreamshiftSetup.exe; Linux: ${REL}/Dreamshift-x86_64.AppImage (arm64: ${REL}/Dreamshift-aarch64.AppImage), or the .deb / .rpm (github.com/dreamshiftdev/dreamshift/releases/tag/desktop)`;
@@ -273,7 +278,8 @@ export const SETUP_ITEMS: SetupItem[] = [
       ],
     },
     agent: {
-      how: 'Ask which mail and calendar the person uses (Google or Microsoft, which addresses). Then follow the brief of `api` GET /api/connectors/prompt?id=google (or id=ms365): it adds each as a connector through the kit and the person signs in (Google in the browser, Microsoft with a device code); for Google it uses a client already here first and never starts a Google Cloud project without the person\'s yes on a card. Every sign-in stays on the server. On a shared server ask whether each chat should ask first: then the person sets its level to "Asks you" in Connectors (only the person sets a level, never you). "Asks you" protects it against agents, not against root on the server.',
+      // Asked on its own only when connectors are done already; else the connectors card asks it (sessionItems).
+      how: `Ask which mail and calendar the person uses (Google or Microsoft, which addresses). Then ${MAIL_HOW}`,
       you: 'Sign in to the mail account, and pick its level',
       check: '`GET /api/setup-items`: mail done (a Google or Microsoft connector); one read-only call (list the calendars) works',
     },
@@ -424,9 +430,13 @@ export const COMPUTER_FIRST: ItemId[] = ['place', 'github', 'mail', 'chrome', 'i
  */
 export function sessionItems(todo: SetupItem[], o: { platform: Platform; developer?: boolean }): { ask: SetupItem[]; later: SetupItem[] } {
   const later = todo.filter((i) => LATER_ONLY.includes(i.id) || (i.id === 'github' && o.developer === false));
-  const rest = todo.filter((i) => !later.includes(i));
+  // Mail and calendar are one of the connectors card's options (Google Workspace, Microsoft 365): with connectors open
+  // too, no step of their own (it was a second question right after the connectors card); connectors take mail's place.
+  const merged = todo.some((i) => i.id === 'connectors') && todo.some((i) => i.id === 'mail');
+  const rest = todo.filter((i) => !later.includes(i) && !(merged && i.id === 'mail'));
   if (o.platform === 'server') return { ask: rest, later };
-  const rank = (i: SetupItem) => (COMPUTER_FIRST.includes(i.id) ? COMPUTER_FIRST.indexOf(i.id) : COMPUTER_FIRST.length);
+  const at = (id: ItemId) => (merged && id === 'connectors' ? 'mail' : id);
+  const rank = (i: SetupItem) => (COMPUTER_FIRST.includes(at(i.id)) ? COMPUTER_FIRST.indexOf(at(i.id)) : COMPUTER_FIRST.length);
   return { ask: rest.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i), later };
 }
 export const isItemId = (id: string): id is ItemId => SETUP_ITEMS.some((i) => i.id === id);
