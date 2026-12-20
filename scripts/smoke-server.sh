@@ -51,11 +51,26 @@ expect "web UI with the public Host" 200 "$(code -H "Host: $HOST_NAME" "$URL/")"
 expect "web UI on 127.0.0.1" 200 "$(code "$URL/")"
 expect "media with an unknown Host" 403 "$(code -H 'Host: evil.example' "$URL/media?path=/etc/passwd")"
 # WebSocket: an https page on the public name may connect, another site may not (101 = upgraded).
-# A fresh WebSocket handshake nonce (RFC 6455), not a secret.
-WSKEY="$(head -c 16 /dev/urandom | base64)"
-ws() { curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $WSKEY" -H "Origin: $1" "$URL/ws" || true; }
-expect "WebSocket from https://$HOST_NAME" 101 "$(ws "https://$HOST_NAME")"
-expect "WebSocket from another site" 000 "$(ws "https://evil.example")"
+# The handshake by hand: the status of the service's answer as soon as it comes, 000 when it closes the connection
+# without one, "timeout" after 10 s. The service answers a local connection only after it looked up which process holds
+# it (server/localcaller.ts), which may take LOOKUP_MS (4 s) on a busy machine: a 2 s limit read that as 000.
+handshake() { # url, then request headers ("Name: value")
+  node -e '
+    const [url, ...headers] = process.argv.slice(1);
+    const own = Object.fromEntries(headers.map((h) => [h.slice(0, h.indexOf(":")), h.slice(h.indexOf(":") + 1).trim()]));
+    // A fresh handshake nonce (RFC 6455), not a secret.
+    const key = require("node:crypto").randomBytes(16).toString("base64");
+    const req = require("node:http").request(url, { headers: { Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": key, ...own } });
+    const say = (status) => { console.log(status); process.exit(0); };
+    req.on("upgrade", (res) => say(res.statusCode));
+    req.on("response", (res) => say(res.statusCode));
+    req.on("error", () => say("000"));
+    setTimeout(() => say("timeout"), 10000);
+    req.end();
+  ' "$@"
+}
+expect "WebSocket from https://$HOST_NAME" 101 "$(handshake "$URL/ws" "Origin: https://$HOST_NAME")"
+expect "WebSocket from another site" 000 "$(handshake "$URL/ws" "Origin: https://evil.example")"
 
 # The server browser (⇧B). Without any Chrome on this machine the service says so and these checks are skipped.
 json() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=new Function("j","return "+process.argv[1])(JSON.parse(s));console.log(v)})' "$1"; }
@@ -72,11 +87,10 @@ else
   expect "agent socket is 0600" 600 "$(stat -c %a "$DATA/browser/default.sock" 2>/dev/null || stat -f %Lp "$DATA/browser/default.sock")"
   expect "agents' browser config is 0600" 600 "$(stat -c %a "$DATA/browser/mcp-default.json" 2>/dev/null || stat -f %Lp "$DATA/browser/mcp-default.json")"
   ticket() { curl -fs -X POST -H 'x-taskdesk: 1' -H 'content-type: application/json' -d '{"profile":"default"}' "$URL/api/browser/ticket" | json 'j.ticket'; }
-  bws() { curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $WSKEY" "$@" || true; }
-  expect "live view without Origin" 000 "$(bws "$URL/browser/default?ticket=$(ticket)")"
-  expect "live view from another site" 000 "$(bws -H 'Origin: https://evil.example' "$URL/browser/default?ticket=$(ticket)")"
+  expect "live view without Origin" 000 "$(handshake "$URL/browser/default?ticket=$(ticket)")"
+  expect "live view from another site" 000 "$(handshake "$URL/browser/default?ticket=$(ticket)" 'Origin: https://evil.example')"
   T="$(ticket)"
-  expect "live view from the app with a ticket" 101 "$(bws -H "Origin: https://$HOST_NAME" -H "Host: $HOST_NAME" "$URL/browser/default?ticket=$T")"
+  expect "live view from the app with a ticket" 101 "$(handshake "$URL/browser/default?ticket=$T" "Origin: https://$HOST_NAME" "Host: $HOST_NAME")"
   # A ticket works once; a made-up one is closed right after the upgrade (code 4401), never served.
   LV="$(cd "$ROOT" && node --input-type=module -e '
     import { WebSocket } from "ws";
