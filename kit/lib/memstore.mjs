@@ -149,7 +149,14 @@ const unquote = (v) => {
   if (v.length > 1 && v.startsWith('"') && v.endsWith('"')) return v.slice(1, -1).replace(/\\"/g, '"')
   return v
 }
-const yamlValue = (v) => (/^[\w./@~ -]*$/.test(v) && !/^\s|\s$/.test(v) && v !== '' ? v : JSON.stringify(v))
+// YAML reads more in a plain value than it looks: "- x" is a list, "yes"/"on"/"null" a boolean or null, "2026-12-14" a
+// date, "1.5" a number, and "@home" or "#x" do not even start a plain scalar. Only a word (a letter or _ first, then
+// letters, digits, . / - and spaces) goes as it is; anything else is a JSON string, which YAML reads as that string.
+const YAML_WORD = /^(?:y|n|yes|no|true|false|on|off|null)$/i
+const yamlValue = (v) => {
+  const s = String(v ?? '')
+  return /^[A-Za-z_][\w./ -]*$/.test(s) && !/\s$/.test(s) && !YAML_WORD.test(s) ? s : JSON.stringify(s)
+}
 
 /** { name, description, type, updated, source, project }, body → the file's text. */
 export function renderNote(meta, body) {

@@ -622,3 +622,11 @@ test("a note's YAML forms read as YAML means them: '' in single quotes, block va
   const back = renderNote({ ...parseNote(note("'Don''t push to main'")).meta, updated: '2026-12-18' }, 'Body')
   assert.equal(parseNote(back).meta.description, "Don't push to main")
 })
+
+test('a description YAML would read as something else is quoted', () => {
+  const line = (v) => /^description: (.*)$/m.exec(renderNote({ name: 'x', description: v, type: 'reference' }, 'Body'))[1]
+  for (const v of ['@home', '- check the logs', 'yes', 'no', 'null', '2026-12-14', '1.5', 'on', '~', '#tag'])
+    assert.equal(line(v), JSON.stringify(v), v)
+  assert.equal(line('plain words'), 'plain words')
+  assert.equal(line('github.com/owner/repo'), 'github.com/owner/repo')
+})
