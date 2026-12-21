@@ -618,6 +618,19 @@ test('recover: a Codex turn attached again records the owner\'s place', async (t
   t.after(() => fs.rmSync(providersFile, { force: true }));
   fs.mkdirSync(path.join(data, 'people', 'sam'), { recursive: true });
   fs.writeFileSync(path.join(data, 'people', 'sam', 'places.json'), JSON.stringify([{ id: 'lab', name: 'Lab', ssh: 'lab' }]));
+  // The place is down, without the network: a fake ssh that fails at once (as gateplace.test.ts). The real one looked
+  // `lab` up first, and a slow resolver (WSL) outlasted the wait below (#6252).
+  const bin = path.join(dir, 'bin-lab-down');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'ssh'), `#!/bin/bash
+while [ $# -gt 0 ] && [ "\${1#-}" != "$1" ]; do case $1 in -o) shift 2;; *) shift;; esac; done
+echo "$1" >> ${JSON.stringify(path.join(bin, 'ssh.log'))}
+echo "ssh: connect to host $1 port 22: Connection refused" >&2
+exit 255
+`, { mode: 0o755 });
+  const savedPath = process.env.PATH;
+  process.env.PATH = `${bin}:${savedPath}`;
+  t.after(() => { process.env.PATH = savedPath; });
   const task = store.createTask({ prompt: 'p', cwd: work, model: '', provider: 'codex-reattach', owner: 'sam', place: 'lab' });
   const unit = unitForTask(task.id);
   const events = [
@@ -633,6 +646,7 @@ test('recover: a Codex turn attached again records the owner\'s place', async (t
   await until('the reattached Codex turn ended', () => !store.getTask(task.id)?.busy, 10_000);
   assert.equal(store.getTask(task.id)?.sessionPlace, 'lab');
   assert.deepEqual(store.getEvents(task.id).filter(e => e.kind === 'error'), []);
+  assert.match(fs.readFileSync(path.join(bin, 'ssh.log'), 'utf8'), /^lab$/m, 'the place was asked through the fake ssh');
 });
 
 test('recover: Stop before the session is attached again ends the agent', async (t) => {
