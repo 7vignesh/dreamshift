@@ -360,3 +360,13 @@ test('CSV: a label or a group name cut at its limit is kept whole, never half an
   const { items: named } = fromCsv(parseCsv('Title\nShip it\n'), `${'f'.repeat(59)}🚀x.csv`);
   assert.equal(named[0].group.name, 'f'.repeat(59));
 });
+
+test('CSV import: punctuation in a single project name keeps same-title tasks separate', () => {
+  const csv = 'Title,Project,Status\nRelease,"Mobile, US",Open\nRelease,"Mobile, EU",Open\n';
+  const groups = ['Mobile, US', 'Mobile, EU'];
+  assert.deepEqual(previewCsv(csv, 'mobile.csv').groups, groups);
+  assert.deepEqual(importCsv(null, csv, 'mobile.csv'), { added: 2, updated: 0, skipped: 0, groups });
+  assert.equal(importCsv(null, csv, 'mobile.csv').skipped, 2);
+  assert.deepEqual(previewCsv('Title;Project Name\nShip;"App; QA"', 'team.csv').groups, ['App; QA']);
+  assert.deepEqual(previewCsv('Name,Projects\nShip,"App, QA"', 'asana.csv').groups, ['App']);
+});

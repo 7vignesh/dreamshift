@@ -523,6 +523,8 @@ export function fromCsv(rows: string[][], name: string, personOf: (cell: string)
   const cell = (r: string[], f: CsvField) => (col[f] ? (r[col[f]![0]] ?? '').trim() : '');
   // Each date column reads its d/d/yyyy dates in one order, the one its cells show.
   const dayFirst = (f: CsvField) => dayFirstDates(body.map((r) => cell(r, f)));
+  // Asana's Projects lists several projects. A single Project or Board name can contain punctuation.
+  const multipleProjects = col.group && header[col.group[0]].trim().toLowerCase() === 'projects';
   const dueDayFirst = dayFirst('due');
   const createdDayFirst = dayFirst('created');
   const fileGroup = clip(name.replace(/\.(csv|tsv|txt)$/i, '').replace(/[_-]+/g, ' ').trim(), 60) || 'Imported';
@@ -532,7 +534,8 @@ export function fromCsv(rows: string[][], name: string, personOf: (cell: string)
     if (!text) continue;
     const id = cell(r, 'id');
     const key = KEY_LIKE.test(id) ? id.toUpperCase() : '';
-    const groupName = clip(cell(r, 'group').split(/[,;]/)[0].trim(), 60) || fileGroup;
+    const group = cell(r, 'group');
+    const groupName = clip(multipleProjects ? group.split(/[,;]/)[0].trim() : group, 60) || fileGroup;
     const completed = cell(r, 'completed');
     let status = csvStatus(cell(r, 'status'));
     if (completed && !/^(false|no|n|off|unchecked|0)$/i.test(completed) && status !== 'canceled') status = 'done';
