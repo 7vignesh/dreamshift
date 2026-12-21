@@ -236,7 +236,7 @@ export function safeTokenEndpoint(u) {
 }
 
 async function tokenRequest(endpoint, params, entry, f = fetch, { sleep } = {}) {
-  if (!safeTokenEndpoint(endpoint)) throw new Error(`the token endpoint is not an https address (${String(endpoint).slice(0, 100)})`)
+  if (!safeTokenEndpoint(endpoint)) throw new Error(`the token endpoint is not an https address (${cutText(endpoint, 100)})`)
   const body = new URLSearchParams({ ...params, client_id: entry.clientId })
   const headers = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }
   if (entry.clientSecret) body.set('client_secret', entry.clientSecret)
@@ -400,7 +400,7 @@ export async function startLogin(name, { redirect = LOCAL_REDIRECT, clientId: ho
     const j = await r.json().catch(() => ({}))
     // Say the service's own reason (Dropbox: only pre-registered partners; Vercel, Intercom, Square: this return
     // address is not on their list), not just the status.
-    const why = typeof j.error_description === 'string' ? j.error_description.slice(0, 200) : typeof j.error === 'string' ? j.error : ''
+    const why = typeof j.error_description === 'string' ? cutText(j.error_description, 200) : typeof j.error === 'string' ? j.error : ''
     if (!r.ok || !j.client_id) throw new Error(`${name}: client registration failed (${r.status}${why ? `: ${why}` : ''})`)
     clientId = j.client_id
     clientSecret = j.client_secret
@@ -1132,7 +1132,7 @@ export async function checkConnector(name, { port = gatewayPort(), person: p = o
       msg = j?.error?.message ?? null
     } catch {}
     if (r.ok && !msg) return { name, ok: true }
-    return { name, ok: false, error: (msg ?? `the gateway answered ${r.status}`).replace(/: taskdesk gateway login .*$/, '').slice(0, 300) }
+    return { name, ok: false, error: cutText((msg ?? `the gateway answered ${r.status}`).replace(/: taskdesk gateway login .*$/, ''), 300) }
   } catch (e) {
     return { name, ok: false, error: `gateway not reachable (${e.message})` }
   }
