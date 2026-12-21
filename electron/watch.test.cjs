@@ -250,6 +250,23 @@ for (const stage of ['identity fetch', 'identity body', 'tasks fetch', 'tasks bo
     assert.equal(f.timers.size, 0);
     assert.equal(lateBodyReads, 0, 'a response arriving after stop must not have its body consumed');
     assert.equal(taskFetches, firstRead ? 0 : 2);
-    assert.deepEqual(f.reads, firstRead ? [] : [{ count: stage === 'tasks 304' ? 1 : 0, fresh: [] }]);
+    assert.deepEqual(f.reads, firstRead ? [] : [{ count: stage === 'tasks 304' ? 1 : 0, fresh: [], seen: new Set(stage === 'tasks 304' ? ['a'] : []) }]);
   });
 }
+
+test('createWatcher: a watcher made again for the same server notifies what changed in between', async () => {
+  let list = [{ id: 'chat1', title: 'Fix the login page', status: 'working', busy: true, pending: null }];
+  const fetchImpl = async (u) => (u.endsWith('/api/me') ? { ok: true, status: 200, json: async () => ({ multiplayer: false }) } : { ok: true, status: 200, json: async () => list, headers: new Headers() });
+  const reads = [];
+  const read = async (seen) => {
+    const timers = [];
+    const w = W.createWatcher({ base: 'https://b.example.com', seen, fetchImpl, onRead: (r) => reads.push(r), setTimer: (fn) => (timers.push(fn), timers.length), clearTimer: () => {} });
+    w.start();
+    await timers.shift()();
+    w.stop();
+  };
+  await read();
+  list = [{ ...list[0], status: 'input', busy: false, pending: 'done' }];
+  await read(reads.at(-1).seen);
+  assert.deepEqual(reads.map((r) => [r.count, r.fresh.map((t) => t.id)]), [[0, []], [1, ['chat1']]]);
+});

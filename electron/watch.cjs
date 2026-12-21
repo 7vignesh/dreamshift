@@ -69,10 +69,11 @@ function notifyText(server, fresh, L = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) 
 }
 
 /**
- * One watcher: reads the list of `base` with `headers` through `fetchImpl` and reports {count, fresh} after each read
- * that worked. start/stop; nothing runs after stop. `person` comes from GET /api/me once.
+ * One watcher: reads the list of `base` with `headers` through `fetchImpl` and reports {count, fresh, seen} after each read
+ * that worked. start/stop; nothing runs after stop. `person` comes from GET /api/me once. `seen` (the last watcher's for this
+ * server) carries what it saw, so a watcher made again notifies what began to wait in between.
  */
-function createWatcher({ base, headers = {}, fetchImpl, onRead, log = () => {}, delay = nextDelay, setTimer = setTimeout, clearTimer = clearTimeout }) {
+function createWatcher({ base, headers = {}, seen: seenBefore = null, fetchImpl, onRead, log = () => {}, delay = nextDelay, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let timer = null;
   let stopped = false;
   let inFlight = false;
@@ -81,7 +82,7 @@ function createWatcher({ base, headers = {}, fetchImpl, onRead, log = () => {}, 
   let etag = '';
   let tasks = [];
   let person;
-  let seen = null;
+  let seen = seenBefore;
   const get = (p, extra = {}) => fetchImpl(`${base}${p}`, { headers: { 'x-taskdesk': '1', ...headers, ...extra }, cache: 'no-store', signal: AbortSignal.timeout(20_000) });
   async function read() {
     if (person === undefined) {
@@ -104,7 +105,7 @@ function createWatcher({ base, headers = {}, fetchImpl, onRead, log = () => {}, 
     const now = needing(tasks, person);
     const { fresh, ids } = freshOf(seen, now);
     seen = ids;
-    onRead({ count: now.length, fresh });
+    onRead({ count: now.length, fresh, seen });
   }
   async function tick() {
     timer = null;

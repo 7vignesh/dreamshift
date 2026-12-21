@@ -2794,6 +2794,8 @@ async function removeSavedServer(id) {
 const OPEN_FILE = path.join(app.getPath('userData'), 'open-after-switch.json');
 const watchers = new Map();
 const needsCount = new Map();
+// What each saved server's last watcher saw, kept for the app's run: a watcher made again notifies only what changed since.
+const seenBy = new Map();
 function withNeeds(saved) {
   return { ...saved, list: saved.list.map((s) => (s.current || !needsCount.get(s.id) ? s : { ...s, needs: needsCount.get(s.id) })) };
 }
@@ -2859,9 +2861,11 @@ async function startWatcher(e) {
   slot.watcher = watch.createWatcher({
     base,
     headers,
+    seen: seenBy.get(e.id) ?? null,
     fetchImpl: (u, o) => net.fetch(u, o),
     log: (l) => console.log('[watch]', l),
-    onRead: ({ count, fresh }) => {
+    onRead: ({ count, fresh, seen }) => {
+      seenBy.set(e.id, seen);
       if ((needsCount.get(e.id) || 0) !== count) {
         needsCount.set(e.id, count);
         menu();
