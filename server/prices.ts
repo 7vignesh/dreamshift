@@ -21,9 +21,9 @@ const p = (i: number, o: number, cr: number, cw: number, c1: number): Price => (
 const BUILTIN: [RegExp, Price][] = [
   [/fable-5-2|mythos-5-2/, p(8, 40, 0.2, 10, 16)],
   [/fable|mythos/, p(10, 50, 1, 12.5, 20)],
-  [/opus-5-5/, p(4, 20, 0.2, 5, 8)],
+  [/opus-5-[56]/, p(4, 20, 0.2, 5, 8)],
   [/opus/, p(5, 25, 0.5, 6.25, 10)],
-  [/sonnet-5-5/, p(2, 10, 0.1, 2.5, 4)],
+  [/sonnet-5-[56]/, p(2, 10, 0.1, 2.5, 4)],
   [/sonnet-5/, p(2, 10, 0.2, 2.5, 4)],
   [/sonnet/, p(3, 15, 0.3, 3.75, 6)],
   [/haiku-5-5/, p(0.1, 0.5, 0.01, 0.125, 0.2)],

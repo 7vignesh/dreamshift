@@ -131,7 +131,7 @@ type KindInfo = {
 };
 
 export const KINDS: Record<Kind, KindInfo> = {
-  claude: { label: 'Claude', engine: 'claude', fixedUrl: true, models: ['opus', 'sonnet', 'haiku', 'claude-fable-5-2'], hint: 'Claude Code agent: sign in with your Claude plan (Pro or Max).' },
+  claude: { label: 'Claude', engine: 'claude', fixedUrl: true, models: ['opus', 'sonnet', 'claude-opus-5-6', 'claude-sonnet-5-6', 'haiku', 'claude-fable-5-2'], hint: 'Claude Code agent: sign in with your Claude plan (Pro or Max).' },
   openrouter: {
     label: 'OpenRouter',
     engine: 'claude',
@@ -1637,7 +1637,7 @@ async function getJson(url: string, headers: Record<string, string> = {}): Promi
 }
 
 const short = (id: string) => (id.includes('/') ? id.split('/').slice(1).join('/') : id);
-const LABELS: Record<string, string> = { opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', haiku: 'Haiku 5.5', 'claude-fable-5-2': 'Fable 5.2', '': 'Default model' };
+const LABELS: Record<string, string> = { opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', 'claude-opus-5-6': 'Opus 5.6', 'claude-sonnet-5-6': 'Sonnet 5.6', haiku: 'Haiku 5.5', 'claude-fable-5-2': 'Fable 5.2', '': 'Default model' };
 
 /** The models a provider offers: its favourites first, then what its API lists (local models, OpenRouter's tool models).
  *  An ACP agent's are what `person`'s own sessions reported (acpprobe.ts keeps them per person). */

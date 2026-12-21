@@ -40,6 +40,9 @@ const ALL = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** Claude's options per model (T3 Code's manifest profiles). Keys are Claude Code's model ids and aliases. */
 const CLAUDE: Record<string, OptionDescriptor[]> = {
+  // 5.6: effort starts at medium; no fast mode on Anthropic's own API yet (Claude Code 2.1.354 keeps fast sessions on 5.5).
+  'opus-5-6': [reasoning(ALL, 'medium'), ULTRACODE],
+  'sonnet-5-6': [reasoning(ALL, 'medium'), ULTRACODE],
   'opus-5-5': [reasoning(ALL, 'medium'), FAST, ULTRACODE],
   'fable-5-2': [reasoning(ALL, 'medium'), FAST, ULTRACODE],
   'fable-5': [reasoning(ALL, 'medium'), ULTRACODE],
