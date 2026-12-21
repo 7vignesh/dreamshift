@@ -483,7 +483,8 @@ export function cardDone(ev: DoneEv, buttons = false, lang: Language = 'en'): st
   if (steps.length) {
     lines.push('', `**${tr('Next:')}**`);
     steps.forEach((s, i) => lines.push(`${i + 1}. ${s.label}${s.description ? ` – ${s.description}` : ''}`));
-    lines.push('', `_${tr(buttons ? 'Tap a step to go on.' : 'Reply with a number (or several) to go on.')}_`);
+    // Alternatives (report_done `one_of`) take one number; other steps may go together.
+    lines.push('', `_${tr(buttons ? 'Tap a step to go on.' : ev.oneOf ? 'Reply with one number to go on.' : 'Reply with a number (or several) to go on.')}_`);
   }
   for (const l of ev.links ?? []) lines.push(linkLine(l, tr));
   return lines.join('\n');
@@ -579,7 +580,8 @@ export function routeReply(events: ChatEvent[], text: string, voice?: string): {
   if (done && !voice) {
     const steps = (done.nextSteps ?? []).map((s, i) => ({ s, i })).filter((x) => x.s.kind !== 'remind');
     const nums = picks(text, steps.length);
-    if (nums) return { action: 'next', body: { indices: nums.map((n) => steps[n - 1].i) } };
+    // Alternatives (one_of): one number starts that step; several are a plain message, like a single-choice card's.
+    if (nums && (!done.oneOf || nums.length === 1)) return { action: 'next', body: { indices: nums.map((n) => steps[n - 1].i) } };
   }
   return { action: 'reply', body: { text, ...(voice ? { voice } : {}) } };
 }

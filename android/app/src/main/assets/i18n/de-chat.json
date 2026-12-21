@@ -737,7 +737,7 @@
   "Question on next step {n} · {label}": "Frage zu Schritt {n} · {label}",
   "Start {n} steps": "{n} Schritte starten",
   "Start 1 step": "1 Schritt starten",
-  "Start step 1": "Schritt 1 starten",
+  "Start: {step}": "Starten: {step}",
   "No longer needed": "Nicht mehr nötig",
   "1 to-do open": "1 To-do offen",
   "{n} to-dos open": "{n} To-dos offen",

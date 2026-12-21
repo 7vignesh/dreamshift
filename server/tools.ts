@@ -637,7 +637,11 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
           )
           .max(6)
           .optional()
-          .describe(`Buttons for follow-ups that came up (new problems, next steps). Recommended first. Archive stays as the last choice. ${n} can pick several at once: the "here" ones then reach you as one message with a numbered list (do all of them), each "new" one starts its own chat.`),
+          .describe(`Buttons for follow-ups that came up (new problems, next steps). Recommended first. Archive stays as the last choice. ${n} can pick several at once: the "here" ones then reach you as one message with a numbered list (do all of them), each "new" one starts its own chat. Steps that are alternatives (fix it one way or the other): set \`one_of\`.`),
+        one_of: z
+          .boolean()
+          .optional()
+          .describe(`true when the next steps are alternatives, an either-or (fix it with option A or with option B): the card shows them without tick boxes, so ${n} starts exactly one. Leave it out when several may be done together.`),
         open_todos: z
           .array(
             z.union([
@@ -725,6 +729,8 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
           links: cleanLinks(args.links as Link[] | undefined),
           media,
           ...(steps.length ? { nextSteps: steps } : {}),
+          // Alternatives only mean something with two or more steps to start (reminders are chips of their own).
+          ...(args.one_of && steps.filter((s) => s.kind !== 'remind').length > 1 ? { oneOf: true as const } : {}),
           ...(todos.length ? { todos } : {}),
         }) as NonNullable<ToolOutcome['done']>;
         const more = await orchestrate(taskId, 'done');
@@ -1547,7 +1553,7 @@ const stackCard = z.object({
 export function decisionsTool(taskId: string, n: string): ToolDef {
   return def(
     'decisions',
-    `A decision stack: put MANY prepared decisions (3 or more independent ones, e.g. a round of PRs, a pile of mails to sort) up at once instead of one ask_user card each. ${n} goes through them with 1-9 and never waits for you; each answer reaches you as a message ("[Decision stack …]") a few seconds after the pick, also while you work, so start on it at once (workers for independent ones) and do NOT end your turn just to wait. Prepare every card fully first (crosscheck, recommendation first, its context in plain words with the risks). Later calls change the same stack: update cards (a decision changes another, master moved), withdraw ones that no longer apply, reorder, and set status per decided card (running, done, failed; back with a note when it needs ${n} again). Call it with no arguments to read the stack's state (after a restart, a compaction or a switch of model): a decided, running or failed card shows the chosen option with its description and reply word for word, the text you act on. An ask_user card still shows in front of the stack. report_done is refused while cards wait or run. ${n} can send a question on a card or one of its options: it comes as a message ("[Dreamshift: … asked this on the stack card …]"); answer it with card_answer, it shows inside the card, and when it asks for a change, update the card (it waits for ${n} again). Text ${n} types before picking an option or Skip comes with that answer as its note; instructions typed on a card alone decide it ("Instructions only", the note says what to do).`,
+    `A decision stack: put MANY prepared decisions (3 or more independent ones, e.g. a round of PRs, a pile of mails to sort) up at once instead of one ask_user card each. ${n} goes through them with 1-9 and never waits for you; each answer reaches you as a message ("[Decision stack …]") a few seconds after the pick, also while you work, so start on it at once (workers for independent ones) and do NOT end your turn just to wait. Prepare every card fully first (crosscheck, recommendation first, its context in plain words with the risks). Later calls change the same stack: update cards (a decision changes another, master moved), withdraw ones that no longer apply, reorder, and set status per decided card (running, done, failed; back with a note when it needs ${n} again). Call it with no arguments to read the stack's state (after a restart, a compaction or a switch of model): a decided, running or failed card shows the chosen option with its description and reply word for word, the text you act on. An ask_user card still shows in front of the stack. report_done is refused while cards wait or run. ${n} can send a question on a card or one of its options: it comes as a message ("[Dreamshift: … asked this on the stack card …]"); answer it with card_answer, it shows inside the card; when it asks for a change or you did something for it, update (or withdraw) the card in that same card_answer call, so it never offers what is already done (it waits for ${n} again). Text ${n} types before picking an option or Skip comes with that answer as its note; instructions typed on a card alone decide it ("Instructions only", the note says what to do).`,
     {
       title: z.string().optional().describe('The stack\'s name, e.g. "PR round 2" (when you start one).'),
       fresh: z.boolean().optional().describe('Start a new stack even though one is open (the open one stays).'),
@@ -1600,19 +1606,49 @@ export function decisionsTool(taskId: string, n: string): ToolDef {
 export function cardAnswerTool(taskId: string, n: string): ToolDef {
   return def(
     'card_answer',
-    `Answer a question ${n} asked on a card (a question card, a done card's next step or a decision stack card; it came as a message with its question id). The answer shows inside the card, under the option it is about, not in the chat. Plain words, short, standing on its own; media (a screenshot, before and after) when that shows it better. It picks nothing: ${n} decides on the card afterwards.`,
+    `Answer a question ${n} asked on a card (a question card, a done card's next step or a decision stack card; it came as a message with its question id). The answer shows inside the card, under the option it is about, not in the chat. Plain words, short, standing on its own; media (a screenshot, before and after) when that shows it better. It picks nothing: ${n} decides on the card afterwards. On a decision stack card say in the same call whether the card still fits: \`still_fits: true\`, or \`update\` / \`withdraw\` when you did or changed something for it, so it never offers what is already done.`,
     {
       question: z.string().describe('The question id from the message, e.g. "q-1a2b3c4d".'),
       text: z.string().describe('The answer (Markdown).'),
       media: mediaSchema,
+      still_fits: z.boolean().optional().describe(`Decision stack card only (required there unless you give update or withdraw): true when the card's context and options still say what is true (you only answered).`),
+      update: z
+        .object({
+          question: z.string().optional(),
+          context: z.string().optional(),
+          options: z.array(stackOption).min(1).max(9).optional().describe('The new choices, your recommendation first.'),
+          links: z.array(linkSchema).optional(),
+          why: z.string().describe(`One line for ${n}: what changed (e.g. "Draft is now your text; the bug chat is started").`),
+        })
+        .optional()
+        .describe(`Decision stack card only: change the card because you did or changed something for it (a new draft, a chat you started, a changed plan), like decisions \`update\`. New options or a new question make it wait for ${n} again.`),
+      withdraw: z.string().optional().describe(`Decision stack card only: take the card off the stack because nothing is left to decide; one line for ${n} why.`),
     },
     async (args) => {
       const media = args.media?.length ? await cardMedia(taskId, args.media) : [];
       if (typeof media === 'string') return text(`${media} Call card_answer again.`, true);
-      const { answerOnCard } = await import('./cardqaflow.ts');
+      const { answerOnCard, questionPlace } = await import('./cardqaflow.ts');
+      const place = questionPlace(taskId, args.question);
+      const id = place?.stackCard;
+      // A stack card stays up while the agent works: the agent says whether it still fits, so a card never keeps offering
+      // a draft or a step the answer's work already replaced (seen 2026-12-21: "Send + start bug chat" after the chat ran).
+      let changed = '';
+      if (id) {
+        if (args.still_fits === undefined && !args.update && !args.withdraw?.trim())
+          return text(`This question is on the decision stack card "${id}". Say in the same call whether the card still says what is true: \`still_fits: true\` when you only answered; \`update\` (with why) when you did or changed something for it (a different draft, a chat you started, a changed plan), so its context and options show what is left; \`withdraw\` (why) when nothing is left to decide. Nothing was answered yet; call card_answer again.`, true);
+        if (args.update && args.withdraw?.trim()) return text('Give update or withdraw, not both. Nothing was answered yet; call card_answer again.', true);
+        if (args.update || args.withdraw?.trim()) {
+          const { why, links, ...u } = args.update ?? { why: '' };
+          const r = args.update
+            ? changeStack(taskId, { update: [{ id, ...u, ...(links ? { links: cleanLinks(links) } : {}), why }] })
+            : changeStack(taskId, { withdraw: [{ id, why: args.withdraw!.trim() }] });
+          if (r.error) return text(`${r.text.replace(/call decisions again\.$/, 'call card_answer again.')} Nothing was answered yet.`, true);
+          changed = args.update ? ` The card "${id}" is updated.` : ` The card "${id}" is withdrawn.`;
+        }
+      }
       const r = answerOnCard(taskId, args.question, args.text, media);
       if (!r.ok) return text(r.error, true);
-      return text(`Answered in the card. ${n} reads it there and decides on the card; do not repeat the answer in the chat. Go on with your work, or end your turn when there is none.`);
+      return text(`Answered in the card.${changed} ${n} reads it there and decides on the card; do not repeat the answer in the chat. Go on with your work, or end your turn when there is none.`);
     },
   );
 }

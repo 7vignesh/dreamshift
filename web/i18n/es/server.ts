@@ -549,6 +549,7 @@ export const ES_SERVER: Record<string, string> = {
   "Next:": "Siguiente:",
   "Tap a step to go on.": "Toca un paso para continuar.",
   "Reply with a number (or several) to go on.": "Responde con un número (o varios) para continuar.",
+  "Reply with one number to go on.": "Responde con un número para continuar.",
   "(open it in the Dreamshift app)": "(ábrelo en la app de Dreamshift)",
   "Write or speak to me like in any chat. Numbers answer my questions and pick next steps.": "Escríbeme o háblame como en cualquier chat. Los números responden a mis preguntas y eligen los siguientes pasos.",
   "/new: start a fresh chat\n/stop: stop what I am doing": "/new: iniciar un chat nuevo\n/stop: detener lo que estoy haciendo",

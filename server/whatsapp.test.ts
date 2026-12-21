@@ -91,6 +91,11 @@ test('a typed number answers the open card or picks next steps; other text is a 
   const done = ev({ kind: 'done', summary: 's', links: [], nextSteps: [{ label: 'X', kind: 'here' }, { label: 'Soon', kind: 'remind', at: '+1h' }, { label: 'Y', kind: 'here' }] });
   assert.deepEqual(wa.routeReply([done], '1 und 2'), { action: 'next', body: { indices: [0, 2] } });
   assert.deepEqual(wa.routeReply([done], '7'), { action: 'reply', body: { text: '7' } });
+  // Alternatives (one_of): one number starts that step, several are a plain message.
+  const either = ev({ kind: 'done', summary: 's', links: [], oneOf: true, nextSteps: [{ label: 'Fix A', kind: 'here' }, { label: 'Fix B', kind: 'here' }] });
+  assert.deepEqual(wa.routeReply([either], '2'), { action: 'next', body: { indices: [1] } });
+  assert.deepEqual(wa.routeReply([either], '1 und 2'), { action: 'reply', body: { text: '1 und 2' } });
+  assert.match(wa.outgoing(either)!.text, /Reply with one number to go on\./);
   // after the person wrote, the done card is no longer open
   assert.deepEqual(wa.routeReply([done, ev({ kind: 'user', text: 'hi', by: 'person', mode: 'continue' })], '1'), { action: 'reply', body: { text: '1' } });
   assert.deepEqual(wa.routeReply([], 'hi', 'v1'), { action: 'reply', body: { text: 'hi', voice: 'v1' } });

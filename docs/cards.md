@@ -114,8 +114,9 @@ up as one **decision stack** instead (the `decisions` tool, `server/tools.ts`; r
 - **Typing for a card:** a card has no text field of its own. "Question or instructions" (⌘I, Ctrl+I) and an option's
   "?" point the chat's reply box at the card (a chip above the text says where it goes, × or esc writes a normal message
   again, `web/cardtarget.ts`). ↵ sends the text with `stack-ask`. On the whole card the server reads it first, in any
-  language: a "?" asks; else the task's small model says QUESTION or DECISION (no reading within 8 s, an error or an
-  unclear word: the server's word rule, `stackTextAsks` in `server/cardqaflow.ts`). A decision or an instruction ("Ja,
+  language: the task's small model says QUESTION or DECISION, also for a text with a "?" (an instruction that quotes a
+  question to send, or adds one, is a decision); no reading within 8 s, an error or an unclear word: the server's word
+  rule, where a "?" asks (`stackTextAsks` in `server/cardqaflow.ts`). A decision or an instruction ("Ja,
   folg deiner Empfehlung") decides the card like Skip with the text as its note (`decided: true` in the reply; the
   clients go on like after a pick, with Undo, and never wait for this reading: the next card shows at once); a question goes to the agent: the next card shows, this one comes back
   with the agent's answer. A question on an option ("?") always stays a question. An option or Skip picked while text
@@ -156,7 +157,11 @@ the rules, `server/cardqaflow.ts` the effects; tests `server/cardqa.test.ts`).
 - **To the agent:** the person's text as a message with `explain` (it answers no card, the chat stays where it is, a
   running turn gets it live) and `cardQ {card, stackCard?, q}` on the chat event, plus a note only the agent reads with
   the question id. The chat leaves these messages out (the card shows them).
-- **The answer:** the agent calls `card_answer {question, text, media?}`; the answer shows under the option. A turn that
+- **The answer:** the agent calls `card_answer {question, text, media?}`; the answer shows under the option. On a stack
+  card the same call also says whether the card still fits: `still_fits: true`, or `update` (context, options, question,
+  links, with `why`) or `withdraw` (why) when the agent did or changed something for it; without one of them the call
+  is refused, so a card never keeps offering a draft or a step that is already done (seen 2026-12-21: "Send + start bug
+  chat" after the bug chat had started). A turn that
   ends without one (and without an error) takes the agent's chat text after the question as the answer (`fillFromChat`,
   never Claude Code's own error lines), so a card never waits forever.
 - **Stack order:** a waiting card with an open question goes to the end of the person's queue, after the skipped ones
@@ -318,8 +323,9 @@ cannot sign itself; the page opens in a window of its own on the device the pers
   starts a new chat has the tag "New chat" and leaves this chat open: Archive stays its own click), a box on the right
   to tick several, a "?" next to each. A row starts its step at once; "?" points the reply box at the step ("Question on
   next step n · label"), the agent answers inside the card. No row is dark: the foot's first button is the main action.
-- The centred foot: **Start n steps** (⌘↵; the ticked ones, with nothing ticked "Start step 1" starts the first,
-  recommended one), **Archive** (E; dark when there are no next steps) and **Question or instructions** (⌘I). The text
+- The centred foot: **Start n steps** (⌘↵; the ticked ones, with nothing ticked "Start: <the first step's label>"
+  starts the first, recommended one; with two or more steps that row has the tag "Recommended", like a stack card's
+  first option), **Archive** (E; dark when there are no next steps) and **Question or instructions** (⌘I). The text
   typed for the card starts the ticked steps as their note; with nothing ticked it goes out as a normal message (a
   target's `send` answers `"message"`, `web/cardtarget.ts`). Only reminders: "Remind me …" is the first button.
 - Remind steps: bell chips. Links: chips.

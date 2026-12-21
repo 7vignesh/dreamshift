@@ -264,6 +264,7 @@
   "Renamed to “{title}”": "Renommé en « {title} »",
   "Replaced by a newer card.": "Remplacée par une carte plus récente.",
   "Reply with a number (or several) to go on.": "Répondez par un chiffre (ou plusieurs) pour continuer.",
+  "Reply with one number to go on.": "Répondez par un chiffre pour continuer.",
   "Reply with one line each:": "Répondez avec une ligne par élément :",
   "Request for {what} closed": "Demande pour {what} fermée",
   "Request for {what} closed with the task": "Demande pour {what} fermée avec la discussion",

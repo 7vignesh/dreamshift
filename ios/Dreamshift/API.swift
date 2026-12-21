@@ -633,6 +633,8 @@ struct ChatEvent: Codable, Identifiable, Equatable {
     /// The agent closed the question card because it no longer applies: why.
     var closed: String?
     var nextSteps: [NextStep]?
+    /// A done card's next steps are alternatives (report_done `one_of`): no tick boxes, one is started.
+    var oneOf: Bool?
     var todos: [TodoItem]?
     /// A done card's picked next step, or a proposal's picked option (its folded line shows it, web/dock.ts foldLine).
     var chosen: Int?

@@ -737,7 +737,7 @@
   "Question on next step {n} · {label}": "Pregunta sobre el paso {n} · {label}",
   "Start {n} steps": "Iniciar {n} pasos",
   "Start 1 step": "Iniciar 1 paso",
-  "Start step 1": "Iniciar el paso 1",
+  "Start: {step}": "Iniciar: {step}",
   "No longer needed": "Ya no hace falta",
   "1 to-do open": "1 tarea pendiente",
   "{n} to-dos open": "{n} tareas pendientes",

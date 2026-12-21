@@ -1597,6 +1597,8 @@ export function register(router: Router) {
             // task. This task stays where it is.
             const indices = [...new Set((body.indices as unknown[]).map(Number))].filter((i) => Number.isInteger(i) && done?.nextSteps?.[i] && done.nextSteps[i].kind !== 'remind');
             if (!done || !indices.length) return json(res, 400, { error: 'No such next step.' });
+            // Alternatives (report_done `one_of`): only one of them may start.
+            if (done.oneOf && indices.length > 1) return json(res, 400, { error: 'These next steps are alternatives: pick one.' });
             if (done.chosen !== undefined || nextInFlight.has(done.id)) return json(res, 409, { error: 'A next step of this card was already chosen.' });
             const steps = indices.map((i) => done.nextSteps![i]);
             const here = steps.filter((st) => st.kind === 'here');

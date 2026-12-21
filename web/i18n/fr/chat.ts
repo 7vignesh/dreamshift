@@ -598,7 +598,7 @@ export const FR_CHAT: Record<string, string> = {
   "Question on next step {n} · {label}": "Question sur l’étape {n} · {label}",
   "Start {n} steps": "Lancer {n} étapes",
   "Start 1 step": "Lancer 1 étape",
-  "Start step 1": "Lancer l’étape 1",
+  "Start: {step}": "Lancer : {step}",
   "Starts the ticked steps": "Lance les étapes cochées",
   "Starts the first, recommended step": "Lance la première étape, recommandée",
   "Question on option {n} · {label}": "Question sur l’option {n} · {label}",

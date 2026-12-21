@@ -629,7 +629,7 @@ export const ES_CHAT: Record<string, string> = {
   "Question on next step {n} · {label}": "Pregunta sobre el paso {n} · {label}",
   "Start {n} steps": "Iniciar {n} pasos",
   "Start 1 step": "Iniciar 1 paso",
-  "Start step 1": "Iniciar el paso 1",
+  "Start: {step}": "Iniciar: {step}",
   "Starts the ticked steps": "Inicia los pasos marcados",
   "Starts the first, recommended step": "Inicia el primer paso, el recomendado",
   "Question on option {n} · {label}": "Pregunta sobre la opción {n} · {label}",

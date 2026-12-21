@@ -411,7 +411,7 @@ final class ChatScenarioUITests: XCTestCase {
     }
 
     /// Scenario: done-next — the done card in the decision look (the "Done" tag, the step as a row with its tick box,
-    /// the foot's "Start step 1", Archive and "Question or instructions"); a tap on the row "Send the code" starts it at
+    /// the foot's "Start: Send the code", Archive and "Question or instructions"); a tap on the row "Send the code" starts it at
     /// once. Verify the server records the chosen step and its reply.
     func testDoneNextStepTap() throws {
         let h = try harness()
@@ -420,7 +420,7 @@ final class ChatScenarioUITests: XCTestCase {
         XCTAssertTrue(step.waitForExistence(timeout: 20), "done-next step row visible")
         waitUntilSettled(app)
         XCTAssertTrue(app.buttons["done-pick-0"].exists, "the step's tick box")
-        XCTAssertTrue(findButton(app, containing: "Start step 1").exists, "the foot's Start step 1")
+        XCTAssertTrue(app.buttons["done-start"].label.contains("Start: Send the code"), "the foot's Start names the step")
         XCTAssertTrue(app.buttons["done-instructions"].exists, "the foot's Question or instructions")
         attach(app, "scenario-done-next")
         step.tap()

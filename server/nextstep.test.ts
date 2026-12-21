@@ -17,12 +17,12 @@ const store = await import('./store.ts');
 const { dreamshiftTools, callApi } = await import('./tools.ts');
 const { LOCAL_CTX } = await import('./ctx.ts');
 
-const doneTask = async (steps: { label: string; kind: 'here' | 'new'; prompt?: string; reply?: string }[]) => {
+const doneTask = async (steps: { label: string; kind: 'here' | 'new'; prompt?: string; reply?: string }[], extra: Record<string, unknown> = {}) => {
   const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
   store.updateTask(t.id, { lastMode: 'wait', status: 'input', pending: 'done' });
   const outcome = { ask: null, done: null };
   const report = dreamshiftTools(t.id, () => outcome as never).find((x) => x.name === 'report_done')!;
-  await report.handler({ summary: 'Done', next_steps: steps.map((s) => ({ ...s, description: 'd' })) });
+  await report.handler({ summary: 'Done', next_steps: steps.map((s) => ({ ...s, description: 'd' })), ...extra } as never);
   return t;
 };
 
@@ -46,6 +46,18 @@ test('several "new" next steps at once: each starts a task, this task stays open
   assert.equal(body.newTaskIds?.length, 2);
   assert.equal(body.archived, false);
   assert.notEqual(store.getTask(t.id)?.status, 'archived');
+});
+
+test('alternatives (one_of): the card says so, and only one of its steps can start', async () => {
+  const t = await doneTask([{ label: 'Fix it (option A)', kind: 'here' }, { label: 'Fix it (option B)', kind: 'here' }], { one_of: true });
+  const done = store.getEvents(t.id).findLast((e) => e.kind === 'done');
+  assert.equal(done?.kind === 'done' && done.oneOf, true);
+  const both = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/next`, { indices: [0, 1] });
+  assert.equal(both.status, 400);
+  // One step alone is no choice between alternatives: no flag.
+  const single = await doneTask([{ label: 'Fix it', kind: 'here' }], { one_of: true });
+  const d1 = store.getEvents(single.id).findLast((e) => e.kind === 'done');
+  assert.equal(d1?.kind === 'done' && d1.oneOf, undefined);
 });
 
 test('a next step without a description still makes the done card; its line comes from the reply or prompt', async () => {

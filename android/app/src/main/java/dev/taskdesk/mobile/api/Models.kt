@@ -250,6 +250,8 @@ data class ChatEvent(
     /** A tickbox under a card's buttons (a blocked-site card's Report to Dreamshift, server/siteblock.ts). */
     val tick: CardTick? = null,
     val nextSteps: List<NextStep>? = null,
+    /** A done card's next steps are alternatives (report_done `one_of`): no tick boxes, one is started. */
+    val oneOf: Boolean? = null,
     val todos: List<Todo>? = null,
     /** A done card's picked next step, or a proposal's picked option (its folded line shows it, web/dock.ts foldLine). */
     val chosen: Int? = null,

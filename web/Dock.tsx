@@ -939,7 +939,9 @@ function DockDone({ p, done }: { p: DockProps; done: DoneEv }) {
   const s = doneSteps(steps, done.reminded);
   // The decision look (docs/cards.md "One look for every card"): the next steps are rows like a decision's options; a row
   // starts its step at once, its box (⇧1–9) ticks it, and "Start n steps" (⌘↵) starts the ticked ones, else the first.
-  const picks = usePicks(true, (idx) => p.onNextMany(idx.map((k) => s.keys[k]).filter((i) => i !== undefined), ""));
+  // Alternatives (report_done `one_of`: fix it with A or with B): no tick boxes, a row or Start starts exactly one.
+  const oneOf = !!done.oneOf;
+  const picks = usePicks(!oneOf, (idx) => p.onNextMany(idx.map((k) => s.keys[k]).filter((i) => i !== undefined), ""));
   const start = () => (picks.picked.length ? picks.send() : p.onNext(s.keys[0], ""));
   // With only reminders, 1 sets the first one (the card's main button).
   const firstRemind = s.main === "remind" ? remindAtOf(steps[s.remind[0]].at ?? "") : null;
@@ -1019,9 +1021,10 @@ function DockDone({ p, done }: { p: DockProps; done: DoneEv }) {
                       <span className="opt-label">{steps[i].label}</span>
                       {stepText(steps[i]) && <span className="opt-desc">{stepText(steps[i])}</span>}
                     </span>
+                    {k === 0 && s.keys.length > 1 && !/recommend/i.test(steps[i].label) && <span className="dock-rec">{tr("Recommended")}</span>}
                     {kindTag(steps[i].kind)}
                   </button>
-                  <PickBox on={picks.picked.includes(k)} n={k + 1} keys label={steps[i].label} onToggle={() => picks.toggle(k)} />
+                  {!oneOf && <PickBox on={picks.picked.includes(k)} n={k + 1} keys label={steps[i].label} onToggle={() => picks.toggle(k)} />}
                   <ExplainBtn n={k + 1} keys what="next step" label={steps[i].label} asked={questionsFor(done.qa, i).length > 0} onExplain={() => askOn(i, k + 1, steps[i].label)} />
                 </div>
                 <QuestionThread qa={done.qa} option={i} />
@@ -1043,8 +1046,9 @@ function DockDone({ p, done }: { p: DockProps; done: DoneEv }) {
       {/* The centred foot of every card: start the steps (⌘↵), Archive (E), Question or instructions (⌘I). */}
       <CardFoot task={task.id} card={done.id} onInstructions={instructions}>
         {s.keys.length > 0 && (
-          <Button variant="primary" onClick={start} kbd="⌘↵" tip={n ? tr("Starts the ticked steps") : tr("Starts the first, recommended step")}>
-            {n > 1 ? tr("Start {n} steps", { n }) : n === 1 ? tr("Start 1 step") : tr("Start step 1")}
+          <Button variant="primary" className="dock-start-btn" onClick={start} kbd="⌘↵" tip={n ? tr("Starts the ticked steps") : `${tr("Starts the first, recommended step")} · ${steps[s.keys[0]].label}`}>
+            {/* Nothing ticked: the button names the step it starts, so it reads like the row it stands for (not "step 1"). */}
+            <span className="dock-start-label">{n > 1 ? tr("Start {n} steps", { n }) : n === 1 ? tr("Start 1 step") : tr("Start: {step}", { step: steps[s.keys[0]].label })}</span>
           </Button>
         )}
         {s.main === "remind" && (

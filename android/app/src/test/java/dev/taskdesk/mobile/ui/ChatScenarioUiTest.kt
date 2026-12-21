@@ -570,7 +570,7 @@ class ChatScenarioUiTest {
         compose.onNodeWithText("Send the code").performClick()
         assertEquals(listOf(0), nextPicked)
         nextPicked = null
-        compose.onNodeWithText("Start step 1").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Start: Send the code").assertIsDisplayed().performClick()
         assertEquals(listOf(0), nextPicked)
     }
 
