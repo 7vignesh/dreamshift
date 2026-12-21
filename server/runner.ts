@@ -140,6 +140,7 @@ import {
   type WorkflowJob,
   type Subagent,
   addEvent,
+  askEvents,
   retryNote,
   broadcast,
   DATA_DIR,
@@ -9388,10 +9389,16 @@ function cachedRead<T>(cache: Map<string, { at: number; p: Promise<T> }>, key: s
   return p;
 }
 
+/** The question cards of a task, for the card polls below (every 5 and 10 s over every task with an open card): the
+ *  store's card index (askEvents), not the whole chat. A busy Bot's chat runs to tens of MB, all open cards' chats
+ *  together were more than the events cache holds, so each round read them from disk again and held the service for
+ *  seconds: every request (a card's screenshots, the list, the chat) waited behind it. */
+export const cardEvents = (taskId: string): ChatEvent[] => askEvents(taskId).filter((e) => e.kind === 'ask');
+
 /** Approval cards (approval.ts): Dreamshift asks each open card's `check`; a yes answers the card and the agent goes on. */
 export const watchDeps: WatchDeps = {
   tasks: listTasks,
-  events: getEvents,
+  events: cardEvents,
   run: async (taskId, cmd) => {
     const t = getTask(taskId);
     // Only for tasks on this machine (the tool refuses the rest); a person who is gone gets no run as someone else.
@@ -9448,7 +9455,7 @@ export const watchDeps: WatchDeps = {
 
 export const approvalDeps: ApprovalDeps = {
   tasks: listTasks,
-  events: getEvents,
+  events: cardEvents,
   approved: (taskId, ask) => {
     patchEvent(taskId, ask.id, { approval: { ...ask.approval, done: Date.now() } });
     void send(taskId, approvedNote(ask, ownerName(getTask(taskId))), 'continue', 'system', ask.id);

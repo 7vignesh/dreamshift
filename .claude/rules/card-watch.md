@@ -5,7 +5,7 @@ paths:
   - "server/cardwatch.deps.test.ts"
 ---
 
-`server/cardwatch.ts`: cards that close by themselves once the step they wait for worked (docs/cards.md "Cards that close by themselves"). The runner checks every open watched card every 10 s, then every 30 s and 60 s (`checkEvery`), for 3 h (`WATCH_MS`); `watchDeps` in `server/runner.ts` gives the real reads. A positive check marks the card `watch.done`, answers it and sends the agent a note; the card's own button stays.
+`server/cardwatch.ts`: cards that close by themselves once the step they wait for worked (docs/cards.md "Cards that close by themselves"). The runner checks every open watched card every 10 s, then every 30 s and 60 s (`checkEvery`), for 3 h (`WATCH_MS`); `watchDeps` in `server/runner.ts` gives the real reads; its cards come from the store's card index (`cardEvents` → `askEvents`), never the whole chat: these rounds (and the approval cards' every 5 s, `approvalDeps`) run over every task with an open card, and reading their chats again each round held the whole service for seconds once they were larger than the events cache. A positive check marks the card `watch.done`, answers it and sends the agent a note; the card's own button stays.
 
 - Agent-given: `watch` (a command run as the card's owner, `runGate`) and `browser` (server: the task's server-browser tab left the sign-in pages, `browserStep`).
 - Derived (`deriveWatch`, stored as `watch.derived` with `owner`): only when the agent gave neither, only for tasks on this machine (no `place`), never for a card with `options`, `fields`, `more`, `input`, `offer`, `multi` or `approval` (a choice or values, not a step). Each fires only on a positive check, never on the card's age or on a state that was already good when the card came up:
