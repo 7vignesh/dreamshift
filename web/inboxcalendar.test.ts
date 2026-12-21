@@ -136,6 +136,18 @@ test('mergeAgenda: the day only, all-day first, then by start; the same meeting 
   assert.equal(onDay(ev('z', day[0], day[0]), day), true);
 });
 
+test('mergeAgenda shows a non-declined copy when another account declined the same invite', () => {
+  const day = dayRange('2026-12-11', 'UTC');
+  const from = day[0] + 9 * H;
+  const to = from + H;
+  const declined = ev('work:review', from, to, { title: 'Review', iCalUID: 'review@example.com', declined: true });
+  const current = ev('home:review', from, to, { title: 'Review', iCalUID: 'review@example.com' });
+  const differentInvite = ev('work:other', from, to, { title: 'Review', iCalUID: 'other@example.com', declined: true });
+  assert.deepEqual(mergeAgenda([[declined, differentInvite], [current]], day), [current, differentInvite]);
+  assert.deepEqual(mergeAgenda([[current], [declined]], day), [current]);
+  assert.deepEqual(mergeAgenda([[declined]], day), [declined]);
+});
+
 test('mergeAgenda keeps separate events with the same title and time in one account', () => {
   const day = dayRange('2026-12-11', 'UTC');
   const start = day[0] + 9 * H;
