@@ -127,6 +127,10 @@ export class LiveVideo {
       };
       const swId = await find((t) => t.type === 'service_worker');
       this.sw = (await cdp.call<{ sessionId: string }>('Target.attachToTarget', { targetId: swId, flatten: true })).sessionId;
+      // An agent's auto-attach (waitForDebuggerOnStart) starts a new target paused: sw.js would not run and tdOffscreen
+      // would never exist. The mux resumes extension targets it detaches (cdpmux.ts), but a pause can outlive it (a
+      // Chrome kept across restarts): same as a viewed tab (view in browser.ts), let it run here too.
+      await cdp.call('Runtime.runIfWaitingForDebugger', {}, this.sw).catch(() => {});
       // Chrome lists the service worker before sw.js has run: wait until its functions exist.
       for (let i = 0; ; i++) {
         if ((await this.evalIn(this.sw, "typeof self.tdOffscreen === 'function'").catch(() => false)) === true) break;
@@ -136,6 +140,8 @@ export class LiveVideo {
       await this.evalIn(this.sw, 'self.tdOffscreen()');
       const offId = await find((t) => t.url.endsWith('/offscreen.html'));
       const off = (await cdp.call<{ sessionId: string }>('Target.attachToTarget', { targetId: offId, flatten: true })).sessionId;
+      // The offscreen page can be held paused by an agent's auto-attach too (td would not exist): let it run.
+      await cdp.call('Runtime.runIfWaitingForDebugger', {}, off).catch(() => {});
       await cdp.call('Runtime.enable', {}, off);
       await cdp.call('Runtime.addBinding', { name: 'taskdeskVideo' }, off);
       cdp.on('event', (method: string, params: any, sessionId?: string) => {

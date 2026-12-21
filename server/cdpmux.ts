@@ -796,6 +796,9 @@ export class CdpMux extends EventEmitter {
       // An agent's auto-attach never hands it an extension's worker or page either: detached again, not shown.
       if (c.kind === 'agent' && extensionTarget(m.params.targetInfo?.url)) {
         this.hidden.add(m.params.sessionId);
+        // A detach does not resume a target that waited for this auto-attach: the live video's worker stayed paused
+        // and sw.js never ran ("The live video extension did not load."). Let it run first (no-op when it is not paused).
+        if (m.params.waitingForDebugger) void this.root('Runtime.runIfWaitingForDebugger', {}, m.params.sessionId);
         void this.root('Target.detachFromTarget', { sessionId: m.params.sessionId }, m.sessionId);
         return;
       }
