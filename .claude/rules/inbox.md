@@ -24,7 +24,7 @@ The Inbox (docs/inbox.md): every message other people send the person, in one li
 
 New mail uses the same recipient separators for address parsing, contact suggestions and validation (`splitAddressList` in `web/mailview.ts`), and the send path splits on the same ones (`splitAddresses` in `kit/lib/inboxsync.mjs`, for New mail and a reply's or forward's typed To and Cc): a comma, or a semicolon as Outlook copies a list ("a@x; b@x", #3037). A comma or semicolon inside a quoted display name stays part of that recipient, including while the name is still being typed.
 
-A mail header's encoded words (`decodeWords` in `kit/lib/inboxsync.mjs`) read as one run of bytes when they stand next to each other in the same charset: mailers split a long subject or name inside a letter, which word by word would read as "Gr��ße". Test `decodeWords` in `kit/test/inboxsync.test.mjs`.
+A mail header's encoded words (`decodeWords` in `kit/lib/inboxsync.mjs`) strip any RFC 2231 language tag (`charset*lang`) before decoding and grouping, and read as one run of bytes when they stand next to each other in the same charset: mailers split a long subject or name inside a letter, which word by word would read as "Gr��ße". Test `decodeWords` in `kit/test/inboxsync.test.mjs`.
 
 Inbox search's from:/to: (`personHas` in `web/inboxsearch.ts`): a bare domain matches only an address's own domain or a subdomain of it (#3169), and a value shaped like a domain also matches an address's whole local part when the person's name there has its words (`namedLocalPart`: from:jane.doe finds "Jane Doe" <jane.doe@example.com>; github.com@evil.example is not from:github.com). Tests in `web/inboxsearch.test.ts`.
 

@@ -88,7 +88,7 @@ function wordBytes(m) {
           w[3].replace(/_/g, ' ').replace(/=([0-9a-f]{2})/gi, (_x, hex) => String.fromCharCode(parseInt(hex, 16))),
           'latin1',
         )
-  return { charset: w[1].toLowerCase(), bytes }
+  return { charset: w[1].split('*')[0].toLowerCase(), bytes }
 }
 
 /** Bytes in a charset as text; null for a charset we do not read. */

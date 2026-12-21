@@ -132,6 +132,10 @@ test('decodeWords: RFC 2047 encoded-words in header values read as text', () => 
   assert.equal(s.decodeWords('=?UTF-8?Q?Gr=C3?= =?UTF-8?Q?=BC=C3=9Fe?='), 'Grüße')
   // Words in two charsets next to each other still read each in its own.
   assert.equal(s.decodeWords('=?ISO-8859-1?Q?Andr=E9?= =?UTF-8?Q?_M=C3=BCller?='), 'André Müller')
+  // RFC 2231 language tags (`charset*lang`) are stripped before decoding and grouping.
+  assert.equal(s.decodeWords('=?UTF-8*en?Q?Caf=C3=A9?= report'), 'Café report')
+  assert.equal(s.decodeWords('=?ISO-8859-1*de?Q?Gr=FC=DFe?='), 'Grüße')
+  assert.equal(s.decodeWords('=?UTF-8*en?Q?Gr=C3?= =?UTF-8?Q?=BC=C3=9Fe?='), 'Grüße')
   // A malformed word between two good ones stays as it came, with the spaces around it.
   assert.equal(s.decodeWords('=?UTF-8?Q?a?= =?UTF-8?X?b?= =?UTF-8?Q?c?='), 'a =?UTF-8?X?b?= c')
   // Plain text, a charset we do not read and a malformed word stay as they came.
