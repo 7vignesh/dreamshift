@@ -24,6 +24,7 @@ import { linearKeyFor } from '../linear.ts';
 import { getPerson, isMultiplayer } from '../people.ts';
 import { tidyLater } from '../issuetidy.ts';
 import { getSettings } from '../settings.ts';
+import { clip } from '../../web/imagerefs.ts';
 
 /** A person's agentTodos setting is off ('me': the single person of this install). */
 const agentTodosOff = (id: string) => {
@@ -115,7 +116,7 @@ export function register(router: Router) {
           // An export of a few thousand rows: up to 8 MB.
           const body = await readBody(req, 8 * 1024 * 1024);
           const csv = typeof body.csv === 'string' ? body.csv : '';
-          const name = typeof body.name === 'string' ? body.name.slice(0, 120) : 'Imported';
+          const name = typeof body.name === 'string' ? clip(body.name, 120) : 'Imported';
           if (!csv.trim()) return json(res, 400, { error: 'The file is empty.' });
           return json(res, 200, body.preview ? previewCsv(csv, name, person) : recordRun(person, 'csv', [name], importCsv(person, csv, name)));
         }
