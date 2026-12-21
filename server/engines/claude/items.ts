@@ -2,6 +2,7 @@
 // keyed by stable native ids. Process I/O, relay, rate-limit persistence and session storage stay in server/runner.ts.
 import type { AssistantMessageItem, ChatItem, CompactionItem, ItemStatus, SubagentItem } from '../../../shared/contracts/chatitem.gen.ts';
 import { exitCodeOf, toItem } from '../../../shared/items/chatitem.ts';
+import { clip } from '../../../web/imagerefs.ts';
 import {
   buildReasoningItem,
   editLineStats,
@@ -205,7 +206,7 @@ export const claudeAdapter: EngineAdapter<ClaudeNativeEvent> = {
                 ...prev,
                 ...(typeof m.usage?.tool_uses === 'number' ? { toolUses: m.usage.tool_uses } : {}),
                 ...(typeof m.usage?.total_tokens === 'number' ? { tokens: m.usage.total_tokens } : {}),
-                ...(m.summary ? { result: m.summary.slice(0, 400) } : {}),
+                ...(m.summary ? { result: clip(m.summary, 400) } : {}),
               };
               subagentItems.set(itemId, next);
               emitUpsert(out, next);
@@ -226,7 +227,7 @@ export const claudeAdapter: EngineAdapter<ClaudeNativeEvent> = {
                 ...(endedAt !== undefined ? { endedAt } : {}),
                 ...(typeof m.usage?.tool_uses === 'number' ? { toolUses: m.usage.tool_uses } : {}),
                 ...(typeof m.usage?.total_tokens === 'number' ? { tokens: m.usage.total_tokens } : {}),
-                ...(m.summary ? { result: m.summary.slice(0, 400) } : {}),
+                ...(m.summary ? { result: clip(m.summary, 400) } : {}),
               };
               subagentItems.set(itemId, next);
               emitUpsert(out, next);
@@ -346,7 +347,7 @@ export const claudeAdapter: EngineAdapter<ClaudeNativeEvent> = {
             const tracked = openTools.get(block.tool_use_id);
             if (!tracked) continue;
             openTools.delete(block.tool_use_id);
-            const result = extractToolResultText(block.content).slice(0, 4000);
+            const result = clip(extractToolResultText(block.content), 4000);
             const failed = block.is_error === true;
             const code = failed && tracked.isShell ? exitCodeOf(result) : null;
             const endedAt = now();
