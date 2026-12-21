@@ -702,11 +702,13 @@ export async function slackCall(fetcher, token, method, params = {}) {
   return j
 }
 
+const SLACK_MENTION = /<@([A-Z0-9]+)(\|[^<>]*)?>/g
+
 /** Slack's markup as plain text: mentions and channels by name, links as "label (url)", email links as the address, entities decoded. */
 export function slackText(text, names = {}) {
   return String(text ?? '')
     // [^<>]: without a closing '>' a match cannot run past the next '<', so a long text of '<@A' stays linear.
-    .replace(/<@([A-Z0-9]+)(\|[^<>]*)?>/g, (_, id) => `@${names[id] ?? id}`)
+    .replace(SLACK_MENTION, (_, id) => `@${names[id] ?? id}`)
     .replace(/<#[A-Z0-9]+\|([^<>]*)>/g, '#$1')
     .replace(/<!(here|channel|everyone)>/g, '@$1')
     // A typed email address comes as <mailto:jane@example.com|jane@example.com>: the address alone.
@@ -742,7 +744,9 @@ export function slackHits(matches, me, cursor, known = new Set()) {
     if (!m.user) return false
     if (known.has(slackKey(m))) return true
     if (m.user === me) return Boolean(m.channel.is_im || m.channel.is_mpim) && known.has(m.channel.id)
-    return Boolean(m.channel.is_im || m.channel.is_mpim || String(m.text ?? '').includes(`<@${me}>`))
+    if (m.channel.is_im || m.channel.is_mpim) return true
+    for (const mention of String(m.text ?? '').matchAll(SLACK_MENTION)) if (mention[1] === me) return true
+    return false
   })
 }
 

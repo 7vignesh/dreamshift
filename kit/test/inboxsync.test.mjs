@@ -234,6 +234,13 @@ test('gmailThread: the whole thread, own mail marked, the whole Gmail inbox mirr
   assert.equal(s.gmailThread({ id: 't6', messages: [msg('m1', 'News <news@example.com>', 'x', ['INBOX', 'CATEGORY_UPDATES'])] }, 'me@example.com').auto, true)
 })
 
+test('slackHits: a labeled channel mention matches the same member as a plain mention', () => {
+  const hits = ['<@U25>', '<@U25|alex>', '<@U250|alex>', '<@U1|U25>', '<@U25|unfinished'].map((text, i) => ({
+    ts: String(10 + i), channel: { id: 'C1' }, user: 'U1', text,
+  }))
+  assert.deepEqual(s.slackHits(hits, 'U25', '9'), hits.slice(0, 2))
+})
+
 test('slackText, slackHits, slackConversations', () => {
   assert.equal(s.slackPlain('Plan *Friday* _x_ snake_case ~old~ 2*3*4'), 'Plan Friday x snake_case old 2*3*4')
   assert.equal(s.slackText('hi <@U2> see <https://example.com|this> in <#C1|general> &amp; more', { U2: 'Tim' }), 'hi @Tim see this (https://example.com) in #general & more')
