@@ -5,7 +5,7 @@ import Foundation
 enum IssueKey {
     private static let key = "[A-Z][A-Z0-9]{1,6}-\\d{1,6}"
     private static let lead = try! NSRegularExpression(pattern: "^\\s*(?:\\[(\(key))\\]\\s*[:–—-]?|(\(key))\\s*[:–—-]?)\\s+(?=\\S)")
-    private static let trail = try! NSRegularExpression(pattern: "\\s*[(\\[](\(key))[)\\]]\\s*$")
+    private static let trail = try! NSRegularExpression(pattern: "\\s*(?:\\((\(key))\\)|\\[(\(key))\\])\\s*$")
 
     static func split(_ title: String) -> (title: String, key: String?) {
         let ns = title as NSString
@@ -15,7 +15,8 @@ enum IssueKey {
             return (ns.substring(from: m.range.upperBound), ns.substring(with: r))
         }
         if let m = trail.firstMatch(in: title, range: all), m.range.location > 0 {
-            return (ns.substring(to: m.range.location), ns.substring(with: m.range(at: 1)))
+            let r = m.range(at: 1).location != NSNotFound ? m.range(at: 1) : m.range(at: 2)
+            return (ns.substring(to: m.range.location), ns.substring(with: r))
         }
         return (title, nil)
     }
