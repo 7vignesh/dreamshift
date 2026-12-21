@@ -246,7 +246,7 @@ export function toSlackText(text: string, people: Member[]): string {
   // The lookbehind reads the text itself, so "@Ana and @Bo" finds both.
   // Protect only the @ signs in bare URLs so the rest of the URL still gets normal Slack escaping.
   out = out.replace(/https?:\/\/[^\s<>]+/gi, (url) => url.replace(/@/g, () => `\u0000${keep.push("@") - 1}\u0000`));
-  out = out.replace(/(?<![\p{L}\p{N}_@.])@([\p{L}\p{N}][^\n@]{0,80})/gu, (all, rest: string) => {
+  out = out.replace(/(?<![\p{L}\p{N}_@.])@([\p{L}\p{N}_-][^\n@]{0,80})/gu, (all, rest: string) => {
     const low = rest.toLowerCase();
     const hit = sorted.find((n) => low.startsWith(n) && !/[\p{L}\p{N}_]/u.test(rest.charAt(n.length)));
     if (hit) return preserve(`<@${names.get(hit)}>`) + rest.slice(hit.length);

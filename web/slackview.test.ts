@@ -202,3 +202,17 @@ test("parseMrkdwn: multiline >>> quote after mid-line >>>", () => {
     { k: "quote", kids: [{ k: "p", kids: [{ k: "text", text: "starts at line zero\nstill quoted" }] }] },
   ]);
 });
+
+test("a picked Slack name starting with _ or - still mentions the member on send", async () => {
+  const { mentionQuery, matchMembers, insertMention, toSlackText } = await import("./slackview.ts");
+  for (const name of ["_alex", "-alex"]) {
+    const people = [{ name, id: "U123" }];
+    const typed = "@" + name.slice(0, 2);
+    const query = mentionQuery(typed, typed.length);
+    assert.ok(query);
+    const [member] = matchMembers(people, query.q);
+    const picked = insertMention(typed, query.start, typed.length, member.name);
+    assert.equal(toSlackText(picked.text, people), "<@U123> ");
+    assert.equal(toSlackText("@" + name + "a", people), "@" + name + "a");
+  }
+});
