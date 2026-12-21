@@ -84,6 +84,22 @@ test('a Chrome that already shows pages is left alone; a frozen list is not over
   assert.deepEqual(readKept(file).map((t) => t.url), ['https://running.example/']);
 });
 
+test('a save puts the whole list in place in one step: a reader that holds the file from before still reads a whole list', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-tabs-'));
+  const file = path.join(dir, 'open-tabs.json');
+  fs.writeFileSync(file, JSON.stringify([{ url: 'https://a.example/' }]));
+  // A fresh Chrome reads the list like this (readKept) while the Chrome before it may still save.
+  const held = fs.openSync(file, 'r');
+  const { cdp } = fakeCdp([{ targetId: 'p', type: 'page', url: 'https://running.example/' }]);
+  await keepTabs({ cdp, file, taskOf: () => ({}), claim: () => {}, frozen: () => false });
+  await until('the save after start', () => readKept(file)[0]?.url === 'https://running.example/');
+  // Written in place, the held file would be the one the save emptied and filled; moved over it, it is the old list, whole.
+  assert.deepEqual(JSON.parse(fs.readFileSync(held, 'utf8')), [{ url: 'https://a.example/' }]);
+  fs.closeSync(held);
+  assert.deepEqual(fs.readdirSync(dir), ['open-tabs.json'], 'nothing left beside it');
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});
+
 test("tabs of a done task close; a task's unused tabs close after a day, others sooner; a watched tab and the last tab stay", () => {
   const now = 10 * TAB_IDLE_MS;
   const done = (task: string) => task === 'old';

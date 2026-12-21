@@ -58,13 +58,21 @@ export async function keepTabs(opts: {
   const pages = new Map<string, string>();
   let timer: NodeJS.Timeout | null = null;
   let restoring = true;
+  // The list is written beside the file and moved over it, one write after the other: written in place the file is
+  // empty between its opening and its text, and a fresh Chrome that reads it then (readKept), or a service that
+  // stops then, has no tabs to bring back.
+  const tmp = `${file}.tmp`;
+  let written: Promise<void> = Promise.resolve();
   const save = () => {
     if (restoring || opts.frozen() || timer) return;
     timer = setTimeout(() => {
       timer = null;
       if (opts.frozen()) return;
       const list = tabsToKeep([...pages].filter(([, url]) => !opts.ignore?.(url)).map(([id, url]) => ({ url, ...opts.taskOf(id) })));
-      fs.promises.writeFile(file, JSON.stringify(list), { mode: 0o600 }).catch(() => {});
+      written = written
+        .then(() => fs.promises.writeFile(tmp, JSON.stringify(list), { mode: 0o600 }))
+        .then(() => fs.promises.rename(tmp, file))
+        .catch(() => {});
     }, 1_000);
     timer.unref();
   };
