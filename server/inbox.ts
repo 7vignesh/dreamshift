@@ -71,7 +71,8 @@ function save(person: string | null, data: InboxData) {
   broadcast({ type: 'inbox', person });
 }
 
-const str = (v: unknown, max = 400): string | undefined => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+// clip, not slice: a label, subject or name cut at its limit keeps whole characters (never half an emoji).
+const str = (v: unknown, max = 400): string | undefined => (typeof v === 'string' && v.trim() ? clip(v.trim(), max) : undefined);
 /** A subject or a name: one line. An encoded mail header can carry a line break, and agents read these inside
  *  Dreamshift's own messages (roundLine, inboxThreadNote), where a second line would read as Dreamshift's. */
 const line = (v: unknown, max: number) => str(typeof v === 'string' ? v.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ') : v, max);
