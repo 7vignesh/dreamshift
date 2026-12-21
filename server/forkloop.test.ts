@@ -1,5 +1,6 @@
 // Fork from a message (the message actions of the loop engine): the forked session holds the conversation
-// before that message. A message sent twice is cut at the second one, and the first message forks empty.
+// before that message. A message sent twice is cut at the second one, the first message forks empty,
+// and a text inside an earlier message does not move the cut.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -86,4 +87,22 @@ test('a forked done card brings its open to-dos to the new task', () => {
   const dst = store.createTask({ prompt: 'd', cwd: dir, model: 'mock', provider: p.id });
   store.copyEvents(src.id, dst.id, later.id);
   assert.deepEqual(store.getTask(dst.id)?.openTodos, [{ i: 0, text: 'ship the fix' }]);
+});
+
+test('fork from a short message keeps an earlier one that holds its text in a word', async () => {
+  const t = store.createTask({ prompt: 'p', cwd: dir, model: 'mock', provider: p.id });
+  const sid = 'loop-fork-sub';
+  const msgs = [
+    { role: 'user', content: 'Write a release note' }, { role: 'assistant', content: 'a1' },
+    { role: 'user', content: 'look at the changelog first' }, { role: 'assistant', content: 'a2' },
+    { role: 'user', content: 'ok' }, { role: 'assistant', content: 'a3' },
+  ];
+  fs.writeFileSync(path.join(dir, 'data', 'loop', `${sid}.json`), JSON.stringify({ id: sid, messages: msgs, updatedAt: 1 }));
+  store.updateTask(t.id, { sessionId: sid, sessionProvider: p.id });
+  store.addEvent(t.id, { kind: 'user', text: 'Write a release note', by: 'person', mode: 'continue' });
+  store.addEvent(t.id, { kind: 'user', text: 'look at the changelog first', by: 'person', mode: 'continue' });
+  const ok = store.addEvent(t.id, { kind: 'user', text: 'ok', by: 'person', mode: 'continue' });
+  const r = await forkAt(t.id, ok.id);
+  const kept = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'loop', `${r.sessionId}.json`), 'utf8')).messages.map((m: { content: string }) => m.content);
+  assert.deepEqual(kept, ['Write a release note', 'a1', 'look at the changelog first', 'a2']);
 });
