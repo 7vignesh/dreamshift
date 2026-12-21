@@ -99,6 +99,13 @@ test("a routine's last run: quiet, failed or a report, without the marker", () =
   assert.ok(long.text.startsWith('Found 3 new issues. x'));
 });
 
+test('applyWork keeps long title, note and from whole at their limits', () => {
+  const r = ok(applyWork([], { title: `${'t'.repeat(119)}\u{1F600}tail`, note: `${'n'.repeat(239)}\u{1F600}tail`, from: `${'f'.repeat(39)}\u{1F600}tail` }, 1000));
+  assert.equal(r.item?.title, 't'.repeat(119));
+  assert.equal(r.item?.note, 'n'.repeat(239));
+  assert.equal(r.item?.from, 'f'.repeat(39));
+});
+
 test('the last words of a run are cut at 160: a whole emoji, never half of one', () => {
   const last = jobLast(`${'a'.repeat(158)}📅tail`);
   assert.equal(last.text, `${'a'.repeat(158)}…`);

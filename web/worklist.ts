@@ -6,6 +6,8 @@
 // the person and its team may change it too. Pure functions shared by the server and the web, tested in
 // server/worklist.test.ts; server/worklist.ts adds how a routine's run ended.
 
+import { clip } from './imagerefs.ts';
+
 export type WorkStatus = 'backlog' | 'doing' | 'done';
 export const STATUSES: readonly WorkStatus[] = ['backlog', 'doing', 'done'];
 export const STATUS_LABEL: Record<WorkStatus, string> = { backlog: 'Backlog', doing: 'In progress', done: 'Done' };
@@ -31,7 +33,7 @@ export type WorkItem = {
 export const OPEN_MAX = 100;
 export const DONE_KEEP = 50;
 
-const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : undefined);
+const str = (v: unknown, max: number) => (typeof v === 'string' ? clip(v.replace(/\s+/g, ' ').trim(), max) : undefined);
 const statusOf = (v: unknown): WorkStatus | null => {
   const s = typeof v === 'string' ? v.trim().toLowerCase().replace(/[\s_-]+/g, '') : '';
   return s === 'backlog' || s === 'todo' || s === 'open' ? 'backlog' : s === 'doing' || s === 'inprogress' || s === 'active' ? 'doing' : s === 'done' || s === 'closed' ? 'done' : null;
