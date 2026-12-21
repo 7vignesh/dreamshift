@@ -22,7 +22,7 @@ const WHY: Record<string, string> = {
 /** Tasks that are new in Needs you since the last call. The first call only remembers the list. */
 export function newInNeedsInput(input: Task[]): Task[] {
   const ids = new Set(input.map((t) => t.id));
-  const fresh = seen ? input.filter((t) => !seen!.has(t.id)) : [];
+  const fresh = seen ? input.filter((t) => !seen!.has(t.id) && t.pending !== 'stopped') : [];
   seen = ids;
   return fresh;
 }
