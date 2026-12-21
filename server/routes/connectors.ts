@@ -19,6 +19,7 @@ import { APP_RETURN, refreshLogins, takeAppLogin } from '../logins.ts';
 import { googleRoute } from '../googlesignin.ts';
 import { markWebReturn, signinReturnBase, signinReturnOrigin, signinReturnProblem, startLink } from '../signinreturn.ts';
 import { KitError, addConnector, deleteKey, gatewayStatus, keyNames, listConnectors, loginFinish, loginStart, removeConnector, searchConnectors, setKey } from '../kit.ts';
+import { forgetCatalog } from './connectorcatalog.ts';
 
 /** The signed-in person (multiplayer, a person and not an agent), or null. */
 function me(ctx: Ctx): Person | null {
@@ -125,6 +126,7 @@ async function kitRoutes(p: Person, req: http.IncomingMessage, res: http.ServerR
       const body = await readBody(req);
       const output = await addConnector(p, String(body.input ?? ''), typeof body.name === 'string' && body.name ? { name: body.name } : {});
       forgetPersonServers(p.id);
+      forgetCatalog(p.id);
       return json(res, 200, { ok: true, output: output.trim().slice(-2000), connectors: await listConnectors(p) });
     }
     if (what === 'remove' && method === 'POST') {
@@ -133,6 +135,7 @@ async function kitRoutes(p: Person, req: http.IncomingMessage, res: http.ServerR
       // Its sealed sign-in goes with it (connseal.ts).
       dropSeal(p.id, String(body.name ?? ''));
       forgetPersonServers(p.id);
+      forgetCatalog(p.id);
       return json(res, 200, { ok: true, connectors: await listConnectors(p) });
     }
     if (what === 'keys' && !arg && method === 'GET') return json(res, 200, await keyNames(p));
