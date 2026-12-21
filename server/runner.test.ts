@@ -244,6 +244,21 @@ test('a unit still running from before (its name is taken) is stopped, so the ne
   if (!before) fs.rmSync(path.join(log, 'stop'), { force: true }); // later tests count the stops from none
 });
 
+test('a question on a card whose session fails before it reads it waits "Queued" for the next turn, never lost', async () => {
+  const task = ownTask('sam');
+  const unit = unitForTask(task.id);
+  fs.writeFileSync(path.join(log, `busy-${unit}`), '');
+  try {
+    await send(task.id, 'Do we miss security reports?', 'wait', 'person', undefined, { person: 'sam', explain: '\n[Dreamshift: answer on the card]', cardQ: { card: 'c1', q: 'q1' } });
+    const ev = store.getEvents(task.id).find((e) => e.kind === 'user' && e.cardQ);
+    assert.ok(ev?.kind === 'user' && ev.queued, 'the question shows as queued');
+    const unread = store.getTask(task.id)!.unread ?? [];
+    assert.ok(unread.some((m) => m.evIds.includes(ev.id) && m.text.includes('Do we miss security reports?')), 'the next turn reads it first');
+  } finally {
+    fs.rmSync(path.join(log, `busy-${unit}`), { force: true });
+  }
+});
+
 test('a teammate replies: the event names them, the turn still runs as the owner', async () => {
   const task = ownTask('sam');
   await settings.asPerson('kim', () => send(task.id, 'from kim', 'continue', 'person'));

@@ -2383,7 +2383,9 @@ async function runTurn(task0: Task, text: string, mode: Mode, by: UserBy, askId?
       if (what) message = `[Dreamshift: since your last turn, scheduled runs of this chat ran in their own short sessions. What they did (oldest first, long parts cut):\n${what}\n]\n\n${message}`;
     }
   }
-  if (!command && !explain && (!fresh || engineOf(provider) === 'codex')) {
+  // An Explain or a question on a card is kept too: a session that fails before it reads it (a busy unit, a crash at
+  // the start) leaves it "Queued" for the next turn instead of dropping it (settleTurn's keepUnread).
+  if (!command && (!fresh || engineOf(provider) === 'codex')) {
     const mine = (parts ?? [{ text, evIds: ownIds }]).map((p) => ({ ...p, note: by === 'system' }));
     mine[mine.length - 1].text += turnText.slice(text.length); // the notes behind the text go with the last message
     run.first = { text: own, evIds, keep: [...taken, ...mine] };

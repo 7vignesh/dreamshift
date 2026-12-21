@@ -129,7 +129,7 @@ export function openQuestionsOf(taskId: string): { question: CardQuestion; card:
 
 /** A turn ended: an open question whose message the agent read and answered in the chat instead of with card_answer
  *  gets that text as its answer, so the card does not wait forever. Only text after the question's own message and
- *  before the person's next one, skipping questions and messages still queued for a later turn. */
+ *  before the next message (the person's or Dreamshift's), skipping questions and messages still queued for a later turn. */
 export function fillFromChat(taskId: string, now = Date.now()) {
   const events = getEvents(taskId);
   for (const o of openQuestionsOf(taskId)) {
@@ -140,7 +140,10 @@ export function fillFromChat(taskId: string, now = Date.now()) {
     const texts: string[] = [];
     for (const e of events.slice(i + 1)) {
       if (e.kind === 'user' && e.queued) continue;
-      if (e.kind === 'user' && e.by === 'person') break;
+      // Any later message (the person's, or Dreamshift's own such as a decided stack card) starts what the agent
+      // writes next: that text answers it, not this question. Only "Continue where you stopped" (`resume`, a retry
+      // after a crash) carries the same turn on. A question the agent never read must not take another turn's reply.
+      if (e.kind === 'user' && !e.hidden && (e.by === 'person' || !e.resume)) break;
       if (e.kind === 'assistant') texts.push(e.text);
     }
     const a = answerFromChat(texts);

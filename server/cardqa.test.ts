@@ -310,3 +310,23 @@ test('text on a whole stack card: the small model reads question or decision in 
   assert.equal(await stackTextAsks(card, 'Ich verstehe es nicht, warum', async () => 'maybe'), true);
   assert.equal(await stackTextAsks(card, 'Go ahead', () => new Promise(() => {}), 10), false);
 });
+
+test('turn end: a question the agent never read takes no reply to a later message (a decided stack card)', () => {
+  const t = task();
+  const a = ask(t.id);
+  const asked = askOnCard(t.id, { cardId: a.id, index: 0 }, 'Do we miss security reports?', 'Ann')!;
+  store.addEvent(t.id, { kind: 'user', text: asked.chat, by: 'person', mode: 'wait', explain: true, cardQ: asked.ref });
+  store.addEvent(t.id, { kind: 'user', text: 'Decisions: card-1 Send', by: 'system', mode: 'continue' });
+  store.addEvent(t.id, { kind: 'assistant', text: 'Both replies are sent.' });
+  fillFromChat(t.id);
+  assert.equal(openQuestionsOf(t.id).length, 1, 'still open: that reply answers the decision');
+  // A retry after a crash ("Continue where you stopped") carries the same turn on.
+  const b = ask(t.id);
+  const q2 = askOnCard(t.id, { cardId: b.id, index: 0 }, 'Hosted?', 'Ann')!;
+  store.addEvent(t.id, { kind: 'user', text: q2.chat, by: 'person', mode: 'wait', explain: true, cardQ: q2.ref });
+  store.addEvent(t.id, { kind: 'user', text: 'Continue where you stopped.', by: 'system', mode: 'continue', resume: true });
+  store.addEvent(t.id, { kind: 'assistant', text: 'Yes, hosted.' });
+  fillFromChat(t.id);
+  const ev = store.getEvents(t.id).find((e) => e.id === b.id);
+  assert.equal(ev?.kind === 'ask' && ev.qa?.[0].a, 'Yes, hosted.');
+});
