@@ -390,7 +390,7 @@ export function gmailThread(th, me, { any = false } = {}) {
       id: m.id,
       from: f.name || f.email,
       // The sender's address: New mail's recipients come from the people the person mailed with.
-      ...(f.email.includes('@') ? { addr: f.email.slice(0, 200) } : {}),
+      ...(f.email.includes('@') ? { addr: cutText(f.email, 200) } : {}),
       fromMe: mine(m),
       at: Number(m.internalDate) || Date.now(),
       text: clip(stripQuoted(bodyOf(m.payload)) || tidyText(decodeEntities(m.snippet ?? ''))),
@@ -1175,7 +1175,7 @@ function recipients(v, seen) {
   const out = []
   for (const a of splitAddresses(noBreaks(v))) {
     const { name, email: e } = parseAddress(a)
-    if (!EMAIL.test(e)) throw new Error(`not a mail address: ${a.slice(0, 80)}`)
+    if (!EMAIL.test(e)) throw new Error(`not a mail address: ${cutText(a, 80)}`)
     if (seen.has(e)) continue
     seen.add(e)
     // The name as typed, quoted when it has specials, as an RFC 2047 word when it is not plain ASCII.
@@ -1276,7 +1276,7 @@ export async function mirrorAction(a, { fetcher = fetch, dir = CONFIG_DIR, clock
     }
     return { ok: true, skipped: true }
   } catch (e) {
-    return { ok: false, error: String(e.message ?? e).slice(0, 300) }
+    return { ok: false, error: cutText(String(e.message ?? e), 300) }
   }
 }
 
@@ -1319,7 +1319,7 @@ export async function gmailAction(a, { fetcher = fetch, dir = CONFIG_DIR } = {})
     await getJson(fetcher, `${thread}/modify`, token, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) })
     return { ok: true }
   } catch (e) {
-    return { ok: false, error: String(e.message ?? e).slice(0, 300) }
+    return { ok: false, error: cutText(String(e.message ?? e), 300) }
   }
 }
 
@@ -1416,7 +1416,7 @@ export async function readMail(a, { fetcher = fetch, dir = CONFIG_DIR } = {}) {
     }
     return { ok: true, messages, labels }
   } catch (e) {
-    return { ok: false, error: String(e.message ?? e).slice(0, 300) }
+    return { ok: false, error: cutText(String(e.message ?? e), 300) }
   }
 }
 
@@ -1471,7 +1471,7 @@ export async function readAgenda(a, { fetcher = fetch, dir = CONFIG_DIR } = {}) 
     const msg = String(e.message ?? e)
     // A sign-in from before the calendar was part of the connector's scopes.
     if (e.status === 403 && /insufficient|scope/i.test(msg + (e.reasons ?? []).join(' '))) return { ok: false, error: 'no calendar access: sign in to the connector again' }
-    return { ok: false, error: msg.slice(0, 300) }
+    return { ok: false, error: cutText(msg, 300) }
   }
 }
 
@@ -1545,7 +1545,7 @@ export async function searchMail(a, { fetcher = fetch, dir = CONFIG_DIR, clock =
         } catch (e) {
           if (e.status === 404) return null
           if (!e.limited) throw e
-          error ??= e.message.slice(0, 300)
+          error ??= cutText(String(e.message ?? e), 300)
           return null
         }
       })
@@ -1561,7 +1561,7 @@ export async function searchMail(a, { fetcher = fetch, dir = CONFIG_DIR, clock =
     }
     return { ok: true, hits: [...seen.values()] }
   } catch (e) {
-    return { ok: false, error: String(e.message ?? e).slice(0, 300) }
+    return { ok: false, error: cutText(String(e.message ?? e), 300) }
   }
 }
 
@@ -1584,7 +1584,7 @@ export async function fetchThread(a, { fetcher = fetch, dir = CONFIG_DIR } = {})
     const labels = new Set((th.messages ?? []).flatMap(m => m.labelIds ?? []))
     return { ok: true, thread: { ...t, inbox: labels.has('INBOX'), unread: labels.has('UNREAD') } }
   } catch (e) {
-    return { ok: false, error: String(e.message ?? e).slice(0, 300) }
+    return { ok: false, error: cutText(String(e.message ?? e), 300) }
   }
 }
 
@@ -1616,7 +1616,7 @@ export async function runSync(input, { fetcher = fetch, dir = CONFIG_DIR, now = 
       const r = kind === 'gmail' ? await syncGmail(src, c, { fetcher, dir, now, clock, sleep, deadline }) : await syncSlack(src, c, { fetcher, now })
       results.push({ id: src.id, ok: true, ...r })
     } catch (e) {
-      results.push({ id: src.id, ok: false, error: String(e.message ?? e).slice(0, 300) })
+      results.push({ id: src.id, ok: false, error: cutText(String(e.message ?? e), 300) })
     }
   }
   return { results }
