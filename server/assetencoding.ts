@@ -8,5 +8,5 @@ export function assetEncodings(header: string | undefined): ('br' | 'gzip')[] {
   }
   const weight = (name: string) => weights.get(name) ?? weights.get('*') ?? 0;
   const codings = ['br', 'gzip'] as const;
-  return codings.filter((c) => weight(c) > 0 && weight(c) >= (weights.get('identity') ?? 0)).sort((a, b) => weight(b) - weight(a));
+  return codings.filter((c) => weight(c) > 0 && weight(c) >= weight('identity')).sort((a, b) => weight(b) - weight(a));
 }
