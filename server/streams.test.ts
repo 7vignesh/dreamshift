@@ -343,6 +343,24 @@ test('Split: one card per part, no repeat of an open one; Split starts the task 
   assert.equal(r3.isError, undefined, 'no waiting time between proposals');
 });
 
+test('An agent never clicks Merge or Split on its own card through api (#6242)', async () => {
+  const into = work('Agent merge target');
+  const t = work('Agent merge source');
+  s.proposeMerge(t, into, 'same branch');
+  await dreamshiftTools(t.id, () => ({ ask: null, done: null })).find((x) => x.name === 'propose_split')!.handler({ title: 'Agent split', brief: 'Do it.', reason: 'Other area.' });
+  const [merge, split] = [cards(t.id).find((c) => c.proposal?.kind === 'merge')!, cards(t.id).find((c) => c.proposal?.kind === 'split')!];
+  const before = store.listTasks().length;
+  // The task's own agent (multiplayer actor) and the single-user form (via the task): both are the agent.
+  for (const ctx of [{ person: 'ann', actor: { kind: 'agent' as const, taskId: t.id, person: 'ann' }, via: t.id }, { person: 'ann', actor: { kind: 'person' as const, person: 'ann' }, via: t.id }]) {
+    for (const [picked, card] of [['merge', merge], ['split', split]] as const) {
+      assert.equal((await callApi(ctx as never, 'POST', resolveSelfPath('/api/tasks/self/reply', t.id), { text: picked, askId: card.id, mode: 'continue' })).status, 403, `${picked} by the agent`);
+    }
+  }
+  assert.equal(store.getTask(t.id)?.status !== 'archived', true, 'not merged');
+  assert.equal(store.listTasks().length, before, 'no chat started');
+  assert.ok(cards(t.id).every((c) => !c.answered), 'both cards stay open');
+});
+
 test('Keep together: remembered for that part of that task', async () => {
   const t = work('App and docs');
   const split = dreamshiftTools(t.id, () => ({ ask: null, done: null })).find((x) => x.name === 'propose_split')!;
