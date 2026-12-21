@@ -11,6 +11,7 @@ import { featuresOf } from '../../web/features.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { KEYMAP, type KeyAction, actionById, changeable, clashes, keysOf, normKeys, reassignKeys, withKeys } from '../../web/keymap.ts';
+import { clip } from '../../web/imagerefs.ts';
 import { AGENT_TODOS, agentTodosOf, NAME_RULE, favoritesOf, getSettings, type Settings, languageOf, memoryModeOf, saveSettings, setOwnName, useMacOf, MAC_TASKS } from '../settings.ts';
 import { broadcast } from '../store.ts';
 import { fallbackOf } from '../fallback.ts';
@@ -159,7 +160,7 @@ export function register(router: Router) {
           removeProjectFile(ctx.person, id, body.remove);
         } else {
           // Only a label (the files live by hash in project-files/, never under this name): its last part, no folders.
-          const name = typeof body.name === 'string' ? (body.name.split(/[\\/]/).pop() ?? '').trim().slice(0, 120) : '';
+          const name = typeof body.name === 'string' ? clip((body.name.split(/[\\/]/).pop() ?? '').trim(), 120) : '';
           if (!name || /[\x00-\x1f\x7f]/.test(name) || typeof body.text !== 'string' || !body.text.trim()
             || body.text.includes('\0') || Buffer.byteLength(body.text) > PROJECT_FILE_BYTES) {
             return json(res, 400, { error: 'Choose a non-empty text file under 24 KB.' });
