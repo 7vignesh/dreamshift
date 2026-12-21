@@ -655,3 +655,13 @@ test('takesAccounts: every connector that reaches an account of the person takes
   assert.equal(takesAccounts({ auth: { kind: 'account', provider: 'github' } }), false);
   assert.equal(takesAccounts({ auth: { kind: 'key' }, thisMachine: true }), false);
 });
+
+test('githubEntry keeps a long display name whole at 100 characters', () => {
+  const item = {
+    server: {
+      name: 'io.github.example/server',
+      _meta: { 'io.modelcontextprotocol.registry/publisher-provided': { github: { displayName: `${'d'.repeat(99)}\u{1F600}tail`, stargazerCount: 1 } } },
+    },
+  };
+  assert.equal(githubEntry(item)?.displayName, 'd'.repeat(99));
+});
