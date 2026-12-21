@@ -3,6 +3,7 @@
 // whose answer was lost while the service got the message shows as sent; a send that really did not get through shows
 // "Not sent" with Retry. Pure, tested in unsent.test.ts.
 import type { ChatEvent } from "./api.ts";
+import { isOutboxEcho } from "./outbox.ts";
 
 /** `sending`: the call runs. `sent`: the service answered OK, its copy of the event is not here yet. `failed`: the call
  *  did not get through (network, timeout, the service restarting): the bubble shows Retry. */
@@ -15,6 +16,9 @@ export type PendingMsg = {
   state: SendState;
   /** when the state last changed */
   at: number;
+  /** A message kept across a reload (the outbox, optimistic.ts): the event ids of then are gone, only the time of the
+   *  newest event the chat had when it was sent is known (the service's clock); its copy is newer. */
+  after?: number;
 };
 
 /** A sent message the service answered for but whose event did not come stays at most this long (a full load of the
@@ -76,8 +80,12 @@ function sentAfter(evs: ChatEvent[], seen: Set<string>): number {
 export function settle(msgs: PendingMsg[], evs: ChatEvent[], now: number, synced: number | null, online: boolean): PendingMsg[] {
   const consumed = new Set<string>();
   const remaining = msgs.filter((m) => {
+    // Kept across a reload: the outbox rule of every app (outbox.ts, outbox.cases.json).
+    const kept = !m.seen.size && m.after !== undefined && !m.ev.voice;
     const after = sentAfter(evs, m.seen);
-    const echo = evs.find((e) => !consumed.has(e.id) && e.at >= after && isEcho(e, m));
+    const echo = kept
+      ? evs.find((e) => !consumed.has(e.id) && isOutboxEcho({ text: m.ev.text, person: m.ev.person ?? null, after: m.after! }, e))
+      : evs.find((e) => !consumed.has(e.id) && e.at >= after && isEcho(e, m));
     if (echo) {
       consumed.add(echo.id);
       return false;

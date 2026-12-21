@@ -167,6 +167,30 @@ the window waited 50 s of silence (its old rule, kept for a service that does no
    writes to its own node on 127.0.0.1, so the heartbeats succeed until that node gives up the connection. At most 6
    streams per person bound these, and a phone's new stream ends its oldest one (`event: replaced`).
 
+### The outbox
+
+A send that got no answer within its budget (rule 2: the request may or may not have reached the service) stays in
+the chat as "Not sent" with Retry and Edit, and goes out again by itself once the connection is back; a refusal of the
+service (its own error answer) is not kept, its text goes back into the reply box as before. One rule for every app,
+`web/outbox.ts` with the cases of `web/outbox.cases.json` (iPhone `OutboxRules` in `ios/Dreamshift/Outbox.swift`,
+Android `OutboxRules.kt`; all three run every case):
+
+- **Kept on this device.** Each such message is kept with its whole request (method, path, body) and its
+  Idempotency-Key: the web in local storage (`outbox:v1`, `useOptimisticEvents` in `web/optimistic.ts`; several
+  windows each keep their own), the phones in a file of the app. A reload, a closed tab or an app restart brings it
+  back as "Not sent" in its chat.
+- **Never twice.** Before it goes out again, the task's chat is loaded after the connection came back, and a copy
+  settles it: a message of mine (the same `person` in a team task) with the same text, newer than the newest event the
+  chat had when it was sent (`after`, the service's clock); each copy settles one message, oldest first. The request
+  goes with its own key, so within the service's 15 minutes (rule 3) a send that did arrive is answered from the
+  service's memory and not run again; after that the copy in the chat is what keeps it from running twice.
+- **Once per connection.** It goes by itself when it is "Not sent", the connection is open, the chat was loaded since
+  and no try of it ran on this connection (it failed on it, or an automatic try ran): it waits for the next reconnect,
+  so it never loops. A message older than a day (`AUTO_RESEND_MS`) waits for the person's Retry. While it waits the
+  chat says "Sends when you are back online" under it.
+- **Voice messages** keep their own outbox on the phones (the recording first, then the message), which goes out again
+  by the same rule.
+
 What only a real phone shows: Wi-Fi to mobile data and back while a chat starts, a return after minutes in the
 background, a send right before leaving the app, airplane mode for 10 s then a send.
 

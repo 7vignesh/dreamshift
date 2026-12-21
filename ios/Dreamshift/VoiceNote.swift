@@ -670,11 +670,15 @@ struct VoiceNotSent: View {
     let message: String
     let retry: (() -> Void)?
     let discard: (() -> Void)?
+    /// A text reply (MessageOutbox): Edit puts its text back into the reply box instead of Delete.
+    var edit: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             Label(tr("Not sent"), systemImage: "exclamationmark.circle").font(.caption.weight(.semibold)).foregroundStyle(Palette.danger)
-            Text(message).font(.caption2).foregroundStyle(Palette.inkFaint).lineLimit(2).multilineTextAlignment(.trailing)
+            if !message.isEmpty {
+                Text(message).font(.caption2).foregroundStyle(Palette.inkFaint).lineLimit(2).multilineTextAlignment(.trailing)
+            }
             HStack(spacing: 6) {
                 if let discard {
                     Button(tr("Delete"), action: discard)
@@ -682,9 +686,15 @@ struct VoiceNotSent: View {
                         .padding(.horizontal, 8).padding(.vertical, 5)
                         .accessibilityHint(tr("Deletes the recording"))
                 }
+                if let edit {
+                    Button(tr("Edit"), action: edit)
+                        .font(.caption).foregroundStyle(Palette.inkMuted)
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .accessibilityHint(tr("Puts the text back into the reply box"))
+                }
                 if let retry {
                     Button(action: retry) { CapsuleLabel(tr("Retry"), small: true, icon: "arrow.clockwise") }
-                        .accessibilityHint(tr("Sends the voice message again"))
+                        .accessibilityHint(edit != nil ? tr("Sends the message again") : tr("Sends the voice message again"))
                 }
             }
             .buttonStyle(.plain)

@@ -44,6 +44,10 @@ import androidx.compose.ui.unit.dp
 import dev.taskdesk.mobile.Bots
 import dev.taskdesk.mobile.RemindTimes
 import dev.taskdesk.mobile.VoiceOutbox
+import dev.taskdesk.mobile.Attachments
+import dev.taskdesk.mobile.OutboxRules
+import dev.taskdesk.mobile.Quotes
+import dev.taskdesk.mobile.TextOutbox
 import dev.taskdesk.mobile.api.BotStats
 import dev.taskdesk.mobile.api.Place
 import dev.taskdesk.mobile.api.TaskItem
@@ -234,6 +238,29 @@ fun OutboxBubble(item: VoiceOutbox.Item, onRetry: () -> Unit, onDelete: () -> Un
         if (item.failed != null) Row {
             TextButton(onClick = onRetry) { Text(tr("Retry")) }
             TextButton(onClick = onDelete) { Text(tr("Delete")) }
+        }
+    }
+}
+
+/** A text reply this phone has not handed over yet (TextOutbox): sending, or "Not sent" with Retry and Edit (its text
+ *  back into the reply box). One that got no answer goes out again by itself once the connection is back, and says so. */
+@Composable
+fun TextOutboxBubble(item: TextOutbox.Item, now: Long, onRetry: () -> Unit, onEdit: () -> Unit) {
+    val p = LocalPalette.current
+    val body = Attachments.split(Quotes.split(item.text).second.trim()).first.trim()
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Column(Modifier.widthIn(max = 320.dp).background(p.bubble, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(body, color = p.ink, maxLines = 8, overflow = TextOverflow.Ellipsis)
+            if (!item.failed) ShimmerText(tr("Sending…"), style = MaterialTheme.typography.labelSmall)
+            else Row {
+                Text(tr("Not sent"), style = MaterialTheme.typography.labelSmall, color = p.danger)
+                // An older one goes only by Retry (OutboxRules.AUTO_RESEND_MS).
+                if (now - item.at <= OutboxRules.AUTO_RESEND_MS) Text(" · " + tr("Sends when you are back online"), style = MaterialTheme.typography.labelSmall, color = p.inkMuted)
+            }
+        }
+        if (item.failed) Row {
+            TextButton(onClick = onRetry, modifier = Modifier.semantics { contentDescription = tr("Send it again") }) { Text(tr("Retry")) }
+            TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = tr("Edit: back into the reply box") }) { Text(tr("Edit")) }
         }
     }
 }

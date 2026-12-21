@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -113,6 +114,7 @@ import dev.taskdesk.mobile.TurnFold
 import dev.taskdesk.mobile.View
 import dev.taskdesk.mobile.ViewRule
 import dev.taskdesk.mobile.VoiceOutbox
+import dev.taskdesk.mobile.TextOutbox
 import dev.taskdesk.mobile.VoiceRules
 import dev.taskdesk.mobile.api.ChatEvent
 import dev.taskdesk.mobile.api.Model
@@ -199,6 +201,12 @@ class TaskActions(
 class ReplyActions(
     val send: (text: String, askId: String?, files: List<android.net.Uri>, voice: ByteArray?, failed: (String, List<android.net.Uri>) -> Unit) -> Unit,
     val dictate: (ByteArray, (String) -> Unit) -> Unit,
+    /** A "Not sent" text reply (TextOutbox): Retry sends it now; Edit takes it out and gives its text back. */
+    val retryKept: (String) -> Unit = {},
+    val editKept: (String) -> String? = { null },
+    /** A refused resend's text for this chat's reply box (Store.putBack); `taken` clears it. */
+    val putBack: String? = null,
+    val putBackTaken: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -410,11 +418,25 @@ fun ChatScreen(
         quoteWho = q?.who; quoteText = q?.excerpt.orEmpty(); quoteId = id
         if (taskId != null) Drafts.setQuote(ctx, taskId, q?.let { Drafts.SavedQuote(it.who, it.excerpt, id) })
     }
+    // A message that did not go (a refusal, or Edit on a "Not sent" one) back into the reply box, in front of what is
+    // typed there now, with its quote when the box has none.
+    fun putBack(back: String) {
+        val (q, rest) = Quotes.split(back)
+        if (q != null && quoteWho == null) setQuote(q)
+        val b = if (q != null) rest.trim() else back
+        draft = Drafts.merge(b, draft)
+        if (taskId != null) Drafts.restore(ctx, taskId, b)
+    }
+    LaunchedEffect(reply.putBack) { reply.putBack?.let { putBack(it); reply.putBackTaken() } }
     var remindAt by remember { mutableStateOf(false) }
     var sendingNow by remember(taskId) { mutableStateOf(emptySet<String>()) }
     var voiceBusy by remember(taskId) { mutableStateOf(emptySet<String>()) }
     val outbox by VoiceOutbox.items.collectAsStateWithLifecycle()
     val unsent = if (taskId != null) outbox.filter { it.taskId == taskId && it.newTask == null && !it.sent } else emptyList()
+    val textOutbox by TextOutbox.items.collectAsStateWithLifecycle()
+    val keptTexts = if (taskId != null) textOutbox.filter { it.taskId == taskId } else emptyList()
+    // "Sends when you are back online" only for a message at most a day old: read the clock again each minute.
+    val outboxNow by produceState(System.currentTimeMillis(), keptTexts.isNotEmpty()) { while (keptTexts.isNotEmpty()) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(60_000) } }
     val scope = rememberCoroutineScope()
     val boxFocus = remember { FocusRequester() }
     var focusAsk by remember { mutableStateOf(0) }
@@ -881,11 +903,7 @@ fun ChatScreen(
                         setQuote(null)
                         reply.send(text, dock.ask?.id, sentFiles, null) { back, backFiles ->
                             files = backFiles + files.filter { it !in backFiles }
-                            val (q, rest) = Quotes.split(back)
-                            if (q != null && quoteWho == null) setQuote(q)
-                            val b = if (q != null) rest.trim() else back
-                            draft = Drafts.merge(b, draft)
-                            if (taskId != null) Drafts.restore(ctx, taskId, b)
+                            putBack(back)
                         }
                     },
                     onVoice = { wav ->
@@ -1064,8 +1082,11 @@ fun ChatScreen(
                             }
                         }
                     }
-                    items(unsent, key = { VoiceOutbox.PREFIX + it.id }) { o ->
-                        OutboxBubble(o, onRetry = { VoiceOutbox.retry(ctx, o.id) }, onDelete = { VoiceOutbox.discard(o.id) })
+                    // The phone's unsent messages, voice and text, in the order they were sent.
+                    val kept = (unsent.map { it.at to (it as Any) } + keptTexts.map { it.at to (it as Any) }).sortedBy { it.first }.map { it.second }
+                    items(kept, key = { if (it is VoiceOutbox.Item) VoiceOutbox.PREFIX + it.id else TextOutbox.PREFIX + (it as TextOutbox.Item).id }) { o ->
+                        if (o is VoiceOutbox.Item) OutboxBubble(o, onRetry = { VoiceOutbox.retry(ctx, o.id) }, onDelete = { VoiceOutbox.discard(o.id) })
+                        else if (o is TextOutbox.Item) TextOutboxBubble(o, outboxNow, onRetry = { reply.retryKept(o.id) }, onEdit = { reply.editKept(o.id)?.let { putBack(it) } })
                     }
                     approvals?.let { a -> item(key = "approvals") { a() } }
                     dockCard?.let { c ->

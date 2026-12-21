@@ -1086,10 +1086,15 @@ class MainActivity : ComponentActivity() {
                 loadPlaces = store::loadPlaces,
             )
         }
-        val reply = remember {
+        val putBack by store.putBack.collectPicked { it?.takeIf { b -> b.taskId == id }?.text }
+        val reply = remember(putBack) {
             ReplyActions(
                 send = { text, askId, files, voice, failed -> store.reply(text, askId, files, voice, failed) },
                 dictate = store::dictate,
+                retryKept = store::retryKept,
+                editKept = store::editKept,
+                putBack = putBack,
+                putBackTaken = { store.putBack.value = null },
             )
         }
         ChatScreen(

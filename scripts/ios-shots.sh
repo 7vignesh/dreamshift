@@ -26,6 +26,7 @@ OUT="$ROOT/ios-shots"; DATA="$(mktemp -d)"; IP="${SHOTS_IP:-127.0.0.1}"; PORT="$
 # SHOTS_ONLY=imagerefs for a sent message whose "[image #n]" labels show as chips with thumbnails.
 # SHOTS_ONLY=preview for the pages an agent opened in the preview, and elements picked in it (Previews.swift).
 # SHOTS_ONLY=quote for a reply that quotes an earlier message, and a quote above the reply box.
+# SHOTS_ONLY=outbox for a reply that did not get through: "Not sent" with Retry and Edit (MessageOutbox).
 # SHOTS_ONLY=store for the raw App Store screenshots: the in-app demo (Demo.swift, DemoLive.swift), the same story as
 # Android's. Named store-*; store/compose.py frames them.
 # SHOTS_ONLY=german for the app in German (the person's setting `language`), shots named de-*.
@@ -654,6 +655,10 @@ stream_shots() { # the agent's text while it writes (AgentText.swift): finished 
 }
 if [ "${SHOTS_ONLY:-}" = stream ]; then stream_shots; kill %1 2>/dev/null || true; exit 0; fi
 if [ "${SHOTS_ONLY:-}" = voice ]; then voice_shots; voice_shots2; kill %1 2>/dev/null || true; exit 0; fi
+outbox_shots() { # a reply that did not get through (MessageOutbox, Outbox.swift): "Not sent" with Retry and Edit
+  shot 27-outbox-not-sent 8 -demoOpen demo-remind-done -demoOutbox 1
+}
+if [ "${SHOTS_ONLY:-}" = outbox ]; then outbox_shots; kill %1 2>/dev/null || true; exit 0; fi
 if [ "${SHOTS_ONLY:-}" = side ]; then
   shot 26-side-chat 8 -demoOpen demo-side
   kill %1 2>/dev/null || true
@@ -1000,6 +1005,7 @@ shot 4h-task-list-updating 8 -demoRestart 1
 shot 4g-task-list-shadow 8 -demoShadow 1
 if full; then voice_shots; fi
 if full; then voice_shots2; fi
+if full; then outbox_shots; fi
 if full; then shot 4b-settings 8 -demoSettings 1; fi
 if full; then shot 4c-settings-behavior 8 -demoSettings 1 -demoBehavior 1 -linksInApp 1; fi
 if full; then shot 4e-settings-notifications 8 -demoSettings 1 -demoNotifications 1; fi

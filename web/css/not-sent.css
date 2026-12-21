@@ -1,7 +1,12 @@
 /* not-sent: loaded after styles.css (main.tsx imports every file in web/css). */
 /* A message that did not reach the service ("Not sent", Retry, Edit; optimistic.ts) and a past card's command that
    never ran ("Command not run"; Mac.tsx NotRun). */
-.msg-unsent { align-items: center; gap: 4px; }
+.msg-unsent { align-items: center; gap: 4px; max-width: 100%; }
+/* On a narrow screen only the line under it gets shorter; the badge and the buttons keep their size. */
+.msg-unsent > * { flex: none; }
+/* The outbox sends it again by itself once the connection is back (outbox.ts). */
+/* One line; on a narrow screen it ends in "…" (the badge's tip says the same in full). */
+.msg-unsent > .msg-unsent-later { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--ink-faint); white-space: nowrap; }
 .cmd-label .not-run { margin-left: auto; }
 .fold-head .not-run { margin-left: 8px; flex: none; }
 .fold-head .card-by + .not-run { margin-left: 8px; }

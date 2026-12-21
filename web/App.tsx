@@ -482,7 +482,10 @@ export function App() {
   // Text of messages still "Not sent" when the page goes: back into the reply box (keepDraft, below).
   const keepRef = useRef<(taskId: string, text: string) => void>(() => {});
   const keepUnsent = useCallback((taskId: string, text: string) => keepRef.current(taskId, text), []);
-  const { events, eventsOf, send: sendNow, patch: patchNow, retry: retryUnsent, discard: discardUnsent, loaded: chatLoaded, forget: forgetUnsent } = useOptimisticEvents(watchChats, keepUnsent);
+  // A chat with messages the outbox kept across a reload loads when the connection is there (outbox.ts).
+  const loadKeptRef = useRef<(taskId: string) => void>(() => {});
+  const loadKept = useCallback((taskId: string) => loadKeptRef.current(taskId), []);
+  const { events, eventsOf, send: sendNow, patch: patchNow, retry: retryUnsent, discard: discardUnsent, loaded: chatLoaded, forget: forgetUnsent } = useOptimisticEvents(watchChats, keepUnsent, loadKept);
   const chatLoadedRef = useRef(chatLoaded);
   chatLoadedRef.current = chatLoaded;
   const selectedRef = useRef(selected);
@@ -611,6 +614,7 @@ export function App() {
       .catch(instead);
   }, [loadEvents]);
   syncChatRef.current = syncChat;
+  loadKeptRef.current = (id) => loadEvents(id, id === selectedRef.current, true, false);
   // The next older page of a chat loaded in part (scrolling up, "Show earlier"); `all`: every page (a jump to a quote
   // or a search that needs the whole chat). One load per chat at a time.
   const olderLoads = useRef(new Map<string, Promise<void>>());
@@ -2888,7 +2892,8 @@ export function App() {
         // service restarted (a deploy) left them at their defaults until the app restarted.
         window.dispatchEvent(new Event(SETTINGS_EVENT));
         setConnected(true);
-        window.dispatchEvent(new Event("taskdesk:connected"));
+        // `live`: the connection itself opened (the outbox counts its automatic tries per connection, optimistic.ts).
+        window.dispatchEvent(new CustomEvent("taskdesk:connected", { detail: { live: true } }));
         api.system().then(setSys).catch(() => {});
         loadTasks();
         // Events may have come while offline: load the chats again, but keep showing the old ones meanwhile.

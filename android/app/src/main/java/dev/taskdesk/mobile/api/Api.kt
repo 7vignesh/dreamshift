@@ -115,11 +115,12 @@ class Api(private val pairing: Pairing) {
         return this
     }
 
-    private suspend fun send(path: String, method: String = "GET", body: Map<String, Any?>? = null, key: String? = null): String {
+    /** `keyedAlways`: the caller's own key is one the server honours also without saying so (a new task's id). */
+    private suspend fun send(path: String, method: String = "GET", body: Map<String, Any?>? = null, key: String? = null, keyedAlways: Boolean = key != null): String {
         val text = body?.let { encode(it).toString() }
         // A reply sent again after its answer was lost carries the same key (SendKeys); other sends a new one.
         val k = key ?: if (ConnectionRules.isRead(method)) null else SendKeys.key(method, path, text)
-        return sendRaw(path, method, text?.toRequestBody(JSON_TYPE), key = k, keyedAlways = key != null, keyBody = text)
+        return sendRaw(path, method, text?.toRequestBody(JSON_TYPE), key = k, keyedAlways = keyedAlways, keyBody = text)
     }
 
     /** The calm words after a request waited its whole budget (docs/mesh.md "Requests and the connection"); the
@@ -383,9 +384,11 @@ class Api(private val pairing: Pairing) {
     /** A reply: `continue` lets the agent go on (the task goes back to Working). `askId`: the card it answers.
      *  `voice`: a recording from `voice()`; `text` is then only the typed part (may be empty). */
     /** `note`: "option + note", the person's own text along with a picked option (server asks.ts withNote; the iPhone's
-     *  reply(note:)). The apps send none today: a pick never takes the reply box's text along (docs/cards.md). */
-    suspend fun reply(id: String, text: String, mode: String = "continue", askId: String? = null, voice: String? = null, client: Map<String, String>? = null, note: String? = null): String =
-        send("/api/tasks/$id/reply", "POST", buildMap {
+     *  reply(note:)). The apps send none today: a pick never takes the reply box's text along (docs/cards.md).
+     *  `key`: the reply's own Idempotency-Key (the outbox, TextOutbox.kt, keeps one per message for every try). */
+    suspend fun reply(id: String, text: String, mode: String = "continue", askId: String? = null, voice: String? = null, client: Map<String, String>? = null, note: String? = null, key: String? = null): String =
+        // Tried again within the request only when the server says it dedups (SendKeys.serverDedups), as before.
+        send("/api/tasks/$id/reply", "POST", key = key, keyedAlways = false, body = buildMap {
             put("text", text); put("mode", mode); if (askId != null) put("askId", askId); if (voice != null) put("voice", voice)
             if (!note.isNullOrEmpty()) put("note", note)
             // A bug offer's Send report: the phone's versions go into the report.

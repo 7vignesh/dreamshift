@@ -742,5 +742,9 @@
   "1 to-do open": "1 To-do offen",
   "{n} to-dos open": "{n} To-dos offen",
   "Show card": "Karte zeigen",
-  "File not found on this server": "Datei auf diesem Server nicht gefunden"
+  "File not found on this server": "Datei auf diesem Server nicht gefunden",
+  "Sends when you are back online": "Wird gesendet, sobald du wieder online bist",
+  "A message is still going out. Switch when it is sent.": "Eine Nachricht wird noch gesendet. Wechsle, wenn sie raus ist.",
+  "Edit: back into the reply box": "Bearbeiten: zurück ins Antwortfeld",
+  "Send it again": "Erneut senden"
 }

@@ -232,7 +232,7 @@ struct TaskChat: View {
     /// reply, also one that asks something, a stop, an error, a card not on the screen), so the person can always end
     /// the task in one click; an open question card keeps the place to itself (web/dock.ts `replyArchiveOf`).
     private var replyArchive: Bool {
-        guard canArchive, !isWorking, task?.status == "input", d.noOpenAsks, dockIds.isEmpty, outbox.isEmpty, myVoice.isEmpty else { return false }
+        guard canArchive, !isWorking, task?.status == "input", d.noOpenAsks, dockIds.isEmpty, outbox.isEmpty, myVoice.isEmpty, d.kept.isEmpty else { return false }
         return d.lastIsAssistant
     }
 
@@ -386,6 +386,8 @@ struct TaskChat: View {
         rowActions.loadFold = { fid in Task { await model.loadFold(fid) } }
         rowActions.retryVoice = { id in voiceOutbox.retry(id, store: store) }
         rowActions.discardVoice = { id in withAnimation { voiceOutbox.discard(id) } }
+        rowActions.retryKept = { id in MessageOutbox.shared.retry(id, store: store) }
+        rowActions.editKept = { id in editKept(id) }
         rowActions.queuedAction = { act, e in queuedAction(act, e) }
         rowActions.editQueued = { e in editQueuedMessage(e) }
         rowActions.voiceAction = { act, e in voiceAction(act, e) }
@@ -1407,6 +1409,19 @@ struct TaskChat: View {
         let back = QueuedEdit.restore(raw, events: events, eventId: eventId)
         if let q = back.quote { quote = q }
         return files.restore(back.text + back.files, api: store.api)
+    }
+
+    /// Edit a reply kept as "Not sent" (MessageOutbox): it leaves the outbox, and its text, quote and files go back
+    /// into the reply box, in front of what was typed since.
+    private func editKept(_ id: String) {
+        guard let raw = MessageOutbox.shared.edit(id) else { return }
+        Haptics.decide()
+        let text = takeBack(raw, eventId: MessageOutbox.prefix + id)
+        if !text.isEmpty {
+            let cur = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            draft = cur.isEmpty ? text : text + "\n\n" + draft
+        }
+        focused = true
     }
 
     /// Edit a queued message: takes it out of the queue and puts its text, quote and files back into the reply box.
@@ -2927,7 +2942,12 @@ struct TaskChat: View {
         #endif
         // Show the reply at once and empty the box; the Mac's chat replaces it when it has the reply.
         let mode = "continue"
-        let local = ChatEvent(id: Self.localPrefix + UUID().uuidString, at: Date().timeIntervalSince1970 * 1000, kind: "user", text: t, by: "person", mode: mode, person: store.me?.person)
+        let reply = note == nil ? t : typed
+        // Kept on this phone until the service has it (MessageOutbox): a send without an answer stays "Not sent" and goes
+        // out again by itself after the reconnect, with the same Idempotency-Key. Its bubble meanwhile is `local` (same id).
+        let kept = MessageOutbox.shared.add(taskId: taskId, text: t, reply: reply, mode: mode, askId: askId, note: note,
+                                            after: events.map(\.at).max() ?? -1, person: store.me?.person, sid: store.pairing?.id)
+        let local = ChatEvent(id: Self.localPrefix + kept.id, at: kept.at, kind: "user", text: t, by: "person", mode: mode, person: store.me?.person)
         let fromBox = note != nil || typed == draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let boxText = note != nil ? draft : typed
         // The card it answers, and the open done card (it ends with any reply).
@@ -2945,15 +2965,26 @@ struct TaskChat: View {
         let takenFiles = files.take(sentFiles)
         error = nil
         // The network runs behind the screen: the reply is already in the chat, and a decision moves on at once.
-        let st = store, id = taskId, reply = note == nil ? t : typed
+        let st = store, id = taskId
         Task {
             do {
                 // In the task's send order: it waits for a voice message sent before it (SendOrder in VoiceOutbox.swift).
-                try await SendOrder.run(id) { try await st.mutate(id, .reply(mode)) { try await api.reply(id, text: reply, mode: mode, askId: askId, note: note) } }
+                try await SendOrder.run(id) { try await st.mutate(id, .reply(mode)) { try await api.reply(id, text: reply, mode: mode, askId: askId, note: note, key: kept.key) } }
+                MessageOutbox.shared.remove(kept.id)
                 if let i = outbox.firstIndex(where: { $0.id == local.id }) { outbox[i].accepted = true }
                 await load()
                 await st.refresh()
+            } catch let error where OutboxRules.noAnswer(error) {
+                // No answer within the request rule's budget (the service may have it or not): it stays in the chat as
+                // "Not sent" with Retry and Edit, kept on this phone, and goes out again once the connection is back.
+                // Its text, quote and files are in the kept message, so the box stays as it is.
+                MessageOutbox.shared.failed(kept.id)
+                outbox.removeAll { $0.id == local.id }
+                repliedCards.subtract(answers)
+                Haptics.error()
+                if st.task(id) != nil, moved { st.notice = tr("Not sent: {error}", ["error": error.localizedDescription]) }
             } catch {
+                MessageOutbox.shared.remove(kept.id)
                 // Not sent: take it out of the chat and put the text back into the box. When the screen already
                 // moved on to the next task, say so there.
                 outbox.removeAll { $0.id == local.id }
@@ -3104,6 +3135,8 @@ struct EventView: View {
     var notSent: String? = nil
     var retry: (() -> Void)? = nil
     var discard: (() -> Void)? = nil
+    /// A text reply kept as "Not sent" (MessageOutbox): its text back into the reply box.
+    var edit: (() -> Void)? = nil
     /// Reply to this message (its long-press menu): nil when it cannot be quoted.
     var reply: (() -> Void)? = nil
     /// A tap on the quote a reply carries: the chat shows the quoted message.
@@ -3203,7 +3236,7 @@ struct EventView: View {
                         .buttonStyle(.plain)
                         .accessibilityHint(tr("Show the agent's answer"))
                     }
-                    if let notSent { VoiceNotSent(message: notSent, retry: retry, discard: discard) }
+                    if let notSent { VoiceNotSent(message: notSent, retry: retry, discard: discard, edit: edit) }
                     if event.queued == true, !sending { QueuedBar(sendingNow: sendingNow || event.sendingNow == true, liveQueue: liveQueue, busy: busy, editing: editingQueued, sendNow: sendNow, edit: editQueued, cancel: cancelQueued) }
                 }
                 .opacity(sending ? 0.55 : 1)
@@ -3287,7 +3320,7 @@ extension EventView: Equatable {
             && a.canReact == b.canReact && a.speaking == b.speaking
             && (a.sendNow == nil) == (b.sendNow == nil) && (a.editQueued == nil) == (b.editQueued == nil) && (a.cancelQueued == nil) == (b.cancelQueued == nil)
             && (a.voiceCancel == nil) == (b.voiceCancel == nil) && (a.voiceRetry == nil) == (b.voiceRetry == nil)
-            && (a.retry == nil) == (b.retry == nil) && (a.discard == nil) == (b.discard == nil)
+            && (a.retry == nil) == (b.retry == nil) && (a.discard == nil) == (b.discard == nil) && (a.edit == nil) == (b.edit == nil)
             && (a.fork == nil) == (b.fork == nil) && (a.rewind == nil) == (b.rewind == nil)
             && (a.reply == nil) == (b.reply == nil) && (a.showQuote == nil) == (b.showQuote == nil)
             && a.canActNotice == b.canActNotice && (a.onNoticeAction == nil) == (b.onNoticeAction == nil)

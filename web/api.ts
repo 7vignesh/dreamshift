@@ -438,7 +438,7 @@ export type TodoFields = { text?: string; notes?: string; group?: string | null;
 /** 'coordinator': the removed Coordinator session wrote it (old chats only). */
 export type UserBy = 'person' | 'orchestrator' | 'system' | 'coordinator';
 /** Where a user message sits in the Claude Code session (server/store.ts): set once it went in; `queued` while the agent has not read it. */
-export type SessionRef = { uuid?: string; parentUuid?: string | null; sessionId?: string; queued?: boolean; /** Send now was pressed: the agent's step is stopping, it reads this at once */ sendingNow?: boolean; /** web only: shown at once, the service does not have it yet */ local?: true; /** web only, with `local`: `sending` its call runs (tries again by the request rule, connection.ts), `sent` the service answered OK (its copy is on the way), `failed` it did not get through (Retry) (unsent.ts) */ sendState?: 'sending' | 'sent' | 'failed' };
+export type SessionRef = { uuid?: string; parentUuid?: string | null; sessionId?: string; queued?: boolean; /** Send now was pressed: the agent's step is stopping, it reads this at once */ sendingNow?: boolean; /** web only: shown at once, the service does not have it yet */ local?: true; /** web only, with `local`: `sending` its call runs (tries again by the request rule, connection.ts), `sent` the service answered OK (its copy is on the way), `failed` it did not get through (Retry) (unsent.ts) */ sendState?: 'sending' | 'sent' | 'failed'; /** web only, with `failed`: the outbox sends it again by itself once the connection is back (outbox.ts) */ resendsLater?: true };
 export type Act = 'split' | 'kept' | 'merge' | 'closed' | 'account' | 'provider' | 'clear' | 'place' | 'schedule' | 'unschedule' | 'remind' | 'unremind' | 'reminded' | 'archive' | 'unarchive' | 'reply' | 'stop' | 'resume' | 'rename' | 'access' | 'report' | 'priority' | 'page' | 'widget' | 'import' | 'clipboard' | 'overlap';
 /** One field of a card's form (ask_user `fields`). */
 export type CardField = { label: string; placeholder?: string; value?: string; kind?: 'long' | 'code' };
@@ -651,7 +651,29 @@ const browserOnline = () => typeof navigator === 'undefined' || navigator.onLine
  * without a key only when nothing of it left this device (the Dreamshift network's proxy says so). After the budget it
  * throws LostError: not sent, Retry may send it again with the same key. Any answer of the service is final.
  */
+/** A keyed send as it went out: the outbox keeps it to send again after a reload (optimistic.ts, outbox.ts). */
+export type KeptRequest = { method: string; url: string; body: unknown };
+/** The keyed sends that have no answer yet (each one leaves once the service answered it). */
+const keyedRequests = new Map<string, KeptRequest>();
+/** The request of a keyed send that got no answer (null once the service answered it). */
+export const keptRequest = (key: string): KeptRequest | null => keyedRequests.get(key) ?? null;
+/** The message of this key settled or was taken back: its request is no longer needed. */
+export const forgetKept = (key: string) => void keyedRequests.delete(key);
+
 async function change(method: string, url: string, body: unknown, timeoutMs: number | undefined, key: string | undefined): Promise<unknown> {
+  if (key) keyedRequests.set(key, { method, url, body });
+  try {
+    const answer = await changeTries(method, url, body, timeoutMs, key);
+    if (key) keyedRequests.delete(key);
+    return answer;
+  } catch (e) {
+    // Only a send without an answer stays (LostError): the service's own answer is final.
+    if (key && !(e instanceof LostError)) keyedRequests.delete(key);
+    throw e;
+  }
+}
+
+async function changeTries(method: string, url: string, body: unknown, timeoutMs: number | undefined, key: string | undefined): Promise<unknown> {
   const started = Date.now();
   const total = Math.max(budget(method), timeoutMs ?? 0);
   for (let attempt = 1; ; attempt++) {
@@ -1113,6 +1135,8 @@ const rawApi = {
   /** `note`: the person's own text along with a picked option ("option + note", docs/cards.md). */
   // The service answers a reply at once: one that hangs (a restart, a dead connection) counts as not sent (unsent.ts).
   // `key`: the message's Idempotency-Key (sendKey), the same on Retry.
+  /** A kept send again, as it first went out, with its own Idempotency-Key (the outbox, optimistic.ts). */
+  resend: (r: KeptRequest, key: string) => call<unknown>(r.method, r.url, r.body, undefined, key),
   reply: (id: string, text: string, mode: 'wait' | 'continue', askId?: string, note?: string, key?: string) => call('POST', `/api/tasks/${id}/reply`, { text, mode, askId, ...(note?.trim() ? { note } : {}) }, undefined, key),
   /** A bug report card's option (docs/bug-reports.md): `open: 'report'` asks the client to open its report dialog. */
   replyBugCard: (id: string, text: string, askId: string, client: unknown) => call<{ ok?: boolean; open?: 'report' | 'github'; newTaskId?: string; report?: string | { id: string; status: string } }>('POST', `/api/tasks/${id}/reply`, { text, mode: 'continue', askId, client }),

@@ -1,12 +1,13 @@
 // Instant UI: an action changes the task on screen at once; the service gets it in the background.
 // The local change stays on top of the service's list until the service shows it (or after 15 s, or when the call fails).
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isViewOnly, sendKey, VIEW_ONLY, type ChatEvent, type Task, type VoiceMeta } from "./api.ts";
+import { api, forgetKept, isViewOnly, keptRequest, sendKey, VIEW_ONLY, type ChatEvent, type KeptRequest, type Task, type VoiceMeta } from "./api.ts";
 import { chatOf, useChats } from "./eventstore.ts";
 import { clip } from "./imagerefs.ts";
 import { afterPrevious } from "./sendorder.ts";
 import { isMultiplayer, myId } from "./team.ts";
-import { isEcho, isLost, settle, type PendingMsg, type SendState } from "./unsent.ts";
+import { isLost, settle, type PendingMsg, type SendState } from "./unsent.ts";
+import { AUTO_RESEND_MS, resendNow, stillKept } from "./outbox.ts";
 
 export type TaskPatch = Partial<Pick<Task, "status" | "pending" | "remindAt" | "remindThen" | "busy" | "title" | "workflow" | "archivedAt" | "bot">> & { deleted?: true };
 type Local = { patch: TaskPatch; at: number; seq: number };
@@ -161,8 +162,73 @@ export const TaskActions = createContext<{ stop: (t: Task) => unknown; resume: (
 /** A change to one event, shown until the service's copy of that event changes (or after KEEP_MS). */
 type LocalPatch = { patch: Record<string, unknown>; base: string; at: number; seq: number };
 // `key`: the send's Idempotency-Key, made once: Retry sends the same, so a send that did arrive is not done twice.
-type LocalMsg = PendingMsg & { call: (key: string) => Promise<unknown>; key: string };
+// `firstAt`: when it was first sent (the outbox sends it again by itself for a day, outbox.ts). `autoAt`: its last
+// automatic try. `req`: the request as it went out, for a message kept across a reload (the outbox, below).
+type LocalMsg = PendingMsg & { call: (key: string) => Promise<unknown>; key: string; firstAt: number; autoAt?: number; req?: KeptRequest };
 type LocalChat = { msgs: LocalMsg[]; patches: Record<string, LocalPatch> };
+
+// ---- The outbox (docs/mesh.md "The outbox", outbox.ts): messages without an answer stay on this device ----
+
+/** One kept message in local storage: enough to show it again and to send the same request with the same key. */
+export type StoredMsg = { taskId: string; ev: Extract<ChatEvent, { kind: "user" }>; key: string; req: KeptRequest; firstAt: number; after: number };
+const OUTBOX_KEY = "outbox:v1";
+const OUTBOX_DAYS = 7;
+function readOutbox(): StoredMsg[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(OUTBOX_KEY) ?? "[]") as StoredMsg[];
+    // A message kept longer than a week (its task deleted, or never opened again) goes.
+    return Array.isArray(list)
+      ? list.filter((m) => m && typeof m.taskId === "string" && typeof m.key === "string" && m.req && m.ev?.kind === "user" && Date.now() - m.firstAt <= OUTBOX_DAYS * 86400000)
+      : [];
+  } catch {
+    return [];
+  }
+}
+/** Writes this window's kept messages; those another window of the app keeps (`owned` are this window's) stay. */
+function writeOutbox(mine: StoredMsg[], owned: Set<string>) {
+  try {
+    const others = readOutbox().filter((m) => !owned.has(m.key));
+    const all = [...others, ...mine];
+    if (all.length) localStorage.setItem(OUTBOX_KEY, JSON.stringify(all));
+    else localStorage.removeItem(OUTBOX_KEY);
+  } catch {}
+}
+/** The newest event a chat has (the service's clock): its copy of a message sent now is newer (outbox.ts `after`). */
+const newestAt = (evs: ChatEvent[] | undefined) => (evs ?? []).reduce((at, e) => Math.max(at, e.at), -1);
+/** The kept messages of this device as local chats: "Not sent", sent again by the same request with the same key. */
+export function restoreOutbox(list: StoredMsg[]): Record<string, LocalChat> {
+  const out: Record<string, LocalChat> = {};
+  for (const m of list) {
+    const l = (out[m.taskId] ??= { msgs: [], patches: {} });
+    l.msgs.push({
+      // Its own id (the key): a new message of this page is local-1, local-2 …, as the old page's were.
+      ev: { ...m.ev, id: `local-kept-${m.key}`, local: true },
+      seen: new Set(),
+      after: m.after,
+      state: "failed",
+      at: Date.now(),
+      call: (key) => api.resend(m.req, key),
+      key: m.key,
+      firstAt: m.firstAt,
+      req: m.req,
+    });
+  }
+  return out;
+}
+/** What this window keeps: every message not settled yet whose request went out (one still uploading its files has
+ *  none yet: its text goes into the draft when the page goes, as before). */
+export function outboxOf(local: Record<string, LocalChat>): StoredMsg[] {
+  const out: StoredMsg[] = [];
+  for (const [taskId, l] of Object.entries(local))
+    for (const m of l.msgs) {
+      if (m.state === "sent") continue;
+      const req = m.req ?? keptRequest(m.key);
+      if (!req) continue;
+      const { local: _l, sendState: _s, ...ev } = m.ev as typeof m.ev & { sendState?: unknown };
+      out.push({ taskId, ev, key: m.key, req, firstAt: m.firstAt, after: m.after ?? -1 });
+    }
+  return out;
+}
 
 /** Thrown by `send` when the message stays in the chat as "Not sent" (with Retry): the caller keeps no draft of it. */
 export class KeptUnsent extends Error {
@@ -179,7 +245,9 @@ export function withLocal(evs: ChatEvent[], l: { msgs: PendingMsg[]; patches: Re
         return p && Date.now() - p.at <= KEEP_MS ? ({ ...e, ...p.patch } as ChatEvent) : e;
       })
     : evs;
-  return l.msgs.length ? [...patched, ...l.msgs.map((m) => ({ ...m.ev, sendState: m.state }))] : patched;
+  return l.msgs.length
+    ? [...patched, ...l.msgs.map((m) => ({ ...m.ev, sendState: m.state, ...(m.state === "failed" && "firstAt" in m && Date.now() - (m.firstAt as number) <= AUTO_RESEND_MS ? { resendsLater: true as const } : {}) }))]
+    : patched;
 }
 
 /**
@@ -192,8 +260,12 @@ export function withLocal(evs: ChatEvent[], l: { msgs: PendingMsg[]; patches: Re
  * The chats live in web/eventstore.ts. `events` holds only the chats of `watch` (the ones the app shows) and of the
  * tasks with local changes, so a live event of another task draws nothing; `eventsOf` reads any chat with my changes.
  */
-export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: string, text: string) => void) {
-  const [local, setLocal] = useState<Record<string, LocalChat>>({});
+export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: string, text: string) => void, loadChat?: (taskId: string) => void) {
+  // The outbox: messages this device kept without an answer (a reload, the app closed) show again as "Not sent".
+  const [local, setLocal] = useState<Record<string, LocalChat>>(() => (typeof localStorage === "undefined" ? {} : restoreOutbox(readOutbox())));
+  // Every key this window kept or took over: the window writes only those (another window keeps its own).
+  const owned = useRef<Set<string> | null>(null);
+  owned.current ??= new Set(Object.values(local).flatMap((l) => l.msgs.map((m) => m.key)));
   const watchKey = [...new Set([...watch, ...Object.keys(local)])].sort().join(" ");
   const ids = useMemo(() => (watchKey ? watchKey.split(" ") : []), [watchKey]);
   const server = useChats(ids);
@@ -216,6 +288,10 @@ export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: st
       for (const [id, l] of Object.entries(all)) {
         const evs = chatOf(id) ?? [];
         const msgs = settle(l.msgs, evs, now, synced[id] ?? null, !isViewOnly()) as LocalMsg[];
+        if (msgs.length !== l.msgs.length) {
+          const left = new Set(msgs.map((m) => m.key));
+          for (const m of l.msgs) if (!left.has(m.key)) forgetKept(m.key);
+        }
         const patches = Object.fromEntries(
           Object.entries(l.patches).filter(([evId, p]) => {
             const ev = evs.find((e) => e.id === evId);
@@ -240,11 +316,58 @@ export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: st
   useEffect(() => {
     if (!keep) return;
     const away = () => {
-      for (const [id, l] of Object.entries(localRef.current)) for (const m of l.msgs) if (m.state !== "sent" && m.ev.text.trim()) keep(id, m.ev.text);
+      for (const [id, l] of Object.entries(localRef.current))
+        for (const m of l.msgs) if (m.state !== "sent" && m.ev.text.trim() && !m.req && !keptRequest(m.key)) keep(id, m.ev.text);
+      writeOutbox(outboxOf(localRef.current), owned.current!);
     };
     window.addEventListener("pagehide", away);
     return () => window.removeEventListener("pagehide", away);
   }, [keep]);
+
+  // The outbox follows the chat: kept while not settled, gone once it is (also when the page goes, above).
+  useEffect(() => {
+    for (const l of Object.values(local)) for (const m of l.msgs) owned.current!.add(m.key);
+    writeOutbox(outboxOf(local), owned.current!);
+  }, [local]);
+  // Another window of the app settled or took back (Edit, Delete) a kept message this window has too: it goes here
+  // as well, so this window neither writes it back nor sends it.
+  useEffect(() => {
+    const changed = (e: StorageEvent) => {
+      if (e.key !== OUTBOX_KEY && e.key !== null) return;
+      const keys = (v: string | null) => {
+        try {
+          return new Set((JSON.parse(v ?? "[]") as StoredMsg[]).map((m) => m.key));
+        } catch {
+          return new Set<string>();
+        }
+      };
+      const before = keys(e.oldValue);
+      const now = keys(e.newValue);
+      const gone = (m: LocalMsg) => m.state === "failed" && before.has(m.key) && !now.has(m.key);
+      if (!Object.values(localRef.current).some((l) => l.msgs.some(gone))) return;
+      setLocal((all) => {
+        const next: Record<string, LocalChat> = {};
+        for (const [id, l] of Object.entries(all)) {
+          const n = { ...l, msgs: l.msgs.filter((m) => !gone(m)) };
+          if (!empty(n)) next[id] = n;
+        }
+        return next;
+      });
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
+  // When the connection to the service last came back (App.tsx sends the event on every reconnect; the same event
+  // without `live` only asks for a fresh read and is no new connection).
+  const [onlineSince, setOnlineSince] = useState(0);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent<{ live?: boolean } | undefined>).detail?.live && setOnlineSince(Date.now());
+    window.addEventListener("taskdesk:connected", on);
+    return () => window.removeEventListener("taskdesk:connected", on);
+  }, []);
+  const asked = useRef(new Map<string, number>());
+  // When each kept message (by key) last went out by itself.
+  const tried = useRef(new Map<string, number>());
 
   const events = useMemo(() => {
     if (!Object.keys(local).length) return server;
@@ -305,7 +428,11 @@ export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: st
   const stillLocal = (taskId: string, id: string) => !!localRef.current[taskId]?.msgs.some((m) => m.ev.id === id);
 
   /** Run one try of a local message's call, in the task's order; settles its state. */
-  const attempt = useCallback(async <T,>(taskId: string, id: string, call: (key: string) => Promise<T>, key: string): Promise<T> => {
+  // A message that could not go out because the app went view only while it waited behind another send (one that got
+  // no answer) stays "Not sent" and goes with the others after the reconnect, instead of going back into the reply
+  // box; so does one of the outbox going again by itself (`kept`).
+  const attempt = useCallback(async <T,>(taskId: string, id: string, call: (key: string) => Promise<T>, key: string, kept = false): Promise<T> => {
+    const queued = kept || chains.current.has(taskId);
     const run = afterPrevious(chains.current.get(taskId), () => call(key));
     chains.current.set(taskId, run);
     void run.then(
@@ -320,7 +447,7 @@ export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: st
       // Its event came meanwhile (the answer got lost on the way back, a restart): it was sent.
       await new Promise((ok) => setTimeout(ok, 0));
       if (!stillLocal(taskId, id)) return undefined as T;
-      if (isLost(e)) {
+      if (isLost(e) || (queued && (e as Error)?.message === VIEW_ONLY)) {
         setState(taskId, id, "failed");
         throw new KeptUnsent((e as Error).message);
       }
@@ -340,10 +467,12 @@ export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: st
       const msg: LocalMsg = {
         ev: localMessage(id, text, mode, voice, isMultiplayer() ? myId() : null),
         seen: new Set((chatOf(taskId) ?? []).map((e) => e.id)),
+        after: newestAt(chatOf(taskId)),
         state: "sending",
         at: Date.now(),
         call: withAnswer,
         key,
+        firstAt: Date.now(),
       };
       setLocal((all) => {
         const l = all[taskId] ?? { msgs: [], patches: {} };
@@ -367,11 +496,45 @@ export function useOptimisticEvents(watch: readonly string[], keep?: (taskId: st
     [attempt],
   );
 
+  // The outbox sends a "Not sent" message again by itself once the connection is back and its chat was loaded since
+  // (a copy that did arrive has settled it by then): outbox.ts `resendNow`, the rule of every app.
+  useEffect(() => {
+    if (!onlineSince || isViewOnly()) return;
+    const now = Date.now();
+    const me = isMultiplayer() ? myId() : undefined;
+    for (const [taskId, l] of Object.entries(local)) {
+      const failed = l.msgs.filter((m) => m.state === "failed" && (!isMultiplayer() || m.ev.person === undefined || m.ev.person === me));
+      if (!failed.length) continue;
+      // A chat this window has not loaded (a message kept across a reload): load it, so its copies settle first.
+      if (!chatOf(taskId) && loadChat && (asked.current.get(taskId) ?? 0) < onlineSince) {
+        asked.current.set(taskId, now);
+        loadChat(taskId);
+        continue;
+      }
+      const loadedSince = (synced[taskId] ?? 0) >= onlineSince;
+      // A copy in the chat settles a message here too, not only in `tidy` (whose update may not have landed yet).
+      const kept = failed.filter((m) => m.after !== undefined);
+      const left = new Set(stillKept(kept.map((m) => ({ text: m.ev.text, person: m.ev.person ?? null, after: m.after! })), chatOf(taskId) ?? []).map((i) => kept[i]));
+      for (const m of failed) {
+        if (m.after !== undefined && !left.has(m)) continue;
+        // `m.at` is when it became "Not sent": one that failed on this very connection waits for the next one.
+        if (!resendNow({ at: m.firstAt, state: m.state }, { now, online: true, loadedSince, triedSince: Math.max(tried.current.get(m.key) ?? 0, m.at) >= onlineSince })) continue;
+        tried.current.set(m.key, now);
+        setState(taskId, m.ev.id, "sending");
+        void attempt(taskId, m.ev.id, m.call, m.key, true).catch((e) => {
+          // Refused by the service (the task is gone, the card closed): the text goes back into the reply box.
+          if (!(e instanceof KeptUnsent) && m.ev.text.trim()) keep?.(taskId, m.ev.text);
+        });
+      }
+    }
+  }, [local, synced, onlineSince, loadChat, attempt, keep]);
+
   /** Take a "Not sent" message out of the chat (Edit: its text goes back into the reply box). Returns its text. */
   const discard = useCallback((taskId: string, id: string): string | null => {
     const m = localRef.current[taskId]?.msgs.find((x) => x.ev.id === id);
     if (!m || m.state !== "failed") return null;
     drop(taskId, id);
+    forgetKept(m.key);
     return m.ev.text;
   }, []);
 

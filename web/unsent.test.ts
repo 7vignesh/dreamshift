@@ -110,3 +110,13 @@ test('an older page of the chat (scrolling up, ⌘F, a quote) does not settle a 
   const copies = [user('new', 'continue', { at: 250 }), user('new-voice', 'please check', { at: 260, voice: { id: 'v-new', seconds: 12, state: 'done' } })];
   assert.deepEqual(settle([text, voice], [...older, ...loaded, ...copies], 400, null, true), []);
 });
+
+test('a message the outbox kept across a reload settles by the shared rule: only a newer copy of mine (outbox.ts)', () => {
+  const kept: PendingMsg = { ...local('ok', 'failed', 0), after: 100 };
+  const at = (id: string, t: number, extra: Record<string, unknown> = {}) => ({ ...user(id, 'ok', extra), at: t }) as ChatEvent;
+  // The event ids of before the reload are gone: an older "ok" (or the newest one of then) is not its copy.
+  assert.equal(settle([kept], [at('old', 90), at('then', 100)], 1000, null, true).length, 1);
+  assert.equal(settle([kept], [at('old', 90), at('new', 150)], 1000, null, true).length, 0);
+  // Two kept "ok", one copy: one stays.
+  assert.equal(settle([kept, { ...kept, ev: { ...kept.ev, id: 'local-ok-2' } }], [at('new', 150)], 1000, null, true).length, 1);
+});

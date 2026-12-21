@@ -64,6 +64,10 @@ struct ChatDerived: Equatable {
     /// This task's voice messages that the chat from Dreamshift does not show yet, by their chat event's id.
     var myVoice: [VoiceOutbox.Item] = []
     var voiceItems: [String: VoiceOutbox.Item] = [:]
+    /// This task's replies that did not get through or go out again (MessageOutbox), by their chat event's id; not the
+    /// ones whose first send still shows as `ChatOutgoing`, nor the ones the chat already shows.
+    var kept: [MessageOutbox.Item] = []
+    var keptItems: [String: MessageOutbox.Item] = [:]
     /// The last message, answer or card is the agent's text (the small Archive under it).
     var lastIsAssistant = false
     /// Between turns: the newest item is the person's message (a turn starting, web Chat.tsx `turnStarting`).
@@ -92,6 +96,7 @@ struct ChatInput: Equatable {
     var replied: Set<String> = []
     var outbox: [ChatOutgoing] = []
     var voice: [VoiceOutbox.Item] = []
+    var kept: [MessageOutbox.Item] = []
 }
 
 /// Only what `ChatModel.compute` reads of the task (the same as `DeriveKey`). The list's refresh changes the rest of
@@ -327,6 +332,8 @@ final class ChatModel {
         draftBox.text = files.restore(draftBox.text, api: store.api)
         #if DEBUG
         if let t = UserDefaults.standard.string(forKey: "demoStreaming"), !t.isEmpty { AgentText.demo(taskId, t) }
+        // `-demoOutbox 1` (ios-shots.sh): a reply that did not get through, "Not sent" with Retry and Edit.
+        if UserDefaults.standard.bool(forKey: "demoOutbox") { MessageOutbox.shared.seedDemo(taskId: taskId) }
         #endif
         seen = snapshot()
         deriveKey = key()
@@ -342,6 +349,7 @@ final class ChatModel {
         // once for all changes made in one go.
         store.objectWillChange.sink { [weak self] _ in self?.storeWillChange() }.store(in: &subs)
         VoiceOutbox.shared.objectWillChange.sink { [weak self] _ in self?.voiceWillChange() }.store(in: &subs)
+        MessageOutbox.shared.objectWillChange.sink { [weak self] _ in self?.voiceWillChange() }.store(in: &subs)
         // The push stream (LiveStream.swift): this task's chat changed (object: its id), or the stream connected again
         // (object: nil). Delivered on the main queue, where the stream posts it.
         NotificationCenter.default.publisher(for: LiveStream.taskChanged).sink { [weak self] n in
@@ -479,7 +487,7 @@ final class ChatModel {
     private func input(outbox: [ChatOutgoing]? = nil) -> ChatInput {
         ChatInput(task: chatTask.map(ChatTaskInfo.init), me: store.me?.person, multiplayer: store.multiplayer, people: store.people,
                   chatSteps: store.me?.chatSteps, closed: closedStacks, pending: pendingPicks, replied: repliedCards,
-                  outbox: outbox ?? self.outbox, voice: VoiceOutbox.shared.items(for: taskId))
+                  outbox: outbox ?? self.outbox, voice: VoiceOutbox.shared.items(for: taskId), kept: MessageOutbox.shared.items(for: taskId))
     }
 
     /// A queued reply's Cancel: hidden at once. The next load must bring the server's whole chat (not a 304), so a
@@ -650,6 +658,8 @@ final class ChatModel {
                 // Unchanged (304): nothing to decode or build again. A reply or voice message sent meanwhile may already be in it.
                 settleOutbox()
                 VoiceOutbox.shared.settle(taskId: taskId, events: events)
+                MessageOutbox.shared.settle(taskId: taskId, events: events)
+                MessageOutbox.shared.loaded(taskId: taskId, started: started)
                 if held != nil {
                     // The chat waiting to show (`hold`) is the server's chat now too: it counts as loaded now (the text
                     // on its way gives its place to it when it shows).
@@ -679,6 +689,8 @@ final class ChatModel {
             // Whether the chat changed, and what it shows then, are worked out off the main actor (a long chat is
             // thousands of events: the compare and the one pass took the main thread from the keys the person types).
             let fresh = list
+            // The replies kept as "Not sent" that this chat shows leave first, so the pass below has the outbox as it will be.
+            MessageOutbox.shared.settle(taskId: taskId, events: fresh)
             let base = input(outbox: Self.settled(outbox, events: fresh))
             let rev = revision
             var work = await Self.workOut(fresh, against: events, kept: ChatCache.peek(taskId), base, quotable: quotableCache)
@@ -699,7 +711,7 @@ final class ChatModel {
                 let r = Loaded(list: fresh, d: work.d, cache: work.cache, input: base, started: started)
                 // While the person types, a changed chat waits for a pause (the newest one only); their own message
                 // shows at once anyway (the outbox), and a load that brings it is not held.
-                if loaded, composing, outbox.isEmpty,
+                if loaded, composing, outbox.isEmpty, d.kept.isEmpty,
                    case let wait = Self.holdFor(now: Date(), appliedAt: appliedAt, lastKeyAt: lastKeyAt, heldSince: heldSince), wait > 0 {
                     hold(r, wait)
                 } else {
@@ -715,6 +727,8 @@ final class ChatModel {
                 }
                 VoiceOutbox.shared.settle(taskId: taskId, events: fresh)
             }
+            // What waits in the outbox may go out again now (once the connection came back).
+            MessageOutbox.shared.loaded(taskId: taskId, started: started)
             // A server switch or Disconnect (ChatCache.clear) ran meanwhile: the old server's chat is not cached again.
             if ChatCache.current(cacheRound) { ChatCache.set(taskId, fresh, updatedAt: store.task(taskId)?.updatedAt, changed: !work.cacheSame) }
             if error != nil { error = nil }
@@ -890,6 +904,17 @@ final class ChatModel {
         out.myVoice = myVoice
         out.voiceItems = Dictionary(myVoice.map { ($0.event.id, $0) }, uniquingKeysWith: { a, _ in a })
 
+        // The replies kept in the outbox (MessageOutbox): not the ones whose first send shows as its `ChatOutgoing`
+        // bubble, nor the ones these events show already (the outbox rule's settle; the load removes them for good).
+        let outIds = Set(outbox.map(\.id))
+        var kept = input.kept.filter { !outIds.contains(Self.localPrefix + $0.id) }
+        if !kept.isEmpty {
+            let left = OutboxRules.stillKept(kept.map(\.msg), events.filter { $0.kind == "user" }.map { OutboxRules.Event($0) })
+            kept = left.map { kept[$0] }
+        }
+        out.kept = kept
+        out.keptItems = Dictionary(kept.map { ($0.event.id, $0) }, uniquingKeysWith: { a, _ in a })
+
         // The open question cards a voice message on its way answers (web/dock.ts `voiceAnswered`): Dreamshift marks the
         // card only when the transcript is ready, so until then it already counts as answered and moves into the chat.
         var voiceAnswered: Set<String> = []
@@ -1021,7 +1046,7 @@ final class ChatModel {
             let liveSub = TurnFold.isRunningSubagent(e)
             if ToolSteps.isStep(e), !liveSub, case let .tools(list)? = rows.last, !list.contains(where: TurnFold.isRunningSubagent) {
                 rows[rows.count - 1] = .tools(list + [e])
-            } else if e.kind == "ask", e.answered == true || replied.contains(e.id) || voiceAnswered.contains(e.id), (lastReply.map { $0 > i } ?? false) || !outbox.isEmpty || !myVoice.isEmpty {
+            } else if e.kind == "ask", e.answered == true || replied.contains(e.id) || voiceAnswered.contains(e.id), (lastReply.map { $0 > i } ?? false) || !outbox.isEmpty || !myVoice.isEmpty || !kept.isEmpty {
                 held.append(.event(e))
             } else if e.kind == "stack", !(e.closed ?? "").isEmpty || !(e.cards ?? []).contains(where: Stacks.waiting) {
                 held.append(.event(e))
@@ -1030,6 +1055,7 @@ final class ChatModel {
             }
         }
         rows += held
+        for k in kept { rows.append(.event(k.event)) }
         for o in outbox { rows.append(.event(o.event)) }
         for v in myVoice { rows.append(.event(v.event)) }
         out.rows = rows

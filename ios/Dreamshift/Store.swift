@@ -62,6 +62,8 @@ final class Store: ObservableObject {
             API.viewOnly = offline
             // While the service restarts (it said so on the push stream) the offline note says so calmly.
             RestartNotice.outage(offline)
+            // Online again: the replies that did not get through may go out once more (MessageOutbox).
+            if oldValue, !offline { MessageOutbox.shared.connectionBack() }
         }
     }
     /// Where agents can run (from the Mac); loaded when needed.
@@ -115,6 +117,7 @@ final class Store: ObservableObject {
 
     init() {
         Store.live = self
+        MessageOutbox.shared.watch()
         loadSaved()
         removedObserver = NotificationCenter.default.addObserver(forName: MeshNet.removed, object: nil, queue: .main) { [weak self] note in
             guard let id = note.userInfo?["serverId"] as? String else { return }
@@ -626,6 +629,8 @@ final class Store: ObservableObject {
             // being refused as view only, until a list load that waited and failed says the server is really away.
             if offline { offline = false }
         }
+        // The app came to the front: the replies that did not get through may go out once more (MessageOutbox).
+        MessageOutbox.shared.connectionBack()
         if network == nil {
             network = NotificationCenter.default.addObserver(forName: MeshNet.changed, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in await self?.afterNetworkChange() }
@@ -670,7 +675,7 @@ final class Store: ObservableObject {
         for wait in [0.3, 1, 1.5, 2, 3] {
             try? await Task.sleep(for: .seconds(wait))
             guard timer != nil else { return }
-            if await refresh(), !offline { return }
+            if await refresh(), !offline { MessageOutbox.shared.connectionBack(); return }
         }
     }
 

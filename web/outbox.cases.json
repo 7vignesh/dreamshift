@@ -1,0 +1,35 @@
+{
+  "about": "The outbox rule of every app (docs/mesh.md \"The outbox\"): when a kept \"Not sent\" message counts as arrived (echo, settle) and when it goes out again by itself (resend). web/outbox.ts, iPhone OutboxRules (ios/Dreamshift/Outbox.swift), Android OutboxRules.kt run every case: change them together.",
+  "autoResendMs": 86400000,
+  "echo": [
+    { "name": "my newer message with the same text", "msg": { "text": "Deploy it", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Deploy it", "at": 1500 }, "want": true },
+    { "name": "spaces around the text do not matter", "msg": { "text": "  Deploy it\n", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Deploy it", "at": 1500 }, "want": true },
+    { "name": "an earlier message with the same text is not the copy", "msg": { "text": "ok", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "ok", "at": 900 }, "want": false },
+    { "name": "the newest event the chat had when it was sent is not the copy", "msg": { "text": "ok", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "ok", "at": 1000 }, "want": false },
+    { "name": "other text", "msg": { "text": "Deploy it", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Deploy it now", "at": 1500 }, "want": false },
+    { "name": "the agent's text is no copy", "msg": { "text": "Deploy it", "person": null, "after": 1000 }, "event": { "kind": "assistant", "text": "Deploy it", "at": 1500 }, "want": false },
+    { "name": "a message the agent wrote as the person (by agent) is no copy", "msg": { "text": "Deploy it", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "agent", "text": "Deploy it", "at": 1500 }, "want": false },
+    { "name": "team task: another person's same text is not mine", "msg": { "text": "yes", "person": "ann", "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "yes", "at": 1500, "person": "bob" }, "want": false },
+    { "name": "team task: my own copy", "msg": { "text": "yes", "person": "ann", "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "yes", "at": 1500, "person": "ann" }, "want": true },
+    { "name": "the service added the attached files' list", "msg": { "text": "Look at this", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Look at this\n\nAttached files:\n- /tmp/a.png", "at": 1500 }, "want": true },
+    { "name": "an empty message never settles", "msg": { "text": "  ", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "", "at": 1500 }, "want": false },
+    { "name": "a chat that had no events (after -1)", "msg": { "text": "Hi", "person": null, "after": -1 }, "event": { "kind": "user", "by": "person", "text": "Hi", "at": 0 }, "want": true }
+  ],
+  "settle": [
+    { "name": "the copy settles it", "msgs": [{ "text": "a", "person": null, "after": 10 }], "events": [{ "kind": "user", "by": "person", "text": "a", "at": 20 }], "want": [] },
+    { "name": "no copy: it stays", "msgs": [{ "text": "a", "person": null, "after": 10 }], "events": [{ "kind": "user", "by": "person", "text": "b", "at": 20 }], "want": [0] },
+    { "name": "the same text twice, one copy: one stays (the later one)", "msgs": [{ "text": "ok", "person": null, "after": 10 }, { "text": "ok", "person": null, "after": 10 }], "events": [{ "kind": "user", "by": "person", "text": "ok", "at": 20 }], "want": [1] },
+    { "name": "the same text twice, two copies: both settle", "msgs": [{ "text": "ok", "person": null, "after": 10 }, { "text": "ok", "person": null, "after": 10 }], "events": [{ "kind": "user", "by": "person", "text": "ok", "at": 20 }, { "kind": "user", "by": "person", "text": "ok", "at": 30 }], "want": [] },
+    { "name": "of two messages only the second arrived", "msgs": [{ "text": "first", "person": null, "after": 10 }, { "text": "second", "person": null, "after": 10 }], "events": [{ "kind": "user", "by": "person", "text": "second", "at": 20 }], "want": [0] }
+  ],
+  "resend": [
+    { "name": "back online, the chat loaded since: it goes", "msg": { "at": 0, "state": "failed" }, "ctx": { "now": 60000, "online": true, "loadedSince": true, "triedSince": false }, "want": true },
+    { "name": "still offline: it waits", "msg": { "at": 0, "state": "failed" }, "ctx": { "now": 60000, "online": false, "loadedSince": true, "triedSince": false }, "want": false },
+    { "name": "online, but the chat not loaded since (it may have arrived): it waits", "msg": { "at": 0, "state": "failed" }, "ctx": { "now": 60000, "online": true, "loadedSince": false, "triedSince": false }, "want": false },
+    { "name": "it failed (or an automatic try ran) on this connection: it waits for the next reconnect", "msg": { "at": 0, "state": "failed" }, "ctx": { "now": 60000, "online": true, "loadedSince": true, "triedSince": true }, "want": false },
+    { "name": "on its way already", "msg": { "at": 0, "state": "sending" }, "ctx": { "now": 60000, "online": true, "loadedSince": true, "triedSince": false }, "want": false },
+    { "name": "the service has it", "msg": { "at": 0, "state": "sent" }, "ctx": { "now": 60000, "online": true, "loadedSince": true, "triedSince": false }, "want": false },
+    { "name": "a day old: it still goes", "msg": { "at": 0, "state": "failed" }, "ctx": { "now": 86400000, "online": true, "loadedSince": true, "triedSince": false }, "want": true },
+    { "name": "older than a day: only the person's Retry sends it", "msg": { "at": 0, "state": "failed" }, "ctx": { "now": 86400001, "online": true, "loadedSince": true, "triedSince": false }, "want": false }
+  ]
+}

@@ -7,6 +7,7 @@ import android.net.Uri
 import dev.taskdesk.mobile.api.AccountUsage
 import dev.taskdesk.mobile.api.Api
 import dev.taskdesk.mobile.api.ApiException
+import dev.taskdesk.mobile.api.SendKeys
 import dev.taskdesk.mobile.api.loginsBroken
 import dev.taskdesk.mobile.api.people as listPeople
 import dev.taskdesk.mobile.api.BotStats
@@ -552,6 +553,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     /** The saved server `id` when the app can switch to it now, else null with a note. */
     private fun switchable(id: String): Pairing? {
         if (VoiceOutbox.onItsWay()) { toast.value = Toast(tr("A voice message is still going out. Switch when it is sent.")); return null }
+        if (TextOutbox.onItsWay()) { toast.value = Toast(tr("A message is still going out. Switch when it is sent.")); return null }
         val p = SavedServers.pairing(ctx, id)
         if (p == null) toast.value = Toast(tr("This phone cannot read the key of that server any more. Remove it and connect again."))
         return p
@@ -639,7 +641,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         servers.value.forEach { SavedServers.remove(ctx, it.id) }
         ServerFiles.dropAll(ctx)
         cache.clear()
-        Drafts.clear(ctx); VoiceOutbox.clear()
+        Drafts.clear(ctx); VoiceOutbox.clear(); TextOutbox.clear()
         servers.value = SavedServers.list(ctx)
     }
 
@@ -657,6 +659,9 @@ class Store(app: Application) : AndroidViewModel(app) {
             if (keepOld && oldId != null && oldId != SavedServers.DEMO) ServerFiles.stash(ctx, oldId) else ServerFiles.clearLive(ctx)
             if (id != null && id != SavedServers.DEMO) ServerFiles.restore(ctx, id)
             VoiceOutbox.reload(ctx)
+            TextOutbox.reload(ctx)
+            chatReadAt.clear()
+            keptChats.clear()
             vault.switched()
             // The node of another network stops when the next one starts (MeshNode.ensure); without one it stops here.
             if (old?.mesh != null && next?.mesh == null) viewModelScope.launch { MeshNode.stop() }
@@ -747,6 +752,8 @@ class Store(app: Application) : AndroidViewModel(app) {
         // Back in front: every saved server that is reachable gets the push registration again (Push dedupes).
         Push.register(ctx)
         reportedTimeZone = null
+        // Back in front: the connection counts as come back, so kept messages may go out again (resendKept).
+        backAt = System.currentTimeMillis()
         // What the app knew before it went away is old: sends wait for the connection (Api.sendRaw) instead of being
         // refused as view only, until a list load that waited and failed says the server is really away.
         offline.value = false
@@ -756,6 +763,7 @@ class Store(app: Application) : AndroidViewModel(app) {
             // more while the new path forms, so "offline" goes away within a second or two of the network.
             launch {
                 MeshNode.changed.collect {
+                    backAt = System.currentTimeMillis()
                     for (wait in longArrayOf(300, 1_000, 1_500, 2_000, 3_000)) {
                         delay(wait)
                         refreshNow()
@@ -830,6 +838,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         val p = pairing.value ?: return
         val gen = chatLoadGen
         val api = Api(p)
+        val readAt = System.currentTimeMillis()
         try {
             loadViewer(p, api)
             val (got, etag) = api.tasks(listEtag, since = listed)
@@ -872,14 +881,19 @@ class Store(app: Application) : AndroidViewModel(app) {
                     includeTask(task)
                 }
                 // A task this phone just started may not be on the server yet: its 404 waits for the next poll (#1106).
-                val wantFolded = (TurnFold.Mode.of(me.value?.chatSteps) ?: TurnFold.Mode.FOLD) == TurnFold.Mode.FOLD
+                val wantFolded = wantFolded()
                 // The ETag only once the chat shows the server's events in this fold mode (a cached copy has none).
                 val etagKey = "$id|$wantFolded"
                 val sentEtag = chatEtag?.takeIf { it.first == etagKey && chatLoaded.value }?.second
                 val startedLocal = localGen
+                val chatAt = System.currentTimeMillis()
                 val got = try { api.events(id, wantFolded, sentEtag) } catch (e: ApiException) { if (NewTaskRules.notYet(e.code, id, startedAt, System.currentTimeMillis())) null else throw e }
                 // 304: the chat did not change; nothing to decode or set (chatLoaded is already true with an ETag).
                 val ev = got?.first
+                if (got != null && pairing.value == p) {
+                    // Kept messages whose copy the chat shows leave the outbox, before they could go again (resendKept).
+                    (ev ?: events.value.takeIf { gen == chatLoadGen && openTask.value == id && chatLoaded.value })?.let { TextOutbox.settle(id, it); chatReadAt[id] = chatAt }
+                }
                 if (ev != null && pairing.value == p) {
                     VoiceOutbox.settle(id, ev)
                     if (gen == chatLoadGen && openTask.value == id) {
@@ -902,8 +916,13 @@ class Store(app: Application) : AndroidViewModel(app) {
             // The reads worked: an error line an earlier read left goes (it stayed until the app restarted, #1106).
             error.value = NewTaskRules.afterGoodRead(error.value, readError)
             readError = null
-            if (offline.value) error.value = null
+            if (offline.value) {
+                error.value = null
+                // The server answers again: the connection came back with this read (kept messages, resendKept).
+                backAt = readAt
+            }
             offline.value = false
+            resendKept(p, api, wantFolded())
             if (!browserChecked) runCatching { hasBrowser.value = api.hasBrowser() || me.value?.multiplayer == true; browserChecked = true }
             // The Issues tab: checked once, then read with every poll while it is open.
             if (!issuesChecked || tab.value == Tab.ISSUES) readIssues(api)
@@ -957,8 +976,41 @@ class Store(app: Application) : AndroidViewModel(app) {
         if (!chatLoaded.value) chatLoadError.value = msg
     }
 
+    /** The chat's tool steps come folded (the person's setting, me.chatSteps). */
+    private fun wantFolded() = (TurnFold.Mode.of(me.value?.chatSteps) ?: TurnFold.Mode.FOLD) == TurnFold.Mode.FOLD
+
+    /** When the connection last came back (this phone's clock): the app came to the front, the phone's network changed,
+     *  or a read worked again after the server was away. Kept messages go out again once per such moment (resendKept). */
+    private var backAt = 0L
+    /** When each task's chat was last read from the server (the start of that read, this phone's clock). */
+    private val chatReadAt = HashMap<String, Long>()
+    /** The chats of tasks that are not open, as resendKept last read them. */
+    private val keptChats = HashMap<String, List<ChatEvent>>()
+
+    /** A refused resend of a kept message: its text goes back into that chat's reply box (ChatScreen takes it). */
+    data class PutBack(val taskId: String, val text: String)
+    val putBack = MutableStateFlow<PutBack?>(null)
+
+    /** No answer at all within the send's budget (Api.sendRaw's code 0): the connection, not a refusal of the server. */
+    private fun noAnswer(e: Exception) = e is ApiException && e.code == 0 && !e.removed
+
+    /** A new outbox item for a text reply to the open chat `taskId` (TextOutbox). */
+    private fun keptReply(taskId: String, text: String, askId: String?, serverId: String?, failed: String? = null): TextOutbox.Item {
+        val now = System.currentTimeMillis()
+        // The chat as the phone has it now: the server's copy of this message will be newer than its newest event.
+        val after = events.value.takeIf { openTask.value == taskId }?.maxOfOrNull { it.at } ?: -1.0
+        val v = viewer
+        return TextOutbox.Item(
+            id = java.util.UUID.randomUUID().toString(), taskId = taskId, text = text, askId = askId, key = SendKeys.fresh(),
+            at = now, after = after, person = v.person.takeIf { v.multiplayer }, server = serverId,
+            state = if (failed != null) OutboxRules.State.FAILED.id else OutboxRules.State.SENDING.id, error = failed, failedAt = if (failed != null) now else 0,
+        )
+    }
+
     /** A reply from the box. It answers the open question card (`askId`), as on the web. `files`: attachments, saved
-     *  first and named in the message. `voice`: a recording (WAV), sent as a voice message. `failed` returns the draft and files. */
+     *  first and named in the message. `voice`: a recording (WAV), sent as a voice message. `failed` returns the draft
+     *  and files: when Dreamshift refused it, or an upload did not go through. A text that got no answer at all stays in
+     *  the chat as "Not sent" instead (TextOutbox) and goes out again by itself once the connection is back. */
     fun reply(text: String, askId: String? = null, files: List<Uri> = emptyList(), voice: ByteArray? = null, failed: (String, List<Uri>) -> Unit = { _, _ -> }) {
         val p = pairing.value ?: return
         val id = openTask.value ?: return
@@ -966,9 +1018,15 @@ class Store(app: Application) : AndroidViewModel(app) {
         if (text.isBlank() && files.isEmpty() && voice == null) return
         // A voice message goes through the outbox: kept until Dreamshift has it, also while offline or across a restart.
         if (voice != null && files.isEmpty()) { VoiceOutbox.send(ctx, id, voice, text, askId); return }
-        if (offline.value) { failed(text, files); return }
+        if (offline.value) {
+            // Nothing can go out now: a text waits in the outbox for the connection, files go back with the draft.
+            if (files.isEmpty() && voice == null && !p.isDemo) TextOutbox.add(keptReply(id, text.trim(), askId, serverId, failed = tr("Not connected.")))
+            else failed(text, files)
+            return
+        }
         sending.value = true
         viewModelScope.launch {
+            var kept: TextOutbox.Item? = null
             try {
                 // In the task's send order (like WhatsApp): a text sent while a voice message or files still upload
                 // reaches Dreamshift after them (web/optimistic.ts afterPrevious, iPhone SendOrder).
@@ -976,12 +1034,22 @@ class Store(app: Application) : AndroidViewModel(app) {
                     val api = Api(p)
                     val paths = files.map { upload(api, it) }
                     val v = voice?.let { api.voice(it).id }
-                    api.reply(id, Attachments.compose(text, paths), askId = askId, voice = v)
+                    val message = Attachments.compose(text, paths)
+                    // Kept from here on (the uploads went through, their paths are in the text): with no answer it stays.
+                    if (v == null && !p.isDemo) kept = keptReply(id, message, askId, serverId).also { TextOutbox.add(it) }
+                    api.reply(id, message, askId = askId, voice = v, key = kept?.key)
                 }
                 refreshNow()
+                kept?.let { TextOutbox.remove(it.id) }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 if (e !is ApiException) ErrorLog.add("Reply failed", e)
+                val k = kept
+                if (k != null && noAnswer(e)) {
+                    TextOutbox.change(k.id) { it.copy(state = OutboxRules.State.FAILED.id, error = e.message, failedAt = System.currentTimeMillis()) }
+                    return@launch
+                }
+                k?.let { TextOutbox.remove(it.id) }
                 if (currentServer.value == serverId) {
                     error.value = e.message
                     failed(text, files)
@@ -994,6 +1062,82 @@ class Store(app: Application) : AndroidViewModel(app) {
                 sending.value = false
             }
         }
+    }
+
+    /** Retry on a "Not sent" message (TextOutbox): it goes again now, with its own key. */
+    fun retryKept(id: String) {
+        val p = pairing.value ?: return
+        val item = TextOutbox.get(id)?.takeIf { it.failed && it.server == currentServer.value } ?: return
+        sendKept(p, item, auto = false)
+    }
+
+    /** Edit on a "Not sent" message: it leaves the outbox; the chat puts its text back into the reply box. */
+    fun editKept(id: String): String? = TextOutbox.get(id)?.takeIf { it.failed }?.also { TextOutbox.remove(id) }?.text
+
+    /** One try of a kept message: the same request with its own key, in the task's send order. A try without an answer
+     *  is "Not sent" again and waits for the next time the connection comes back; a refusal puts the text back into the
+     *  reply box with the server's words, as for a new reply. */
+    private fun sendKept(p: Pairing, item: TextOutbox.Item, auto: Boolean) {
+        val now = System.currentTimeMillis()
+        TextOutbox.change(item.id) { it.copy(state = OutboxRules.State.SENDING.id, error = null, triedAt = if (auto) now else it.triedAt) }
+        viewModelScope.launch {
+            try {
+                inOrder(item.taskId) { Api(p).reply(item.taskId, item.text, mode = item.mode, askId = item.askId, note = item.note, key = item.key) }
+                refreshNow()
+                TextOutbox.remove(item.id)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e !is ApiException) ErrorLog.add("Kept reply failed", e)
+                if (noAnswer(e)) {
+                    TextOutbox.change(item.id) { it.copy(state = OutboxRules.State.FAILED.id, error = e.message, failedAt = System.currentTimeMillis()) }
+                    return@launch
+                }
+                // Refused by Dreamshift (the task is gone, the card closed): the text goes back into the reply box.
+                if (TextOutbox.get(item.id) == null) return@launch
+                TextOutbox.remove(item.id)
+                if (currentServer.value != item.server) return@launch
+                error.value = e.message
+                if (openTask.value == item.taskId) putBack.value = PutBack(item.taskId, item.text) else Drafts.restore(ctx, item.taskId, item.text)
+            }
+        }
+    }
+
+    /**
+     * The outbox after a read that worked (OutboxRules.resendNow): kept messages of this server that did not get through
+     * go out again by themselves, at most once each time the connection comes back. Their task's chat is read first when
+     * it is not the open one, so a copy that did arrive settles a message before it could go twice. Voice messages that
+     * failed without an answer go the same way (VoiceOutbox, settled by their voice id).
+     */
+    private suspend fun resendKept(p: Pairing, api: Api, folded: Boolean) {
+        if (p.isDemo) return
+        val server = currentServer.value
+        fun conn(taskId: String, triedAt: Long, failedAt: Long, read: Boolean = (chatReadAt[taskId] ?: -1L) >= backAt) =
+            OutboxRules.Ctx(System.currentTimeMillis(), !offline.value, read, maxOf(triedAt, failedAt) >= backAt)
+        fun texts() = TextOutbox.items.value.filter { it.server == server }
+        fun voices() = VoiceOutbox.items.value.filter { it.server == server && it.newTask == null && it.failed != null && it.network }
+        // The chats to read first: a message there would go now if its chat had been read since.
+        val unread = (texts().filter { OutboxRules.resendNow(it.at, OutboxRules.State.of(it.state), conn(it.taskId, it.triedAt, it.failedAt, read = true)) }.map { it.taskId } +
+            voices().filter { OutboxRules.resendNow(it.at, OutboxRules.State.FAILED, conn(it.taskId, it.triedAt, it.failedAt, read = true)) }.map { it.taskId })
+            .distinct().filter { (chatReadAt[it] ?: -1L) < backAt }
+        for (taskId in unread) {
+            val at = System.currentTimeMillis()
+            val ev = try { api.events(taskId, folded, null).first } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                continue
+            } ?: continue
+            if (pairing.value != p) return
+            TextOutbox.settle(taskId, ev)
+            VoiceOutbox.settle(taskId, ev)
+            chatReadAt[taskId] = at
+            keptChats[taskId] = ev
+        }
+        if (pairing.value != p) return
+        // The copies in the chat as it was read settle a message here too, right before it would go (OutboxRules.stillKept).
+        texts().map { it.taskId }.distinct().forEach { t ->
+            (if (t == openTask.value && chatLoaded.value) events.value else keptChats[t])?.let { TextOutbox.settle(t, it) }
+        }
+        for (item in texts()) if (OutboxRules.resendNow(item.at, OutboxRules.State.of(item.state), conn(item.taskId, item.triedAt, item.failedAt))) sendKept(p, item, auto = true)
+        for (item in voices()) if (OutboxRules.resendNow(item.at, OutboxRules.State.FAILED, conn(item.taskId, item.triedAt, item.failedAt))) VoiceOutbox.retry(ctx, item.id, auto = true)
     }
 
     /** One task's sends, one after the other (a fair Mutex: in the order they were sent), voice messages too (VoiceOutbox). */
@@ -2228,6 +2372,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     init {
         VoiceOutbox.init(app)
         VoiceOutbox.onSent = { refresh() }
+        TextOutbox.init(app)
         viewModelScope.launch { MeshNode.deviceRemoved.collect { handleDeviceRemoved(it) } }
     }
 

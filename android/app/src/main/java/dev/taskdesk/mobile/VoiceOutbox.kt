@@ -37,6 +37,8 @@ object SendOrder {
  * - Network and server errors are tried again a few times. When it still fails, the item stays as "Not sent" with
  *   Retry and Delete, and its WAV stays in the app's files (also across an app restart), so a recording is never lost.
  * - An item leaves when the chat from Dreamshift shows the message (`settle`), or a while after it was sent.
+ * - A reply that got no answer at all (`network`) also goes out again by itself once the connection is back, by the
+ *   outbox rule (OutboxRules.resendNow, Store `resendKept`), with the same keys.
  */
 object VoiceOutbox {
     /** The id of an item's chat row: "local-" like every unsent message. */
@@ -64,6 +66,12 @@ object VoiceOutbox {
         val newTask: NewTask? = null,
         /** The saved server it was recorded for (SavedServers): it goes there also when another one is current now. */
         val server: String? = null,
+        /** It failed without any answer from Dreamshift (no connection), so it may go out again by itself. */
+        val network: Boolean = false,
+        /** The last automatic try (this phone's clock); 0: none. */
+        val triedAt: Long = 0,
+        /** When it last became "Not sent" (this phone's clock): on that connection it does not go again by itself. */
+        val failedAt: Long = 0,
     )
 
     val items = MutableStateFlow<List<Item>>(emptyList())
@@ -86,7 +94,7 @@ object VoiceOutbox {
      */
     fun restored(list: List<Item>, hasFile: (Item) -> Boolean): List<Item> =
         list.filterNot { it.sent }
-            .map { if (it.failed == null) it.copy(failed = tr("the app closed before it went out.")) else it }
+            .map { if (it.failed == null) it.copy(failed = tr("the app closed before it went out."), network = true) else it }
             .filter { hasFile(it) || it.voiceId != null }
 
     /** The items whose messages the chat from Dreamshift shows by now (a user event with the same voice id). Pure, tested. */
@@ -113,10 +121,11 @@ object VoiceOutbox {
         scope.launch { run(ctx, id, done) }
     }
 
-    fun retry(ctx: Context, id: String, done: (String?) -> Unit = {}) {
+    /** `auto`: an automatic try after the connection came back (Store `resendKept`), not the person's Retry. */
+    fun retry(ctx: Context, id: String, auto: Boolean = false, done: (String?) -> Unit = {}) {
         val it = items.value.firstOrNull { it.id == id } ?: return
         if (it.failed == null) return
-        change(id) { i -> i.copy(failed = null) }
+        change(id) { i -> i.copy(failed = null, network = false, triedAt = if (auto) System.currentTimeMillis() else i.triedAt) }
         scope.launch { run(ctx, id, done) }
     }
 
@@ -167,7 +176,8 @@ object VoiceOutbox {
             scope.launch { delay(30_000); update { l -> l.filterNot { x -> x.id == id && x.sent } } }
         } catch (e: Exception) {
             if (e !is ApiException) Log.w("dreamshift", "Voice message not sent", e)
-            fail(id, e.message ?: tr("Not sent."), done)
+            // No answer at all (Api.sendRaw's code 0): the connection, not Dreamshift, so it goes again once it is back.
+            fail(id, e.message ?: tr("Not sent."), done, network = e is ApiException && e.code == 0 && !e.removed)
         }
     }
 
@@ -187,8 +197,8 @@ object VoiceOutbox {
         else retrying { api.reply(it.taskId, it.typed, askId = it.askId, voice = voiceId) }
     }
 
-    private fun fail(id: String, message: String, done: (String?) -> Unit) {
-        change(id) { it.copy(failed = message) }
+    private fun fail(id: String, message: String, done: (String?) -> Unit, network: Boolean = false) {
+        change(id) { it.copy(failed = message, network = network, failedAt = System.currentTimeMillis()) }
         done(message)
     }
 

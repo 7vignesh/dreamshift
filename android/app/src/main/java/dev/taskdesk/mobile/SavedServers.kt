@@ -168,7 +168,7 @@ object SavedServers {
 object ServerFiles {
     private class Spot(val noBackup: Boolean, val name: String)
     private val spots = listOf(
-        Spot(false, "cache"), Spot(false, "voice-outbox"),
+        Spot(false, "cache"), Spot(false, "voice-outbox"), Spot(false, "text-outbox"),
         Spot(true, "passwords"), Spot(true, "vault"), Spot(true, "item-vaults.json"), Spot(true, "logins-known.json"),
     )
     private val prefsNames = listOf("drafts", "todos", "bots", "previewSeen", "protected")

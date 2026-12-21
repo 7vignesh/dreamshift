@@ -739,5 +739,9 @@
   "1 to-do open": "1 tâche ouverte",
   "{n} to-dos open": "{n} tâches ouvertes",
   "Show card": "Afficher la carte",
-  "File not found on this server": "Fichier introuvable sur ce serveur"
+  "File not found on this server": "Fichier introuvable sur ce serveur",
+  "Sends when you are back online": "Envoyé dès que vous êtes de nouveau en ligne",
+  "A message is still going out. Switch when it is sent.": "Un message est encore en cours d’envoi. Changez une fois qu’il est envoyé.",
+  "Edit: back into the reply box": "Modifier : remettre dans le champ de réponse",
+  "Send it again": "Envoyer à nouveau"
 }

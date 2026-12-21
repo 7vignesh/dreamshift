@@ -54,6 +54,13 @@ final class VoiceOutbox: ObservableObject {
         var sent = false
         /// Why it was not sent; nil while it is on its way.
         var failed: String?
+        /// It failed for want of an answer (the network, `OutboxRules.noAnswer`, or the app closed): it goes out again by
+        /// itself once the connection is back (`resendDue`, the outbox rule).
+        var noAnswer: Bool?
+        /// When it became "Not sent" last, and when the newest automatic try began (ms): one that failed on this
+        /// connection waits for the next one (`MessageOutbox.triedSince`).
+        var failedAt: Double?
+        var autoAt: Double?
         /// The item starts a task (New task): how.
         var newTask: NewTask?
         /// Dictated text sent before it was ready (DictationJobs): the chat shows a plain message, no audio.
@@ -105,7 +112,10 @@ final class VoiceOutbox: ObservableObject {
         guard let data = try? Data(contentsOf: Self.listFile), var list = try? JSONDecoder().decode([Item].self, from: data) else { return }
         // The app closed while some were on their way: they wait for Retry (the reply is idempotent per voice id).
         list.removeAll { $0.sent }
-        for i in list.indices where list[i].failed == nil { list[i].failed = tr("Not sent: the app closed.") }
+        for i in list.indices where list[i].failed == nil {
+            list[i].failed = tr("Not sent: the app closed.")
+            list[i].noAnswer = true
+        }
         list.removeAll { !FileManager.default.fileExists(atPath: Self.dir.appendingPathComponent($0.file).path) && $0.voiceId == nil }
         items = list
     }
@@ -140,7 +150,36 @@ final class VoiceOutbox: ObservableObject {
     func retry(_ id: String, store: Store) {
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].failed != nil else { return }
         items[i].failed = nil
+        items[i].noAnswer = nil
         Task { await run(id, store: store, onFail: nil) }
+    }
+
+    /// The replies (not new tasks) that failed for want of an answer on this server: the tasks whose chat
+    /// `MessageOutbox.catchUp` loads after the connection came back.
+    func resendTasks(sid: String) -> [String] {
+        var out: [String] = []
+        for it in items where it.newTask == nil && it.failed != nil && it.noAnswer == true && (it.sid == nil || it.sid == sid) && !out.contains(it.taskId) {
+            out.append(it.taskId)
+        }
+        return out
+    }
+
+    /// The task's chat was loaded (MessageOutbox.loaded): its voice replies that failed for want of an answer go out
+    /// again by themselves under the outbox rule (`OutboxRules.resendNow`), once per connection. New tasks wait for the
+    /// person (New chat keeps the recording). Their settle stays by voice id (`settle`).
+    func resendDue(taskId: String, now: Double, online: Bool, backAt: Double?, loadedAt: Double?, store: Store) {
+        guard let backAt, let sid = store.api?.pairing.id else { return }
+        let loadedSince = (loadedAt ?? -1) >= backAt
+        let due = items.filter { it in
+            it.taskId == taskId && it.newTask == nil && it.failed != nil && it.noAnswer == true && (it.sid == nil || it.sid == sid)
+                && OutboxRules.resendNow(at: it.at, state: .failed, OutboxRules.Ctx(
+                    now: now, online: online, loadedSince: loadedSince,
+                    triedSince: MessageOutbox.triedSince(it.autoAt, it.failedAt, backAt: backAt)))
+        }
+        for it in due {
+            update(it.id) { $0.autoAt = now }
+            retry(it.id, store: store)
+        }
     }
 
     /// Delete: the recording is dropped for good.
@@ -181,7 +220,7 @@ final class VoiceOutbox: ObservableObject {
             Task { try? await Task.sleep(for: .seconds(30)); items.removeAll { $0.id == id && $0.sent } }
         } catch {
             log.error("Voice message not sent: \(error.localizedDescription, privacy: .public)")
-            fail(id, error.localizedDescription, store: store, onFail: onFail)
+            fail(id, error.localizedDescription, noAnswer: OutboxRules.noAnswer(error), store: store, onFail: onFail)
         }
     }
 
@@ -231,8 +270,12 @@ final class VoiceOutbox: ObservableObject {
         }
     }
 
-    private func fail(_ id: String, _ message: String, store: Store, onFail: (@MainActor (String) -> Void)?) {
-        update(id) { $0.failed = message }
+    private func fail(_ id: String, _ message: String, noAnswer: Bool = false, store: Store, onFail: (@MainActor (String) -> Void)?) {
+        update(id) {
+            $0.failed = message
+            $0.noAnswer = noAnswer
+            $0.failedAt = Date().timeIntervalSince1970 * 1000
+        }
         if let it = items.first(where: { $0.id == id }), it.newTask != nil {
             // The task did not start: out of the list again; New task keeps the recording to send again.
             store.drop(it.taskId)

@@ -232,3 +232,35 @@ test('a read whose answer is already coming is not taken back when the live conn
     globalThis.fetch = realFetch;
   }
 });
+
+test('a keyed send without an answer keeps its request for the outbox; any answer of the service drops it', async () => {
+  const { keptRequest } = await import('./api.ts');
+  await withFetch([() => new Response(JSON.stringify({ error: 'Empty reply' }), { status: 400 })], async () => {
+    await assert.rejects(api.reply('t1', 'x', 'continue', undefined, undefined, 'web-kr1'));
+  });
+  assert.equal(keptRequest('web-kr1'), null);
+  await withFetch([ok], async () => {
+    await api.reply('t1', 'y', 'continue', undefined, undefined, 'web-kr2');
+  });
+  assert.equal(keptRequest('web-kr2'), null);
+  // A change without a key (rename) never goes in. A keyed one that got no answer stays, as it went out.
+  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch;
+  const realTimeout = globalThis.setTimeout;
+  // The request rule waits between tries: run its waits at once.
+  globalThis.setTimeout = ((fn: () => void) => realTimeout(fn, 0)) as typeof setTimeout;
+  const realNow = Date.now;
+  let t = realNow();
+  Date.now = () => (t += 5000);
+  try {
+    await assert.rejects(api.reply('t1', 'z', 'continue', undefined, undefined, 'web-kr3'), (e: Error) => e.name === 'LostError');
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.setTimeout = realTimeout;
+    Date.now = realNow;
+    if (nav) Object.defineProperty(globalThis, 'navigator', nav);
+  }
+  assert.deepEqual(keptRequest('web-kr3'), { method: 'POST', url: '/api/tasks/t1/reply', body: { text: 'z', mode: 'continue', askId: undefined } });
+});

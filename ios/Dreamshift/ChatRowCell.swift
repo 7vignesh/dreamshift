@@ -131,6 +131,7 @@ struct ChatRowContext {
         var askAnswer: PastAnswer?
         var doneAnswer: PastAnswer?
         var voiceItem: VoiceOutbox.Item?
+        var keptItem: MessageOutbox.Item?
         var author: String?
         var cite: Cites.Resolved?
         var replies: [String]?
@@ -144,7 +145,7 @@ struct ChatRowContext {
         if case .tools = row { tools = true }
         return Slice(row: row, last: tools && id == lastRowId, findHit: id == activeFindId, turnFiles: derived.turnFiles[id],
                      answeredBy: derived.answeredBy[id], askAnswer: derived.askAnswers[id], doneAnswer: derived.doneAnswers[id],
-                     voiceItem: derived.voiceItems[id], author: derived.authors[id], cite: derived.cites[id],
+                     voiceItem: derived.voiceItems[id], keptItem: derived.keptItems[id], author: derived.authors[id], cite: derived.cites[id],
                      replies: derived.replies[id], quotable: derived.quotable.contains(id))
     }
 }
@@ -217,6 +218,7 @@ struct ChatRowInputs: Equatable {
     var busy = false
     var voiceBusy = false
     var voiceItem: VoiceOutbox.Item? = nil
+    var keptItem: MessageOutbox.Item? = nil
     var speaking = false
     var canActNotice = false
     var canFork = false
@@ -274,6 +276,9 @@ struct ChatRowInputs: Equatable {
             out.owner = ctx.teammateName
             out.answeredBy = ctx.derived.answeredBy[e.id]
             out.pastAnswer = e.kind == "done" ? ctx.derived.doneAnswers[e.id] : ctx.derived.askAnswers[e.id]
+
+        case let .event(e) where e.id.hasPrefix(MessageOutbox.prefix):
+            out.keptItem = ctx.derived.keptItems[e.id]
 
         case let .event(e) where e.id.hasPrefix(VoiceOutbox.prefix):
             out.voiceItem = ctx.derived.voiceItems[e.id]
@@ -351,6 +356,8 @@ final class ChatRowActions {
     var loadFold: (String) -> Void = { _ in }
     var retryVoice: (String) -> Void = { _ in }
     var discardVoice: (String) -> Void = { _ in }
+    var retryKept: (String) -> Void = { _ in }
+    var editKept: (String) -> Void = { _ in }
     var queuedAction: (String, ChatEvent) -> Void = { _, _ in }
     var editQueued: (ChatEvent) -> Void = { _ in }
     var voiceAction: (String, ChatEvent) -> Void = { _, _ in }
@@ -434,6 +441,20 @@ private struct ChatRowLeaf: View {
             ) {
                 actions.toggle(e.id)
             }
+            .equatable()
+
+        case let .event(e) where e.id.hasPrefix(MessageOutbox.prefix):
+            // A reply that did not get through (MessageOutbox): "Not sent" with Retry and Edit while it waits, faded
+            // while it goes out again.
+            let item = inputs.keptItem
+            let failed = item?.state == .failed
+            EventView(
+                event: e,
+                sending: !failed,
+                notSent: failed ? item.map { MessageOutbox.line($0) } : nil,
+                retry: failed ? item.map { it in { actions.retryKept(it.id) } } : nil,
+                edit: failed ? item.map { it in { actions.editKept(it.id) } } : nil
+            )
             .equatable()
 
         case let .event(e) where e.id.hasPrefix(VoiceOutbox.prefix):

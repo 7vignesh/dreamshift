@@ -804,5 +804,8 @@
  "1 to-do open": "1 To-do offen",
  "{n} to-dos open": "{n} To-dos offen",
  "Show card": "Karte zeigen",
-  "File not found on this server": "Datei auf diesem Server nicht gefunden"
+  "File not found on this server": "Datei auf diesem Server nicht gefunden",
+  "Sends when you are back online": "Wird gesendet, sobald du wieder online bist",
+  "Puts the text back into the reply box": "Legt den Text zurück ins Antwortfeld",
+  "Sends the message again": "Sendet die Nachricht noch einmal"
 }
