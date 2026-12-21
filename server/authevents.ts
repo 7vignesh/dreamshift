@@ -1,4 +1,4 @@
-// The sign-in log: every renewal, refusal and sign-out of an AI provider's login (Claude, Codex, Antigravity, other ACP
+// The sign-in log: every sign-in, renewal, refusal and sign-out of an AI provider's login (Claude, Codex, Antigravity, other ACP
 // agents), one JSON line each in <data>/auth/YYYY-MM-DD.jsonl, and one line in the service log. It is the evidence for
 // the login rework (docs/logins.md): which provider and account signs out, how often, after what, and how many turns ran
 // on that login at the time (two processes that renew one rotating refresh token sign each other out).
@@ -13,6 +13,8 @@ import { DATA_DIR } from './store.ts';
 export type AuthProviderKind = 'claude' | 'codex' | 'antigravity' | 'acp';
 
 export type AuthEventKind =
+  /** A sign-in finished (`detail.how`: browser, loopback, paste, setup-token, terminal, key, from computer, moved). */
+  | 'signed_in'
   /** An access token was renewed with the refresh token. */
   | 'renewed'
   /** A renewal failed (network, 5xx, or the provider refused it; `detail.terminal` when the login ended for good). */
@@ -96,6 +98,11 @@ export function recordAuthEvent(event: Omit<AuthEvent, 'at'> & { at?: number }):
   const extra = [e.concurrent !== undefined ? `concurrent=${e.concurrent}` : '', e.task ? `task=${e.task}` : '', e.reason ? `(${e.reason})` : ''].filter(Boolean).join(' ');
   console.warn(`[auth] ${e.provider} ${e.account}${e.person ? ` of ${e.person}` : ''}: ${e.kind}${extra ? ` ${extra}` : ''}`);
   return e;
+}
+
+/** Records a finished sign-in (`signed_in`). `how`: the way it came in, a plain word, never a code or token. */
+export function recordSignIn(provider: AuthProviderKind, account: string, person: string | null, how: string, detail: AuthEvent['detail'] = {}): AuthEvent {
+  return recordAuthEvent({ provider, account, person, kind: 'signed_in', detail: { how, ...detail } });
 }
 
 /** The events from `since` to `until` (not further back than KEEP_DAYS), oldest first, the newest MAX_ROWS; `person`

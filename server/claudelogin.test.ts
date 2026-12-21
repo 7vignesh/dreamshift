@@ -23,6 +23,8 @@ fs.writeFileSync(path.join(data, 'people.json'), JSON.stringify({ people: [perso
 const login = await import('./claudelogin.ts');
 const accounts = await import('./accounts.ts');
 const store = await import('./tokenstore.ts');
+const { readAuthEvents } = await import('./authevents.ts');
+const signIns = (account: string) => readAuthEvents(Date.now() - 864e5, Date.now() + 1, null).filter((r) => r.kind === 'signed_in' && r.account === account);
 
 const FULL = login.FULL_SCOPES.join(' ');
 type Call = Record<string, string>;
@@ -107,6 +109,8 @@ test('local loopback server listener: catches GET /callback on localhost, checks
   assert.match(await ok.text(), /Signed in to Claude/);
   assert.equal(accounts.addAccountStatus(kim, v.id).state, 'done');
   assert.equal(calls.at(-1)!.redirect_uri, redir);
+  const rows = signIns(accounts.addAccountStatus(kim, v.id).accountId!);
+  assert.deepEqual(rows.map((r) => [r.provider, r.person, r.detail?.how, r.detail?.connectors]), [['claude', 'kim', 'loopback', true]], 'the sign-in is in the sign-in log');
 });
 
 test('Kim adds her own account with connectors: hers alone, first in her order, her turns get the scopes', async () => {
@@ -122,6 +126,7 @@ test('Kim adds her own account with connectors: hers alone, first in her order, 
   assert.equal(ex.code, 'the-code-123');
   assert.ok(ex.code_verifier && ex.code_verifier.length >= 43);
   const id = done.accountId!;
+  assert.deepEqual(signIns(id).map((r) => [r.person, r.detail?.how]), [['kim', 'paste']]);
   const a = accounts.accountByKeyMp(id)!;
   assert.equal(a.owner, 'kim');
   assert.deepEqual(a.sharedWith, []);

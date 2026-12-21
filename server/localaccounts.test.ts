@@ -57,6 +57,7 @@ const accounts = await import('./accounts.ts');
 const providers = await import('./providers.ts');
 const { invalidateClaudeLogin } = await import('./modelready.ts');
 const { allowed } = await import('./mobile.ts');
+const { readAuthEvents } = await import('./authevents.ts');
 
 test.after(() => {
   const calls = fs.existsSync(securityCalls) ? fs.readFileSync(securityCalls, 'utf8') : '';
@@ -83,6 +84,8 @@ test('a Claude account added on a single computer: link, code, token kept by Dre
   assert.equal(v2.state, 'done', v2.message);
   assert.equal(v2.accountId, 'alex@example.com');
   assert.ok(!JSON.stringify(v2).includes('sk-ant-'));
+  const rows = readAuthEvents(Date.now() - 864e5, Date.now() + 1, null).filter((r) => r.kind === 'signed_in');
+  assert.deepEqual(rows.map((r) => [r.provider, r.account, r.person, r.detail?.how]), [['claude', 'alex@example.com', null, 'setup-token']], 'the sign-in is in the sign-in log');
   // A new account is the one new tasks use.
   const list = await accounts.listAccounts();
   assert.equal(list.length, 1);

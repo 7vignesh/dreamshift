@@ -68,6 +68,7 @@ import { asPerson, getSettings, saveSettings } from '../settings.ts';
 import { caps, isServer } from '../mode.ts';
 import { MAC_PLACE, macAgentProblem } from '../macplace.ts';
 import { forwardedHost } from '../identity.ts';
+import { recordSignIn } from '../authevents.ts';
 import { exchangeOpenRouterCode, openRouterLogin, takeOpenRouterLogin } from '../openrouterlogin.ts';
 import { signinReturnOrigin, startLink } from '../signinreturn.ts';
 
@@ -194,7 +195,18 @@ async function findExistingEmailAccount(
   return null;
 }
 
-function completedLogin(p: Provider, person?: string | null, verifiedThrough = 0) {
+/** Sign-ins of these kinds go into the sign-in log (authevents.ts); a key of an open-model provider does not. */
+const LOGGED_KINDS = new Set(['claude', 'codex', 'antigravity', 'acp']);
+
+function completedLogin(p: Provider, person: string | null | undefined, how: string, verifiedThrough = 0) {
+  // Logged once the duplicate check below passed: a sign-in it undoes (an email of another account) is no sign-in.
+  let dropped = false;
+  let logged = false;
+  const logSignIn = () => {
+    if (dropped || logged) return;
+    logged = true;
+    if (LOGGED_KINDS.has(p.kind)) recordSignIn(p.kind as 'claude' | 'codex' | 'antigravity' | 'acp', p.id, person ?? null, how);
+  };
   if (verifiedThrough > 0) confirmGoogleVerification(p, person ?? null, verifiedThrough);
   if (p.kind === 'antigravity') invalidateAgyFresh(person, p.id);
   refreshSignInModels(p, person);
@@ -203,6 +215,7 @@ function completedLogin(p: Provider, person?: string | null, verifiedThrough = 0
     if (st.ready && st.email && (p.kind === 'codex' || p.kind === 'antigravity')) {
       const other = await findExistingEmailAccount(p.kind, st.email, person, p.id, { includeManual: false });
       if (other) {
+        dropped = true;
         duplicateNotices.set(loginKey(person, p.id), { email: st.email, otherName: other.name, at: Date.now() });
         forgetAccountEmail(person, p.id);
         if (mp() && person) providerShares.forget(p.id, person);
@@ -210,9 +223,14 @@ function completedLogin(p: Provider, person?: string | null, verifiedThrough = 0
         return;
       }
     }
+    logSignIn();
     if (st.ready) duplicateNotices.delete(loginKey(person, p.id));
     if (st.ready && !st.sharedFrom) asPerson(person, () => resumeAfterSignIn(p, person ?? null, st.usage, verifiedThrough));
-  }).catch((e) => console.warn('Provider sign-in status check failed', p.id, (e as Error).message));
+  }).catch((e) => {
+    // The status check failed, not the sign-in: it still counts (unless the duplicate check had dropped it).
+    logSignIn();
+    console.warn('Provider sign-in status check failed', p.id, (e as Error).message);
+  });
 }
 
 function antigravityVerifiedOutput(output: string): boolean {
@@ -418,7 +436,7 @@ export async function finishOpenRouter(person: string | null, flow: { provider: 
       forgetGrantsForKey(provider.key, person);
       storeKeyFor(person, provider.key, key);
     } else setLocalKey(provider.key, key);
-    completedLogin(provider, person);
+    completedLogin(provider, person, 'browser');
     return [200, 'OpenRouter is connected. You can close this tab and return to Dreamshift.'];
   } catch {
     return [400, 'Dreamshift could not connect OpenRouter. Return to Dreamshift to try again or use an API key.'];
@@ -511,7 +529,7 @@ export function register(router: Router) {
         return json(res, 200, { terminalId: openAccountTerminal(ctx, {
           cwd: os.homedir(),
           command: accountLoginCommand(String(body.email ?? ''), body.method),
-          onExit: (code) => { if (code === 0) { invalidateClaudeLogin(); completedLogin(getProvider('claude'), ctx.person); } },
+          onExit: (code) => { if (code === 0) { invalidateClaudeLogin(); completedLogin(getProvider('claude'), ctx.person, 'terminal'); } },
         }) });
       } catch (e) {
         return json(res, 400, { error: (e as Error).message });
@@ -720,7 +738,7 @@ export function register(router: Router) {
           const flow = await startCodexLogin({
             provider: p,
             person,
-            onSuccess: () => completedLogin(p, person),
+            onSuccess: () => completedLogin(p, person, 'browser'),
           });
           return json(res, 200, { ...flow, localLoopback });
         }
@@ -815,7 +833,7 @@ export function register(router: Router) {
           forgetGrantsForKey(p.key, ctx.person);
           storeKeyFor(ctx.person, p.key, value);
           if (p.kind === 'acp' && p.agent) forgetProbe(p.agent);
-          if (value) completedLogin(p, ctx.person);
+          if (value) completedLogin(p, ctx.person, 'key');
           else refreshSignInModels(p, ctx.person);
         } catch (e) {
           return json(res, 400, { error: (e as Error).message });
@@ -880,7 +898,7 @@ export function register(router: Router) {
           const body = await readBody(req);
           if (typeof body.value === 'string' && !isServer()) {
             setLocalKey(p.key, body.value);
-            if (body.value) completedLogin(p, ctx.person);
+            if (body.value) completedLogin(p, ctx.person, 'key');
             if (p.kind === 'acp' && p.agent) forgetProbe(p.agent);
             return json(res, 200, withLimit(await providerStatus(p, ctx.person), ctx.person));
           }
@@ -910,7 +928,7 @@ export function register(router: Router) {
             command,
             ...(account ? { account } : {}),
             onExit: (code, output) => {
-              if (code === 0) completedLogin(p, ctx.person, p.kind === 'antigravity' && antigravityVerifiedOutput(output) ? Date.now() : 0);
+              if (code === 0) completedLogin(p, ctx.person, 'terminal', p.kind === 'antigravity' && antigravityVerifiedOutput(output) ? Date.now() : 0);
             },
           });
           // The phone apps follow it on GET …/login/<terminalId>; long past any sign-in, it is forgotten.

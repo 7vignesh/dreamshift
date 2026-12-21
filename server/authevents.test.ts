@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.TASKDESK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'td-authevents-'));
-const { recordAuthEvent, readAuthEvents, summarizeAuthEvents, redactAuthText, KEEP_DAYS } = await import('./authevents.ts');
+const { recordAuthEvent, recordSignIn, readAuthEvents, summarizeAuthEvents, redactAuthText, KEEP_DAYS } = await import('./authevents.ts');
 
 /** 10:00 UTC, `days` days ago: the log keeps only the last KEEP_DAYS days. */
 const daysAgo = (days: number) => Date.parse(`${new Date(Date.now() - days * 864e5).toISOString().slice(0, 10)}T10:00:00Z`);
@@ -24,6 +24,16 @@ test('recordAuthEvent + readAuthEvents: by time and by person, summary per provi
     antigravity: { signed_out: 1 },
     claude: { renewed: 1 },
   });
+});
+
+test('recordSignIn: a signed_in row with how it came in, counted in the summary', () => {
+  const before = Date.now();
+  const e = recordSignIn('codex', 'codex-3', 'kim', 'browser', { extra: 1 });
+  assert.equal(e.kind, 'signed_in');
+  assert.deepEqual(e.detail, { how: 'browser', extra: 1 });
+  const rows = readAuthEvents(before - 1, Date.now() + 1, 'kim').filter((r) => r.account === 'codex-3');
+  assert.deepEqual(rows.map((r) => [r.provider, r.kind, r.detail?.how]), [['codex', 'signed_in', 'browser']]);
+  assert.deepEqual(summarizeAuthEvents(rows), { codex: { signed_in: 1 } });
 });
 
 test('redactAuthText: tokens, JWTs, Google tokens and long opaque strings never pass', () => {
