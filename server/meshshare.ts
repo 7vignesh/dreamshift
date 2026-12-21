@@ -16,6 +16,7 @@ import { getPerson } from './people.ts';
 import { DATA_DIR } from './store.ts';
 import { setAside } from './setaside.ts';
 import { LINK_SCHEME, canonicalLink } from '../web/deeplink.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export const SHARE_PREFIX = '/s/';
 const SHARE_ID_RE = /^[a-f0-9]{12,32}$/;
@@ -318,7 +319,7 @@ export function createShare(opts: {
     }
   }
   const cleanPeople = [...new Set((opts.people ?? []).map((p) => String(p).trim()).filter((p) => p && p !== opts.owner))];
-  const label = String(opts.label ?? '').trim().slice(0, 120) || `Port ${opts.port}`;
+  const label = clip(String(opts.label ?? '').trim(), 120) || `Port ${opts.port}`;
   const list = load();
   const wantedId = opts.id && SHARE_ID_RE.test(opts.id) ? opts.id : null;
   // Dev servers match by deterministic ID (updating port in place if autoPort changes); manual shares reuse (owner, port).

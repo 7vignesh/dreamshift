@@ -509,3 +509,8 @@ test('sendShareNotFound tags 404 with x-taskdesk-share-error: not_found and retu
     srv.close();
   }
 });
+
+test('createShare keeps a long label whole at 120 characters', () => {
+  const share = createShare({ port: 5173, label: `${'l'.repeat(119)}\u{1F600}tail`, owner: 'alice' });
+  assert.equal(share.label, 'l'.repeat(119));
+});
