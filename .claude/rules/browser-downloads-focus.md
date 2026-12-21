@@ -20,3 +20,5 @@ within 200 ASCII bytes. The same helper serves shared-server and paired-computer
 Tests: `server/uploadpaths.test.ts`.
 
 See also (notes that name the same files; read them before you change shared rules): `cua-background`.
+
+A completion event without a saved file uses the canceled state and releases the frame. Save and Send to agent remain available for completed files.

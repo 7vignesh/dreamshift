@@ -97,7 +97,7 @@ export async function watchDownloads(o: {
         } catch {
           if (fs.existsSync(src)) d.path = src;
         }
-        d.state = 'done';
+        d.state = d.path ? 'done' : 'canceled';
       } else if (p.state === 'canceled') {
         d.state = 'canceled';
       } else return changed(false);
