@@ -49,7 +49,7 @@ what checks them.
 6. Status dots and loading marks follow the state, never a brand colour: ink (black in light, white in dark) while
    something loads or connects, `live` green only once it is really live or connected, `danger` red on an error. A
    green dot while it still connects would say "all fine" too early. This holds outside the web too: the desktop
-   app's own pages (`electron/connect.cjs`, `install.cjs`, `setuppage.cjs`, `createpage.cjs`, their `:root` copies
+   app's own pages (`electron/connect.cjs`, `install.cjs`, their `:root` copies
    the tokens), the window's colour before its page draws (`windowBackground` in `electron/window.cjs`), the disk
    image's background and the Windows install animation. Claude's orange belongs only to Claude's own logo.
 7. Sub texts: a small grey second line under a label only when the person needs it to decide or act; otherwise a
