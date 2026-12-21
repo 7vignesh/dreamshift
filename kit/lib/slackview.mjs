@@ -316,6 +316,6 @@ export async function slackView(a, { fetcher = fetch, dir = CONFIG_DIR, now = Da
     if (a.op === 'members') return await members(c, { fetcher, now })
     return { ok: false, error: 'unknown Slack action' }
   } catch (e) {
-    return { ok: false, error: String(e.message ?? e).slice(0, 300) }
+    return { ok: false, error: cutText(String(e.message ?? e), 300) }
   }
 }

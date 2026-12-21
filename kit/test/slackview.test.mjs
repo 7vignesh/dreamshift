@@ -214,3 +214,12 @@ test('an attachment with only a fallback: its mentions and emoji are looked up, 
   assert.deepEqual([...v.userIds(both)], [])
   assert.deepEqual([...v.emojiNames(both)], [])
 })
+
+test('slackView keeps a long error whole at 300 characters', async () => {
+  const message = `${'e'.repeat(299)}\u{1F600}tail`
+  const fetcher = async () => {
+    throw new Error(message)
+  }
+  const r = await v.slackView({ op: 'members', connector: 'slack-acme' }, { fetcher, dir })
+  assert.deepEqual(r, { ok: false, error: 'e'.repeat(299) })
+})
