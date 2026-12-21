@@ -8,7 +8,7 @@ export type ToastState = { text: string; undo?: boolean; next?: string; open?: s
 export function Toast({ toast, nextShortcut = true, onUndo, onOpen, onNext }: { toast: ToastState; nextShortcut?: boolean; onUndo: () => void; onOpen: () => void; onNext: () => void }) {
   const tr = useT();
   return (
-    <div className="toast" role="status">
+    <div className="toast">
       {toast.text}
       {toast.undo && (
         <Button variant="ghost" size="sm" className="toast-undo" onClick={onUndo} tip={tr("Undo · Z")} data-hint="undo" kbd="Z">

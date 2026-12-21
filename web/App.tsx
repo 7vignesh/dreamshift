@@ -9767,6 +9767,9 @@ export function App() {
         }}
       />
       <ClipToast flash={flash} />
+      {/* Screen readers: a live region that mounts with its text is often not read (VoiceOver), so this one stays and
+          only its text changes (#257). */}
+      <div className="sr-only" role="status">{toast?.text}</div>
       {toast && <Toast
         toast={toast}
         nextShortcut={!stackOwnsArrows}
