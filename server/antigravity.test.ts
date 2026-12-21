@@ -85,6 +85,13 @@ test('toolEvent maps shell, edits, the plan and MCP tools; the taskdesk tools ar
   assert.equal(toolEvent({ name: 'mcp_linear_list_issues', status: 'in_progress', rawInput: { query: 'x' } })?.name, 'mcp__linear__list_issues');
 });
 
+test('toolEvent keeps a long tool input JSON whole at the cut', () => {
+  const start = JSON.stringify({ command: '' }, null, 2).indexOf('"command": "') + '"command": "'.length;
+  const command = `${'x'.repeat(3999 - start)}\u{1F600}tail`;
+  const ev = toolEvent({ name: 'run_command', kind: 'execute', rawInput: { CommandLine: command } });
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(ev?.input ?? ''), 'no half of a surrogate pair');
+});
+
 test('toolEvent reads an MCP tool from the title of Gemini CLI and Qwen Code', () => {
   const qwen = toolEvent({ toolCallId: 'q', kind: 'other', status: 'completed', title: 'report_done (taskdesk MCP Server): {"summary":"PONG"}', rawInput: { summary: 'PONG' } });
   assert.equal(qwen?.name, 'mcp__taskdesk__report_done');

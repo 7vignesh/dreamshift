@@ -536,7 +536,7 @@ export function toolEvent(u: Record<string, unknown>, servers: string[] = []): T
   const done = status === 'completed' || status === 'failed';
   const exit = (u.rawOutput as { exit_code?: unknown } | undefined)?.exit_code;
   const failed = status === 'failed' || (typeof exit === 'number' && exit !== 0);
-  const json = (v: unknown, max = 4000) => JSON.stringify(v, null, 2).slice(0, max);
+  const json = (v: unknown, max = 4000) => clip(JSON.stringify(v, null, 2), max);
   // A finished call: its result, whether it failed, and for the item its status and exit code.
   // The kept tail of a result never starts on the second half of an emoji.
   const finish = (ev: ToolEv): ToolEv => (done ? { ...ev, result: resultText(u).slice(-4000).replace(/^[\uDC00-\uDFFF]/, ''), isError: failed, status: failed ? 'failed' : 'completed', ...(typeof exit === 'number' ? { exitCode: exit } : {}) } : ev);
