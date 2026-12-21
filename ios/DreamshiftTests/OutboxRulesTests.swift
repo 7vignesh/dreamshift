@@ -78,6 +78,15 @@ final class MessageOutboxTests: XCTestCase {
         XCTAssertNotEqual(a.key, b.key)
     }
 
+    /// Only a 404 of the chat's read means its task is gone (its kept messages then go once and end refused).
+    func testOnlyA404MeansTheChatIsGone() {
+        XCTAssertTrue(MessageOutbox.chatGone(APIError.http(404, "Not found")))
+        XCTAssertFalse(MessageOutbox.chatGone(APIError.http(403, "Not yours")))
+        XCTAssertFalse(MessageOutbox.chatGone(APIError.http(500, "boom")))
+        XCTAssertFalse(MessageOutbox.chatGone(APIError.offline("timeout")))
+        XCTAssertFalse(MessageOutbox.chatGone(URLError(.networkConnectionLost)))
+    }
+
     /// One kept longer than a week goes when the app starts.
     func testOldOnesGo() {
         let box = MessageOutbox(file: file)

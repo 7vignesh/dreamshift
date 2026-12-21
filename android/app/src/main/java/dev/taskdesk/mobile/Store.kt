@@ -840,10 +840,11 @@ class Store(app: Application) : AndroidViewModel(app) {
         val p = pairing.value ?: return
         val gen = chatLoadGen
         val api = Api(p)
-        val readAt = System.currentTimeMillis()
         try {
             loadViewer(p, api)
             val (got, etag) = api.tasks(listEtag, since = listed)
+            // When Dreamshift answered (not when this read started: it waits up to its budget for the connection).
+            val answeredAt = System.currentTimeMillis()
             // Another server became current meanwhile: this answer is not for it.
             if (pairing.value != p) return
             reportTimeZone(p, api)
@@ -920,8 +921,9 @@ class Store(app: Application) : AndroidViewModel(app) {
             readError = null
             if (offline.value) {
                 error.value = null
-                // The server answers again: the connection came back with this read (kept messages, resendKept).
-                backAt = readAt
+                // The server answers again: the connection came back with this read's answer (kept messages,
+                // resendKept). A send that failed while this read still waited failed while it was away (TextOutbox.triedSince).
+                backAt = answeredAt
             }
             offline.value = false
             resendKept(p, api, wantFolded())
@@ -1114,7 +1116,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         if (p.isDemo) return
         val server = currentServer.value
         fun conn(taskId: String, triedAt: Long, failedAt: Long, read: Boolean = (chatReadAt[taskId] ?: -1L) >= backAt) =
-            OutboxRules.Ctx(System.currentTimeMillis(), !offline.value, read, maxOf(triedAt, failedAt) >= backAt)
+            OutboxRules.Ctx(System.currentTimeMillis(), !offline.value, read, TextOutbox.triedSince(triedAt, failedAt, backAt))
         fun texts() = TextOutbox.items.value.filter { it.server == server }
         fun voices() = VoiceOutbox.items.value.filter { it.server == server && it.newTask == null && it.failed != null && it.network }
         // The chats to read first: a message there would go now if its chat had been read since.
@@ -1125,6 +1127,13 @@ class Store(app: Application) : AndroidViewModel(app) {
             val at = System.currentTimeMillis()
             val ev = try { api.events(taskId, folded, null).first } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                // The task is gone: no copy can come, so its messages go once and come back refused (TextOutbox.chatGone).
+                // A voice message of a new task still on its way is not gone (its task is not there yet).
+                if (TextOutbox.chatGone(e) && VoiceOutbox.items.value.none { it.taskId == taskId && it.newTask != null }) {
+                    if (pairing.value != p) return
+                    chatReadAt[taskId] = at
+                    keptChats[taskId] = emptyList()
+                }
                 continue
             } ?: continue
             if (pairing.value != p) return

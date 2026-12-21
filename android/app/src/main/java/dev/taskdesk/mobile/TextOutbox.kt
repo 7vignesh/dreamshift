@@ -1,6 +1,7 @@
 package dev.taskdesk.mobile
 
 import android.content.Context
+import dev.taskdesk.mobile.api.ApiException
 import dev.taskdesk.mobile.api.ChatEvent
 import dev.taskdesk.mobile.api.json
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,6 +87,18 @@ object TextOutbox {
         val left = OutboxRules.stillKept(mine.map { it.msg }, events.map { OutboxRules.Event(it.kind, it.by, it.text, it.at, it.person) }).map { mine[it].id }.toSet()
         return list.filter { it.taskId != taskId || it.id in left }
     }
+
+    /** A try of a kept message ran on the connection that came back at `backAt`: an automatic one, or it became "Not
+     *  sent" on it. `backAt` is when the connection answered again, not when that read started: a read waits within its
+     *  budget (20 s), so a send that failed while the read was still waiting failed while Dreamshift was away and goes
+     *  again on this connection (Store `refreshNow`). Pure, tested. */
+    fun triedSince(triedAt: Long, failedAt: Long, backAt: Long): Boolean = maxOf(triedAt, failedAt) >= backAt
+
+    /** The read of a kept message's chat before it goes again was refused with 404: the task is gone (deleted on
+     *  another device while this phone was away). Its chat can never show a copy, so the message goes once and the
+     *  service's refusal puts the text back (Store `sendKept`), instead of that chat being read again with every poll
+     *  and the message waiting for a week. Pure, tested. */
+    fun chatGone(e: Throwable): Boolean = e is ApiException && e.code == 404 && !e.removed
 
     /** The chat from Dreamshift is in: the messages it shows leave the outbox. */
     fun settle(taskId: String, events: List<ChatEvent>) {
