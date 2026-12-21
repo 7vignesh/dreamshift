@@ -3,6 +3,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isViewOnly, sendKey, VIEW_ONLY, type ChatEvent, type Task, type VoiceMeta } from "./api.ts";
 import { chatOf, useChats } from "./eventstore.ts";
+import { clip } from "./imagerefs.ts";
 import { afterPrevious } from "./sendorder.ts";
 import { isMultiplayer, myId } from "./team.ts";
 import { isEcho, isLost, settle, type PendingMsg, type SendState } from "./unsent.ts";
@@ -25,7 +26,8 @@ export const patches = {
   stop: (): TaskPatch => ({ busy: false, status: "input", pending: "stopped" }),
   resume: (): TaskPatch => ({ status: "working", pending: null }),
   unschedule: (): TaskPatch => ({ workflow: null }),
-  rename: (title: string): TaskPatch => ({ title: title.slice(0, 90) }),
+  // The server's cut (clip, routes/tasks.ts rename): never half an emoji, not even until it answers.
+  rename: (title: string): TaskPatch => ({ title: clip(title, 90) }),
   reply: (mode: "wait" | "continue"): TaskPatch =>
     mode === "continue" ? { status: "working", pending: null, remindAt: null } : { status: "input", pending: "reply", remindAt: null },
   delete: (): TaskPatch => ({ deleted: true }),

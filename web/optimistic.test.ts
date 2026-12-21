@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { pendingAdded, withLocal } from "./optimistic.ts";
+import { patches, pendingAdded, withLocal } from "./optimistic.ts";
 import type { PendingMsg } from "./unsent.ts";
 
 test("pendingAdded holds optimistic tasks until the server lists them (#1366)", () => {
@@ -36,4 +36,9 @@ test("optimistic messages carry their send state; Sending… shows late and in t
   assert.equal(chatSrc.includes('ev.local && ev.sendState === "failed"'), true, "Not sent + Retry kept on failure");
   const css = readFileSync(new URL("./css/reactions.css", import.meta.url), "utf8");
   assert.match(css, /\.msg-toolbar\.msg-sending \{[^}]*min-height: 24px[^}]*animation: msg-sending-in [^;]* 600ms both/, "fades in only after 0.6 s");
+});
+
+test("a rename cut at 90 never keeps half an emoji, like the server's", () => {
+  assert.equal(patches.rename(`${"a".repeat(89)}😀 more`).title, "a".repeat(89));
+  assert.equal(patches.rename(`${"a".repeat(88)}😀 more`).title, `${"a".repeat(88)}😀`);
 });

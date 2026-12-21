@@ -114,3 +114,11 @@ test("an empty side chat takes its first message's start as its title, like a ne
   const t = store.getTask(id)!;
   assert.deepEqual([t.prompt, t.title], ['Fix login redirect\nDetails', 'Fix login redirect']);
 });
+
+test('a side chat title cut at 90 never keeps half an emoji', async () => {
+  const main = newTask();
+  const r = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: `${'a'.repeat(89)}😀 and more` });
+  const title = store.getTask((r.body as { newTaskId: string }).newTaskId)!.title;
+  assert.equal(title, 'a'.repeat(89));
+  assert.ok(title.isWellFormed());
+});
