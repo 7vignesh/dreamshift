@@ -169,7 +169,14 @@ const MEDIA_RE = /\.(mp4|webm|mov|png|jpe?g|gif|webp)$/i;
 export function mediaOf(ev: { media?: string[]; links: Link[] }): string[] {
   const fromLinks = ev.links
     .filter((l) => l.url.startsWith("file://") && MEDIA_RE.test(l.url))
-    .map((l) => decodeURIComponent(l.url.slice("file://".length)));
+    .map((l) => {
+      const raw = l.url.slice("file://".length);
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        return raw;
+      }
+    });
   return [...new Set([...(ev.media ?? []), ...fromLinks])];
 }
 
