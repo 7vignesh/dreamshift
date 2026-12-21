@@ -17,6 +17,7 @@ import { closeAsk, openAsks } from '../runner.ts';
 import { waitsForComputer } from '../macchannel.ts';
 import { activity, byOf, refOf } from '../activity.ts';
 import { getSettings, saveSettings, userName } from '../settings.ts';
+import { clip } from '../../web/imagerefs.ts';
 import { githubReportOf, startGithubReport } from './tasks.ts';
 import { githubLogin } from '../github.ts';
 import { getPerson } from '../people.ts';
@@ -76,7 +77,7 @@ export function register(router: Router) {
         updateTask(task.id, { status: 'input', pending: 'ask' });
         return json(res, 200, { ok: true, report: r.id, text: `Shown to ${userName(task.owner ?? null) || 'the person'} on a card with the exact text and the buttons Report it (via GitHub) and Report it (via Email). End your turn now. Their click is the approval: via GitHub Dreamshift starts a chat that posts it, via Email it goes to support@dreamshift.dev; either way you are told. A message from them means they want a change (put the new text up the same way).` });
       }
-      const summary = String(body.summary ?? '').trim().slice(0, 500);
+      const summary = clip(String(body.summary ?? '').trim(), 500);
       if (!summary) return json(res, 400, { error: 'summary: one sentence about what went wrong' });
       const r = offerReport(task.id, 'orchestrator', summary);
       return json(res, 200, r.ok ? { ok: true, text: 'Shown to the person on a card. Go on with your work; do not ask again.' } : { ok: false, text: `Not shown: ${r.why}.` });

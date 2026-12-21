@@ -145,6 +145,13 @@ test('review follow-ups: another task\'s agent, a second Send, a closed card', a
   assert.equal(br.getStored(card.report!)?.status, 'offered');
 });
 
+test('an orchestrator summary is cut at 500 characters without half an emoji', async () => {
+  const t = store.createTask({ prompt: 'w', cwd: dir, model: 'opus' });
+  await callApi(agentOf(t.id), 'POST', '/api/bug-reports/offer', { task: 'self', summary: `${'s'.repeat(499)}\u{1F600}tail` });
+  const card = store.getEvents(t.id).find((e): e is Ask => e.kind === 'ask' && e.proposal?.kind === 'bug')!;
+  assert.equal(br.getStored(card.proposal?.kind === 'bug' ? card.proposal.report : '')?.report.summary, 's'.repeat(499));
+});
+
 test('an offered report goes to GitHub once: the report dialog twice at once, a retry, then the card', async () => {
   const t = store.createTask({ prompt: 'w', cwd: dir, model: 'opus' });
   await callApi(agentOf(t.id), 'POST', '/api/bug-reports/offer', { task: 'self', summary: 'The login page loops after sign-in.' });
