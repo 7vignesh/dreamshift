@@ -15,6 +15,7 @@
 // the service or a person gives. Pure, no imports with side effects. Tests: acpagents.test.ts.
 import type { LimitMark } from './fallback.ts';
 import { preferMedium, reasoningOf, type OptionChoice, type OptionDescriptor, type Traits } from '../web/modeloptions.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export type AcpVendor = 'google' | 'amazon' | 'meta' | 'cursor' | 'github' | 'xai' | 'alibaba' | 'open';
 
@@ -332,7 +333,7 @@ export type AcpSession = { sessionId?: string; configOptions?: AcpConfigOption[]
 const MAX_OPTIONS = 16;
 const MAX_CHOICES = 64;
 const MAX_ID = 128;
-const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const text = (v: unknown, max: number) => (typeof v === 'string' ? clip(v.trim(), max) : '');
 const okId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID && v === v.trim();
 
 /** The values of a select option, groups flattened (T3's flattenSelectChoices). */
