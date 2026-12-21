@@ -71,6 +71,8 @@ fun DevicesScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var addingPlace by remember { mutableStateOf(false) }
+    // A failed add shows in the dialog: the page's error line is behind it.
+    var placeError by remember { mutableStateOf<String?>(null) }
     var placeName by remember { mutableStateOf("") }
     var placeSsh by remember { mutableStateOf("") }
     var removingPlace by remember { mutableStateOf<Place?>(null) }
@@ -158,7 +160,7 @@ fun DevicesScreen(
                 if (servers != null) DropdownMenuItem(text = { Text(tr("Add server")) },
                     onClick = { addMenu = false; servers.onAdd() })
                 if (admin) DropdownMenuItem(text = { Text(tr("Add SSH environment")) }, onClick = {
-                    addMenu = false; placeName = ""; placeSsh = ""; addingPlace = true
+                    addMenu = false; placeName = ""; placeSsh = ""; placeError = null; addingPlace = true
                 })
             }
         }
@@ -228,15 +230,17 @@ fun DevicesScreen(
                 OutlinedTextField(placeName, { placeName = it }, label = { Text(tr("Name")) }, placeholder = { Text(tr("Build server")) }, singleLine = true)
                 OutlinedTextField(placeSsh, { placeSsh = it }, label = { Text(tr("SSH host")) }, placeholder = { Text(tr("my-server or user@host")) }, singleLine = true)
                 Text(tr("A machine the server reaches with SSH (key login, an alias from its ~/.ssh/config or user@host), with an AI CLI installed and signed in. Dreamshift checks it right away."), style = MaterialTheme.typography.bodySmall, color = p.inkFaint)
+                placeError?.let { Text(it, color = p.danger, style = MaterialTheme.typography.bodyMedium) }
             }
         },
         confirmButton = {
             TextButton(enabled = !busy && placeName.isNotBlank() && placeSsh.isNotBlank(), onClick = {
                 scope.launch {
                     busy = true
+                    placeError = null
                     runCatching { api.addPlace(placeName.trim(), placeSsh.trim()) }
                         .onSuccess { pl -> addingPlace = false; error = if (pl.status?.ok == false) "${pl.name}: ${pl.status.error ?: tr("not reachable")}" else null }
-                        .onFailure { error = it.message }
+                        .onFailure { placeError = it.message }
                     busy = false
                     loadPlaces()
                 }
