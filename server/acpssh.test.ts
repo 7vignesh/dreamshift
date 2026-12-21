@@ -94,6 +94,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     b.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) + '\\n');
   } else if (m.method === 'session/prompt') {
     const text = (m.params.prompt || []).map((p) => p.text || '').join('');
+    if (text.includes('signed out there')) return out({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'Authentication required' } });
     const answer = text.includes('Reply with the JSON object only') ? '{"action":"escalate","reason":"done"}' : 'Ran there with ' + tools + ' tools.';
     out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'remote-1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: answer } } } });
     out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } });
@@ -108,7 +109,7 @@ fs.writeFileSync(path.join(data, 'providers.json'), JSON.stringify([{ id: 'kiro'
 fs.writeFileSync(path.join(data, 'places.json'), JSON.stringify([{ id: 'box', name: 'Box', ssh: 'box.example.com', home: dir }]));
 
 const store = await import('./store.ts');
-const { send } = await import('./runner.ts');
+const { send, providerLimitedUntil } = await import('./runner.ts');
 const { issuedMcpToken, mcpTokenFor } = await import('./authz.ts');
 const { setMcpDispatch } = await import('./mcpdispatch.ts');
 const { openMcpForward } = await import('./mcpforward.ts');
@@ -211,4 +212,15 @@ test('when the hub stops answering /ping (silent SSH network drop), the remote w
     fwd.close();
     if (exited === null) child.kill('SIGKILL');
   }
+});
+
+test("a sign-in that is missing on the SSH place stops with that place's setup error, never limits Kiro here", async () => {
+  const t = store.createTask({ prompt: 'fix it', cwd: work, model: '', provider: 'kiro', place: 'box' });
+  await send(t.id, 'signed out there', 'continue', 'person');
+  await until('the turn ended', () => store.getTask(t.id)?.pending === 'error' || store.getTask(t.id)?.pending === 'limit', 30_000, {
+    detail: () => JSON.stringify(store.getEvents(t.id).map((e) => [e.kind, (e as { text?: string }).text?.slice(0, 200)])),
+  });
+  assert.equal(store.getTask(t.id)?.pending, 'error');
+  assert.ok(store.getEvents(t.id).some((e) => e.kind === 'error' && /Kiro is not signed in on Box/.test(e.text)));
+  assert.equal(providerLimitedUntil(null, 'kiro'), null);
 });

@@ -3970,6 +3970,7 @@ async function codexTurn(task: Task, run: Run, provider: Provider, message: stri
       const failure = codexExitFailure(run.outcome, exit, provider, ownerName(task));
       // There it is that machine's own sign-in, not the one Dreamshift keeps here.
       const signedOutThere = away && failure === codexSignedOut(provider, ownerName(task));
+      if (signedOutThere) run.outcome.placeSetup = true;
       return { metered, history, reused, ...(failure && { failed: new Error(signedOutThere ? codexSignedOutThere(away.place.name) : failure) }) };
     } finally {
       if (steerer) await steerer.stop();
@@ -5044,7 +5045,7 @@ async function acpTurnEnd(task: Task, run: Run, provider: Provider, flavor: AcpF
         run.outcome.limit = { text: warn.message.slice(0, 300), resetsAt: ms ? Date.now() + ms : null };
       } else if (warn.kind === 'verification' || warn.kind === 'signed_out') {
         const place = placeOf(task);
-        if (isMacPlace(place)) {
+        if (isMacPlace(place) || isRemote(place)) {
           run.outcome.placeSetup = true;
           run.outcome.error = `${provider.name} is not signed in on ${place.name}. Install it and sign in on that computer, then press Resume, or move this chat to ${hubName()} (⌘K → Run this chat on…).`;
         } else {
@@ -5076,7 +5077,7 @@ async function acpTurnEnd(task: Task, run: Run, provider: Provider, flavor: AcpF
     const place = placeOf(task);
     const signedOut = failure.kind === 'auth' || (flavor === AGY && GOOGLE_VERIFICATION.test(text));
     const missing = /\bexit 127\b|\bspawn .+ ENOENT\b/.test(text);
-    if (isMacPlace(place) && (signedOut || missing)) {
+    if ((isMacPlace(place) && (signedOut || missing)) || (isRemote(place) && signedOut)) {
       run.outcome.placeSetup = true;
       run.outcome.error = `${provider.name} is not ${signedOut ? 'signed in' : 'installed'} on ${place.name}. Install it and sign in on that computer, then press Resume, or move this chat to ${hubName()} (⌘K → Run this chat on…).`;
     } else if (signedOut) {

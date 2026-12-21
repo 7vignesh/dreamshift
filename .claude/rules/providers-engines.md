@@ -67,10 +67,11 @@ It never retries a partial response, since the tool may already have run. Respon
 share a per-attempt completion guard; other calls keep working and stdin EOF still drains pending calls.
 Regression coverage uses the real bridge process in `server/antigravity.test.ts`.
 
-An ACP agent missing or signed out on a paired computer stops with a setup error naming that
+An ACP agent missing or signed out on a paired computer or an SSH place stops with a setup error naming that
 machine and how to install/sign in there or move the task through Run this task on…. It never marks the server's
 provider as limited or schedules a provider retry. The task stays where it is so unpushed work is not left behind.
-Tests in `server/acpcomputer.test.ts` exercise both failures through the paired-computer channel.
+Tests in `server/acpcomputer.test.ts` exercise both failures through the paired-computer channel. Codex signed out on another place (an SSH place or the person's computer)
+ends the same way, with `codexSignedOutThere`.
 
 - Provider keys: `readKey`/`readKeyFor` = `serverSecret` (Fills at once), stored with `storeKeyFor` (the vaults); the `apiKeyHelper` is always `taskdesk secret get NAME`, which reads the vaults at the key's level (`.claude/rules/secrets.md`).
 
