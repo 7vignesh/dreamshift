@@ -264,6 +264,16 @@ test('CSV: separators, quotes, the columns of Jira, Asana and Trello, dates and 
   assert.deepEqual([clickup.items[0].due, new Date(clickup.items[0].at).toISOString().slice(0, 10)], ['2026-12-16', '2026-11-21']);
 });
 
+test('CSV import: a space before quoted notes keeps commas out of the status column', () => {
+  const csv = 'Title,Notes,Status,Due Date\nShip, "Build, Done, QA pending",Open,2026-12-25\n';
+  const preview = previewCsv(csv, 'Build.csv');
+  assert.equal(preview.open, 1);
+  assert.equal(preview.sample[0]?.due, '2026-12-25');
+  assert.deepEqual(parseCsv(csv)[1], ['Ship', 'Build, Done, QA pending', 'Open', '2026-12-25']);
+  assert.deepEqual(parseCsv('Title;Notes\nPlan;  "first; ""second""\nthird"'), [['Title', 'Notes'], ['Plan', 'first; "second"\nthird']]);
+  assert.deepEqual(parseCsv('Title\tNotes\nPlan\t "a\tb"'), [['Title', 'Notes'], ['Plan', 'a\tb']]);
+});
+
 test('CSV: an impossible slash date cannot change the order of other dates in the column', () => {
   const csv = 'Title,Due date\nFirst,16/12/2026\nSecond,05/01/2027\nInvalid,31/13/2026\n';
   assert.deepEqual(previewCsv(csv, 'dates.csv').sample.map((i) => i.due), ['2026-12-16', '2027-01-05', undefined]);
