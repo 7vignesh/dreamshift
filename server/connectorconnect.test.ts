@@ -380,3 +380,12 @@ test('accountKey and serviceKey: a second account\'s own key names, both ways', 
   assert.equal(serviceKey('SHARED', 'acme'), 'SHARED');
   assert.equal(serviceKey('_ACME', 'acme'), '_ACME');
 });
+
+test('the connect brief keeps a long failed text whole at 500 characters', async () => {
+  const failed = `${'f'.repeat(499)}\u{1F600}tail`;
+  const r = await call('bob', 'GET', `/api/connectors/prompt?id=com.example/alpha&failed=${encodeURIComponent(failed)}`);
+  assert.equal(r.status, 200);
+  const prompt = String(r.json.prompt);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(prompt), JSON.stringify(prompt.slice(-300)));
+  assert.ok(prompt.includes(`Connecting it right on the Connectors page failed: ${'f'.repeat(499)}\n`), JSON.stringify(prompt.slice(-300)));
+});

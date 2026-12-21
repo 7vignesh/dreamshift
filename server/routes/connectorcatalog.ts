@@ -43,6 +43,7 @@ import { setKitAsk } from '../vault.ts';
 import { hasDevice } from '../pwstore.ts';
 import { NO_DEVICE, sealConnector } from '../connseal.ts';
 import { kitCommandLine } from '../kitcmd.ts';
+import { clip } from '../../web/imagerefs.ts';
 
 /** Where the server's own team manifests are (admins write them; every person's kit reads them, so on a server not in
  *  the data folder, which a person's Linux user cannot read). */
@@ -376,7 +377,7 @@ export function register(router: Router) {
       if (name && !NEW_CONNECTOR_NAME.test(name)) return json(res, 400, { error: 'A connector name is lower-case letters, digits and dashes.' });
       const e = await pickOf(w, sp.get('id')?.trim() ?? '');
       if (!e) return json(res, 404, { error: 'No such service.' });
-      const failed = sp.get('failed')?.slice(0, 500) || undefined;
+      const failed = sp.get('failed') ? clip(sp.get('failed')!, 500) || undefined : undefined;
       // Connected already: the brief adds another account under a name of its own, never over one that works.
       const others = name ? [] : await workingOf(w, sp.get('id')?.trim() ?? '');
       res.setHeader('cache-control', 'no-store');
