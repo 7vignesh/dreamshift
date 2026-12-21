@@ -48,6 +48,10 @@ test('plainTail: link and title codes go, the output between them stays', () => 
   assert.equal(plainTail('\x1b]0;a\x07one\x1b]0;b\x1b\\two\x1b]0;c\x07three'), 'onetwothree');
 });
 
+test('plainTail keeps the kept tail starting on a whole character', () => {
+  assert.equal(plainTail(`a\u{1F680}${'b'.repeat(1999)}`, 2000), 'b'.repeat(1999));
+});
+
 test('a terminal no pane attaches to is killed after the grace period', async () => {
   setTerminalGrace(200);
   const t = sleeper();

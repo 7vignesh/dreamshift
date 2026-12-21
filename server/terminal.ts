@@ -110,7 +110,7 @@ export function openTerminal(opts: {
   proc.onData((d) => {
     // After typing a secret, even an echoing program must not put it in scrollback or the command result.
     if (term.phone?.hide) return;
-    term.buffer = (term.buffer + d).slice(-MAX_BUFFER);
+    term.buffer = (term.buffer + d).slice(-MAX_BUFFER).replace(/^[\uDC00-\uDFFF]/, '');
     for (const s of term.sockets) s.send(JSON.stringify({ type: 'data', data: d }));
   });
   proc.onExit(({ exitCode }) => {
@@ -270,5 +270,5 @@ export function plainTail(output: string, maxChars = 2000): string {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: strip OSC sequences, each up to its own end (BEL or ESC \)
     .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
     .replace(/\r/g, '');
-  return plain.length > maxChars ? plain.slice(-maxChars) : plain;
+  return plain.length > maxChars ? plain.slice(-maxChars).replace(/^[\uDC00-\uDFFF]/, '') : plain;
 }
