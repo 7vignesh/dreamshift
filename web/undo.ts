@@ -104,6 +104,14 @@ export async function undoable<T>(what: string, run: () => Promise<T>, inverse: 
   }
 }
 
+/** Keeps `step` in the history while `run` is still going: Z says it has not finished and leaves it for a later Z
+ *  (as `undoable` does). For callers that record their own step (undoapi.ts withUndo). */
+export function pendingWhile<T>(step: UndoStep | null, run: Promise<T>): Promise<T> {
+  if (!step) return run;
+  pending.add(step);
+  return run.finally(() => pending.delete(step));
+}
+
 export type UndoOutcome = { ok: true; text: string } | { ok: false; text: string } | { ok: null; text: string };
 
 /** Z: takes the newest step off and runs it. The text is what the toast says. */

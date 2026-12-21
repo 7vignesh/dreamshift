@@ -6,7 +6,7 @@
 // entry here. Tested in undoapi.test.ts.
 // The texts are thunks (`() => t("…")`): translated at the click in the person's language, never at import time.
 
-import { recordCant, record, history, type UndoStep } from "./undo.ts";
+import { recordCant, record, history, pendingWhile, type UndoStep } from "./undo.ts";
 import { t } from "./i18n.ts";
 
 type Fn = (...a: never[]) => Promise<unknown>;
@@ -385,7 +385,7 @@ export function withUndo<T extends Record<string, unknown>>(raw: T, table: Recor
             return inv();
           })
         : recordCant(what, why);
-      return (fn as (...a: unknown[]) => Promise<unknown>)(...args).then(
+      const run = (fn as (...a: unknown[]) => Promise<unknown>)(...args).then(
         (r) => {
           done = true;
           if (e.inverse) inv = e.inverse(raw as unknown as Record<string, Fn>, args, r);
@@ -396,6 +396,8 @@ export function withUndo<T extends Record<string, unknown>>(raw: T, table: Recor
           throw err;
         },
       );
+      // A Z before the answer must not take the step off for good (#2366): it stays for the Z after it.
+      return e.inverse ? pendingWhile(step, run) : run;
     };
   }
   return out as T;

@@ -41,6 +41,19 @@ test("withUndo: inverses from the arguments and the answer", async () => {
   assert.deepEqual(calls, ["stop t1", "setup gh done", "awake false m1", "awake true m1", "remove p1", "setup gh undone", "resume t1"]);
 });
 
+test("withUndo: Z before the answer keeps the step for the next Z", async () => {
+  history.clear();
+  calls.length = 0;
+  let answer!: (p: { id: string }) => void;
+  const slow = withUndo({ ...raw, addPlace: (_b: { name: string }) => new Promise<{ id: string }>((r) => (answer = r)) });
+  const added = slow.addPlace({ name: "box" });
+  assert.match((await undoLast()).text, /It has not finished yet/);
+  answer({ id: "p2" });
+  await added;
+  assert.equal((await undoLast()).ok, true);
+  assert.deepEqual(calls, ["remove p2"]);
+});
+
 test("withUndo: archive goes through without a step here (App.tsx records it); a failed call leaves none", async () => {
   history.clear();
   await api.action("t1", "archive");
