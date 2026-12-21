@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './store.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export type AuthProviderKind = 'claude' | 'codex' | 'antigravity' | 'acp';
 
@@ -65,7 +66,7 @@ function prune(now: number) {
 
 /** Cuts anything that could be a credential out of a text before it is logged. */
 export function redactAuthText(text: string): string {
-  return text
+  const redacted = text
     .replace(/sk-ant-[A-Za-z0-9_-]+/g, 'sk-ant-…')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, '<jwt>')
     .replace(/\b(ya29|1\/\/)[A-Za-z0-9._-]{10,}/g, '<google-token>')
@@ -74,8 +75,8 @@ export function redactAuthText(text: string): string {
     .replace(/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi, '$1 …')
     .replace(/\b(access_token|refresh_token|id_token|api[_-]?key|client_secret|secret|password|code|token)(\\?["']?\s*[=:]\s*\\?["']?)[^\s"'\\&,}]{8,}/gi, '$1$2…')
     .replace(/(?=[A-Za-z0-9_\-+/=]*\d)(?=[A-Za-z0-9_\-+/=]*[A-Za-z])[A-Za-z0-9_\-+/=]{32,}/g, '…')
-    .replace(/[A-Za-z0-9_\-+/=]{48,}/g, '…')
-    .slice(0, MAX_TEXT);
+    .replace(/[A-Za-z0-9_\-+/=]{48,}/g, '…');
+  return clip(redacted, MAX_TEXT);
 }
 
 function clean(e: AuthEvent): AuthEvent {

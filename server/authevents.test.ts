@@ -79,3 +79,10 @@ test('the log keeps KEEP_DAYS days: older files go on the next write, and a read
     assert.ok(!fs.existsSync(path.join(dir, `${old}.jsonl`)), 'old file removed');
   });
 });
+
+test('redactAuthText keeps a long reason whole at its 300-character limit', () => {
+  const head = `${'ab '.repeat(99)}cd`;
+  const out = redactAuthText(head + '\u{1F600}tail');
+  assert.equal(out, head);
+  assert.ok(!/[\uD800-\uDBFF]$/.test(out));
+});
