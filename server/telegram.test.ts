@@ -154,6 +154,8 @@ test('Disconnect drops open link codes: an old code lets nobody in on the next b
 test('Telegram HTML: formatting kept, everything else escaped', () => {
   assert.equal(tg.toTelegram('**bold** and `a<b>` & [site](https://example.com)'), '<b>bold</b> and <code>a&lt;b&gt;</code> &amp; <a href="https://example.com">site</a>');
   assert.equal(tg.toTelegram('```js\nif (a < b) {}\n```'), '<pre>if (a &lt; b) {}</pre>');
+  assert.equal(tg.toTelegram('## **Summary**'), '<b>Summary</b>');
+  assert.equal(tg.toTelegram('## __Summary__ details'), '<b>Summary details</b>');
 });
 
 test('Telegram HTML: a link whose address has brackets links the whole address', () => {

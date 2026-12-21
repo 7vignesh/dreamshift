@@ -13,7 +13,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { asideUrls, botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
+import { asideUrls, botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, type Channel } from './channels.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -69,7 +69,7 @@ export function toTelegram(md: string): string {
   s = s.replace(/`([^`\n]+)`/g, (_m, code: string) => `\u0000${blocks.push(`<code>${esc(code)}</code>`) - 1}\u0000`);
   const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
   s = esc(s)
-    .replace(/^#{1,6}\s+(.+)$/gm, '<b>$1</b>')
+    .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `<b>${unbold(h)}</b>`)
     .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, url: string) => aside(url))
     .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/gi, (_m, label: string, url: string) => `<a href="${aside(url.replace(/"/g, '&quot;'))}">${label}</a>`);
   s = asideUrls(s, aside)
