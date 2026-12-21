@@ -893,6 +893,9 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
     }
     const appendIncoming = () => {
       if (o.signal?.aborted) return false;
+      // No model call left in this turn: one taken now would never be read (the runner drops it from its queue as
+      // taken), so it stays queued for the next turn.
+      if (step + 1 >= max) return false;
       const incoming = o.takeMessages?.() ?? [];
       if (!incoming.length) return false;
       for (const msg of incoming) {
