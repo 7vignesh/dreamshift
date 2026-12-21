@@ -342,3 +342,20 @@ test('import: a card with a short number (a library card, the last 4 digits) is 
   assert.equal(done.failed, 0);
   assert.deepEqual(pw.importItems('', v.slug, r.items, r.format), { added: 0, updated: 2, failed: 0 });
 });
+
+test('cleanPasskey keeps a long user name and display name whole at 200 characters', () => {
+  const b64 = (n: number, ch: string) => Buffer.alloc(n, ch).toString('base64url');
+  const p = pw.cleanPasskey({
+    v: 1,
+    rpId: 'example.com',
+    credentialId: b64(16, 'c'),
+    userHandle: b64(1, 'u'),
+    userName: `${'a'.repeat(199)}\u{1F600}tail`,
+    userDisplayName: `${'d'.repeat(199)}\u{1F600}tail`,
+    key: b64(32, 'k'),
+    alg: -7,
+    createdAt: 1,
+  });
+  assert.equal(p.userName, 'a'.repeat(199));
+  assert.equal(p.userDisplayName, 'd'.repeat(199));
+});

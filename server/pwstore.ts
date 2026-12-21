@@ -39,6 +39,7 @@ import { setAside } from './setaside.ts';
 import type { ImportedItem } from './pwimport.ts';
 import { suggestProtected, type SplitSuggestion } from './pwsplit.ts';
 import { OWN as KIT_OWN_SERVICES } from '../kit/lib/secrets.mjs';
+import { clip } from '../web/imagerefs.ts';
 
 export type Level = 'free' | 'approval' | 'never';
 export const LEVELS: Level[] = ['free', 'approval', 'never'];
@@ -383,8 +384,8 @@ export function cleanPasskey(v: unknown): Passkey {
   if (o.alg !== -7) throw new Error('Only ES256 passkeys (alg -7).');
   const key = b('key', 43, 43);
   if (Buffer.from(key, 'base64url').length !== 32) throw new Error('passkey.key must be a 32-byte P-256 key.');
-  const userName = typeof o.userName === 'string' ? o.userName.slice(0, 200) : '';
-  const display = typeof o.userDisplayName === 'string' && o.userDisplayName ? o.userDisplayName.slice(0, 200) : undefined;
+  const userName = typeof o.userName === 'string' ? clip(o.userName, 200) : '';
+  const display = typeof o.userDisplayName === 'string' && o.userDisplayName ? clip(o.userDisplayName, 200) : undefined;
   return { v: 1, rpId, credentialId: b('credentialId', 16, 1366), userHandle: b('userHandle', 1, 86), userName, ...(display ? { userDisplayName: display } : {}), key, alg: -7, createdAt: typeof o.createdAt === 'number' ? o.createdAt : Date.now() };
 }
 
