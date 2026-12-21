@@ -24,6 +24,7 @@ export function parseLink(raw) {
 // Runs in the child: reads {url, key, path, method, body} on stdin, prints {status, body}. status 0: no answer.
 const CHILD = `
 let raw = ''
+process.stdin.setEncoding('utf8')
 process.stdin.on('data', (d) => (raw += d))
 process.stdin.on('end', async () => {
   const q = JSON.parse(raw)
