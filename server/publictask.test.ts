@@ -21,7 +21,7 @@ fs.writeFileSync(path.join(data, 'people.json'), JSON.stringify({ people: [perso
 const store = await import('./store.ts');
 const { callApi } = await import('./tools.ts');
 const { INTERNAL_TASK_FIELDS, publicTask, toWire } = await import('./publictask.ts');
-const { slimTask } = await import('./tasklist.ts');
+const { slimTask, phoneTask } = await import('./tasklist.ts');
 
 const SECRET = 'S3CRET_mcp_token_0123456789abcdefghijklmnopqrstuv';
 const ctx = (p: string) => ({ person: p, actor: { kind: 'person' as const, person: p } });
@@ -91,6 +91,7 @@ test('a live message of the task leaves them out (what the WebSocket sends)', ()
 test("the phone listener's task (slim row, also a copy with extra fields) leaves them out", () => {
   const t = relayed();
   clean(toWire(slimTask(t)), 'the slim row');
+  clean(toWire(phoneTask(t)), 'the phone list row without sessionId');
   clean(toWire({ ...t, preview: { url: 'x' } }), 'a copy of the whole task');
   clean(toWire({ tasks: [t], next: null }), 'a page of tasks');
 });
