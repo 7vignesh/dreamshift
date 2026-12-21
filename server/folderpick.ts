@@ -170,7 +170,7 @@ export function facts(candidates: Candidate[], root: string, fallback: string = 
 export function readChoice(out: string, candidates: Candidate[], root: string, exists: (p: string) => boolean = fs.existsSync, fallback: string = root): FolderChoice | null {
   const j = firstJsonObject(out, (o) => 'folder' in o || 'new' in o) as { folder?: unknown; new?: unknown; reason?: unknown } | null;
   if (!j) return null;
-  const reason = (typeof j.reason === 'string' ? j.reason : '').trim().replace(/\.$/, '').slice(0, 120) || 'best fit';
+  const reason = clip((typeof j.reason === 'string' ? j.reason : '').trim().replace(/\.$/, ''), 120) || 'best fit';
   if (typeof j.folder === 'string') {
     const want = j.folder.trim().replace(/\/+$/, '');
     if (want === root.replace(/\/+$/, '')) return { cwd: root, reason };

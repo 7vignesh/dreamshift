@@ -189,3 +189,8 @@ test('a brace in prose after the JSON still reads the choice', () => {
 test('a reason that is not text falls back to "best fit"', () => {
   assert.equal(readChoice('{"folder": "/home/p/Source/taskdesk", "reason": {"why": "x"}}', cands, root, none)?.reason, 'best fit');
 });
+
+test('readChoice keeps a long reason whole at 120 characters', () => {
+  const out = readChoice(JSON.stringify({ folder: '/home/p/Source/taskdesk', reason: `${'r'.repeat(119)}\u{1F600}tail` }), cands, root, none);
+  assert.equal(out?.reason, 'r'.repeat(119));
+});
