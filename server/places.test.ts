@@ -86,3 +86,9 @@ test("a file from an SSH place is the place's, also when this computer has a fil
   const [got] = await fetchFiles({ id: 'box', name: 'Build box', ssh: 'user@192.0.2.10' }, [f], 't1', null);
   assert.equal(fs.readFileSync(got, 'utf8'), 'new, the place');
 });
+
+test('a place name cut at 40 characters keeps whole characters', () => {
+  const p = add(`${'a'.repeat(39)}\u{1F600}tail`, 20);
+  assert.equal(p.name, 'a'.repeat(39));
+  assert.ok(!/[\uD800-\uDBFF]$/.test(p.name));
+});

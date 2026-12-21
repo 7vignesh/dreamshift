@@ -18,6 +18,7 @@ import { hubName, isServer } from './mode.ts';
 import { currentPerson, personDir } from './settings.ts';
 import { serverLabel } from './servername.ts';
 import { writeUnique } from './routes/media.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export type Place = {
   id: string;
@@ -117,7 +118,7 @@ export const isRemote = (p: Place) => !!p.ssh;
 const slug = (s: string) => folderSlug(s).slice(0, 30).replace(/-+$/, '') || `place-${createHash('sha1').update(s).digest('hex').slice(0, 8)}`;
 
 export function savePlace(input: { id?: string; name: string; ssh: string; home?: string; claude?: string }): Place {
-  const name = input.name.trim().slice(0, 40);
+  const name = clip(input.name.trim(), 40);
   const ssh = input.ssh.trim();
   if (!name || !ssh || /\s/.test(ssh) || ssh.startsWith('-')) throw new Error('A place needs a name and an SSH host (an alias from ~/.ssh/config or user@host).');
   const file = placesFile();
