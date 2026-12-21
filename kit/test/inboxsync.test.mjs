@@ -1361,3 +1361,11 @@ test('searchMail: a query cut at 500 units keeps emojis whole instead of throwin
   const r = await s.searchMail({ ...src, q: 'a'.repeat(499) + '🚀tail' }, { fetcher, dir, ...fakeTime() })
   assert.equal(r.ok, true)
 })  
+
+test('HTML mail keeps table headers separate from adjacent values in text and forwards', () => {
+  const html = '<table><tr><th>Order</th><th>Total</th></tr><tr><th scope="row">123</th><td>45</td></tr></table>'
+  const payload = { mimeType: 'text/html', body: { data: enc(html) } }
+  const expected = 'Order Total\n123 45'
+  assert.equal(s.bodyOf(payload), expected)
+  assert.ok(s.forwardBlock({ payload }).endsWith('\n\n' + expected))
+})
