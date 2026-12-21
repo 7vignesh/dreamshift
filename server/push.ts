@@ -662,10 +662,10 @@ export async function notifyPerson(person: string | null, title: string, body: s
 export async function notifyPersonTask(person: string, taskId: string, title: string, body: string): Promise<number> {
   title = inLang(person, title);
   body = inLang(person, body);
-  const web = notifyBrowsers((s) => s.person === person && wants(s, 'question'), { title, body, tag: `offer-${taskId}`, taskId });
+  const web = notifyBrowsers((s) => s.person === person && wants(s, 'account'), { title, body, tag: `offer-${taskId}`, taskId });
   if (!pushConfigured()) return web;
   let sent = await web;
-  for (const d of liveDevices().filter((x) => x.person === person && wants(x, 'question'))) {
+  for (const d of liveDevices().filter((x) => x.person === person && wants(x, 'account'))) {
     if (await sendTo(d, { aps: { alert: { title, body }, sound: 'default', 'thread-id': taskId }, taskId }, `offer-${taskId}`)) sent++;
   }
   return sent;
