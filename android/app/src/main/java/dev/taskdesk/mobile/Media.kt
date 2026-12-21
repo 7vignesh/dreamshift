@@ -45,6 +45,21 @@ object Attachments {
         return "$text$lead[image #$n] "
     }
 
+    /** The text without its "[image #n]" labels (images show as tiles, not in the text), spaces and empty lines
+     *  tidied (web/imagerefs.ts `stripRefs`). */
+    fun stripRefs(text: String): String =
+        text.split("\n")
+            .mapNotNull { line ->
+                if (!ANY_REF.containsMatchIn(line)) return@mapNotNull line
+                line.replace(Regex("""[ \t]*\[image[ \u00A0]#\d+][ \t]*"""), " ")
+                    .replace(Regex(""" +([.,;:!?])"""), "$1")
+                    .trim()
+                    .ifEmpty { null }
+            }
+            .joinToString("\n")
+            .trim()
+    private val ANY_REF = Regex("""\[image[ \u00A0]#\d+]""")
+
     /** Removes `[image #n]` and renumbers later `[image #k]` labels down by one. */
     fun dropRef(text: String, n: Int): String {
         val stripped = text.replace(Regex("""\[image[ \u00A0]#$n\] ?"""), "")

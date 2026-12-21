@@ -845,7 +845,7 @@ fun ChatScreen(
                     // An added image only goes into the attachments, never as "[image #n]" into the text.
                     onFiles = { next -> files = next },
                     onFolderRef = if (previewApi != null && !offline && task?.incognito != true) ({ folderRefFromAt = false; folderRef = true }) else null,
-                    onInsertRef = { n -> draft = Attachments.insertRef(draft, n) },
+                    onInsertRef = null,
                     onRemoveImage = { n -> draft = Attachments.dropRef(draft, n) },
                     modelTrigger = if (task != null && !archived && task.incognito != true && developer) ({
                         ModelTrigger(task, models, providers) { actions.loadModels(); picking = true }
@@ -1489,7 +1489,7 @@ private fun ChatBottomBar(
     files: List<android.net.Uri>,
     onFiles: (List<android.net.Uri>) -> Unit,
     onFolderRef: (() -> Unit)?,
-    onInsertRef: (Int) -> Unit,
+    onInsertRef: ((Int) -> Unit)?,
     onRemoveImage: (Int) -> Unit,
     modelTrigger: (@Composable () -> Unit)?,
     boxFocus: FocusRequester,

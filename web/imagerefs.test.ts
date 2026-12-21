@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from './imagerefs.ts';
-import { clip, dropSpot, fileLine, goneRefs, parseFileLine, plainRefs, promptFirstLine, snapSelection } from './imagerefs.ts';
+import { clip, dropSpot, fileLine, goneRefs, parseFileLine, plainRefs, promptFirstLine, snapSelection, stripRefs } from './imagerefs.ts';
 
 // The reply box writes labels with a no-break space (imageRef); the cases below read them with a plain one.
 const norm = <T>(v: T): T =>
@@ -167,4 +167,11 @@ test('promptFirstLine strips [image #n] chips and skips image-only lines', () =>
 test('clip never cuts an emoji in half', () => {
   assert.equal(clip('ab\u{1F600}c', 3), 'ab');
   assert.equal(clip('ab\u{1F600}c', 4), 'ab\u{1F600}');
+});
+
+test('stripRefs takes the image labels out of a text and tidies it', () => {
+  assert.equal(stripRefs('The gap in [image #1] is too wide.'), 'The gap in is too wide.');
+  assert.equal(stripRefs('Look here:\n[image #2]\nMake it like this [image #3].'), 'Look here:\nMake it like this.');
+  assert.equal(stripRefs('[image #1] [image #2]'), '');
+  assert.equal(stripRefs('No images here.'), 'No images here.');
 });

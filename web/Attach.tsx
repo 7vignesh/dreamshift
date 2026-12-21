@@ -281,7 +281,7 @@ export function useAttachments(hooks: RefHooks = {}, keep?: string) {
 
   const picker = <input ref={input} type="file" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />;
 
-  // Images show as tiles like in the chat (a click opens them full size, numbered in order); other files as chips.
+  // Images show as tiles like in the chat (a click opens them full size); other files as chips.
   const images = items.filter((it) => it.preview);
   // A red tile alone does not say what went wrong: the reason is written out, one line per failed file.
   const failed = items.filter((it) => it.error);
@@ -332,7 +332,6 @@ export function useAttachments(hooks: RefHooks = {}, keep?: string) {
               >
                 <img src={it.preview} alt="" draggable={false} />
               </button>
-              <Count className="attach-tile-n" aria-hidden>{n + 1}</Count>
               {it.pick && <span className="attach-tile-pick" aria-hidden="true"><I.pick /></span>}
               <IconButton size="sm" className="close-x attach-tile-x" onClick={() => remove(it.key)} tip={tr('Remove')} label={tr('Remove {name}', { name: it.name })}>
                 <I.close />

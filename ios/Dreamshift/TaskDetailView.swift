@@ -2239,9 +2239,7 @@ struct TaskChat: View {
                     .transition(.opacity)
             }
             // The files, typed text and live on-device dictation preview stay in view while recording and transcribing.
-            AttachmentChips(files: files) { n in
-                draftBox.text = ImageRefRules.insertRef(draftBox.text, n)
-            }
+            AttachmentChips(files: files)
             if voice.phase == .idle, let t = task, t.status != "archived", t.incognito != true, store.developer {
                 HStack(spacing: 8) {
                     ModelTrigger(task: t) { showModels = true }
@@ -3167,7 +3165,8 @@ struct EventView: View {
                     // Elements picked in the preview (Previews.swift): a short list under the text, never the block the agent reads.
                     let picked = PickedBlock.split(split.body)
                     let msg = (body: picked.body, files: whole.files, refs: whole.refs)
-                    let shown = split.quote == nil ? msg.body : msg.body.trimmingCharacters(in: .whitespacesAndNewlines)
+                    // Images show as tiles under the text; "[image #n]" labels (older messages) are left out of it.
+                    let shown = ImageRefRules.strip(msg.body)
                     let media = Media.unique(msg.files.filter(Media.isMedia) + Media.inText(shown))
                     if let v = event.voice {
                         if let q = split.quote { quoteBlock(q) }
@@ -3176,9 +3175,7 @@ struct EventView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             if let q = split.quote { quoteBlock(q) }
                             if !shown.isEmpty {
-                                Group {
-                                    if msg.refs.isEmpty { Text(Markdown.inline(shown)) } else { RefText(text: shown, refs: msg.refs, paths: media) }
-                                }
+                                Text(Markdown.inline(shown))
                                 .selectableUnless(reply != nil || fork != nil || rewind != nil || onReact != nil)
                             }
                         }

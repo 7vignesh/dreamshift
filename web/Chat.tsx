@@ -7,7 +7,7 @@ import { ChatGraph, useChatGraph } from "./BotGoal.tsx";
 import { botAlertOf, BotFace, followBotPointer, stopBotPointer } from "./BotFace.tsx";
 import { deferSend, keptKey, RefChips, useAttachments } from "./Attach.tsx";
 import { splitForRestore } from "./restore.ts";
-import { clip, dropRef, goneRefs, imageRef, insertRef, keepMessage, refParts, splitAttachments } from "./imagerefs.ts";
+import { clip, dropRef, goneRefs, keepMessage, refParts, splitAttachments, stripRefs } from "./imagerefs.ts";
 import { DictationState, HoldBar, useDictationBox, useHoldMark, useVoice, VoiceBar, VoiceError, VoiceHead, VoiceLive, VoiceMic, VOICE_CANCEL, VOICE_RETRY, isVoiceCancelKey, isVoiceRetryKey } from "./Voice.tsx";
 import { around, dictate, takeWorking, type Dictated } from "./voicetext.ts";
 import { cancelableVoice, retryableVoice, type Recording } from "./voice.ts";
@@ -178,28 +178,6 @@ const mediaLoaded = () => window.dispatchEvent(new Event("taskdesk:media"));
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** The body with each "[image #n]" of an attached image as a chip (its thumbnail and label; a click opens it). An image
- *  that is an element picked in the local browser (`picks`) reads as that element: its name next to the screenshot. */
-// The pick icon of icons.tsx as markup (the chips are HTML inside Md): an element, not an image, at a glance.
-const PICK_SVG = '<svg class="pick-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4M3 13v2M13 3h2M19 3a2 2 0 0 1 2 2v2M3 19a2 2 0 0 0 2 2h4"/><path d="M12 12l3.6 9 1.4-3.9 3.9-1.4z"/></svg>';
-
-function withRefChips(body: string, refs: Map<number, string>, picks: Map<number, PickedShown> = new Map()) {
-  if (!refs.size) return body;
-  return refParts(body)
-    .map((p) => {
-      if (typeof p === "string") return p;
-      const f = refs.get(p.n);
-      if (!f) return `[image #${p.n}]`;
-      const pick = picks.get(p.n);
-      if (pick) {
-        const tip = esc(`${translate(getLang(), "Element from the local browser: {selector}", { selector: pick.selector || pick.what })}${pick.source ? ` · ${pick.source}` : ""} · ${translate(getLang(), "Click to see it")}`);
-        return `<span class="img-ref pick-ref" data-n="${p.n}" data-tip="${tip}">${PICK_SVG}${esc(pickName(pick.selector || pick.what))}</span>`;
-      }
-      return `<span class="img-ref" data-n="${p.n}" data-tip="${esc(translate(getLang(), "Open image #{n}", { n: p.n }))}"><img src="${mediaSrc(f)}" alt="">${esc(translate(getLang(), "image #{n}", { n: p.n }))}</span>`;
-    })
-    .join("");
-}
-
 /** A quoted earlier message (quote.ts): whose and its first lines, with a bar on the left, like WhatsApp's reply.
  *  `source` is the quoted message's whole text: its attached images show as a thumbnail on the right, and each
  *  "[image #n]" of the excerpt reads "Image n" with an image icon instead of the raw label. */
@@ -300,30 +278,16 @@ function PickedList({ picks }: { picks: PickedShown[] }) {
 /** The person's message: the text, then attached images and videos as previews, other files as names. */
 function UserMsg({ text, author, label, voice, onVoiceRetry, onVoiceCancel, children, onQuote, quoteSource }: { text: string; author?: string; label?: string; voice?: VoiceMeta; onVoiceRetry?: () => Promise<unknown>; onVoiceCancel?: () => Promise<unknown>; children?: ReactNode; onQuote?: (q: Quote) => void; quoteSource?: (q: Quote) => string | undefined }) {
   useT(); // re-render on a language change (the image chips' texts)
-  const { body: withPicks, files, refs } = splitAttachments(text);
+  const { body: withPicks, files } = splitAttachments(text);
   // Elements picked in the local browser (picker.ts): a short list under the text, never the block the agent reads.
   const { body: whole, picks } = splitPicks(withPicks);
   // A reply to an earlier message (quote.ts): the quote shows as a block above the text; a click jumps to that message.
   const { quote, body: rest } = splitQuote(whole);
-  const body = quote ? rest.trim() : whole;
-  // Picked elements named in the text show there as element chips; their screenshots then need no tile or row below.
-  const inText = new Set(refParts(body).flatMap((p) => (typeof p === "string" ? [] : [p.n])));
-  const pickByN = new Map(picks.filter((p) => p.n > 0 && inText.has(p.n) && refs.has(p.n)).map((p) => [p.n, p] as const));
-  const shots = new Set([...pickByN.keys()].map((n) => refs.get(n)!));
-  const listed = picks.filter((p) => !pickByN.has(p.n));
-  const media = files.filter((f) => /\.(png|jpe?g|gif|webp|mp4|webm|mov)$/i.test(f) && !shots.has(f));
-  const [shot, setShot] = useState<{ path: string; from: DOMRect } | null>(null);
-  // A click on a chip in the text opens its image like a click on its tile (an element's screenshot opens by itself).
-  const openRef = (e: React.MouseEvent<HTMLDivElement>) => {
-    const chip = (e.target as HTMLElement).closest<HTMLElement>(".img-ref");
-    const f = chip && refs.get(Number(chip.dataset.n));
-    if (!f) return;
-    if (shots.has(f)) return setShot({ path: f, from: chip.getBoundingClientRect() });
-    const i = media.indexOf(f);
-    if (i < 0) return;
-    (e.currentTarget.parentElement?.querySelectorAll<HTMLElement>(".media-tiles > .media-tile")[i])?.click();
-  };
-  const other = files.filter((f) => !media.includes(f) && !shots.has(f));
+  const body = stripRefs(quote ? rest.trim() : whole);
+  // Images show as tiles under the text, picked elements as a short list; the text itself names none of them.
+  const listed = picks;
+  const media = files.filter((f) => /\.(png|jpe?g|gif|webp|mp4|webm|mov)$/i.test(f));
+  const other = files.filter((f) => !media.includes(f));
   // A teammate's message is a bubble too, on the left with a small name on top (mine stay on the right).
   const fromOther = !!author && author !== myId();
   // Dictated text sent before it was ready (voicetext.ts): a plain message, "Transcribing…" until the text is there.
@@ -344,8 +308,8 @@ function UserMsg({ text, author, label, voice, onVoiceRetry, onVoiceCancel, chil
       {voice && (!dictated || voice.state !== "done") && <VoiceHead voice={voice} onRetry={onVoiceRetry} onCancel={onVoiceCancel} dictated={dictated && !asVoice} />}
       {quote && <QuoteBlock quote={quote} source={quoteSource?.(quote)} onClick={onQuote ? () => onQuote(quote) : undefined} />}
       {body && (
-        <div className="msg-body" onClick={openRef}>
-          <Md text={withRefChips(body, refs, pickByN)} />
+        <div className="msg-body">
+          <Md text={body} />
         </div>
       )}
       {voice?.state === "pending" && (
@@ -356,7 +320,6 @@ function UserMsg({ text, author, label, voice, onVoiceRetry, onVoiceCancel, chil
       )}
       {listed.length > 0 && <PickedList picks={listed} />}
       {media.length > 0 && <MediaList paths={media} tiles picked={listed.length > 0} />}
-      {shot && <Lightbox paths={[shot.path]} start={0} from={shot.from} onClose={() => setShot(null)} />}
       {other.map((f) => (
         <div key={f} className="msg-file" title={f}>
           {f.split("/").pop()}
@@ -2425,28 +2388,12 @@ export const Chat = memo(function Chat(props: {
       if (!composingRef.current) openComposerRef.current();
       requestAnimationFrame(() => composerRef.current?.focus());
     },
-    onImage: (n) => {
-      const ta = composerRef.current;
-      const at = ta && document.activeElement === ta ? ta.selectionStart : null;
-      let caret = -1;
-      // A pick's comment (the preview's comment field) goes right after its label.
+    onImage: () => {
+      // The image shows as a tile above the text; the text gets no label. A pick's comment (the preview's comment
+      // field) goes at the end of the text.
       const note = pickNote.current;
       pickNote.current = "";
-      setDraft((cur) => {
-        const r = insertRef(cur, at ?? cur.length, n);
-        if (!note) {
-          caret = r.caret;
-          return r.text;
-        }
-        const head = r.text.slice(0, r.caret).replace(/ $/, "");
-        const tail = r.text.slice(r.caret);
-        caret = head.length + 1 + note.length + 1;
-        return `${head} ${note}\n${tail.replace(/^ /, "")}`;
-      });
-      requestAnimationFrame(() => {
-        const el = composerRef.current;
-        if (el && caret >= 0 && document.activeElement === el) el.setSelectionRange(caret, caret);
-      });
+      if (note) setDraft((cur) => (cur.trim() ? `${cur.trimEnd()}\n${note}` : note));
     },
     onImageRemoved: (n) => {
       // The labels after it move down by one: that is no deletion by hand, so the baseline moves with them.
@@ -2460,7 +2407,7 @@ export const Chat = memo(function Chat(props: {
     const { files: restored, quote: q, body } = splitForRestore(raw);
     const before = restored.length ? files.restore(restored) : 0;
     if (q) setQuote({ ...q, id: sourceOf(quotable, q, id)?.id ?? "" });
-    const text = body.replace(/\[image[ \u00A0]#(\d+)\]/g, (_, n: string) => imageRef(Number(n) + before));
+    const text = stripRefs(body);
     if (text) setDraft((cur) => (cur.trim() ? `${text}\n\n${cur}` : text));
     onOpenComposer();
   };
@@ -2507,15 +2454,7 @@ export const Chat = memo(function Chat(props: {
       const d = (e as CustomEvent<PickNoteDetail>).detail;
       if (d?.taskId !== task.id || !d.note.trim()) return;
       const note = d.note.trim();
-      const n = itemsRef.current.filter((it) => it.preview).findIndex((it) => it.pick === d.pick) + 1;
-      if (n <= 0) return void commentPick(d.pick, note);
-      const label = imageRef(n);
-      setDraft((cur) => {
-        const at = cur.indexOf(label);
-        if (at < 0) return cur.trim() ? `${cur.trimEnd()}\n${label} ${note}\n` : `${label} ${note}\n`;
-        const end = at + label.length;
-        return `${cur.slice(0, end).replace(/ $/, "")} ${note}\n${cur.slice(end).replace(/^[ \n]/, "")}`;
-      });
+      commentPick(d.pick, note);
       onOpenComposer();
     };
     window.addEventListener(PICK_NOTE_EVENT, on);

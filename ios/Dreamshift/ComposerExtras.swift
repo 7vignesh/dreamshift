@@ -387,6 +387,23 @@ enum ImageRefRules {
         return out
     }
 
+    /// The text without its "[image #n]" labels (images show as tiles, not in the text), spaces and empty lines tidied
+    /// (web/imagerefs.ts `stripRefs`).
+    static func strip(_ text: String) -> String {
+        let label = "[ \t]*\\[image[ \u{00A0}]#\\d+\\][ \t]*"
+        return text.components(separatedBy: "\n")
+            .compactMap { line -> String? in
+                guard hasRefs(line) else { return line }
+                let out = line
+                    .replacingOccurrences(of: label, with: " ", options: .regularExpression)
+                    .replacingOccurrences(of: " +([.,;:!?])", with: "$1", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespaces)
+                return out.isEmpty ? nil : out
+            }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func hasRefs(_ text: String) -> Bool {
         text.range(of: "\\[image[ \u{00A0}]#\\d+\\]", options: .regularExpression) != nil
     }

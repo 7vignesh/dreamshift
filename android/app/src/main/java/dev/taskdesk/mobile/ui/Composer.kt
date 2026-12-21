@@ -164,18 +164,6 @@ fun FileChips(
                 if (thumb != null) {
                     Image(thumb!!, null, Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
                 }
-                if (imgNum != null) {
-                    Text(
-                        "#$imgNum",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = p.ink,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(p.surface)
-                            .clickable(enabled = onInsertRef != null) { onInsertRef?.invoke(imgNum) }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
                 Text(label, style = MaterialTheme.typography.labelMedium, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
                 IconButton(onClick = {
                     onFiles(files - u)

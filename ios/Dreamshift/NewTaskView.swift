@@ -126,9 +126,7 @@ struct NewTaskView: View {
                         }
                     }
                     if !files.isEmpty {
-                        AttachmentChips(files: files) { n in
-                            prompt = ImageRefRules.insertRef(prompt, n)
-                        }
+                        AttachmentChips(files: files)
                     }
                 }
                 if !incognito {

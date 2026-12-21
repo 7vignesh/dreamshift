@@ -245,3 +245,17 @@ export function snapSelection(text: string, start: number, end: number, backward
   }
   return s === start && e === end ? null : { start: s, end: e };
 }
+
+/** The text without its "[image #n]" labels (the images show as tiles, not in the text), spaces and empty lines tidied. */
+export function stripRefs(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      if (!/\[image[ \u00A0]#\d+\]/.test(line)) return line;
+      const out = line.replace(/[ \t]*\[image[ \u00A0]#\d+\][ \t]*/g, ' ').replace(/ +([.,;:!?])/g, '$1').trim();
+      return out || null;
+    })
+    .filter((line): line is string => line !== null)
+    .join('\n')
+    .trim();
+}
