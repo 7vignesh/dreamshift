@@ -127,6 +127,7 @@ test('verdict: what an answer says about a key, the same for the kit and the ser
   const v = (c, status, j = null) => chk.verdict(c, status, j)
   assert.deepEqual(v(stripe, 200), { ok: true, detail: 'Stripe accepted it' })
   assert.deepEqual(v(stripe, 401, { error: { message: 'Invalid API Key provided' } }), { ok: false, detail: 'Stripe refused it (401: Invalid API Key provided)' })
+  assert.deepEqual(v({ what: 'Hugging Face' }, 401, { error: 'Invalid credentials in Authorization header' }), { ok: false, detail: 'Hugging Face refused it (401: Invalid credentials in Authorization header)' })
   assert.equal(v(stripe, 403).ok, true, 'a restricted Stripe key')
   assert.equal(v(resend, 401, { name: 'restricted_api_key', message: 'This API key is restricted to only send emails' }).ok, true)
   assert.equal(v(resend, 401, { message: 'API key is invalid' }).ok, false)

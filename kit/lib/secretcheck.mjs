@@ -73,7 +73,7 @@ export function headersFor(c, value) {
  * later check. `j` is the answer's JSON, or null.
  */
 export function verdict(c, status, j) {
-  const why = c.slack ? j?.error : (j?.errors?.[0]?.message ?? j?.error?.message ?? (typeof j?.message === 'string' ? j.message : null))
+  const why = c.slack ? j?.error : (j?.errors?.[0]?.message ?? (typeof j?.error === 'string' ? j.error : j?.error?.message) ?? (typeof j?.message === 'string' ? j.message : null))
   const code = `${status}${why ? `: ${String(why).slice(0, 120)}` : ''}`
   if (status === 429 || status >= 500) return { ok: null, detail: `${c.what} could not check it now (${code}); try again later` }
   let ok
