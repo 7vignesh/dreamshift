@@ -45,7 +45,10 @@ export function saveMemoryConfig({ host, user = null, remote = SERVER_MEMORY_DIR
 export const targetOf = (host, user, remote, local) => `${host}|${user ?? ''}|${remote}|${local}`
 
 const indexKey = l => l.match(/\]\(([^)\s]+\.md)\)/)?.[1] ?? null
-const lines = t => t.replace(/\n+$/, '').split('\n')
+const lines = t => {
+  const s = t.replace(/\n+$/, '')
+  return s ? s.split('\n') : []
+}
 
 /** MEMORY.md of both sides → one: server order; per file the newer side's line; Mac-only lines appended. */
 export function mergeIndex(serverText, macText, macNewer = false) {
@@ -72,7 +75,7 @@ export function mergeIndex(serverText, macText, macNewer = false) {
     out.push(l)
     seen.add(l)
   }
-  return `${out.join('\n')}\n`
+  return out.length ? `${out.join('\n')}\n` : ''
 }
 
 /**

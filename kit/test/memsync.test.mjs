@@ -33,6 +33,9 @@ test('MEMORY.md: server order, newer side wins per file, Mac-only lines appended
   const mac = '# Memory\n- [M](m.md) — only mac\n- [A](a.md) — a new\n- [B](b.md) — b\n'
   assert.equal(mergeIndex(server, mac, true), '# Memory\n- [A](a.md) — a new\n- [B](b.md) — b\n- [S](s.md) — only server\n- [M](m.md) — only mac\n')
   assert.equal(mergeIndex(server, mac, false), '# Memory\n- [A](a.md) — a old\n- [B](b.md) — b\n- [S](s.md) — only server\n- [M](m.md) — only mac\n')
+  assert.equal(mergeIndex('', '- [M](m.md) — only mac\n'), '- [M](m.md) — only mac\n')
+  assert.equal(mergeIndex('- [S](s.md) — only server\n', ''), '- [S](s.md) — only server\n')
+  assert.equal(mergeIndex('', ''), '')
 })
 
 test('plan: newer wins, tie goes to the server, one-sided files copied, known ones gone on one side are deletions', () => {
