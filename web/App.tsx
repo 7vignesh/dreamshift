@@ -178,7 +178,7 @@ import { useCatalogPage } from "./catalogstore.ts";
 import { PRIVACY_URL, webSettingsSections } from "./settingstree.ts";
 import { BrowserNotify, WebPushKinds, WebPushRow, LinkWhere, NameField, ProfilePictureField, Settings, SetAdvanced, SetGroup, SetRow, SetSwitch, SetTitle, SubpageRow, type SettingsId, type SettingsSection } from "./Settings.tsx";
 import { closePageForTerm, reopenPageForTerm } from "./termsettings.ts";
-import { appendStream, clearStream } from "./streamstore.ts";
+import { appendStream, clearStream, replaceStreams } from "./streamstore.ts";
 import { watchDictationEdits } from "./dictlearn.ts";
 import { history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
 import { readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, SIDEBAR_GROUP_ROWS, type SideRow } from "./sidehide.ts";
@@ -2972,6 +2972,10 @@ export function App() {
           window.dispatchEvent(new Event(CHROME_BRIDGE_EVENT));
         } else if (msg.type === "system") {
           setSys(msg.system);
+        } else if (msg.type === "streams") {
+          // The agents' text as it is now, first after each (re)connect (server/index.ts): what was written meanwhile,
+          // and nothing of an answer that ended while the window was away (#6237). An older service sends none.
+          replaceStreams(msg.texts && typeof msg.texts === "object" ? msg.texts : {});
         } else if (msg.type === "delta") {
           appendStream(msg.taskId, msg.text);
         } else if (msg.type === "delta-clear") {

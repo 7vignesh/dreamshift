@@ -35,7 +35,19 @@ export function clearStream(taskId: string) {
   notify(taskId);
 }
 
-function subscribe(taskId: string, fn: () => void) {
+/** The service's `streams` message, first after each (re)connect (server/index.ts): every chat's text as it is now. A
+ *  chat it leaves out writes nothing now, so text left from an answer that ended while the window was away goes. */
+export function replaceStreams(next: Record<string, unknown>) {
+  for (const id of new Set([...texts.keys(), ...Object.keys(next)])) {
+    const text = typeof next[id] === "string" ? next[id] : "";
+    if (streamOf(id) === text) continue;
+    if (text) texts.set(id, text);
+    else texts.delete(id);
+    notify(id);
+  }
+}
+
+export function subscribe(taskId: string, fn: () => void) {
   let set = subs.get(taskId);
   if (!set) subs.set(taskId, (set = new Set()));
   set.add(fn);

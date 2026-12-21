@@ -53,8 +53,9 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-/** Starts server/index.ts with its own data folder. `prepare` may add files to it before the service starts. */
-export async function startService(name: string, multiplayer: boolean, extraEnv: Record<string, string> = {}, prepare?: (td: string, peopleHome: string) => void) {
+/** Starts server/index.ts with its own data folder. `prepare` may add files to it before the service starts. `entry`: a
+ *  script that imports server/index.ts itself (a test that also drives the service's store from inside it). */
+export async function startService(name: string, multiplayer: boolean, extraEnv: Record<string, string> = {}, prepare?: (td: string, peopleHome: string) => void, entry = 'server/index.ts') {
   if (!sockDir) sockDir = fs.mkdtempSync(path.join('/tmp', 'td-az-'));
   const dir = tempDir(`td-az-${name}-`);
   const home = path.join(dir, 'home');
@@ -94,7 +95,7 @@ export async function startService(name: string, multiplayer: boolean, extraEnv:
   const port = await freePort();
   const sock = path.join(sockDir, `${name}.sock`);
   const admin = path.join(sockDir, `${name}-admin.sock`);
-  const child = spawn(process.execPath, ['server/index.ts'], {
+  const child = spawn(process.execPath, [entry], {
     cwd: ROOT,
     env: {
       PATH: process.env.PATH, HOME: home, TASKDESK_DATA: td, TASKDESK_PORT: String(port), TASKDESK_SOCKET: sock, TASKDESK_ADMIN_SOCKET: admin,
