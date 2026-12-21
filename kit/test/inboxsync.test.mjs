@@ -600,6 +600,13 @@ test('bodyOf: HTML mail as text without the hidden preheader, entities or layout
   assert.equal(s.bodyOf({ mimeType: 'text/plain', body: { data: enc('Hallo \n  ‌ ‌\n\n\n\nEnde') } }), 'Hallo\n\nEnde')
 })
 
+test('bodyOf: line breaks with attributes keep numbers on separate lines', () => {
+  const body = html => s.bodyOf({ mimeType: 'text/html', body: { data: enc(html) } })
+  assert.equal(body('Invoice 123<br class="line">456 items'), 'Invoice 123\n456 items')
+  assert.equal(body('A<BR style="clear:both" />B<br/>C<br>D'), 'A\nB\nC\nD')
+  assert.equal(body('A<br-label>123</br-label>B'), 'A123B')
+})
+
 test('bodyOf: a hidden tag ends at its own close; unclosed blocks and any case as before', () => {
   const body = html => s.bodyOf({ mimeType: 'text/html', body: { data: Buffer.from(html).toString('base64url') } })
   // A hidden tracking image has no </img>: it once ran to the next </i>, and the text between was gone.
