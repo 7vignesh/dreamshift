@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { api } from './api.ts';
+import { until } from '../server/testuntil.ts';
 
 test('api coalesces concurrent identical GET requests and keeps sequential GETs fresh', async () => {
   const realFetch = globalThis.fetch;
@@ -167,5 +168,67 @@ test('a change without a key that was out when the network went away is not sent
   } finally {
     if (nav) Object.defineProperty(globalThis, 'navigator', nav);
     else delete (globalThis as { navigator?: unknown }).navigator;
+  }
+});
+
+test('a read on a connection found dead goes out again (abortStaleReads), at most twice', async () => {
+  const { abortStaleReads } = await import('./api.ts');
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  // Hangs until aborted, like a request on a dead path; the third try answers.
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    calls += 1;
+    if (calls === 3) return new Response(JSON.stringify({ name: 'back' }), { status: 200 });
+    return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+  }) as typeof fetch;
+  try {
+    const p = api.settings();
+    await until('the read is out', () => calls === 1, 1000, { poll: 1 });
+    abortStaleReads();
+    await until('the read is out again', () => calls === 2, 1000, { poll: 1 });
+    abortStaleReads();
+    assert.deepEqual(await p, { name: 'back' });
+    assert.equal(calls, 3);
+    // A third time on the same read is its caller's error (this time the path never answers).
+    calls = 100;
+    const q = api.settings();
+    for (let i = 1; i <= 3; i++) {
+      await until(`try ${i} is out`, () => calls === 100 + i, 1000, { poll: 1 });
+      abortStaleReads();
+    }
+    await assert.rejects(q, (e: Error) => e.name === 'AbortError');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('a read whose answer is already coming is not taken back when the live connection drops', async () => {
+  const { abortStaleReads } = await import('./api.ts');
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  let push: ((s: string) => void) | null = null;
+  let res: Response | null = null;
+  // Headers come at once, the body slowly (a big chat on a slow link).
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    calls += 1;
+    // Like a real fetch: an abort also ends the body that is still coming.
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        push = (s) => { c.enqueue(new TextEncoder().encode(s)); c.close(); };
+        init?.signal?.addEventListener('abort', () => c.error(init.signal!.reason));
+      },
+    });
+    return (res = new Response(body, { status: 200 }));
+  }) as typeof fetch;
+  try {
+    const q = api.tasks();
+    // The headers are in and the body is being read (after the read left liveReads).
+    await until('the body is being read', () => res?.bodyUsed, 1000, { poll: 1 });
+    abortStaleReads();
+    push!('[]');
+    assert.deepEqual(await q, []);
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });

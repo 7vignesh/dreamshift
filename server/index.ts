@@ -748,6 +748,23 @@ function upgradeAs(ctx: Ctx, req: http.IncomingMessage, socket: import('node:str
       sendLive(ws, toWire({ type: 'streams', texts }));
       alive.add(ws);
       ws.on('pong', () => alive.add(ws));
+      // The window's own check that this connection still carries (web/liveprobe.ts: browsers cannot send or see
+      // pings): `{"type":"ping","id":n}` gets `{"type":"pong","id":n}` at once, outside any batch. Anything else a
+      // window sends is ignored, as before.
+      ws.on('message', (d, binary) => {
+        if (binary || (d as Buffer).length > 100) return;
+        let m: { type?: unknown; id?: unknown };
+        try {
+          m = JSON.parse(String(d));
+        } catch {
+          return;
+        }
+        if (m?.type !== 'ping') return;
+        alive.add(ws);
+        try {
+          ws.send(JSON.stringify({ type: 'pong', id: typeof m.id === 'number' ? m.id : 0 }));
+        } catch {}
+      });
       ws.on('close', () => {
         clients.delete(ws);
         dropWindow(ws);

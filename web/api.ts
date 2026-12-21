@@ -532,15 +532,40 @@ async function call<T>(method: string, url: string, body?: unknown, timeoutMs?: 
     // A change (a send, an action) follows the request rule of every app (connection.ts): a try that got no answer goes
     // out again until its budget is spent, a keyed one in short tries. Only then it counts as not sent (LostError).
     if (method !== 'GET') return (await change(method, url, body, timeoutMs, key)) as T;
-    const started = Date.now();
+    let started = Date.now();
+    let again = 0;
     for (;;) {
-      const res = await fetch(url, {
-        method,
-        headers: { 'x-taskdesk': '1', ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { 'idempotency-key': key } : {}) },
-        body: body ? JSON.stringify(body) : undefined,
-        ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
-      });
-      const data = await res.json().catch(() => ({}));
+      // A read on the live connection's dead path (the window found it dead, App.tsx): taken back and asked again
+      // once the service is reachable again, at most twice (abortStaleReads).
+      const stale = new AbortController();
+      liveReads.add(stale);
+      let res: Response;
+      let data: unknown;
+      try {
+        res = await fetch(url, {
+          method,
+          headers: { 'x-taskdesk': '1', ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { 'idempotency-key': key } : {}) },
+          body: body ? JSON.stringify(body) : undefined,
+          signal: timeoutMs ? anySignal([stale.signal, AbortSignal.timeout(timeoutMs)]) : stale.signal,
+        });
+        // An answer is coming: this read works, a drop of the live connection leaves it alone (its body may be big).
+        liveReads.delete(stale);
+        data = await res.json().catch((e: unknown) => {
+          if (stale.signal.aborted) throw e;
+          return {};
+        });
+      } catch (e) {
+        if (stale.signal.aborted && again < 2) {
+          again += 1;
+          await reachableAgain();
+          // The wait for the connection is no time of the service's: its restart wait starts again.
+          started = Date.now();
+          continue;
+        }
+        throw e;
+      } finally {
+        liveReads.delete(stale);
+      }
       if (!res.ok) {
         const payload = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
         if (gatewayDown(res.status, payload)) {
@@ -574,6 +599,44 @@ async function call<T>(method: string, url: string, body?: unknown, timeoutMs?: 
     );
   }
   return run;
+}
+
+/** A send got no answer (the request rule tries again): the live connection checks at once whether it still carries
+ *  (App.tsx, liveprobe.ts), so a dead path is found in seconds, not at the next ping. */
+export const NO_ANSWER_EVENT = 'dreamshift:no-answer';
+/** The live connection is open again (App.tsx). */
+const CONNECTED_EVENT = 'taskdesk:connected';
+/** Reads on their way: each one's own abort, for abortStaleReads. */
+const liveReads = new Set<AbortController>();
+/** The live connection was found dead (App.tsx): every read on its way may hang on the same dead path (an idle
+ *  connection the browser reuses, a VPN path that went away). They are taken back and go out again once the live
+ *  connection is open again; their callers only wait a little longer. */
+export function abortStaleReads() {
+  for (const c of liveReads) c.abort(new DOMException('The connection was lost', 'AbortError'));
+  liveReads.clear();
+}
+/** Resolves when the live connection is open again, at the latest after 30 s (then the read just tries). */
+function reachableAgain(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(t);
+      window.removeEventListener(CONNECTED_EVENT, done);
+      resolve();
+    };
+    const t = setTimeout(done, 30_000);
+    window.addEventListener(CONNECTED_EVENT, done);
+  });
+}
+/** One signal for several (AbortSignal.any where the browser has it). */
+function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any(signals);
+  const c = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) c.abort(s.reason);
+    else s.addEventListener('abort', () => c.abort(s.reason), { once: true });
+  }
+  return c.signal;
 }
 
 /** No network known to the browser: a hint only (a VPN or a captive portal can fool it), used to tell a fetch that
@@ -626,6 +689,7 @@ async function change(method: string, url: string, body: unknown, timeoutMs: num
       if (!f) throw e;
       [failure, status, last] = [f, undefined, (e as Error).message];
     }
+    if (failure === 'noAnswer' && typeof window !== 'undefined') window.dispatchEvent(new Event(NO_ANSWER_EVENT));
     const next = plan({ method, keyed: !!key, failure, attempt, elapsed: Date.now() - started, settling: false, budget: total });
     if (!next.retry) {
       const message = status ? tr('The server is restarting or not answering (HTTP {status}). Try again in a moment.', { status }) : last;
