@@ -135,7 +135,8 @@ export function Sharing({ a, onSaved, onError, onChange, saveGrant, onClose }: {
 }
 
 /** Add a Claude account (or sign one in again): its email address, then Claude's sign-in page, then the code it shows. No name: accounts show as their email. */
-/** `dialog`: its own window over the page (the AI providers page); Esc or a click outside cancels. `own`: a person who is
+/** `openBrowser` (on by default, on every page that adds one): Claude's sign-in page opens by itself once the link is there.
+ *  `dialog`: its own window over the page (the AI providers page); Esc or a click outside cancels. `own`: a person who is
  *  not an admin adds their own account, always with their claude.ai connectors (they cannot add shared accounts). */
 /** `upgrade`: an account already here gets a full sign-in, so it brings the person's claude.ai connectors (their own
  *  account alone becomes the full login; a shared one stays as it is and the person gets an account of their own next to it). */
@@ -148,7 +149,7 @@ type LoopbackOAuthApi = {
 };
 const desktopLoopback = (): LoopbackOAuthApi | undefined => (window as unknown as { dreamshiftApp?: LoopbackOAuthApi }).dreamshiftApp;
 
-export function AddAccount({ again, upgrade, openBrowser = false, dialog = false, own = false, connectorsByDefault = false, onDone, onCancel }: { again?: TeamAccount; upgrade?: TeamAccount; openBrowser?: boolean; dialog?: boolean; own?: boolean; connectorsByDefault?: boolean; onDone: (message: string) => void; onCancel: () => void }) {
+export function AddAccount({ again, upgrade, openBrowser = true, dialog = false, own = false, connectorsByDefault = false, onDone, onCancel }: { again?: TeamAccount; upgrade?: TeamAccount; openBrowser?: boolean; dialog?: boolean; own?: boolean; connectorsByDefault?: boolean; onDone: (message: string) => void; onCancel: () => void }) {
   const tr = useT();
   const [email, setEmail] = useState('');
   // A full login of the person's own account: their tasks then get their claude.ai connectors (server/claudelogin.ts).

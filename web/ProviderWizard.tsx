@@ -256,7 +256,7 @@ export function ProviderWizard({ initialKind, initialAgent, existing, onClose, o
           />
           <div className="wiz-grid" role="radiogroup" aria-label={tr('Provider')}>
             {shown.map((e, i) => (
-              <Card key={entryKey(e)} size="sm" selected={i === active} className="wiz-card" role="radio" aria-checked={i === active} onMouseEnter={() => setActive(i)} onClick={() => choose(e)} aria-keyshortcuts={ariaKeys(i < 9 && i + 1)}>
+              <Card key={entryKey(e)} size="sm" selected={i === active} className="wiz-card" role="radio" aria-checked={i === active} onClick={() => choose(e)} aria-keyshortcuts={ariaKeys(i < 9 && i + 1)}>
                 <span className="wiz-card-top">
                   <Logo kind={logoKey({ kind: e.kind, agent: e.agent })} size={18} />
                   <span className="wiz-card-name"><Highlight text={tr(e.label)} query={query} /></span>
@@ -577,7 +577,8 @@ function SignInStep({
           </div>
           {ready && !verifying && <Badge tone="ok">{tr('Ready')}</Badge>}
         </div>
-        <Notice className="wiz-status" tone={status && !ready && !verifying ? 'warn' : 'neutral'}
+        {/* Ready: the badge says so; the status line and Check again only show while it is not ready yet. */}
+        {(!ready || verifying) && <Notice className="wiz-status" tone={status && !ready && !verifying ? 'warn' : 'neutral'}
           action={
             <Button variant="ghost" kbd="R" busy={checking} onClick={() => check(true)} tip={tr('Check the status again · R')}><Icon name="refresh" />{tr('Check again')}</Button>
           }>
@@ -588,7 +589,7 @@ function SignInStep({
           ) : (
             <Shimmer>{tr('Checking…')}</Shimmer>
           )}
-        </Notice>
+        </Notice>}
 
         {/* Claude adds an account each time (several accounts take turns at their limits), also when one is ready. */}
         {claude && ready && catalog.admin !== false && <p className="tm-note">{tr('Claude is ready. Add another Claude account here: chats move to the next account when one reaches its limit.')}</p>}

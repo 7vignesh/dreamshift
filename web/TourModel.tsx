@@ -419,7 +419,7 @@ export function ConnectModel({ server, shared, admin = false, claudeInstalled, o
 
       {pick === 'claude' && server && (
         shared ? (
-          teamClaude ? <AddAccount openBrowser connectorsByDefault own={!admin} onDone={(m) => { setNote(m); onConnected(); }} onCancel={() => setTeamClaude(false)} /> : (
+          teamClaude ? <AddAccount connectorsByDefault own={!admin} onDone={(m) => { setNote(m); onConnected(); }} onCancel={() => setTeamClaude(false)} /> : (
             <Button variant="primary" onClick={() => setTeamClaude(true)}>{tr('Sign in with Claude')}</Button>
           )
         ) : <p className="tm-note">{tr('A Claude account on this server is added by an admin. Every other provider you can connect here.')}</p>
