@@ -316,6 +316,17 @@ test('colours with modifiers and theme fonts', () => {
   assert.ok(!fontStack('x"};body{color:red').includes('"};'));
 });
 
+test('xlsx: an empty shared string index stays blank while zero selects the first string', () => {
+  const buf = zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Check" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    'xl/sharedStrings.xml': '<sst><si><t>Approved</t></si></sst>',
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"/><c r="C1" t="s"><v/></c><c r="D1" t="s"><v>0</v></c></row></sheetData></worksheet>',
+  });
+  const html = xlsxPage('check.xlsx', buf, '');
+  assert.ok(html.includes('<td>Approved</td><td></td><td></td><td>Approved</td>'));
+});
+
 test('xlsx: sheets as tabs, shared strings, styles, merges; hidden sheets left out', () => {
   const buf = zip({
     'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Sales &amp; more" sheetId="1" r:id="rId1"/><sheet name="Secret" sheetId="2" r:id="rId2" state="hidden"/><sheet name="Two" sheetId="3" r:id="rId3"/></sheets></workbook>`,

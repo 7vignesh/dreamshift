@@ -767,7 +767,7 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
       const style = styles[Number(c.attrs.s ?? 0)];
       let text = '';
       let num = false;
-      if (type === 's') text = formatCellText(shared[Number(v)] ?? '', style?.fmt);
+      if (type === 's') text = v.trim() ? formatCellText(shared[Number(v)] ?? '', style?.fmt) : '';
       else if (type === 'inlineStr') text = formatCellText(textOf(child(c, 'is') ?? c), style?.fmt);
       else if (type === 'b') text = v === '1' ? 'TRUE' : 'FALSE';
       else if (type === 'str') text = formatCellText(v, style?.fmt);
