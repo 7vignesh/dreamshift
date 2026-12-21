@@ -244,7 +244,7 @@ test('connect: an OAuth app needs its client id; the secret goes into the vault,
   assert.equal(miss.status, 400);
   assert.deepEqual(miss.json.missing, { keys: [], vars: [], clientId: true });
   const secret = 'client-SECRET-value-77';
-  const ok = await call('alice', 'POST', '/api/connectors/connect', { id: 'acme-app', clientId: 'cid-123', clientSecret: secret });
+  const ok = await call('alice', 'POST', '/api/connectors/connect', { id: 'acme-app', clientId: 'cid-123', clientSecret: ` \t${secret} \r\n` });
   assert.equal(ok.status, 200, ok.text);
   assert.equal(ok.json.next, 'signin');
   const c = state('td-alice').connectors['acme-app'];

@@ -268,7 +268,7 @@ async function connect(ctx: Ctx, req: http.IncomingMessage, w: Who, body: Record
   // The keys into the vault, one by one, on stdin (never argv: command lines are readable by every user).
   for (const [k, v] of Object.entries(keys)) await kitText(w.kit, ['secret', 'set', k, '--stdin'], { stdin: v.trim() });
   const secretName = clientSecret ? clientSecretKey(plan.name) : undefined;
-  if (clientSecret && secretName) await kitText(w.kit, ['secret', 'set', secretName, '--stdin'], { stdin: clientSecret });
+  if (clientSecret && secretName) await kitText(w.kit, ['secret', 'set', secretName, '--stdin'], { stdin: clientSecret.trim() });
   const added = (await kitJson(
     w.kit,
     [
