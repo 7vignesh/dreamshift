@@ -255,6 +255,8 @@ test('toChatText: no mark rule runs inside an address, a link\'s or a bare one',
   assert.equal(ch.toChatText('Open https://example.com/pkg/__init__.py now'), 'Open https://example.com/pkg/__init__.py now');
   assert.equal(ch.toChatText('**https://example.com/a_b_c**.'), '*https://example.com/a_b_c*.');
   assert.equal(ch.toChatText('[https://example.com/__a__](https://example.com/__a__)'), 'https://example.com/__a__');
+  assert.equal(ch.toChatText('[https://example.com/Foo_(bar)](https://example.com/Foo_(bar))'), 'https://example.com/Foo_(bar)');
+  assert.equal(ch.toChatText('[Foo](https://example.com/Foo_(bar))'), 'Foo (https://example.com/Foo_(bar))');
   assert.equal(ch.toChatText('![Mercury](https://upload.wikimedia.org/wiki/Mercury_(planet).png)'), 'https://upload.wikimedia.org/wiki/Mercury_(planet).png');
 });
 

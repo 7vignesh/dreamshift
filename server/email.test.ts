@@ -119,6 +119,11 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
   assert.equal(commandOf(''), null);
 });
 
+test('toEmail: keeps balanced parentheses whole in link URLs', () => {
+  assert.equal(toEmail('[https://example.com/Foo_(bar)](https://example.com/Foo_(bar))'), 'https://example.com/Foo_(bar)');
+  assert.equal(toEmail('[Foo](https://example.com/Foo_(bar))'), 'Foo (https://example.com/Foo_(bar))');
+});
+
 test('auto-replies, lists and bounces are never answered', () => {
   assert.equal(isAutomatic(headers({ 'auto-submitted': 'auto-replied' }), 'ada@example.com'), true);
   assert.equal(isAutomatic(headers({ 'auto-submitted': 'no' }), 'ada@example.com'), false);
