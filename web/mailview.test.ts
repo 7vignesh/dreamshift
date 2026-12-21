@@ -76,6 +76,13 @@ test("linkify: Outlook mailto mentions become names, URLs and addresses links", 
   assert.deepEqual(linkify("Click here<https://example.com>").map((x) => x.text), ["Click ", "here"]);
 });
 
+test("linkify: mixed-case schemes keep the whole URL and its original path", () => {
+  const reset = "HTTPS://example.com/Reset?email=jane@example.com";
+  assert.deepEqual(linkify(reset), [{ text: reset, href: reset }]);
+  assert.deepEqual(linkify("Open<HtTp://example.com/Report>"), [{ text: "Open", href: "HtTp://example.com/Report" }]);
+  assert.deepEqual(linkify("<MAILTO:jane@example.com>"), [{ text: "jane@example.com", href: "MAILTO:jane@example.com" }]);
+});
+
 test("linkify: brackets that belong to an address stay in it, the ones around it do not", () => {
   const links = (text: string) => linkify(text).filter((x) => x.href).map((x) => x.href);
   const wiki = "https://en.wikipedia.org/wiki/Mercury_(planet)";
