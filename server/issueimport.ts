@@ -540,7 +540,7 @@ export function fromCsv(rows: string[][], name: string, personOf: (cell: string)
     const groupName = clip(cell(r, 'group').split(/[,;]/)[0].trim(), 60) || fileGroup;
     const completed = cell(r, 'completed');
     let status = csvStatus(cell(r, 'status'));
-    if (completed && !/^(false|no|0)$/i.test(completed) && status !== 'canceled') status = 'done';
+    if (completed && !/^(false|no|n|off|unchecked|0)$/i.test(completed) && status !== 'canceled') status = 'done';
     const assignee = personOf(listCell(cell(r, 'assignee')));
     if (status === 'todo' && !assignee) status = 'backlog';
     const labels = [...new Set((col.labels ?? []).flatMap((i) => listCell(r[i] ?? '').split(/[,;|]/).map((l) => clip(l.trim(), 30)).filter(Boolean)))];

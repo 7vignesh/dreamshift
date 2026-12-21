@@ -260,6 +260,15 @@ test('CSV: an impossible slash date cannot change the order of other dates in th
   assert.deepEqual(previewCsv(csv, 'dates.csv').sample.map((i) => i.due), ['2026-12-16', '2027-01-05', undefined]);
 });
 
+test('CSV import: unchecked completion flags keep existing to-dos open', () => {
+  const csv = 'Title,ID,Completed\nPlan,FL-1,N\nCall,FL-2,off\nSend,FL-3,Unchecked\nPublish,FL-4,Yes\n';
+  const name = 'Flags.csv';
+  assert.equal(importCsv(null, csv.replace(/,(N|off|Unchecked|Yes)\n/g, ',false\n'), name).added, 4);
+  assert.equal(importCsv(null, csv, name).updated, 1);
+  assert.deepEqual(previewCsv(csv, name).sample.map((i) => i.text), ['Plan', 'Call', 'Send']);
+  assert.equal(issues.listIssues(null).issues.find((i) => i.text === 'Publish')!.status, 'done');
+});
+
 test('CSV import: closed rows are not added, the same file again adds nothing, a newer export closes the done ones', () => {
   const v1 = 'Title,ID,Status\nShip it,R-1,Todo\nTest it,R-2,In Progress\nGone,R-3,Done\n';
   const p = previewCsv(v1, 'Release.csv');
