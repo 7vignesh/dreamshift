@@ -71,3 +71,9 @@ test("the server sends a known command to the agent as typed; other text startin
   assert.equal(isAgentCommand("/init", null), true);
   assert.equal(isAgentCommand("/INIT", null), true);
 });
+
+test("shownCommands keeps a long description and argument hint whole at their limits", () => {
+  const [c] = shownCommands([{ name: "x", description: `${"d".repeat(199)}\u{1F600}tail`, argumentHint: `${"h".repeat(79)}\u{1F600}tail` }]);
+  assert.equal(c.description, "d".repeat(199));
+  assert.equal(c.argumentHint, "h".repeat(79));
+});
