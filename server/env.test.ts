@@ -50,6 +50,40 @@ test('sessions and terminals get every TASKDESK_ variable under its new name DRE
   }
 });
 
+test("sessions and terminals never get the service's NODE_ENV or npm_* variables, unless the caller sets them (#6209)", () => {
+  const saved = { ...process.env };
+  try {
+    // A server's systemd unit sets NODE_ENV=production; a start through pnpm or npm adds npm_* variables.
+    process.env.NODE_ENV = 'production';
+    process.env.npm_config_prefix = '/opt/td-env-test/prefix';
+    process.env.NPM_LIFECYCLE_EVENT = 'start';
+    process.env.npm_package_version = '0.0.0-envtest';
+    // Anchored at the start and NODE_ENV by its exact name: look-alikes stay.
+    process.env.NODE_ENV_ENVTEST = 'kept';
+    process.env.ENVTEST_npm_config = 'kept';
+    const before = { ...process.env };
+    const env = cleanEnv();
+    assert.equal(env.NODE_ENV, undefined);
+    assert.equal(env.npm_config_prefix, undefined);
+    assert.equal(env.NPM_LIFECYCLE_EVENT, undefined);
+    assert.equal(env.npm_package_version, undefined);
+    assert.equal(env.NODE_ENV_ENVTEST, 'kept');
+    assert.equal(env.ENVTEST_npm_config, 'kept');
+    // A session's own value still gets through.
+    const own = cleanEnv({ NODE_ENV: 'development', npm_config_prefix: '/home/td-alice/.npm-global' });
+    assert.equal(own.NODE_ENV, 'development');
+    assert.equal(own.npm_config_prefix, '/home/td-alice/.npm-global');
+    assert.equal(own.NPM_LIFECYCLE_EVENT, undefined);
+    // The service keeps its own environment.
+    assert.deepEqual({ ...process.env }, before);
+    assert.equal(process.env.NODE_ENV, 'production');
+    assert.equal(process.env.npm_config_prefix, '/opt/td-env-test/prefix');
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
+});
+
 test('bothNames: a variable the caller sets wins under both names, also over an inherited new name', () => {
   const env = bothNames({ TASKDESK_TASK: 'old', DREAMSHIFT_TASK: 'old', DREAMSHIFT_X: 'x' }, { TASKDESK_TASK: 'new' });
   assert.equal(env.TASKDESK_TASK, 'new');

@@ -4,13 +4,16 @@
 // never bind them (it once took the live sockets over, and the network node's serve answered 502 until a restart).
 // Each of these goes under both names, TASKDESK_* and DREAMSHIFT_* (the product is being renamed): what is left gets
 // both too, with `extra` winning (kit/lib/envalias.cjs), so a session's own scripts may read either.
+// Nor the service's NODE_ENV (a server's systemd unit sets production) and the npm_* variables of a start through
+// pnpm or npm (#6209): in an agent's project `npm ci` then skipped devDependencies and a leaked npm_config_prefix broke
+// nvm. A session that needs one gets it through `extra` (a dev server's own NODE_ENV, devservers.ts).
 import os from 'node:os';
 import path from 'node:path';
 import { mirrorEnv } from '../kit/lib/envalias.cjs';
 import { isServer } from './mode.ts';
 import { homeData } from './datahome.ts';
 
-const DROP = /^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AUTOCOMPACT|CLAUDE_PREVIEW|ANTHROPIC_BASE_URL|MCP_|USE_LOCAL_OAUTH|USE_STAGING_OAUTH|AI_AGENT|DISABLE_MICROCOMPACT|DISABLE_AUTOUPDATER|API_TIMEOUT_MS|BAGGAGE|(?:TASKDESK|DREAMSHIFT)_SECRET_|(?:TASKDESK|DREAMSHIFT)_ACCOUNT_|(?:TASKDESK|DREAMSHIFT)_(?:ADMIN_)?SOCKET$|(?:TASKDESK|DREAMSHIFT)_(?:APNS|FCM)_KEY$)/i;
+const DROP = /^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AUTOCOMPACT|CLAUDE_PREVIEW|ANTHROPIC_BASE_URL|MCP_|USE_LOCAL_OAUTH|USE_STAGING_OAUTH|AI_AGENT|DISABLE_MICROCOMPACT|DISABLE_AUTOUPDATER|API_TIMEOUT_MS|BAGGAGE|(?:TASKDESK|DREAMSHIFT)_SECRET_|(?:TASKDESK|DREAMSHIFT)_ACCOUNT_|(?:TASKDESK|DREAMSHIFT)_(?:ADMIN_)?SOCKET$|(?:TASKDESK|DREAMSHIFT)_(?:APNS|FCM)_KEY$|NODE_ENV$|npm_)/i;
 
 /** Dreamshift's own tools on this computer (the GitHub CLI the welcome tour installs, installer.ts; the Mac's Touch ID
  *  helpers): on the PATH of every session, terminal and command through cleanEnv. `TASKDESK_TOOLS` for a test instance. */
