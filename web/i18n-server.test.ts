@@ -53,6 +53,11 @@ test('German: exact texts, templates and translated parts', () => {
   assert.equal(serverTextIn('de', 'Scheduled runs paused: AI usage limit (80% of subscription) reached'), 'Geplante Läufe pausiert: KI-Nutzungslimit (80 % des Abos) erreicht');
   assert.equal(serverTextIn('de', 'Scheduled runs paused: AI usage limit ($50 actual spend) reached'), 'Geplante Läufe pausiert: KI-Nutzungslimit (50 $ tatsächliche Ausgaben) erreicht');
   assert.equal(serverTextIn('de', 'Reported to Dreamshift: bahn.de blocks the server browser'), 'An Dreamshift gemeldet: bahn.de blockiert den Server-Browser');
+  // A Bot's level or budget card answered (routes/tasks.ts): kept, kept because an old card asked for less, or raised. The level's name is translated too.
+  assert.equal(serverTextIn('de', 'Level stays 1 (Draft & ask)'), 'Stufe bleibt bei 1 (Entwerfen und fragen)');
+  assert.equal(serverTextIn('de', 'Level stays 3 (the card asked for 2)'), 'Stufe bleibt bei 3 (die Karte bat um 2)');
+  assert.equal(serverTextIn('de', 'Budget stays $200/month (the card asked for $100/month)'), 'Budget bleibt bei $200/Monat (die Karte bat um $100/Monat)');
+  assert.equal(serverTextIn('de', 'Bot changed: level 2 (Act safely, approved)'), 'Bot geändert: Stufe 2 (Sicher handeln, freigegeben)');
   assert.equal(serverTextIn('de', 'Archived'), 'Archiviert');
   assert.equal(serverTextIn('de', 'Orchestrator failed: no answer'), 'Orchestrator fehlgeschlagen: no answer');
   assert.equal(serverTextIn('de', 'Moved to server-1'), 'Verschoben nach server-1');
