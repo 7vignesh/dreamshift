@@ -88,6 +88,15 @@ test("emojify: known shortcodes in plain text", async () => {
   assert.equal(emojify(":rocket:", null), ":rocket:");
 });
 
+test("compose: a bot or my own name cannot take the mention I picked", async () => {
+  const { mentionPool, insertMention, toSlackText } = await import("./slackview.ts");
+  const view = { me: "U1", ok: true, people: { U0: { name: "Sam", bot: true }, U1: { name: "Sam" }, U2: { name: "Sam" } } };
+  const pool = mentionPool(view, [{ id: "U1", name: "Sam" }, { id: "U3", name: "Sam" }]);
+  assert.deepEqual(pool.map((p) => p.id), ["U2", "U3"]);
+  const { text } = insertMention("@Sa", 0, 3, pool[0].name);
+  assert.equal(toSlackText(text, pool), "<@U2> ");
+});
+
 test("toggleReaction and searchEmoji", async () => {
   const { toggleReaction, searchEmoji } = await import("./slackview.ts");
   const list = [{ name: "eyes", count: 2, users: ["U1", "U2"], mine: false }];

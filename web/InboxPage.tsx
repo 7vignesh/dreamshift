@@ -69,7 +69,7 @@ import { CalendarPane, localZone } from "./InboxCalendar.tsx";
 import { dayOf, shiftDay } from "./inboxcalendar.ts";
 /** The Inbox page's width from which the calendar pane stands beside the list; narrower, it opens over the list. */
 const CAL_BESIDE = 900;
-import { emojify, toggleReaction, toSlackText, type Member } from "./slackview.ts";
+import { emojify, mentionPool, toggleReaction, toSlackText, type Member } from "./slackview.ts";
 import type { SlackView } from "../kit/lib/slackview.mjs";
 import { fileSize, formatAddr, parseAddrs, recipientsLine, replyRecipients } from "./mailview.ts";
 import { INBOX_ACT, INBOX_COMPOSE, queueAct, setInboxSel, takeAct, THREAD_ACTS, type InboxAct } from "./inboxcommands.ts";
@@ -1572,8 +1572,7 @@ export function InboxThreadPane(props: {
     if (isMail && compose.edited && !compose.to?.trim()) return flash(tr("Name who it goes to.")), toBox.current?.focus();
     const how = isMail ? mailReplyFields(compose, of) : isSlack ? { msg: of?.id, ...(broadcast ? { broadcast: true } : {}) } : {};
     // Slack: "@Name" of a known person goes out as a real mention, &, < and > escaped as Slack wants.
-    const people = [...Object.entries(slack?.people ?? {}).map(([id, p]) => ({ id, name: p.name, full: p.full })), ...slackMembers.current];
-    const body = { text: isSlack ? toSlackText(text, people) : text, ...how };
+    const body = { text: isSlack ? toSlackText(text, mentionPool(slack, slackMembers.current)) : text, ...how };
     const rem = remind;
     setReply({ text: "", dirty: false });
     setCompose({ mode: "all" });

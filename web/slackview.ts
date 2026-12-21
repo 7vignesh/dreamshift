@@ -1,3 +1,4 @@
+import type { SlackView } from "../kit/lib/slackview.mjs";
 import { rankBy, terms } from "./search.ts";
 
 // Slack's message format for the Inbox's Slack view (docs/inbox.md, "Reading Slack"; pure, tested in slackview.test.ts).
@@ -199,6 +200,14 @@ export function searchEmoji(map: Record<string, string> | null, custom: Record<s
 // ---- Compose (the reply box of a Slack conversation, SlackCompose.tsx) ----
 
 export type Member = { id: string; name: string; full?: string; avatar?: string };
+
+/** Offer and resolve the same people, with conversation members first when names collide. */
+export function mentionPool(view: SlackView | null, members: Member[] | null): Member[] {
+  const here = Object.entries(view?.people ?? {})
+    .filter(([id, p]) => id !== view?.me && !p.bot)
+    .map(([id, p]) => ({ id, name: p.name, full: p.full, avatar: p.avatar }));
+  return [...here, ...(members ?? []).filter((m) => m.id !== view?.me && !here.some((h) => h.id === m.id))];
+}
 
 /** The @word the caret is in: where its @ starts and what is typed after it; null when the caret is not in one. */
 export function mentionQuery(text: string, caret: number): { start: number; q: string } | null {
