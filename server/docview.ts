@@ -21,6 +21,7 @@ import path from 'node:path';
 import { decodeWindows1252 } from '../web/csvtext.ts';
 import { child, find, findAll, kids, parseXml, rels, Zip, type XmlNode } from './officezip.ts';
 import { chartSvg, readChart } from './pptxchart.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export const LIB_SEGMENT = '_dreamshift/';
 
@@ -964,7 +965,7 @@ export function fontStack(face: string): string {
   const alt: Record<string, string> = { calibri: 'Carlito', 'calibri light': 'Carlito', cambria: 'Caladea', arial: 'Liberation Sans', 'times new roman': 'Liberation Serif', 'courier new': 'Liberation Mono' };
   const extra = alt[face.toLowerCase()];
   // Font names only of letters, digits, spaces, dots and dashes, in single quotes: nothing else of the file gets into the CSS.
-  const clean = face.replace(/[^\p{L}\p{N} .-]/gu, '').trim().slice(0, 64);
+  const clean = clip(face.replace(/[^\p{L}\p{N} .-]/gu, '').trim(), 64);
   return [clean, extra, '-apple-system', 'Segoe UI', 'Helvetica', 'Arial', 'sans-serif'].filter(Boolean).map((f) => (/^[\w-]+$/.test(f!) ? f : `'${f}'`)).join(',');
 }
 

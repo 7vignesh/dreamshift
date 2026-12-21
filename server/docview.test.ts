@@ -681,3 +681,9 @@ test('Excel hour-only clocks omit minutes and honor the hour token width', () =>
   assert.equal(formatNumber(morning + 0.5, 'h'), '18');
   assert.equal(formatNumber(morning + 0.5, 'hh AM/PM'), '06 PM');
 });
+
+test('fontStack keeps a long font name whole at 64 characters', () => {
+  const stack = fontStack(`${'a'.repeat(63)}\u{1D400}tail`);
+  assert.equal(stack.split(',')[0], 'a'.repeat(63));
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(stack), JSON.stringify(stack));
+});
