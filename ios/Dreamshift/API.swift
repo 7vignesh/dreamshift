@@ -968,6 +968,10 @@ struct LoginConnector: Codable, Equatable, Identifiable {
     /// The stored keys it uses, as secret ids (`service/name`).
     var keys: [String]?
     var email: String?
+    /// Its account name (linear-work → work) and whether Rename gives it another one (every connector but GitHub's
+    /// one sign-in and a sign-in still on the phone; server/logins.ts).
+    var account: String?
+    var canRename: Bool?
     /// "Sign in again on the server" goes with a code the server gets (a Microsoft account; POST /api/logins/device).
     var codeLogin: Bool?
     /// Its level (free, approval, never) and the levels it can have today (server/logins.ts `levelOf`).
@@ -2019,6 +2023,12 @@ struct API {
     /// Remove a connector from the server (its level and sealed sign-in go with it).
     func kitRemove(_ name: String) async throws {
         _ = try await send("/api/connectors/remove", method: "POST", body: ["name": name], timeout: 60)
+    }
+    /// Give a connector its account name, the same for every connector: linear → linear-work, "" back to linear
+    /// (POST /api/connectors/rename). Its sign-in, keys and level stay. Returns the new name.
+    func kitRename(_ name: String, account: String) async throws -> String {
+        struct R: Decodable { var name: String }
+        return try JSONDecoder().decode(R.self, from: await send("/api/connectors/rename", method: "POST", body: ["name": name, "account": account], timeout: 60)).name
     }
     /// One page of the connector catalog (docs/connectors-catalog.md): `query` from `CatalogRules.query`
     /// (GET /api/connectors/catalog?q=&source=&kind=&category=&cursor=).

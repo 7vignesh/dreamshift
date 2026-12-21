@@ -47,12 +47,22 @@ export function connectPrompt(
     shared = false,
     failed,
     name: existing,
-  }: { shared?: boolean; failed?: string; name?: string } = {},
+    others = [],
+  }: { shared?: boolean; failed?: string; name?: string; others?: string[] } = {},
 ): string {
   // `existing`: a connector of this service that is there already (a retry after its sign-in failed, slack-2): the
   // brief finishes that one and never adds the service a second time.
-  const name = existing ?? e.id;
+  // `others`: working connectors of this service the person has already (linear): this one is another account, added
+  // under a name of its own (`--account`, linear-acme with its own key), never over one of them.
+  const another = !existing && others.length > 0;
+  const name = existing ?? (another ? `${e.id}-<short name>` : e.id);
   const there = `\`${name}\` is added already (\`taskdesk list\`): never add it again`;
+  // How the new connector is named: the service's own name, or a second account's `--account` (the kit names it
+  // <service>-<short name> and gives its keys that suffix).
+  const naming = another ? "--account <short name>" : `--name ${name}`;
+  const secretKey = another
+    ? `${e.id.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_<SHORT_NAME>_OAUTH_CLIENT_SECRET`
+    : `${name.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_OAUTH_CLIENT_SECRET`;
   // On a shared server Dreamshift's own sign-in (its link comes back to the server); on a computer on its own the kit's,
   // which comes back to localhost.
   const kitSignIn = (n: string, browser: string) =>
@@ -69,13 +79,13 @@ export function connectPrompt(
       ? [
           existing
             ? `${there}. Nothing to sign in to: \`taskdesk apply\`.`
-            : `\`taskdesk add ${e.add} --name ${name}\`. Nothing to sign in to.`,
+            : `\`taskdesk add ${e.add} ${naming}\`. Nothing to sign in to.`,
         ]
       : e.how === "key"
         ? [
             existing
               ? `${there}; \`taskdesk list --json\` names the key it waits for.`
-              : `\`taskdesk add ${e.add} --name ${name}\`. It names the key it waits for.`,
+              : `\`taskdesk add ${e.add} ${naming}\`. It names the key it waits for.`,
             `Get that key yourself: open the service's API key page in the server browser, sign in with \`login_fill\` (a "Sign in with Google" button, then \`login_fill\` on Google's page), create a key named "Dreamshift" with the least rights the connector needs.`,
             "Put it straight into the key store, never into a message to me, a file or a log: pipe it into `taskdesk secret set <NAME> --stdin` without printing it. Then `taskdesk apply`.",
             "Only when the service blocks you (no saved login, 2FA on my phone, a paid plan): ask me on a card for exactly that one step, or for the key through a command card with `taskdesk secret set <NAME>` and `secret: true`.",
@@ -83,10 +93,8 @@ export function connectPrompt(
         : e.how === "app"
           ? [
               `${e.title} does not let apps register themselves, so the sign-in needs an OAuth app of my own. Create it yourself in ${e.title}'s developer console in the server browser (sign in with \`login_fill\`): name "Dreamshift", redirect URL ${redirectStep}, the scopes the connector needs.`,
-              "Store its client secret (if it has one) like a key: pipe it into `taskdesk secret set " +
-                name.toUpperCase().replace(/[^A-Z0-9]+/g, "_") +
-                "_OAUTH_CLIENT_SECRET --stdin` without printing it.",
-              `${existing ? `${there}, unless it lacks this app's client id: then \`taskdesk remove ${name}\` and ` : ""}\`taskdesk add ${e.add} --name ${name} --client-id <its client id> --client-secret-key ${name.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_OAUTH_CLIENT_SECRET\` (leave out the secret part when the app has none).`,
+              `Store its client secret (if it has one) like a key: pipe it into \`taskdesk secret set ${secretKey} --stdin\` without printing it.`,
+              `${existing ? `${there}, unless it lacks this app's client id: then \`taskdesk remove ${name}\` and ` : ""}\`taskdesk add ${e.add} ${naming} --client-id <its client id> --client-secret-key ${secretKey}\` (leave out the secret part when the app has none).`,
               `Then the sign-in: ${signIn(name)} Only a step only I can do (2FA, a consent only I may give) goes on a card, with the link.`,
               "When the service has no developer console for me, or another official way works without an own app (a personal access token), use that instead.",
             ]
@@ -104,7 +112,7 @@ export function connectPrompt(
                 : [
                     existing
                       ? `${there}.`
-                      : `\`taskdesk add ${e.add} --name ${name}\`.`,
+                      : `\`taskdesk add ${e.add} ${naming}\`.`,
                     `Sign it in: ${signIn(name)} Only a step only I can do (2FA, a consent only I may give) goes on a card, with the link.`,
                     // Vercel, Intercom and Square register apps only for a return address on this machine (localhost), not
                     // for the server's https one: the kit's own sign-in uses localhost and works from the server browser.
@@ -114,11 +122,13 @@ export function connectPrompt(
                         ]
                       : []),
                   ];
-  return `${existing ? `Finish my ${e.title} connector \`${name}\`` : `Connect ${e.title}`} as a connector for all my agents, and do every step yourself.
+  // Another account first: its short name (the account steps of Google and Microsoft ask for it themselves).
+  const all = another && e.how !== "account" ? [`I have ${others.map((n) => `\`${n}\``).join(", ")} of ${e.title} already, so this is another account of mine. Ask me on a card for a short name for it (lower-case letters, digits, dashes, like work or acme), unless my message names it. Never add it over ${others.length > 1 ? "one of those" : "that one"}.`, ...steps] : steps;
+  return `${existing ? `Finish my ${e.title} connector \`${name}\`` : another ? `Connect another ${e.title} account` : `Connect ${e.title}`} as a connector for all my agents, and do every step yourself.
 ${failed ? `\nConnecting it right on the Connectors page failed: ${failed}\n` : ""}
-${steps.map((x, i) => `${i + 1}. ${x}`).join("\n")}
-${steps.length + 1}. Check it: \`taskdesk doctor\`, then one real call of a read-only tool of the new connector. Fix what fails.
-${steps.length + 2}. Tell me in one line that it works (Settings › Connectors shows it as connected).
+${all.map((x, i) => `${i + 1}. ${x}`).join("\n")}
+${all.length + 1}. Check it: \`taskdesk doctor\`, then one real call of a read-only tool of the new connector. Fix what fails.
+${all.length + 2}. Tell me in one line that it works (Settings › Connectors shows it as connected).
 
 Never ask for a password and never write a key into a message to me. Ask me only for what only I can do.`;
 }

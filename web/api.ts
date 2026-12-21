@@ -1412,6 +1412,8 @@ const rawApi = {
   /** Where a sign-in of this connector comes back to: the redirect address an OAuth app of the person's own names. */
   loginRedirect: (name: string) => call<{ redirect: string }>('GET', `/api/logins/redirect?name=${encodeURIComponent(name)}`),
   kitRemove: (name: string) => call<{ ok: boolean; connectors: KitConnector[] }>('POST', '/api/connectors/remove', { name }),
+  /** Its account name, the same for every connector: linear → linear-work, "" back to linear (server/routes/connectors.ts). */
+  kitRename: (name: string, account: string) => call<{ ok: boolean; name: string; connectors: KitConnector[] }>('POST', '/api/connectors/rename', { name, account }),
   kitLogin: (name: string, redirect?: string) => call<{ url: string; expiresAt?: string; loopback?: boolean }>('POST', '/api/connectors/login', { name, ...(redirect ? { redirect } : {}) }),
   keys: () => call<KitKeys>('GET', '/api/connectors/keys'),
   setKey: (name: string, value: string) => call<KitKeys & { ok: boolean }>('POST', '/api/connectors/keys', { name, value }),
@@ -1508,7 +1510,7 @@ export type ConnectAnswer = { name: string; next: 'done' | 'signin'; url?: strin
 export type KitSearchHit = { id: string; source: string; how: string; title: string; description: string };
 export type KitKeys = { backend: string; names: string[] };
 export type LoginState = 'ok' | 'error' | 'expired' | 'needs-login';
-export type LoginConnector = { name: string; kind: string; state: LoginState; error?: string; errorAt?: string; expiresAt?: string; refreshedAt?: string; canLogin: boolean; group?: LoginGroup; keys?: string[]; email?: string; maxAgeDays?: number; provider?: string; /** "Sign in again on the server" goes with a code (a Microsoft account) */ codeLogin?: boolean; level?: ConnectorLevel; levels?: ConnectorLevel[]; /** why a level is not offered (no device for “Asks you”) */ levelWhy?: string; /** its sign-in is sealed to your devices (server/connseal.ts) */ sealed?: boolean; /** back to “Fills at once” waits for your approval on a device */ unsealing?: boolean };
+export type LoginConnector = { name: string; kind: string; state: LoginState; error?: string; errorAt?: string; expiresAt?: string; refreshedAt?: string; canLogin: boolean; group?: LoginGroup; keys?: string[]; email?: string; /** its account name (linear-work → work) */ account?: string; /** Rename gives it another account name */ canRename?: boolean; maxAgeDays?: number; provider?: string; /** "Sign in again on the server" goes with a code (a Microsoft account) */ codeLogin?: boolean; level?: ConnectorLevel; levels?: ConnectorLevel[]; /** why a level is not offered (no device for “Asks you”) */ levelWhy?: string; /** its sign-in is sealed to your devices (server/connseal.ts) */ sealed?: boolean; /** back to “Fills at once” waits for your approval on a device */ unsealing?: boolean };
 /** A connector's level, the same three as passwords and secrets (server/logins.ts `levelOf`). */
 export type ConnectorLevel = 'free' | 'approval' | 'never';
 /** How a connector signs in (server/logins.ts `groupOf`). */

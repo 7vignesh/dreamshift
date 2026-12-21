@@ -17,8 +17,7 @@
       "reason": "Qonto's own server, which neither registry lists",
       "beats": null,
       "category": "money",
-      "serviceDomain": "qonto.com",
-      "accounts": true
+      "serviceDomain": "qonto.com"
     }
   }
 }

@@ -41,7 +41,20 @@ object CatalogRules {
     /** Connect can go at once (one tap, no form): nothing to fill in, and set up by Dreamshift or the team. An entry of
      *  a registry or an address opens its sheet first, so its source and "No guarantee" are read before it connects. */
     fun oneClick(e: CatalogItem): Boolean =
-        e.auth.keys.isEmpty() && e.vars.none { it.required && it.default.isNullOrBlank() } && !e.accounts && e.auth.kind !in setOf("account", "oauth-app") && setUpHere(e)
+        e.auth.keys.isEmpty() && e.vars.none { it.required && it.default.isNullOrBlank() } && !accountRequired(e) && e.auth.kind !in setOf("account", "oauth-app") && setUpHere(e)
+
+    /** Another account of a service that is connected already, the same for every connector (`accounts`: every
+     *  connector with a sign-in, server/connectorcatalog.ts takesAccounts): the form asks for its short name and Connect
+     *  needs it. A first connector keeps the service's name and asks nothing more, Google and Microsoft too. The same
+     *  rule as the web's (web/connectorBrowse.ts). */
+    fun accountRequired(e: CatalogItem): Boolean = e.accounts && e.connected.isNotEmpty()
+    /** The entry as Connect's 400 described it: `missing.account` names the accounts it has already (a pasted address,
+     *  or a list read before), so its form asks for the name. */
+    fun withAccounts(e: CatalogItem, missing: ConnectMissing?): CatalogItem =
+        if (missing?.account.isNullOrEmpty()) e else e.copy(accounts = true, connected = missing!!.account)
+    /** The account name as Connect takes it (the server does the same): lower case, other characters as dashes. */
+    fun accountName(s: String): String =
+        s.trim().lowercase().replace(Regex("[^a-z0-9-]+"), "-").trim('-').take(40)
 
     /** The level a new connector starts at: one not set up here starts at "Asks you" where that exists (a shared
      *  server), else "Fills at once". */
@@ -176,8 +189,9 @@ object CatalogRules {
     }
 
     /** The form from the entry's `auth` and `vars` only, plus what a 400 named that the entry did not (a pasted address). */
-    fun fields(e: CatalogItem, missing: ConnectMissing? = null): List<Field> = buildList {
-        if (e.accounts) add(Field(Field.Kind.ACCOUNT, "account", tr("Account name"), tr("A short name for this account (lower-case letters, digits, dashes), for more than one account of the service")))
+    fun fields(entry: CatalogItem, missing: ConnectMissing? = null): List<Field> = buildList {
+        val e = withAccounts(entry, missing)
+        if (accountRequired(e)) add(Field(Field.Kind.ACCOUNT, "account", tr("Account name"), tr("Connected already as {names}. Give this account a short name of its own, like work or a client's name.", "names" to e.connected.joinToString(", ")), required = true))
         if (e.auth.kind == "account") add(Field(Field.Kind.EMAIL, "email", tr("Account address")))
         val keys = e.auth.keys.map { it.name }.toSet()
         // A key shows its own label ("API key" without one), never its name in the key store.
@@ -195,7 +209,7 @@ object CatalogRules {
 
     /** The fields a 400 named as missing (their ids). */
     fun missingIds(m: ConnectMissing): Set<String> =
-        (m.keys.map { "${Field.Kind.KEY.name}:$it" } + m.vars.map { "${Field.Kind.VAR.name}:$it" } + if (m.clientId) listOf("${Field.Kind.CLIENT_ID.name}:clientId") else emptyList()).toSet()
+        (m.keys.map { "${Field.Kind.KEY.name}:$it" } + m.vars.map { "${Field.Kind.VAR.name}:$it" } + (if (m.clientId) listOf("${Field.Kind.CLIENT_ID.name}:clientId") else emptyList()) + (if (m.account.isNotEmpty()) listOf("${Field.Kind.ACCOUNT.name}:account") else emptyList())).toSet()
 
     /** What is still missing, as one line, by the fields' labels ("Still needed: API key, Client id"). */
     fun stillNeeded(fields: List<Field>, ids: Set<String>): String? =

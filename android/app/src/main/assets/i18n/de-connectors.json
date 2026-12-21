@@ -35,7 +35,6 @@
   "Each chat asks you first, on your phone (face or fingerprint)": "Jeder Chat fragt dich zuerst, auf deinem Handy (Gesicht oder Fingerabdruck)",
   "Turned off for agents: no chat gets it": "Für Agenten aus: Kein Chat bekommt ihn",
   "Account name": "Kontoname",
-  "A short name for this account (lower-case letters, digits, dashes), for more than one account of the service": "Ein kurzer Name für dieses Konto (Kleinbuchstaben, Ziffern, Bindestriche), für mehr als ein Konto des Dienstes",
   "Account address": "Kontoadresse",
   "Client id": "Client-ID",
   "Client secret": "Client-Secret",
@@ -68,5 +67,6 @@
   "Make an OAuth app at the service with this redirect address, then paste its client id and secret.": "Leg beim Dienst eine OAuth-App mit dieser Redirect-Adresse an und füge dann ihre Client-ID und ihr Secret ein.",
   "{name} is added. Sign it in: run this in a terminal on {where}.": "{name} ist hinzugefügt. Melde es an: Führ das in einem Terminal auf {where} aus.",
   "{name} was added, but its sign-in did not start: {why}": "{name} wurde hinzugefügt, aber die Anmeldung startete nicht: {why}",
-  "It did not start.": "Es ist nicht gestartet."
+  "It did not start.": "Es ist nicht gestartet.",
+  "Connected already as {names}. Give this account a short name of its own, like work or a client's name.": "Schon verbunden als {names}. Gib diesem Konto einen eigenen kurzen Namen, zum Beispiel work oder den Namen eines Kunden."
 }

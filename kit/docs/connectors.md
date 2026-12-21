@@ -72,7 +72,7 @@ A personal Microsoft mailbox (outlook.com, live.de, hotmail) works the same way:
 taskdesk add linear --account acme
 ```
 
-This adds `linear-acme` next to `linear`. To give the first one a matching name, so they sort together: `taskdesk rename linear linear-work` (the login and a `max-age` limit stay; a sign-in sealed at "Asks you" stays sealed). Connectors with a key ask for their own one, stored as `LINEAR_API_KEY_ACME`; OAuth connectors get their own login under `/mcp`.
+This adds `linear-acme` next to `linear`. In Dreamshift: Settings › Connectors, the connected service's **Add account** in Connect a service, then a short name (web, desktop and phone apps alike). To give the first one a matching name, so they sort together: **Rename** on its row in Settings › Connectors, or `taskdesk rename linear --account work` (`linear-work`; the login, its keys and a `max-age` limit stay; a sign-in sealed at "Asks you" stays sealed). A service connected already takes another account only with a name of its own: `taskdesk add linear` refuses while `linear-work` is connected and `linear` is not (the same rule for every connector). Connectors with a key ask for their own one, stored as `LINEAR_API_KEY_ACME`; OAuth connectors get their own login under `/mcp`.
 
 ## Manage
 

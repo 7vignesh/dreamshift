@@ -12,6 +12,7 @@ import { takeCatalogPage, useCatalogPage } from "./catalogstore.ts";
 import {
   NO_FILTERS,
   appendPage,
+  accountName,
   briefOf,
   catalogUrl,
   categoryLabel,
@@ -239,7 +240,9 @@ export function ConnectorCatalog({
         const missing = err instanceof ApiError && err.status === 400 ? missingOf(data) : null;
         if (missing) {
           // A pasted address: its form comes from what Connect's plan named.
-          const entry = e.source === "url" && !e.auth.keys.length && !e.vars.length ? { ...entryOfPlan(e.id, data), title: e.title } : e;
+          const planned = e.source === "url" && !e.auth.keys.length && !e.vars.length ? { ...entryOfPlan(e.id, data), title: e.title } : e;
+          // Connected already (a pasted address, or a catalog list read before): its form asks for the name.
+          const entry = missing.account.length ? { ...planned, accounts: true, connected: missing.account } : planned;
           return setSheet({ e: entry, form: true, missing });
         }
         const text = (err as Error).message || tr("It did not connect.");
@@ -538,7 +541,13 @@ function CatalogSheet({
       .catch(() => setRedirect(""));
   }, [form, spec.clientApp, approval, e.name]);
   const miss = (name: string) => !!missing && (missing.keys.includes(name) || missing.vars.includes(name));
-  const submit = () => !busy && onConnect(v);
+  // Another account of a connected service needs its own name (the server refuses one over a connector that works).
+  const [noName, setNoName] = useState(false);
+  const submit = () => {
+    if (busy) return;
+    if (spec.account && !accountName(v.account)) return setNoName(true);
+    onConnect(v);
+  };
   const enter = (ev: KeyboardEvent) => ev.key === "Enter" && (ev.preventDefault(), submit());
   const field = (id: string, label: string, input: ReactNode, help?: ReactNode, bad?: boolean) => (
     <div className={`cc-field ${bad ? "bad" : ""}`} key={id}>
@@ -601,8 +610,9 @@ function CatalogSheet({
               field(
                 fid("account"),
                 tr("Account name"),
-                <Input id={fid("account")} value={v.account} autoFocus={!!firstField} onChange={(ev) => setV({ ...v, account: ev.target.value })} onKeyDown={enter} placeholder="work" spellCheck={false} autoComplete="off" />,
-                tr("A short name for this account (lower-case letters, digits, dashes), for more than one account of the service"),
+                <Input id={fid("account")} value={v.account} autoFocus={!!firstField} onChange={(ev) => (setNoName(false), setV({ ...v, account: ev.target.value }))} onKeyDown={enter} placeholder="work" spellCheck={false} autoComplete="off" aria-required aria-invalid={noName} />,
+                tr("Connected already as {names}. Give this account a short name of its own, like work or a client's name.", { names: e.connected.join(", ") }),
+                noName,
               )}
             {spec.email &&
               field(
@@ -709,6 +719,7 @@ function CatalogSheet({
                     ...missing.keys.map((n) => keyLabel(spec.keys.find((k) => k.name === n) ?? { name: n }, spec.keys.length, tr)),
                     ...missing.vars.map((n) => spec.vars.find((x) => x.name === n)?.label || readable(n)),
                     ...(missing.clientId ? [tr("Client id")] : []),
+                    ...(missing.account.length ? [tr("Account name")] : []),
                   ].join(", "),
                 })}
               </Notice>

@@ -259,9 +259,49 @@ Details of the server (`server/routes/connectorcatalog.ts`):
 - `connected` of a registry entry: the kit's `list --json` names its `registryName` or its remote address (`url`).
 
 Every app shows the same form from the entry's `auth` and `vars`: one field per key (secure input, the help line, a
-link to the key page), one per var, the account name for services with `accounts`, the level (Fills at once / Asks you
+link to the key page), one per var, the account name (see Several accounts), the level (Fills at once / Asks you
 / Never for agents) and two buttons: **Connect** and **Do it for me** (the agent brief, `GET /api/connectors/prompt`,
 built the same way for every service).
+
+## Several accounts
+
+Every connector that reaches an account of the person takes more than one, each under a name of its own: a second
+Slack workspace, another Linear team, a client's Notion, a second Google address. One rule for all of them, with no
+switch in a manifest: `accounts` is true for an entry that signs in or takes a key (`auth.kind` key, oauth, cimd,
+oauth-app or account); false for one with nothing to sign in to (a second copy would be the same), a `thisMachine`
+setup and GitHub (one sign-in for git, gh and its connector). `takesAccounts` in `server/connectorcatalog.ts`; the
+apps only read `accounts`. A manifest's `_meta.accounts` only names the env that pins one account's address
+(`{ "env": "USER_GOOGLE_EMAIL" }`); `true` is refused.
+
+- A connector's name is its service plus an optional account: `linear`, `linear-acme` (the kit's `account`). Which
+  connectors belong to a service the kit decides by origin (`madeFrom`: the same recipe, registry entry or address),
+  never by name, so a foreign `slack-2` is no Slack account.
+- A connected entry with `accounts` keeps its row's outline button, "Add account" (else the "Connected" badge). Its
+  form asks for the account name and needs it: "Connected already as linear. Give this account a short name of its
+  own…". A first connector of a service keeps the service's name and asks for none, Google and Microsoft too (their
+  first account asks only for its address). One rule on every app: `accountRequired` (web/connectorBrowse.ts,
+  `CatalogRules` on the iPhone and Android).
+- Connect takes the name as typed and makes it the kit's (`accountName`: lower case, other characters as dashes,
+  "Big Client" → big-client; the apps send it the same way), adds with `--account <name>`: `linear-acme`, its own keys
+  (`LINEAR_API_KEY_ACME`, the kit's suffix), its own sign-in. The form names the service's keys (LINEAR_API_KEY);
+  Connect stores each as the account's own (`accountKey`) and a 400's `missing.keys` names them the form's way
+  (`serviceKey`).
+- The kit's plan names every connector of the service (`accounts`). Connect never saves over one that works, and
+  never gives a second account the plain name the first one left (`linear` free, `linear-work` connected): without a
+  name it answers 400 "It is connected already as linear-work. To add another account, give it a short name of its
+  own." with `missing.account` = those names, so every app opens the form with the name field, also for a pasted
+  address no catalog row knew. With a name that is taken: "You have an account named “acme” of it already". A
+  connector of exactly this name that needs the person (not signed in, key missing) is finished by a plain Connect as
+  before. `taskdesk add` follows the same rule on its own (it refuses and says `--account`).
+- Rename (Settings › Connectors, a row's menu, N on the row under the pointer; web, iPhone and Android alike):
+  `POST /api/connectors/rename { name, account }` gives the connector another account name (`linear` → `linear-work`,
+  "" back to `linear`; kit `taskdesk rename <name> --account <short name>`). Its sign-in, keys (name, level, vault)
+  and level stay; its folder rules and a failed sign-in move along. Rows say `account` and `canRename` (every
+  connector but GitHub's one sign-in and a sign-in still on the phone).
+- "Do it for me" on a connected service: the brief (`others` in `connectPrompt`) says it is another account, asks the
+  person for a short name on a card and adds it with `--account <short name>`, never over the connected one.
+- Connected rows show the account: `linear-acme` → "Linear · acme" (`accountTitle` in `looksOf`); the phone apps'
+  rows show the connector's name.
 
 ## The Connectors page
 
@@ -279,7 +319,8 @@ One layout on every app, calm like the Settings lists (one idea per row, nothing
 - **Results**: "Popular" ("Results" with a search), in the server's order, a connected entry in its place with an ok
   badge "Connected" instead of the button; then, with a search, "Official MCP Registry" as its own group. A row: icon,
   name, its `about` as the second line (wraps, never cut); on the right at most stars (when present, small and
-  neutral, "48.2K") and the outline Connect button or the "Connected" badge. No source, publisher or sign-in kind on
+  neutral, "48.2K") and the outline Connect button, "Add account" on a connected entry that takes more than one
+  (Several accounts), or the "Connected" badge. No source, publisher or sign-in kind on
   rows: they are in the filter and the sheet. One click Connect only for an entry set up by Dreamshift or the team that
   asks nothing; any other opens its sheet first, and on a shared server it starts at "Asks you".
 - **Paste an address or a manifest**: adds by URL or manifest file.

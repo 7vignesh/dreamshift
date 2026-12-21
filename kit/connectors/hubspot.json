@@ -47,8 +47,7 @@
         "HUBSPOT_PRIVATE_APP_TOKEN": {
           "label": "Service key"
         }
-      },
-      "accounts": true
+      }
     }
   }
 }

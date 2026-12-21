@@ -186,6 +186,7 @@ export const KEYMAP: KeyAction[] = [
   { id: 'connectors.search-own', group: 'Connectors', label: 'Search the catalog', keys: ['/'], where: CONNECTORS },
   { id: 'connectors.folders', group: 'Connectors', label: 'Per folder', keys: ['F'], where: LOGINS, when: 'multiplayer' },
   { id: 'connectors.level', group: 'Connectors', label: 'Level of the row under the pointer (else the first): Fills at once, Asks you, Never for agents', keys: ['L'], where: LOGINS, when: 'multiplayer' },
+  { id: 'connectors.rename', group: 'Connectors', label: 'Rename the row under the pointer (else the first): its account name, like work', keys: ['N'], where: LOGINS, when: 'multiplayer' },
   { id: 'connectors.level-fill', group: 'Connectors', label: 'Fills at once', keys: ['1'], note: 'level open', where: LOGINS, when: 'multiplayer' },
   { id: 'connectors.level-ask', group: 'Connectors', label: 'Asks you', keys: ['2'], note: 'level open', where: LOGINS, when: 'multiplayer' },
   { id: 'connectors.level-never', group: 'Connectors', label: 'Never for agents', keys: ['3'], note: 'level open', where: LOGINS, when: 'multiplayer' },

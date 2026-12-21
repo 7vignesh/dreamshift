@@ -24,7 +24,7 @@ const { fetchIcon, iconHash, iconPath, privateAddress, resetIcons, serveIcon } =
 const kit: KitEntry[] = [
   // A setup that replaces the registry's same server (same address): the registry entry is left out.
   { id: 'linear', title: 'Linear', about: 'Issues', icon: 'linear.svg', category: 'tasks', registryName: 'dev.dreamshift/linear', serviceDomain: 'linear.app', server: { transport: 'http', url: 'https://mcp.linear.app/mcp' }, auth: { kind: 'key' }, setup: { why: 'key-guide', reason: 'r' }, source: 'dreamshift', connected: ['linear', 'linear-work'] },
-  { id: 'google', title: 'Google Workspace', about: 'Mail', icon: 'google.svg', category: 'work', registryName: 'dev.dreamshift/google', serviceDomain: 'google.com', repository: 'https://github.com/someone/google-mcp', server: { transport: 'stdio', package: { type: 'pypi', name: 'workspace-mcp', version: '2.7.0' } }, auth: { kind: 'account', provider: 'google' }, accounts: true, setup: { why: 'account' }, source: 'dreamshift', connected: [] },
+  { id: 'google', title: 'Google Workspace', about: 'Mail', icon: 'google.svg', category: 'work', registryName: 'dev.dreamshift/google', serviceDomain: 'google.com', repository: 'https://github.com/someone/google-mcp', server: { transport: 'stdio', package: { type: 'pypi', name: 'workspace-mcp', version: '2.7.0' } }, auth: { kind: 'account', provider: 'google' }, setup: { why: 'account' }, source: 'dreamshift', connected: [] },
   { id: 'cua', title: 'Computer', about: 'This computer', category: 'auto', registryName: 'dev.dreamshift/cua', server: { transport: 'stdio', command: 'cua-driver' }, auth: { kind: 'none' }, setup: { why: 'this-computer' }, source: 'dreamshift' },
   // A team file naming a registry entry it replaces.
   { id: 'crm', title: 'Team CRM', about: 'Customers', category: 'sales', registryName: 'com.example/crm', websiteUrl: 'https://crm.example.com', server: { transport: 'http', url: 'https://crm.example.com/mcp' }, auth: { kind: 'key', keys: [{ name: 'CRM_KEY' }] }, source: 'team' },
@@ -641,4 +641,17 @@ test('icon route: only addresses the catalog named, served from the cache, SVG w
   const priv = deps({ addr: '192.168.0.10' });
   assert.equal((await get(`/connector-icons/${iconHash(privUrl)}.png`, priv)).status, 502);
   assert.equal(priv.gets.length, 0);
+});
+
+test('takesAccounts: every connector that reaches an account of the person takes more than one, under names of their own', async () => {
+  const { takesAccounts } = await import('./connectorcatalog.ts');
+  for (const kind of ['key', 'oauth', 'cimd', 'oauth-app']) assert.equal(takesAccounts({ auth: { kind } }), true, kind);
+  assert.equal(takesAccounts({ auth: { kind: 'account', provider: 'google' } }), true);
+  assert.equal(takesAccounts({ auth: { kind: 'account', provider: 'microsoft' } }), true);
+  // Nothing to sign in to: a second copy would be the same connector.
+  assert.equal(takesAccounts({ auth: { kind: 'none' } }), false);
+  assert.equal(takesAccounts({}), false);
+  // GitHub is one sign-in for git, gh and its connector; a connector that drives this computer exists once.
+  assert.equal(takesAccounts({ auth: { kind: 'account', provider: 'github' } }), false);
+  assert.equal(takesAccounts({ auth: { kind: 'key' }, thisMachine: true }), false);
 });

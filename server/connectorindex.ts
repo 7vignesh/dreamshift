@@ -45,7 +45,6 @@ export type Manifest = {
   server?: { transport?: string; url?: string; package?: { type?: string; name?: string; version?: string }; command?: string; [k: string]: unknown };
   auth?: { kind?: string; keys?: { name: string; label?: string; help?: string; url?: string; shared?: boolean }[]; provider?: string; help?: string; url?: string };
   vars?: { name: string; label?: string; help?: string; required?: boolean; default?: string | null }[];
-  accounts?: boolean;
   thisMachine?: boolean;
   /** A thisMachine setup's computers (Node's process.platform names); without it, every one. */
   platforms?: string[];

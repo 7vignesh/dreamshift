@@ -18,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { ReactNode } from 'react';
 import { LiveAccesses } from './LiveAccess.tsx';
 import { ConnectorCatalog, ConnectorLogo, type RowNote } from './ConnectorCatalog.tsx';
-import type { BriefEntry } from './connectorBrowse.ts';
+import { accountName, type BriefEntry } from './connectorBrowse.ts';
 import { useCatalogPage } from './catalogstore.ts';
 import { isTyping, inOverlay } from './typing.ts';
 import { Notice, Dot, Badge, Button, IconButton, Kbd, Segmented, SkeletonRows } from "./ui.tsx";
@@ -235,6 +235,9 @@ export function Logins({
   const [note, setNote] = useState(notice ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
+  // Rename: the row whose account name is being changed, and the name typed (linear → linear-work).
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [accountDraft, setAccountDraft] = useState('');
   const [value, setValue] = useState('');
   const valueRef = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -300,6 +303,23 @@ export function Logins({
       setData(await api.logins());
       setCatalogV((v) => v + 1);
       setNote({ ok: true, text: tr('{name} removed.', { name }) });
+    });
+  };
+  const startRename = (c: LoginConnector) => {
+    if (!c.canRename) return;
+    setReplacing(null);
+    setAccountDraft(c.account ?? '');
+    setRenaming(c.name);
+  };
+  const rename = (c: LoginConnector) => {
+    const account = accountName(accountDraft);
+    if (account === (c.account ?? '')) return setRenaming(null);
+    void run(`rename:${c.name}`, async () => {
+      const r = await api.kitRename(c.name, account);
+      setRenaming(null);
+      setData(await api.logins());
+      setCatalogV((v) => v + 1);
+      setNote({ ok: true, text: tr('{name} is now {to}.', { name: c.name, to: r.name }) });
     });
   };
   const setLevel = (c: LoginConnector, level: ConnectorLevel) => {
@@ -505,6 +525,7 @@ export function Logins({
         e.stopImmediatePropagation();
         const t = document.activeElement as HTMLElement | null;
         if (replacing) setReplacing(null);
+        else if (renaming) setRenaming(null);
         else if (leveling) setLeveling(null);
         else if (removing) setRemoving(null);
         else if (t && t.tagName === 'INPUT') t.blur();
@@ -517,7 +538,12 @@ export function Logins({
       else if (e.key === '/') key(() => searchRef.current?.focus());
       else if (e.key === 'f' && onFolders) key(onFolders);
       else if (e.key === 'l') key(() => setLeveling(leveling ? null : (pointed.current ?? firstRow())));
-      else if (leveling && data && (e.key === '1' || e.key === '2' || e.key === '3')) {
+      else if (e.key === 'n' && data) {
+        // N: Rename the row under the pointer (else the first one that can be renamed).
+        const name = pointed.current ?? firstRow();
+        const c = data.connectors.find((x) => x.name === name && x.canRename) ?? data.connectors.find((x) => x.canRename);
+        if (c) key(() => startRename(c));
+      } else if (leveling && data && (e.key === '1' || e.key === '2' || e.key === '3')) {
         // 1 2 3 in an open level form: Fills at once, Asks you, Never for agents (a level it cannot have does nothing).
         const c = data.connectors.find((x) => x.name === leveling);
         const l = LEVELS[Number(e.key) - 1].value;
@@ -526,7 +552,7 @@ export function Logins({
     };
     window.addEventListener('keydown', on, true);
     return () => window.removeEventListener('keydown', on, true);
-  }, [replacing, leveling, removing, onClose, load, onFolders, data]);
+  }, [replacing, renaming, leveling, removing, onClose, load, onFolders, data]);
 
   // What the sidebar's "A connector needs you" counts (the server's broken list): on top, out of its own group.
   const brokenSecrets = new Set((data?.broken ?? []).filter((b) => b.kind === 'secret').map((b) => b.id.slice('secret:'.length)));
@@ -565,6 +591,27 @@ export function Logins({
       </Button>
     </div>
   );
+
+  // Rename: the connector's account name, the same for every connector; its sign-in, keys and level stay.
+  const renameForm = (c: LoginConnector) => {
+    const service = c.account && c.name.endsWith(`-${c.account}`) ? c.name.slice(0, -(c.account.length + 1)) : c.name;
+    const next = accountName(accountDraft);
+    const to = next ? `${service}-${next}` : service;
+    return (
+      <div className="mrow-form logins-rename">
+        <div className="team-keyform">
+          <Input className="plain" value={accountDraft} autoFocus maxLength={40} onChange={(e) => setAccountDraft(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), rename(c))}
+            placeholder={tr('Account name, like work')} autoComplete="off" aria-label={tr('Account name of {name}', { name: c.name })} />
+          <Button variant="ghost" size="sm" onClick={() => setRenaming(null)}>{tr('Cancel')}</Button>
+          <Button variant="primary" size="sm" busy={busy === `rename:${c.name}`} disabled={!!busy} onClick={() => rename(c)} kbd="↵">
+            {busy === `rename:${c.name}` ? tr('Saving…') : tr('Rename')}
+          </Button>
+        </div>
+        <span className="muted small">{tr('Becomes {name}', { name: to })}</span>
+      </div>
+    );
+  };
 
   // The row's access column: the way in as an icon; a key opens on Settings › Passwords and keys › Keys.
   const accessCell = (page: LoginsPage, c: LoginConnector) => {
@@ -621,6 +668,7 @@ export function Logins({
       ...(g.id === 'key' ? keys.map((k) => ({ label: keyLabel(k), run: () => (setReplacing(k), setValue('')) })) : []),
       ...(isGithub(c) && onGithub ? [{ label: tr('GitHub App and repositories'), run: onGithub }] : []),
       ...((c.canLogin || gh || device) && !loginFix ? [{ label: gh ? tr('Sign in to GitHub') : signInLabel, run: login }] : []),
+      ...(c.canRename ? [{ label: tr('Rename…'), keys: 'N', run: () => startRename(c) }] : []),
       { label: tr('Remove'), danger: true, confirm: true, run: () => remove(c.name) },
     ];
     const fix = bad && (loginFix ? (
@@ -726,6 +774,7 @@ export function Logins({
         )}
         {rowError?.name === c.name && <Notice tone="danger" inline>{rowError.text.charAt(0).toUpperCase() + rowError.text.slice(1)}</Notice>}
         {formFor && keyForm(page.secrets.find((x) => keyOf(x) === formFor) ?? missingSecret(formFor))}
+        {renaming === c.name && renameForm(c)}
       </div>
     );
   };

@@ -157,6 +157,8 @@ export type GatewayStatus = {
     keys?: string[];
     /** The Google/Microsoft account it signs in to. */
     email?: string;
+    /** Its account name (linear-work → work; kit `add --account`, `rename --account`). */
+    account?: string;
     /** Its sign-in lives on the person's iPhone (the provider, e.g. google). */
     protected?: string;
     /** "Never for agents" (turned off for agents) or "Asks you" (kit/lib/connectors.mjs setLevel). */
@@ -221,6 +223,7 @@ export async function gatewayStatus(person: KitPerson): Promise<GatewayStatus> {
       ...(str(c.refreshedAt) ? { refreshedAt: str(c.refreshedAt) } : {}),
       ...(Array.isArray(c.keys) ? { keys: c.keys.filter((k): k is string => typeof k === 'string' && KEY_NAME.test(k)) } : {}),
       ...(str(c.email) ? { email: str(c.email)!.slice(0, 200) } : {}),
+      ...(str(c.account) && /^[a-z0-9][a-z0-9-]{0,79}$/.test(str(c.account)!) ? { account: str(c.account) } : {}),
       ...(c.protected ? { protected: typeof c.protected === 'string' ? c.protected : 'yes' } : {}),
       ...(c.level === 'never' || c.level === 'approval' ? { level: c.level as 'never' | 'approval' } : {}),
       ...(c.loginable === true ? { loginable: true } : {}),
@@ -329,6 +332,19 @@ export async function addConnector(person: KitPerson, input: string, opts: { nam
 export async function removeConnector(person: KitPerson, name: string): Promise<string> {
   if (!CONNECTOR_NAME.test(name)) throw new KitError('No such connector.', null);
   return kitText(person, ['remove', name]);
+}
+
+/**
+ * Gives a connector its account name, the same for every connector (kit `rename <name> --account <short name>`):
+ * linear → linear-work, "" back to the plain service name. Its sign-in, keys and level stay. Returns the new name.
+ */
+export async function renameConnector(person: KitPerson, name: string, account: string): Promise<string> {
+  if (!CONNECTOR_NAME.test(name)) throw new KitError('No such connector.', null);
+  if (typeof account !== 'string' || account.length > 80 || /[\0\r\n]/.test(account)) throw new KitError('Give it a short account name, like work.', null);
+  const out = await kitText(person, ['rename', name, '--account', account.trim()]);
+  const to = /→\s*(\S+)/.exec(out)?.[1];
+  if (!to || !NEW_CONNECTOR_NAME.test(to)) throw new KitError(out.trim() || 'It was not renamed.', null);
+  return to;
 }
 
 /** Names of the person's keys (never values). */

@@ -68,6 +68,7 @@ import dev.taskdesk.mobile.api.githubLogin
 import dev.taskdesk.mobile.api.githubLoginState
 import dev.taskdesk.mobile.api.githubSignedIn
 import dev.taskdesk.mobile.api.kitRemove
+import dev.taskdesk.mobile.api.kitRename
 import dev.taskdesk.mobile.api.loginDevice
 import dev.taskdesk.mobile.api.setConnectorLevel
 import dev.taskdesk.mobile.api.loginDeviceState
@@ -125,6 +126,9 @@ fun ConnectorsScreen(
     // A Microsoft account's sign-in with a code (POST /api/logins/device): whose, its id, and the code once it is there.
     // The connector whose Remove waits for its confirmation.
     var removing by remember { mutableStateOf<String?>(null) }
+    // The connector whose account name is being changed (Rename), and the name typed.
+    var renaming by remember { mutableStateOf<LoginConnector?>(null) }
+    var accountDraft by remember { mutableStateOf("") }
     // Connect a service: the whole catalog (ConnectorCatalog.kt) and the entry whose sheet is open.
     val catalog = remember { CatalogModel(api, scope) }
     var sheet by remember { mutableStateOf<CatalogSheet?>(null) }
@@ -323,12 +327,24 @@ fun ConnectorsScreen(
         busy = null
     }
 
+    // Rename: its account name (linear → linear-work); its sign-in, keys and level stay.
+    fun rename(c: LoginConnector, draft: String) = scope.launch {
+        val account = CatalogRules.accountName(draft)
+        if (account == (c.account ?: "")) return@launch
+        busy = c.name
+        runCatching { api.kitRename(c.name, account) }
+            .onSuccess { to -> load(); note = Note(true, tr("{name} is now {to}.", "name" to c.name, "to" to to)) }
+            .onFailure { note = Note(false, "${c.name}: ${it.message}") }
+        busy = null
+    }
+
     fun run(a: Action) = when (a) {
         is Action.SignIn -> { signIn(a.name); Unit }
         is Action.CodeSignIn -> { codeLogin(a.name); Unit }
         is Action.Check -> { check(a.name); Unit }
         is Action.Level -> leveling = page?.connectors?.firstOrNull { it.name == a.name }
         is Action.Key -> replacing = a.secret to a.add
+        is Action.Rename -> page?.connectors?.firstOrNull { it.name == a.name }?.let { accountDraft = it.account.orEmpty(); renaming = it }
         is Action.Remove -> removing = a.name
         Action.GithubSignIn -> { githubSignIn(); Unit }
     }
@@ -493,6 +509,29 @@ fun ConnectorsScreen(
             title = { Text(tr("Remove {name}?", "name" to name)) },
             text = { Text(tr("Your chats lose it from their next turn. Its level goes with it.")) },
             confirmButton = { TextButton(onClick = { close(); remove(name) }) { Text(tr("Remove"), color = p.danger, fontWeight = FontWeight.SemiBold) } },
+            dismissButton = { TextButton(onClick = close) { Text(tr("Cancel")) } },
+        )
+    }
+
+    // Rename: the account name, with the name it becomes.
+    renaming?.let { c ->
+        val close = { renaming = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text(tr("Rename…")) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = accountDraft,
+                        onValueChange = { accountDraft = it.take(40) },
+                        singleLine = true,
+                        placeholder = { Text(tr("Account name, like work")) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(tr("Becomes {name}", "name" to ConnectorRules.renamed(c, accountDraft)), style = MaterialTheme.typography.bodySmall, color = p.inkMuted, modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = { TextButton(onClick = { close(); rename(c, accountDraft) }) { Text(tr("Rename"), fontWeight = FontWeight.SemiBold) } },
             dismissButton = { TextButton(onClick = close) { Text(tr("Cancel")) } },
         )
     }

@@ -769,6 +769,7 @@ export const DE_MESSENGERS: Record<string, string> = {
   "back in the Inbox now": "jetzt zurück im Posteingang",
   "Read again": "Neu laden",
   "Search the catalog": "Im Katalog suchen",
+  "Rename the row under the pointer (else the first): its account name, like work": "Zeile unter dem Zeiger umbenennen (sonst die erste): ihr Account-Name, z. B. work",
   "Level of the row under the pointer (else the first): Fills at once, Asks you, Never for agents": "Stufe der Zeile unter dem Zeiger (sonst der ersten): Füllt sofort aus, Fragt dich, Nie für Agenten",
   "Fills at once / Asks you / Never for agents": "Füllt sofort aus / Fragt dich / Nie für Agenten",
   "Connector level…": "Stufe eines Connectors…",

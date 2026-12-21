@@ -118,6 +118,20 @@ export function runsOf(server: Manifest['server']): Runs | null {
   return null;
 }
 
+/** Sign-in kinds where each connector reaches one account of its own (a key, a sign-in, an OAuth app): more than one
+ *  of them is a second account, under a name of its own (`taskdesk add <id> --account <name>`: linear-acme with its own
+ *  LINEAR_API_KEY_ACME, its own sign-in). */
+const ACCOUNT_KINDS = new Set(['key', 'oauth', 'cimd', 'oauth-app', 'account']);
+/**
+ * Can the person add more than one account of it? The same rule for every connector: one that signs in or takes a key
+ * (no switch in a manifest). Not one with nothing to sign in to (a second copy would be the same), not one that drives
+ * this computer, and not GitHub (one sign-in for git, gh and its connector, kit/lib/github.mjs).
+ */
+export function takesAccounts(m: Pick<Manifest, 'auth' | 'thisMachine'>): boolean {
+  if (m.thisMachine || m.auth?.provider === 'github') return false;
+  return ACCOUNT_KINDS.has(m.auth?.kind ?? 'none');
+}
+
 const toolsOf = (m: Manifest) => (typeof m.tools === 'number' ? m.tools : Array.isArray(m.tools) ? m.tools.length : null);
 
 function entryOf(m: Manifest, source: CatalogEntry['source'], connected: string[], gh: GithubEntry | undefined, parts: Parts): CatalogEntry {
@@ -149,7 +163,7 @@ function entryOf(m: Manifest, source: CatalogEntry['source'], connected: string[
       ...(m.auth?.url ? { url: m.auth.url } : {}),
     },
     vars: Array.isArray(m.vars) ? m.vars : [],
-    accounts: m.accounts === true,
+    accounts: takesAccounts(m),
     tools: toolsOf(m),
     connected,
     ...(m.registryName ? { registryName: m.registryName } : {}),

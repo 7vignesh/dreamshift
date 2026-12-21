@@ -198,6 +198,12 @@ export function personRules(person: string): McpSettings {
   }
 }
 
+/** A renamed connector keeps its place in every folder rule and in the default (kit rename, routes/connectors.ts). */
+export function renameInRules(r: McpSettings, from: string, to: string): McpSettings {
+  const swap = (list: string[]) => [...new Set(list.map((n) => (n === from ? to : n)))];
+  return { rules: r.rules.map((x) => ({ ...x, servers: swap(x.servers) })), default: r.default === null ? null : swap(r.default) };
+}
+
 export function savePersonRules(person: string, v: unknown): McpSettings {
   const clean = cleanMcp(v);
   const file = rulesFile(person);

@@ -9,7 +9,7 @@ import path from 'node:path'
 import { search } from '../lib/catalog.mjs'
 import { addSource, listSources, removeSource, sourceEntries } from '../lib/sources.mjs'
 import { catalogEntries, teamManifests } from '../lib/manifest.mjs'
-import { addConnector, annotate, renameConnector, applyAll, blockers, describe, loadConnectors, saveConnectors, printHeaders, removeConnector, runServer, secretsOf } from '../lib/connectors.mjs'
+import { accountRename, addConnector, annotate, renameConnector, applyAll, blockers, describe, loadConnectors, saveConnectors, printHeaders, removeConnector, runServer, secretsOf } from '../lib/connectors.mjs'
 import { exportCred, sealable } from '../lib/credseal.mjs'
 import { DEFAULT_SERVICE, checkItem, getItem, listItems, listSecrets, localValues, ownSecret, promptSecret, readValueOrThrow, removeKey, secretBackend, setItem, setLink, setSecret, setSecrets, tidyNow, vaultLink } from '../lib/secrets.mjs'
 import { LINK_NAME, callLink } from '../lib/vaultlink.mjs'
@@ -75,7 +75,8 @@ Connectors
   add <url> --client-id id [--client-secret-key KEY]
                              with an OAuth app of your own (a service that does not let apps register)
   remove <name>              disconnect it
-  rename <old> <new>         rename it (e.g. notion → notion-work), keeping its login
+  rename <old> <new>         rename it (e.g. notion → notion-work), keeping its login and keys
+  rename <name> --account <a>  give it an account name (notion → notion-work; "" for plain notion)
   list [--json]              your connectors and whether their keys are set
   level <name> [free|approval|never]
                              its level: free (Fills at once, the default), approval (Asks you: a chat gets it
@@ -499,10 +500,11 @@ async function main() {
           // open: a server that answers without a sign-in (and none was made, and it has not asked for one since).
           const kind = c.type === 'stdio' ? 'local' : secretsOf(c).length ? 'key' : isOpen(c, l) ? 'open' : 'login'
           // keys: the names of the stored keys it uses (Logins offers "Replace" right on the connector); email: the
-          // account a Google/Microsoft connector signs in to; protected: its sign-in lives on the person's iPhone.
+          // account a Google/Microsoft connector signs in to; account: its account name (linear-work → work, Rename);
+          // protected: its sign-in lives on the person's iPhone.
           const keys = secretsOf(c).filter(k => ownSecret(k) || builtinSecret(k, () => null) == null)
           const email = c.email ?? ms365EmailOf(c)
-          const extra = { ...(keys.length ? { keys } : {}), ...(email ? { email } : {}), ...(c.protected ? { protected: c.protected.provider ?? true } : {}), ...(c.level === 'never' || (c.level === 'approval' && !c.protected) ? { level: c.level } : {}) }
+          const extra = { ...(keys.length ? { keys } : {}), ...(email ? { email } : {}), ...(c.account ? { account: c.account } : {}), ...(c.protected ? { protected: c.protected.provider ?? true } : {}), ...(c.level === 'never' || (c.level === 'approval' && !c.protected) ? { level: c.level } : {}) }
           // A Google account (lib/signin.mjs): signed in while its token file is there; past its maximum age the
           // file goes here. loginable: Dreamshift can sign it in again (taskdesk login in the server browser).
           const g = signinState(n, c)
@@ -677,8 +679,10 @@ async function main() {
     }
     case 'rename':
     case 'mv': {
-      const [from, to] = positional()
-      if (!from || !to) throw new Error('taskdesk rename <old> <new>')
+      const [from, named] = positional()
+      const account = opt('--account')
+      if (!from || (!named && account === undefined) || (named && account !== undefined)) throw new Error('taskdesk rename <old> <new>, or taskdesk rename <name> --account <short name> ("" for the plain service name)')
+      const to = named ?? accountRename(from, account)
       const r = renameConnector(from, to)
       console.log(`${from} → ${to}${r.login ? ' (login kept)' : ''}${r.registered ? '' : ' (not registered yet: waits for its key)'}`)
       return

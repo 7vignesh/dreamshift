@@ -1,0 +1,4 @@
+/* Connectors (web/Logins.tsx): Rename on a connector row, the account field with its buttons and the new name on its
+   own line under it. */
+.logins-rename { display: flex; flex-direction: column; gap: 6px; }
+.logins-rename .team-keyform input { min-width: 8em; }

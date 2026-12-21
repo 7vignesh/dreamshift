@@ -747,6 +747,7 @@ export const FR_MESSENGERS: Record<string, string> = {
   "back in the Inbox now": "de retour dans la Boîte de réception",
   "Read again": "Actualiser",
   "Search the catalog": "Rechercher dans le catalogue",
+  "Rename the row under the pointer (else the first): its account name, like work": "Renommer la ligne sous le pointeur (sinon la première) : son nom de compte, comme work",
   "Level of the row under the pointer (else the first): Fills at once, Asks you, Never for agents": "Niveau de la ligne sous le pointeur (sinon de la première) : Remplit directement, Vous demande, Jamais pour les agents",
   "Fills at once / Asks you / Never for agents": "Remplit directement / Vous demande / Jamais pour les agents",
   "Connector level…": "Niveau d’un connecteur…",

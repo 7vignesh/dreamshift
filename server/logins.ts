@@ -41,6 +41,11 @@ export type ConnectorRow = {
   keys?: string[];
   /** The account it signs in to. */
   email?: string;
+  /** Its account name, so two accounts of one service tell apart (linear-work → work). */
+  account?: string;
+  /** Rename gives it another account name (POST /api/connectors/rename): every connector but GitHub's one sign-in
+   *  and a sign-in still on the phone. */
+  canRename?: true;
   /** Its sign-in lives on the person's phone: the provider (google, microsoft). */
   provider?: string;
   /** "Sign in again on the server" goes with a code (a Microsoft account; POST /api/logins/device), not a page. */
@@ -134,6 +139,8 @@ export function summarize(status: GatewayStatus, secrets: SecretItem[], now = ne
         group: groupOf(c),
         ...(c.keys?.length ? { keys: c.keys.map((k) => `${KIT_SERVICE}/${k}`) } : {}),
         ...(c.email ? { email: c.email } : {}),
+        ...(c.account ? { account: c.account } : {}),
+        ...(c.name !== 'github' && !c.protected ? { canRename: true as const } : {}),
         ...(c.protected && c.protected !== 'yes' ? { provider: c.protected } : {}),
         ...(code ? { codeLogin: true as const } : {}),
         ...(c.sealed && !locked ? { sealed: true as const } : {}),
@@ -262,6 +269,19 @@ export function noteSignin(person: string, name: string, error: string | null, n
   else delete mine[name];
   if (Object.keys(mine).length) all[person] = mine;
   else delete all[person];
+  try {
+    fs.writeFileSync(FAILED(), `${JSON.stringify(all)}\n`, { mode: 0o600 });
+  } catch {
+    // not kept: the row is honest again at the next failed try
+  }
+}
+/** A renamed connector takes its failed "Sign in again" along; nothing stays under the old name for a new one. */
+export function renameSigninFailed(person: string, from: string, to: string): void {
+  const all = loadFailed();
+  const mine = all[person];
+  if (!mine?.[from]) return;
+  mine[to] = mine[from];
+  delete mine[from];
   try {
     fs.writeFileSync(FAILED(), `${JSON.stringify(all)}\n`, { mode: 0o600 });
   } catch {

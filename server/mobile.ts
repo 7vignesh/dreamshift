@@ -549,7 +549,7 @@ export function allowed(method: string, parts: string[]): boolean {
   // every change (server/routes/connectors.ts).
   if (parts[1] === 'connectors' && parts.length === 2) return method === 'GET' || method === 'POST';
   // The catalog (read) and Connect (docs/connectors-catalog.md, routes/connectorcatalog.ts).
-  if (parts[1] === 'connectors' && parts.length === 3) return ['prompt', 'list', 'search', 'catalog'].includes(parts[2]) ? method === 'GET' : ['add', 'remove', 'connect'].includes(parts[2]) && method === 'POST';
+  if (parts[1] === 'connectors' && parts.length === 3) return ['prompt', 'list', 'search', 'catalog'].includes(parts[2]) ? method === 'GET' : ['add', 'remove', 'rename', 'connect'].includes(parts[2]) && method === 'POST';
   // Logins: the person's connector logins and keys (names only), log in again, replace or check a key, a connector's
   // level (the route refuses agents; the phone asks for Face ID before loosening it), and a Microsoft
   // account's sign-in with a code (start it, read its code; the route refuses agents and answers only its person), and

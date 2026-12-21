@@ -15,6 +15,10 @@ import {
   isAddress,
   kindQuery,
   looksOf,
+  accountName,
+  accountRequired,
+  accountTitle,
+  formOf,
   NO_GUARANTEE,
   SOURCE_LABELS,
   missingOf,
@@ -109,7 +113,7 @@ test("the connect body holds only what is filled in", () => {
 
 test("a 400 names what is missing; a pasted address becomes an entry of its own", () => {
   assert.equal(missingOf({ error: "x" }), null);
-  assert.deepEqual(missingOf({ missing: { keys: ["API_KEY", 3], vars: ["REGION"], clientId: true } }), { keys: ["API_KEY"], vars: ["REGION"], clientId: true });
+  assert.deepEqual(missingOf({ missing: { keys: ["API_KEY", 3], vars: ["REGION"], clientId: true } }), { keys: ["API_KEY"], vars: ["REGION"], clientId: true, account: [] });
   const e = entryOfPlan("https://mcp.example.com/mcp", { plan: { name: "example", kind: "key", keys: ["TOKEN"] } });
   assert.equal(e.title, "example");
   assert.equal(e.source, "url");
@@ -125,11 +129,37 @@ test("the agent brief, where it runs and the connected rows' looks come from the
   assert.deepEqual(whereItRuns(item({ runs: { where: "remote", host: "mcp.example.com" } })), { remote: true, text: "mcp.example.com" });
   assert.deepEqual(whereItRuns(item({ runs: { where: "local", package: "npm @example/mcp@1.2.3" } })), { remote: false, text: "npm @example/mcp@1.2.3" });
   const looks = looksOf([item({ id: "io.example/maps", name: "maps", icon: "/i.png", connected: ["maps-work"] }), item({ id: "notes", name: "notes", title: "Notes" }), item({ id: "x/maps", name: "maps", title: "Other maps" })]);
-  assert.deepEqual(looks.get("maps-work"), { title: "Maps", icon: "/i.png" });
+  assert.deepEqual(looks.get("maps-work"), { title: "Maps · work", icon: "/i.png" });
   assert.equal(looks.get("notes")?.title, "Notes");
   assert.equal(looks.get("maps")?.title, "Maps");
   assert.equal(looks.get("nope"), undefined);
   // A connector that needs the person is not in `connected` (not signed in yet), but keeps its service's look.
   const waiting = looksOf([item({ id: "cloud", name: "cloud", title: "Cloud", icon: "/c.png", connected: [], added: ["cloud-work"] })]);
-  assert.deepEqual(waiting.get("cloud-work"), { title: "Cloud", icon: "/c.png" });
+  assert.deepEqual(waiting.get("cloud-work"), { title: "Cloud · work", icon: "/c.png" });
+});
+
+test("another account: the form asks for its name once the service is connected, and Connect needs it then", () => {
+  const key = { kind: "key", keys: [{ name: "API_KEY" }] };
+  // A first connector of a service keeps the service's name: no name asked.
+  assert.equal(formOf(item({ auth: key, accounts: true })).account, false);
+  assert.equal(oneClick(item({ auth: { kind: "oauth", keys: [] }, accounts: true })), true);
+  // Connected already: the name is asked and needed.
+  const two = formOf(item({ auth: key, accounts: true, connected: ["maps"] }));
+  assert.equal(two.account, true);
+  assert.equal(oneClick(item({ auth: { kind: "oauth", keys: [] }, accounts: true, connected: ["maps"] })), false);
+  // Google and Microsoft follow the same rule: the first account asks only for its address, the second for a name too.
+  const g = formOf(item({ auth: { kind: "account", keys: [], provider: "google" }, accounts: true }));
+  assert.deepEqual([g.account, g.email], [false, true]);
+  assert.deepEqual([formOf(item({ auth: { kind: "account", keys: [], provider: "google" }, accounts: true, connected: ["google"] })).account], [true]);
+  // Connect's 400 names the accounts a pasted address has already.
+  assert.deepEqual(missingOf({ missing: { keys: [], vars: [], account: ["docs-a"] } }), { keys: [], vars: [], clientId: false, account: ["docs-a"] });
+  // A service that takes no second account never asks.
+  assert.equal(accountRequired(item({ auth: key, accounts: false, connected: ["maps"] })), false);
+  // The name as Connect takes it, the same rule as the server's.
+  assert.equal(accountName(" Big Client "), "big-client");
+  assert.equal(accountName("Acme_GmbH!"), "acme-gmbh");
+  assert.equal(accountName("ü"), "");
+  assert.equal(accountTitle({ name: "linear", title: "Linear" }, "linear-acme"), "Linear · acme");
+  assert.equal(accountTitle({ name: "linear", title: "Linear" }, "linear"), "Linear");
+  assert.equal(accountTitle({ name: "linear", title: "Linear" }, "linear-"), "Linear");
 });

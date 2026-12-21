@@ -50,7 +50,6 @@
   "{n} on GitHub": "{n} en GitHub",
   "Starting a chat…": "Iniciando un chat…",
   "A key you make at the service": "Una clave que creas en el servicio",
-  "A short name for this account (lower-case letters, digits, dashes), for more than one account of the service": "Un nombre corto para esta cuenta (minúsculas, dígitos, guiones), para más de una cuenta del servicio",
   "An OAuth app of your own: its client id and secret, then the sign-in": "Una app OAuth propia: su ID de cliente y su secreto, luego el inicio de sesión",
   "Anyone can publish there; it only checks who owns the name.": "Cualquiera puede publicar allí; solo comprueba quién es dueño del nombre.",
   "Client id": "ID de cliente",
@@ -67,5 +66,6 @@
   "Still needed: {what}": "Aún falta: {what}",
   "Your account's address, then the provider's sign-in": "La dirección de tu cuenta, luego el inicio de sesión del proveedor",
   "Make an OAuth app at the service with this redirect address, then paste its client id and secret.": "Crea una app OAuth en el servicio con esta dirección de redirección y luego pega su ID de cliente y su secreto.",
-  "Shown once the connector is added; Do it for me sets the app up for you.": "Se muestra cuando el conector esté añadido; Hazlo por mí configura la app por ti."
+  "Shown once the connector is added; Do it for me sets the app up for you.": "Se muestra cuando el conector esté añadido; Hazlo por mí configura la app por ti.",
+  "Connected already as {names}. Give this account a short name of its own, like work or a client's name.": "Ya conectado como {names}. Dale a esta cuenta un nombre corto propio, como work o el nombre de un cliente."
 }

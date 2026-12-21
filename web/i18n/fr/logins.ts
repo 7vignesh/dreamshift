@@ -776,7 +776,7 @@ export const FR_LOGINS: Record<string, string> = {
   "On {host}": "Sur {host}",
   "Connect {name}": "Connecter {name}",
   "Account name": "Nom du compte",
-  "A short name for this account (lower-case letters, digits, dashes), for more than one account of the service": "Un nom court pour ce compte (minuscules, chiffres, tirets), pour plusieurs comptes du service",
+  "Connected already as {names}. Give this account a short name of its own, like work or a client's name.": "Déjà connecté en tant que {names}. Donnez à ce compte un nom court à lui, comme work ou le nom d'un client.",
   "Account address": "Adresse du compte",
   "Redirect address for your OAuth app": "Adresse de redirection pour votre app OAuth",
   "Shown once the connector is added; Do it for me sets the app up for you.": "Affichée une fois le connecteur ajouté ; « Fais-le pour moi » configure l’app pour vous.",
@@ -863,4 +863,8 @@ export const FR_LOGINS: Record<string, string> = {
   "No logins: the group name must match exactly; a subgroup as “Agents/Deep”.": "Pas d’identifiants : le nom du groupe doit correspondre exactement ; un sous-groupe s’écrit « Agents/Deep ».",
   "Payment cards are never read from KeePassXC.": "Les cartes de paiement ne sont jamais lues depuis KeePassXC.",
   "KeePassXC user guide": "Guide d’utilisation de KeePassXC",
+  "{name} is now {to}.": "{name} s’appelle maintenant {to}.",
+  "Account name, like work": "Nom du compte, comme work",
+  "Account name of {name}": "Nom du compte de {name}",
+  "Becomes {name}": "Devient {name}",
 };

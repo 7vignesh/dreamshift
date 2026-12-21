@@ -124,6 +124,33 @@ final class ConnectorCatalogTests: XCTestCase {
         XCTAssertEqual(CatalogRules.query(q: "", source: [], kind: ["oauth"], category: [], cursor: nil), "/api/connectors/catalog?kind=cimd,oauth")
     }
 
+    /// Another account (web/connectorBrowse.test.ts, the same cases): the name is asked once the service is connected
+    /// and needed then, Google and Microsoft too (their first account asks only for its address); Connect's 400 names
+    /// the accounts a pasted address has; the name as Connect takes it.
+    func testAnotherAccount() throws {
+        let key = ConnectorEntry.Auth(kind: "key", keys: [.init(name: "API_KEY", label: nil, help: nil, url: nil)])
+        let first = ConnectorEntry(id: "maps", name: "maps", title: "Maps", source: "dreamshift", auth: key, accounts: true)
+        XCTAssertFalse(CatalogRules.accountRequired(first))
+        XCTAssertTrue(CatalogRules.oneTap(ConnectorEntry(id: "maps", name: "maps", title: "Maps", source: "dreamshift", auth: .init(kind: "oauth"), accounts: true)))
+        let two = ConnectorEntry(id: "maps", name: "maps", title: "Maps", source: "dreamshift", auth: key, accounts: true, connected: ["maps"])
+        XCTAssertTrue(CatalogRules.accountRequired(two))
+        XCTAssertFalse(CatalogRules.oneTap(ConnectorEntry(id: "maps", name: "maps", title: "Maps", source: "dreamshift", auth: .init(kind: "oauth"), accounts: true, connected: ["maps"])))
+        let google = ConnectorEntry(id: "google", name: "google", title: "Google", source: "dreamshift", auth: .init(kind: "account"), accounts: true)
+        XCTAssertFalse(CatalogRules.accountRequired(google))
+        XCTAssertTrue(CatalogRules.accountRequired(ConnectorEntry(id: "google", name: "google", title: "Google", source: "dreamshift", auth: .init(kind: "account"), accounts: true, connected: ["google"])))
+        XCTAssertFalse(CatalogRules.accountRequired(ConnectorEntry(id: "maps", name: "maps", title: "Maps", source: "dreamshift", auth: key, accounts: false, connected: ["maps"])))
+        // A pasted address connected already: the 400's missing.account makes the form ask for the name.
+        let m = try JSONDecoder().decode(ConnectMissing.self, from: Data(#"{"error":"It is connected already as docs-a.","missing":{"keys":[],"vars":[],"account":["docs-a"]}}"#.utf8))
+        XCTAssertEqual(m.missing?.account, ["docs-a"])
+        let pasted = ConnectorEntry(id: "https://docs.example.com/mcp", name: "docs", title: "docs", source: "url", auth: .init(kind: "oauth"), accounts: false)
+        XCTAssertFalse(CatalogRules.accountRequired(pasted))
+        XCTAssertTrue(CatalogRules.accountRequired(CatalogRules.withAccounts(pasted, m.missing)))
+        XCTAssertEqual(CatalogRules.withAccounts(pasted, m.missing).connected, ["docs-a"])
+        XCTAssertEqual(CatalogRules.accountName(" Big Client "), "big-client")
+        XCTAssertEqual(CatalogRules.accountName("Acme_GmbH!"), "acme-gmbh")
+        XCTAssertEqual(CatalogRules.accountName("ü"), "")
+    }
+
     func testLevelOneTapAndLinks() throws {
         let a = try JSONDecoder().decode(CatalogAnswer.self, from: Data(answer.utf8))
         let maps = a.entries[1], notes = a.entries[2], weather = a.entries[3]

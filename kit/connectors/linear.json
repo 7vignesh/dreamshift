@@ -43,8 +43,7 @@
           "label": "Personal API key (lin_api_…)",
           "url": "https://linear.app/settings/account/security"
         }
-      },
-      "accounts": true
+      }
     }
   }
 }

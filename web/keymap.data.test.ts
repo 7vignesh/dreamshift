@@ -25,7 +25,7 @@ const ALLOWED_SHARED: { keys: string; ids: string[]; why: string }[] = [
   { keys: 'A', ids: ['reply.quote', 'inbox.ask', 'todos.agent', 'taskdesk.computer-auto', 'settings.provider-add'], why: PAGE },
   { keys: 'E', ids: ['task.archive', 'inbox.archive'], why: PAGE },
   { keys: 'H', ids: ['task.remind', 'inbox.later'], why: PAGE },
-  { keys: 'N', ids: ['task.side-chat', 'inbox.snippet-new', 'settings.vault-new', 'settings.key-new', 'settings.provider-add-account'], why: PAGE },
+  { keys: 'N', ids: ['task.side-chat', 'inbox.snippet-new', 'settings.vault-new', 'settings.key-new', 'settings.provider-add-account', 'connectors.rename'], why: PAGE },
   { keys: 'Z', ids: ['task.undo', 'inbox.undo-send', 'cards.stack-undo'], why: "one handler: App's Z undoes the newest undoable step, whatever it was" },
   { keys: 'T', ids: ['task.terminal', 'inbox.today', 'settings.usage-this-month', 'settings.wizard-terminal'], why: PAGE },
   { keys: 'P', ids: ['task.pick-element', 'scheduled.pause', 'todos.priority', 'settings.network-phone'], why: PAGE },

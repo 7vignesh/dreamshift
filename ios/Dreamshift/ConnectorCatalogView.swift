@@ -302,7 +302,8 @@ struct CatalogEntrySheet: View {
     @State private var copied = false
     @State private var ready = false
 
-    private var entry: ConnectorEntry { open.entry }
+    /// The entry, connected already as Connect's 400 said (`missing.account`), so the form asks for the name.
+    private var entry: ConnectorEntry { CatalogRules.withAccounts(open.entry, missing?.missing) }
     private var kind: String { entry.auth.kind }
     private var needs: ConnectMissing.Names { missing?.missing ?? .init() }
     /// The key fields: the entry's keys, then any key Connect said is missing that the entry did not name.
@@ -312,13 +313,18 @@ struct CatalogEntrySheet: View {
     private var varFields: [ConnectorEntry.Var] {
         entry.vars + needs.vars.filter { v in !entry.vars.contains { $0.name == v } }.map { .init(name: $0, label: nil, help: nil, required: true, default: nil) }
     }
-    private var hasFields: Bool { !keyFields.isEmpty || !varFields.isEmpty || entry.accounts || kind == "account" || kind == "oauth-app" }
+    private var hasFields: Bool { !keyFields.isEmpty || !varFields.isEmpty || CatalogRules.accountRequired(entry) || kind == "account" || kind == "oauth-app" }
+    /// Another account of a connected service: why its name is needed, and which connectors it has already.
+    private var anotherAccount: String {
+        tr("Connected already as {names}. Give this account a short name of its own, like work or a client's name.", ["names": entry.connected.joined(separator: ", ")])
+    }
     /// What Connect said is still missing, in the form's own words (never an env name).
     private var stillNeeded: String? {
         guard missing != nil else { return nil }
         let words = needs.keys.map { n in CatalogRules.keyLabel(keyFields.first { $0.name == n } ?? .init(name: n, label: nil, help: nil, url: nil), count: keyFields.count) }
             + needs.vars.map { n in varFields.first { $0.name == n }?.label ?? CatalogRules.readable(n) }
             + (needs.clientId == true ? ["Client id"] : []) // i18n-ignore: tr() below
+            + (needs.account.isEmpty ? [] : ["Account name"]) // i18n-ignore: tr() below
         return words.isEmpty ? nil : tr("Still needed: {what}", ["what": words.map { tr($0) }.joined(separator: ", ")])
     }
 
@@ -415,8 +421,8 @@ struct CatalogEntrySheet: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel(tr("Account address"))
                 }
             }
-            if entry.accounts {
-                field(tr("Account name"), help: tr("A short name for this account (lower-case letters, digits, dashes), for more than one account of the service")) {
+            if CatalogRules.accountRequired(entry) {
+                field(tr("Account name"), missing: !needs.account.isEmpty, help: anotherAccount) {
                     TextField("work", text: $account) // i18n-ignore: an example name, like the web's
                         .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel(tr("Account name"))
                 }
@@ -537,7 +543,13 @@ struct CatalogEntrySheet: View {
         if !k.isEmpty { body["keys"] = k }
         let v = vars.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.value.isEmpty }
         if !v.isEmpty { body["vars"] = v }
-        let a = account.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let a = CatalogRules.accountName(account)
+        // Another account needs its own name: never sent without one (the server would refuse it too).
+        if a.isEmpty && CatalogRules.accountRequired(entry) {
+            Haptics.error()
+            error = anotherAccount
+            return
+        }
         if !a.isEmpty { body["account"] = a }
         let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         if !mail.isEmpty { body["email"] = mail }

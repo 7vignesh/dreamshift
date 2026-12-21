@@ -171,5 +171,10 @@
   "Key: {level}": "Schlüssel: {level}",
   "Level: {level}": "Stufe: {level}",
   "Used by {list}": "Genutzt von {list}",
-  "The GitHub App and the repositories agents may use": "Die GitHub-App und die Repositories, die Agenten nutzen dürfen"
+  "The GitHub App and the repositories agents may use": "Die GitHub-App und die Repositories, die Agenten nutzen dürfen",
+ "Rename…": "Umbenennen…",
+ "Rename": "Umbenennen",
+ "Account name, like work": "Account-Name, z. B. work",
+ "Becomes {name}": "Wird zu {name}",
+ "{name} is now {to}.": "{name} heißt jetzt {to}."
 }

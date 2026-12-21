@@ -18,7 +18,7 @@ const FAKE_KIT = `
 const fs = require('node:fs');
 const [user, ...args] = process.argv.slice(2);
 const file = process.env.KIT_DIR + '/' + user + '.json';
-const st = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { connectors: { linear: { kind: 'key', state: 'registered' } }, secrets: ['TASKDESK_KIT_GATEWAY_TOKEN'], values: {}, logins: {} };
+const st = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { connectors: { linear: { kind: 'key', state: 'registered', keys: ['LINEAR_API_KEY'] } }, secrets: ['TASKDESK_KIT_GATEWAY_TOKEN', ...(user === 'td-alice' ? ['LINEAR_API_KEY'] : [])], values: {}, logins: {} };
 const save = () => fs.writeFileSync(file, JSON.stringify(st));
 const valued = ['--name', '--redirect', '--finish', '--service', '--client-id', '--client-secret-key', '--account', '--email', '--var'];
 const pos = args.filter((a, i) => !a.startsWith('--') && !valued.includes(args[i - 1]) && !a.startsWith('fake-unit='));
@@ -32,9 +32,10 @@ const PLANS = {
   notion: { name: 'notion', kind: 'oauth', keys: [], vars: [] },
   'acme-app': { name: 'acme-app', kind: 'oauth-app', keys: [], vars: [] },
   'com.example/alpha': { name: 'alpha', kind: 'none', keys: [], vars: [] },
+  'https://docs.example.com/mcp': { name: 'docs', kind: 'oauth', keys: [], vars: [] },
 };
 if (cmd === 'catalog') out({ entries: [
-  { id: 'linear', title: 'Linear', icon: 'linear.svg', category: 'tasks', auth: { kind: 'key', keys: [{ name: 'LINEAR_API_KEY' }] }, source: 'dreamshift', connected: Object.keys(st.connectors).filter((n) => n === 'linear') },
+  { id: 'linear', title: 'Linear', icon: 'linear.svg', category: 'tasks', auth: { kind: 'key', keys: [{ name: 'LINEAR_API_KEY' }] }, source: 'dreamshift', connected: Object.keys(st.connectors).filter((n) => n === 'linear' || n.startsWith('linear-')) },
   { id: 'notion', title: 'Notion', category: 'work', auth: { kind: 'oauth' }, source: 'dreamshift', connected: [] },
   { id: 'team-crm', title: 'Team CRM', icon: 'https://cdn.example.com/crm.png', category: 'sales', auth: { kind: 'none' }, source: 'team', connected: [] },
 ] });
@@ -43,16 +44,19 @@ else if (cmd === 'add' && args.includes('--plan')) {
   const p = PLANS[sub];
   if (!p) { out({ error: 'No connector "' + sub + '".' }); process.exit(1); }
   const n = opt('--account') ? p.name + '-' + opt('--account') : p.name;
-  out({ ...p, name: n, missing: { keys: p.keys.filter((k) => !st.secrets.includes(k)), vars: p.vars } });
+  const keys = p.keys.map((k) => (opt('--account') ? k + '_' + opt('--account').toUpperCase().replace(/-/g, '_') : k));
+  const accounts = Object.keys(st.connectors).filter((x) => x === p.name || x.startsWith(p.name + '-'));
+  out({ ...p, name: n, keys, accounts, missing: { keys: keys.filter((k) => !st.secrets.includes(k)), vars: p.vars } });
 }
 else if (cmd === 'add') {
   const p = PLANS[sub];
   const n = opt('--account') ? p.name + '-' + opt('--account') : p.name;
-  st.connectors[n] = { kind: p.kind === 'key' ? 'key' : p.kind === 'none' ? 'open' : 'login', state: 'registered', vars: optAll('--var'), clientId: opt('--client-id') ?? null, clientSecretKey: opt('--client-secret-key') ?? null, ...(sub.includes('/') ? { registryName: sub } : {}) };
+  const sfx = opt('--account') ? '_' + opt('--account').toUpperCase().replace(/-/g, '_') : '';
+  st.connectors[n] = { kind: p.kind === 'key' ? 'key' : p.kind === 'none' ? 'open' : 'login', state: 'registered', keys: p.keys.map((k) => k + sfx), vars: optAll('--var'), clientId: opt('--client-id') ?? null, clientSecretKey: opt('--client-secret-key') ?? null, ...(sub.includes('/') ? { registryName: sub } : {}) };
   save();
   out({ name: n, kind: p.kind, waitsFor: [] });
 }
-else if (cmd === 'gateway' && sub === 'status') out({ person: user.slice(3), port: 7391, connectors: Object.entries(st.connectors).map(([n, c]) => ({ name: n, kind: c.kind, ...(c.kind === 'login' ? { signedIn: !!st.logins[n] } : {}) })) });
+else if (cmd === 'gateway' && sub === 'status') out({ person: user.slice(3), port: 7391, connectors: Object.entries(st.connectors).map(([n, c]) => ({ name: n, kind: c.kind, ...(c.keys?.length ? { keys: c.keys } : {}), ...(c.kind === 'login' ? { signedIn: !!st.logins[n] } : {}) })) });
 else if (cmd === 'gateway' && sub === 'login' && args.includes('--start')) out({ connector: name, url: 'https://auth.example.com/authorize?redirect_uri=' + encodeURIComponent(opt('--redirect')), state: 's1' });
 else if (cmd === 'secret' && sub === 'list') out({ backend: 'file', names: st.secrets, items: st.secrets.map((n) => ({ service: 'taskdesk', name: n })) });
 else if (cmd === 'secret' && sub === 'set') { st.values[name] = fs.readFileSync(0, 'utf8'); if (!st.secrets.includes(name)) st.secrets.push(name); save(); console.log('Stored ' + name + '.'); }
@@ -91,7 +95,7 @@ KIT_DIR='${dir}' exec '${process.execPath}' '${dir}/kit.cjs' "$user" "$@"
   process.env.TASKDESK_MODE = 'server';
   process.env.TASKDESK_PUBLIC_HOSTS = 'td.example.com';
   const person = (id: string, port: number) => ({ id, name: id, linuxUser: `td-${id}`, admin: id === 'alice', git: { name: id, email: `${id}@example.com` }, gateway: { port }, accountOrder: [], allowAgentWake: 'no' });
-  fs.writeFileSync(path.join(data, 'people.json'), JSON.stringify({ people: [person('alice', 7391), person('bob', 7392)] }));
+  fs.writeFileSync(path.join(data, 'people.json'), JSON.stringify({ people: [person('alice', 7391), person('bob', 7392), person('carol', 7393)] }));
   // The registry index as a service would have it on disk; never the network in a test.
   const indexFile = path.join(data, 'connector-index.json');
   fs.writeFileSync(
@@ -253,25 +257,30 @@ test('connect: a registry entry is added by its registry name and shows as conne
   assert.equal(ok.status, 200, ok.text);
   assert.deepEqual(ok.json, { name: 'alpha-work', next: 'done' });
   assert.match(argvLog(), /^td-alice .*-- add com\.example\/alpha --account work --json$/m);
-  assert.equal((await call('alice', 'POST', '/api/connectors/connect', { id: 'x', account: 'Not Valid' })).status, 400);
+  assert.equal((await call('alice', 'POST', '/api/connectors/connect', { id: 'x', account: 'ü' })).status, 400);
+  // A typed name as the kit takes it: lower case, a space as a dash.
+  const typed = await call('alice', 'POST', '/api/connectors/connect', { id: 'com.example/alpha', account: ' Big Client ' });
+  assert.equal(typed.json.name, 'alpha-big-client', typed.text);
   assert.equal((await call('alice', 'POST', '/api/connectors/connect', { id: '--evil' })).status, 400);
   const cat = await call('alice', 'GET', '/api/connectors/catalog');
   const alpha = (cat.json.entries as { id: string; connected: string[] }[]).find((e) => e.id === 'com.example/alpha');
-  assert.deepEqual(alpha?.connected, ['alpha-work']);
+  assert.deepEqual(alpha?.connected, ['alpha-work', 'alpha-big-client']);
 });
 
 test('remove: the catalog shows it as connected no longer, at once', async () => {
   const connected = async () => ((await call('alice', 'GET', '/api/connectors/catalog')).json.entries as { id: string; connected: string[] }[]).find((e) => e.id === 'com.example/alpha')?.connected;
-  assert.deepEqual(await connected(), ['alpha-work']);
+  // Alice may have other alpha accounts from the tests above: only the removed one goes, and at once.
+  assert.ok((await connected())?.includes('alpha-work'));
+  const others = (await connected())?.filter((n) => n !== 'alpha-work');
   assert.equal((await call('alice', 'POST', '/api/connectors/remove', { name: 'alpha-work' })).status, 200);
-  assert.deepEqual(await connected(), []);
+  assert.deepEqual(await connected(), others);
 });
 
 test('the connect brief: from our setups and the registry index, never a fixed list', async () => {
   const slack = await call('alice', 'GET', '/api/connectors/prompt?id=slack');
   assert.equal(slack.status, 200);
   assert.match(String(slack.json.prompt), /`taskdesk add slack --name slack`/);
-  const alpha = await call('alice', 'GET', '/api/connectors/prompt?id=com.example/alpha&failed=no%20window');
+  const alpha = await call('bob', 'GET', '/api/connectors/prompt?id=com.example/alpha&failed=no%20window');
   assert.equal(alpha.status, 200);
   assert.match(String(alpha.json.prompt), /`taskdesk add com\.example\/alpha --name alpha`/);
   assert.match(String(alpha.json.prompt), /failed: no window/);
@@ -283,8 +292,9 @@ test("the connect brief: every id the catalog shows, also the person's team entr
   assert.equal(crm.status, 200, crm.text);
   assert.match(String(crm.json.prompt), /^Connect Team CRM /);
   assert.match(String(crm.json.prompt), /`taskdesk add team-crm --name team-crm`\. Nothing to sign in to\./);
-  // A setup the person's kit lists (and an agent of theirs may read it too).
-  const linear = await call('alice', 'GET', '/api/connectors/prompt?id=linear', undefined, { agent: true });
+  // A setup the person's kit lists (and an agent of theirs may read it too). Bob's linear waits for its key: the brief
+  // finishes the service, not another account.
+  const linear = await call('bob', 'GET', '/api/connectors/prompt?id=linear', undefined, { agent: true });
   assert.equal(linear.status, 200, linear.text);
   assert.match(String(linear.json.prompt), /`taskdesk add linear --name linear`\. It names the key it waits for\./);
 });
@@ -303,4 +313,67 @@ test('the connect brief for a connector that is there already (a retry): finishe
   for (const bad of ['Slack', 'slack 2', '-x', 'a'.repeat(81), '../x']) {
     assert.equal((await call('alice', 'GET', `/api/connectors/prompt?id=slack&name=${encodeURIComponent(bad)}`)).status, 400, bad);
   }
+});
+
+test('another account: Connect never replaces a working connector; with a name it gets its own connector and keys', async () => {
+  // Alice's linear works (its key is stored): Connect without a name would save over it.
+  const same = await call('alice', 'POST', '/api/connectors/connect', { id: 'linear', keys: { LINEAR_API_KEY: 'lin_new' } });
+  assert.equal(same.status, 400, same.text);
+  assert.match(String(same.json.error), /connected already as linear\. To add another account, give it a short name/);
+  assert.deepEqual(same.json.missing, { keys: [], vars: [], account: ['linear'] }, 'every app asks for the name from the same answer');
+  assert.doesNotMatch(argvLog(), /^td-alice .*-- secret set LINEAR_API_KEY --stdin$/m);
+
+  // With a name: the form's key (the service's name) is missing first, marked by that name; then stored as the account's own.
+  const miss = await call('alice', 'POST', '/api/connectors/connect', { id: 'linear', account: 'acme' });
+  assert.equal(miss.status, 400);
+  assert.deepEqual(miss.json.missing, { keys: ['LINEAR_API_KEY'], vars: [] });
+  const ok = await call('alice', 'POST', '/api/connectors/connect', { id: 'linear', account: 'acme', keys: { LINEAR_API_KEY: 'lin_acme_SECRET' } });
+  assert.equal(ok.status, 200, ok.text);
+  assert.deepEqual(ok.json, { name: 'linear-acme', next: 'done' });
+  assert.equal(state('td-alice').values.LINEAR_API_KEY_ACME, 'lin_acme_SECRET');
+  assert.equal(state('td-alice').values.LINEAR_API_KEY, undefined, 'the first account keeps its key');
+  assert.match(argvLog(), /^td-alice .*-- add linear --account acme --json$/m);
+
+  // The same name again: refused, it works already.
+  const twice = await call('alice', 'POST', '/api/connectors/connect', { id: 'linear', account: 'acme', keys: { LINEAR_API_KEY: 'x' } });
+  assert.equal(twice.status, 400);
+  assert.match(String(twice.json.error), /account named “acme” of it already \(linear-acme\)/);
+});
+
+test('another account, the same rule for a pasted address and when the plain name is free again', async () => {
+  // A pasted address connected as docs-a: a second one without a name asks for it, with a name it gets its own.
+  const st: { connectors: Record<string, unknown>; secrets: string[]; values: object; logins: object } = { connectors: { 'docs-a': { kind: 'login', state: 'registered' } }, secrets: ['TASKDESK_KIT_GATEWAY_TOKEN'], values: {}, logins: { 'docs-a': true } };
+  fs.writeFileSync(path.join(dir, 'td-carol.json'), JSON.stringify(st));
+  const again = await call('carol', 'POST', '/api/connectors/connect', { id: 'https://docs.example.com/mcp' });
+  assert.equal(again.status, 400, again.text);
+  assert.deepEqual(again.json.missing, { keys: [], vars: [], account: ['docs-a'] });
+  // linear-acme alone: the plain name the first account left never goes to a second one without a name.
+  st.connectors = { 'linear-acme': { kind: 'key', state: 'registered', keys: ['LINEAR_API_KEY_ACME'] } };
+  fs.writeFileSync(path.join(dir, 'td-carol.json'), JSON.stringify(st));
+  const plain = await call('carol', 'POST', '/api/connectors/connect', { id: 'linear', keys: { LINEAR_API_KEY: 'x' } });
+  assert.equal(plain.status, 400, plain.text);
+  assert.deepEqual(plain.json.missing, { keys: [], vars: [], account: ['linear-acme'] });
+});
+
+test('another account: the brief adds it under a name of its own, never over the connected one', async () => {
+  const r = await call('alice', 'GET', '/api/connectors/prompt?id=linear');
+  assert.equal(r.status, 200, r.text);
+  const prompt = String(r.json.prompt);
+  assert.match(prompt, /^Connect another Linear account /);
+  assert.match(prompt, /I have `linear`, `linear-acme` of Linear already/);
+  assert.match(prompt, /`taskdesk add linear --account <short name>`/);
+  assert.doesNotMatch(prompt, /--name linear\b/);
+  // A retry of one that is there keeps finishing that one.
+  assert.match(String((await call('alice', 'GET', '/api/connectors/prompt?id=linear&name=linear-acme')).json.prompt), /^Finish my Linear connector `linear-acme` /);
+});
+
+test('accountKey and serviceKey: a second account\'s own key names, both ways', async () => {
+  const { accountKey, serviceKey } = await import('./routes/connectorcatalog.ts');
+  assert.equal(accountKey('LINEAR_API_KEY', ['LINEAR_API_KEY_ACME'], 'acme'), 'LINEAR_API_KEY_ACME');
+  assert.equal(accountKey('LINEAR_API_KEY', ['LINEAR_API_KEY'], 'acme'), 'LINEAR_API_KEY', 'a shared key keeps its name');
+  assert.equal(accountKey('LINEAR_API_KEY', ['LINEAR_API_KEY_ACME']), 'LINEAR_API_KEY', 'no account, no change');
+  assert.equal(accountKey('X', ['X_MY_TEAM'], 'my-team'), 'X_MY_TEAM');
+  assert.equal(serviceKey('LINEAR_API_KEY_ACME', 'acme'), 'LINEAR_API_KEY');
+  assert.equal(serviceKey('SHARED', 'acme'), 'SHARED');
+  assert.equal(serviceKey('_ACME', 'acme'), '_ACME');
 });

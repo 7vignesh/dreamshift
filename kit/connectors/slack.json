@@ -75,8 +75,7 @@
           "label": "User OAuth Token (xoxp-…)",
           "url": "https://api.slack.com/apps"
         }
-      },
-      "accounts": true
+      }
     }
   }
 }

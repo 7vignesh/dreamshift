@@ -1002,5 +1002,9 @@
   "Changes do not show up: the file on the server is an old copy. A sync folder keeps it current.": "Los cambios no aparecen: el archivo del servidor es una copia antigua. Una carpeta sincronizada lo mantiene al día.",
   "No logins: the group name must match exactly; a subgroup as “Agents/Deep”.": "No hay inicios de sesión: el nombre del grupo debe coincidir exactamente; un subgrupo como «Agents/Deep».",
   "Payment cards are never read from KeePassXC.": "Las tarjetas de pago nunca se leen de KeePassXC.",
-  "KeePassXC user guide": "Guía de usuario de KeePassXC"
+  "KeePassXC user guide": "Guía de usuario de KeePassXC",
+  "Rename…": "Renombrar…",
+  "Account name, like work": "Nombre de cuenta, como work",
+  "Becomes {name}": "Pasa a ser {name}",
+  "{name} is now {to}.": "{name} ahora es {to}."
 }

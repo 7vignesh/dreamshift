@@ -35,6 +35,9 @@ struct LoginsView: View {
     @State private var codeCopied = false
     /// The server connector whose Remove waits for its confirmation.
     @State private var removing: String?
+    /// Rename: the row whose account name changes, and the name typed (linear → linear-work).
+    @State private var renaming: LoginConnector?
+    @State private var accountDraft = ""
     /// Connect a service: the whole catalog (ConnectorCatalogView.swift), the entry whose sheet is open, and a pasted
     /// address (Paste an address or a manifest).
     @StateObject private var catalog = CatalogModel()
@@ -185,6 +188,22 @@ struct LoginsView: View {
             Button(tr("Remove"), role: .destructive) { if let n = removing { Task { await removeConnector(n) } } }
             Button(tr("Cancel"), role: .cancel) {}
         } message: { Text(tr("Your chats lose it from their next turn. Its level goes with it.")) }
+        .alert(tr("Rename…"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(tr("Account name, like work"), text: $accountDraft)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button(tr("Rename")) { if let c = renaming { Task { await renameConnector(c) } } }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: {
+            if let c = renaming { Text(tr("Becomes {name}", ["name": LoginsView.renamed(c, accountDraft)])) }
+        }
+    }
+
+    /// The name Rename gives: the service part of the name (linear-work → linear) with the new account name, if any.
+    static func renamed(_ c: LoginConnector, _ draft: String) -> String {
+        var service = c.name
+        if let a = c.account, !a.isEmpty, c.name.hasSuffix("-\(a)") { service = String(c.name.dropLast(a.count + 1)) }
+        let next = CatalogRules.accountName(draft)
+        return next.isEmpty ? service : "\(service)-\(next)"
     }
 
     /// Connected: every connector that works now, by name, each row saying how it gets in, and Keys and tokens.
@@ -406,6 +425,20 @@ struct LoginsView: View {
         } header: { Text(tr(C.needsYou)) }
     }
 
+    private func renameConnector(_ c: LoginConnector) async {
+        guard let api = store.api else { return }
+        renaming = nil
+        let account = CatalogRules.accountName(accountDraft)
+        if account == (c.account ?? "") { return }
+        busy = c.name
+        defer { busy = nil }
+        do {
+            let to = try await api.kitRename(c.name, account: account)
+            note = (true, tr("{name} is now {to}.", ["name": c.name, "to": to]))
+        } catch { note = (false, "\(c.name): \(error.localizedDescription)") }
+        await load()
+    }
+
     private func removeConnector(_ name: String) async {
         guard let api = store.api else { return }
         removing = nil
@@ -482,6 +515,7 @@ struct LoginsView: View {
                     if c.canLogin && !bad { Button(c.name == "github" && c.kind == "login" ? tr("Sign in to GitHub") : tr("Sign in again"), systemImage: "person.badge.key") { Task { await signIn(c) } } }
                     if !keys.isEmpty && !(bad && !c.canLogin && keys.count == 1) { keyButtons(keys, page) }
                     if c.group != "protected" { Button(tr("Check"), systemImage: "checkmark.seal") { Task { await check(c) } } }
+                    if c.canRename == true { Button(tr("Rename…"), systemImage: "pencil") { accountDraft = c.account ?? ""; renaming = c } }
                     if c.group != "protected" { Button(tr("Remove"), systemImage: "trash", role: .destructive) { removing = c.name } }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
                 .buttonStyle(.borderless).tint(.secondary)

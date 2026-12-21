@@ -83,6 +83,23 @@ class ConnectorRulesTest {
         assertEquals("stripe: STRIPE_API_KEY works.", ConnectorRules.checkNote(stripe, listOf("STRIPE_API_KEY works")))
     }
 
+    @Test fun renameGivesEveryConnectorAnAccountName() {
+        // The same rule as the web's (web/Logins.tsx): Rename only where the server says so, before Remove.
+        val linear = LoginConnector(name = "linear", group = "key", canRename = true)
+        val more = ConnectorRules.moreActions(linear)
+        assertTrue(more[more.size - 2] is ConnectorRules.Action.Rename)
+        assertEquals("Rename…", more[more.size - 2].label)
+        assertTrue(ConnectorRules.moreActions(LoginConnector(name = "github", group = "login")).none { it is ConnectorRules.Action.Rename })
+        assertEquals("linear-work", ConnectorRules.renamed(linear, " Work "))
+        val work = LoginConnector(name = "linear-work", group = "key", account = "work", canRename = true)
+        assertEquals("linear", ConnectorRules.serviceOf(work))
+        assertEquals("linear", ConnectorRules.renamed(work, ""))
+        assertEquals("linear-big-client", ConnectorRules.renamed(work, "Big Client"))
+        val row = json.decodeFromString(LoginConnector.serializer(), """{"name":"linear-work","account":"work","canRename":true}""")
+        assertEquals("work", row.account)
+        assertTrue(row.canRename)
+    }
+
     @Test fun removeIsInTheMenuOfEveryServerConnector() {
         val more = ConnectorRules.moreActions(stripe)
         assertTrue(more.last() is ConnectorRules.Action.Remove)

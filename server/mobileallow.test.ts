@@ -325,6 +325,7 @@ test('the phone may read the brief of a Connect, list, search, add and remove co
     ['GET', '/api/connectors/search'],
     ['POST', '/api/connectors/add'],
     ['POST', '/api/connectors/remove'],
+    ['POST', '/api/connectors/rename'],
   ]) assert.equal(ok(m, p), true, `${m} ${p}`);
   for (const [m, p] of [
     ['POST', '/api/connectors/prompt'],
@@ -332,6 +333,7 @@ test('the phone may read the brief of a Connect, list, search, add and remove co
     ['GET', '/api/connectors/add'],
     ['POST', '/api/connectors/list'],
     ['GET', '/api/connectors/remove'],
+    ['GET', '/api/connectors/rename'],
     ['GET', '/api/connectors/keys'],
     ['POST', '/api/connectors/keys'],
     ['POST', '/api/connectors/login'],

@@ -151,6 +151,7 @@ export const ES_UNDO: Record<string, string> = {
   "Added a connector": "Conector añadido",
   "Remove it in Connectors.": "Elimínalo en Conectores.",
   "Removed a connector": "Conector eliminado",
+  "Renamed a connector": "Conector renombrado",
   "Add it again in Connectors.": "Añádelo de nuevo en Conectores.",
   "Signed in a connector": "Sesión iniciada en un conector",
   "Installed what Dreamshift needs": "Instalado lo que Dreamshift necesita",

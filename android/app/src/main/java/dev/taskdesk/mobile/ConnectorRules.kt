@@ -36,6 +36,8 @@ object ConnectorRules {
         /** Level: opens the choice of the levels it can have. */
         class Level(val name: String, now: String) : Action(tr("Level: {level}", "level" to tr(levelText(now))))
         class Key(val secret: LoginSecret, label: String, val add: Boolean = false) : Action(label)
+        /** Rename: another account name (linear → linear-work), the same for every connector (web: Rename…, N). */
+        class Rename(val name: String) : Action(tr("Rename…"))
         /** Remove it from the server, after a confirmation (web: the second click). */
         class Remove(val name: String) : Action(tr("Remove"))
     }
@@ -86,12 +88,19 @@ object ConnectorRules {
         return (rank[to] ?: 0) > (rank[from] ?: 0)
     }
 
-    /** Check, Level and Remove, in every connector's menu (a phone-held account has no check and is removed in its own
+    /** Check, Level, Rename and Remove, in every connector's menu (a phone-held account has no check and is removed in its own
      *  section: it lives on the phone). */
     fun moreActions(c: LoginConnector): List<Action> =
         (if (c.group != "protected") listOf<Action>(Action.Check(c.name)) else emptyList()) +
             (if (c.levelChoices.size > 1) listOf<Action>(Action.Level(c.name, c.levelNow)) else emptyList()) +
+            (if (c.canRename) listOf<Action>(Action.Rename(c.name)) else emptyList()) +
             (if (c.group != "protected") listOf<Action>(Action.Remove(c.name)) else emptyList())
+
+    /** The service part of its name (linear-work → linear), and the name an account name gives it (web/Logins.tsx). */
+    fun serviceOf(c: LoginConnector): String =
+        c.account?.takeIf { it.isNotEmpty() && c.name.endsWith("-$it") }?.let { c.name.dropLast(it.length + 1) } ?: c.name
+    fun renamed(c: LoginConnector, draft: String): String =
+        CatalogRules.accountName(draft).let { if (it.isEmpty()) serviceOf(c) else "${serviceOf(c)}-$it" }
 
     /** The note after a check, in the web's words: the key checks' results, else what the connector's start says. */
     fun checkNote(c: LoginConnector, keyResults: List<String>): String {

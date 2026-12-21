@@ -52,8 +52,7 @@
           "label": "API key",
           "url": "https://app.cal.com/settings/developer/api-keys"
         }
-      },
-      "accounts": true
+      }
     }
   }
 }

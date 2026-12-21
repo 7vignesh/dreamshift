@@ -194,11 +194,14 @@ struct ConnectMissing: Decodable, Equatable {
         var keys: [String]
         var vars: [String]
         var clientId: Bool?
+        /// The service is connected already as these names: another account needs a name of its own.
+        var account: [String]
 
-        init(keys: [String] = [], vars: [String] = [], clientId: Bool? = nil) {
+        init(keys: [String] = [], vars: [String] = [], clientId: Bool? = nil, account: [String] = []) {
             self.keys = keys
             self.vars = vars
             self.clientId = clientId
+            self.account = account
         }
 
         init(from d: Decoder) throws {
@@ -206,9 +209,10 @@ struct ConnectMissing: Decodable, Equatable {
             keys = try c.decodeIfPresent([String].self, forKey: .keys) ?? []
             vars = try c.decodeIfPresent([String].self, forKey: .vars) ?? []
             clientId = try c.decodeIfPresent(Bool.self, forKey: .clientId)
+            account = try c.decodeIfPresent([String].self, forKey: .account) ?? []
         }
 
-        private enum CodingKeys: String, CodingKey { case keys, vars, clientId }
+        private enum CodingKeys: String, CodingKey { case keys, vars, clientId, account }
     }
     struct Plan: Decodable, Equatable { var name: String?; var kind: String? }
     var error: String
@@ -383,10 +387,44 @@ enum CatalogRules {
         asksYou && !isSetUpHere(e) ? "approval" : "free"
     }
 
+    /// Another account of a service that is connected already, the same for every connector (`accounts`: every
+    /// connector with a sign-in, server/connectorcatalog.ts takesAccounts): the form asks for its short name and Connect
+    /// needs it. A first connector keeps the service's name and asks nothing more, Google and Microsoft too. Connect's
+    /// 400 names the accounts it has (`missing.account`) for an entry that did not know it (a pasted address). The same
+    /// rule as the web's (web/connectorBrowse.ts).
+    static func accountRequired(_ e: ConnectorEntry) -> Bool { e.accounts && e.isConnected }
+    /// The entry as the form should show it after Connect's 400: connected already as `missing.account`, so the form
+    /// asks for the name.
+    static func withAccounts(_ e: ConnectorEntry, _ missing: ConnectMissing.Names?) -> ConnectorEntry {
+        guard let names = missing?.account, !names.isEmpty else { return e }
+        var out = e
+        out.accounts = true
+        out.connected = names
+        return out
+    }
+    /// The account name as Connect takes it (the server does the same): lower case, other characters as dashes.
+    static func accountName(_ s: String) -> String {
+        let lower = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var out = ""
+        var dash = false
+        for ch in lower.unicodeScalars {
+            if ("a" ... "z").contains(ch) || ("0" ... "9").contains(ch) || ch == "-" {
+                if dash && !out.isEmpty { out.append("-") }
+                dash = false
+                out.unicodeScalars.append(ch)
+            } else {
+                dash = true
+            }
+        }
+        while out.hasPrefix("-") { out.removeFirst() }
+        while out.hasSuffix("-") { out.removeLast() }
+        return String(out.prefix(40))
+    }
+
     /// Connect can go at once from the row (no sheet): nothing to fill in, and set up by Dreamshift or the team. An
     /// entry of a registry or an address opens its sheet first, so its source and "No guarantee" are read before.
     static func oneTap(_ e: ConnectorEntry) -> Bool {
-        e.auth.keys.isEmpty && !e.vars.contains { $0.required == true && ($0.default ?? "").isEmpty } && !e.accounts
+        e.auth.keys.isEmpty && !e.vars.contains { $0.required == true && ($0.default ?? "").isEmpty } && !accountRequired(e)
             && e.auth.kind != "account" && e.auth.kind != "oauth-app" && isSetUpHere(e)
     }
 

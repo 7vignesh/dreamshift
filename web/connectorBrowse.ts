@@ -159,9 +159,24 @@ export const appendPage = (have: CatalogItem[], more: CatalogItem[]) => [...have
 
 /** What an entry's connect form asks for, from its manifest only. */
 export type FormSpec = { keys: CatalogKey[]; vars: CatalogVar[]; account: boolean; email: boolean; clientApp: boolean };
+/**
+ * Another account of a service that is connected already, the same for every connector (`accounts`: every connector
+ * with a sign-in, server/connectorcatalog.ts takesAccounts): the form asks for its short name, and Connect needs it.
+ * A first connector keeps the service's name and asks nothing more, Google and Microsoft too. Connect's 400 names the
+ * accounts it has (`missing.account`) for an entry that did not know it (a pasted address).
+ */
+export const accountRequired = (e: Pick<CatalogItem, "accounts" | "connected">) => e.accounts && e.connected.length > 0;
 export function formOf(e: CatalogItem): FormSpec {
-  return { keys: e.auth.keys, vars: e.vars, account: e.accounts, email: e.auth.kind === "account", clientApp: e.auth.kind === "oauth-app" };
+  return { keys: e.auth.keys, vars: e.vars, account: accountRequired(e), email: e.auth.kind === "account", clientApp: e.auth.kind === "oauth-app" };
 }
+/** The account name as Connect takes it (the server does the same): lower case, spaces and the like as dashes. */
+export const accountName = (s: string) =>
+  s
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
 /** Connect can go at once (one click, no form): nothing to fill in, and set up by Dreamshift or the team. An entry of a
  *  registry or an address opens its sheet first, so its source and "No guarantee" are read before it connects. */
 export function oneClick(e: CatalogItem): boolean {
@@ -188,7 +203,7 @@ export function connectBody(e: Pick<CatalogItem, "id">, v: FormValues): Record<s
   const vars = Object.fromEntries(Object.entries(v.vars).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x));
   return {
     id: e.id,
-    ...(v.account.trim() ? { account: v.account.trim().toLowerCase() } : {}),
+    ...(accountName(v.account) ? { account: accountName(v.account) } : {}),
     ...(v.email.trim() ? { email: v.email.trim() } : {}),
     ...(Object.keys(keys).length ? { keys } : {}),
     ...(Object.keys(vars).length ? { vars } : {}),
@@ -198,13 +213,14 @@ export function connectBody(e: Pick<CatalogItem, "id">, v: FormValues): Record<s
   };
 }
 /** What a 400 of Connect says is missing: key and value names, and the OAuth app's client id. */
-export type Missing = { keys: string[]; vars: string[]; clientId: boolean };
+/** `account`: the service is connected already as these names; another account needs a name of its own. */
+export type Missing = { keys: string[]; vars: string[]; clientId: boolean; account: string[] };
 export function missingOf(data: unknown): Missing | null {
   const m = data && typeof data === "object" ? (data as Record<string, unknown>).missing : null;
   if (!m || typeof m !== "object") return null;
   const o = m as Record<string, unknown>;
   const names = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : []);
-  return { keys: names(o.keys), vars: names(o.vars), clientId: o.clientId === true };
+  return { keys: names(o.keys), vars: names(o.vars), clientId: o.clientId === true, account: names(o.account) };
 }
 /** An entry for what Connect's plan named (a pasted address): its keys and values by name, its sign-in kind. */
 export function entryOfPlan(input: string, data: unknown): CatalogItem {
@@ -251,9 +267,15 @@ export const briefOf = (e: Pick<CatalogItem, "id" | "title">): BriefEntry => ({ 
 export type Look = { title: string; icon: string | null };
 /** Titles and icons by connector name, from catalog entries: every name in an entry's `added` or `connected` (google-work), then
  *  an entry's default name where no connected one took it. */
+/** A connector's title with its account, so two accounts of one service tell apart: linear-acme → "Linear · acme";
+ *  the service's own name (linear) is just its title. */
+export function accountTitle(e: Pick<CatalogItem, "name" | "title">, connector: string): string {
+  const pre = `${e.name}-`;
+  return connector !== e.name && connector.startsWith(pre) && connector.length > pre.length ? `${e.title} · ${connector.slice(pre.length)}` : e.title;
+}
 export function looksOf(entries: CatalogItem[]): Map<string, Look> {
   const m = new Map<string, Look>();
-  for (const e of entries) for (const n of e.added ?? e.connected) if (!m.has(n)) m.set(n, { title: e.title, icon: e.icon });
+  for (const e of entries) for (const n of e.added ?? e.connected) if (!m.has(n)) m.set(n, { title: accountTitle(e, n), icon: e.icon });
   for (const e of entries) if (!m.has(e.name)) m.set(e.name, { title: e.title, icon: e.icon });
   return m;
 }

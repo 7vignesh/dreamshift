@@ -22,7 +22,7 @@ const [user, ...args] = process.argv.slice(2);
 const file = process.env.KIT_DIR + '/' + user + '.json';
 const st = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { connectors: { notion: { kind: 'login', state: 'registered' }, slack: { kind: 'local', state: 'registered' } }, secrets: ['TASKDESK_KIT_GATEWAY_TOKEN'], logins: {} };
 const save = () => fs.writeFileSync(file, JSON.stringify(st));
-const pos = args.filter((a, i) => !a.startsWith('--') && !['--name', '--redirect', '--finish', '--service', '--client-id'].includes(args[i - 1]));
+const pos = args.filter((a, i) => !a.startsWith('--') && !['--name', '--redirect', '--finish', '--service', '--client-id', '--account'].includes(args[i - 1]));
 const opt = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
 const [cmd, sub, name] = pos;
 const out = (o) => process.stdout.write(JSON.stringify(o));
@@ -44,6 +44,7 @@ else if (cmd === 'apply') { for (const c of Object.values(st.connectors)) if (c.
 else if (cmd === 'search') console.log(['linear                             dreamshift key    Linear · Issues and projects', 'com.notion/mcp                     registry   login  Notion', '… 3 more'].join('\\n'));
 else if (cmd === 'add') { if (sub === 'nope') { console.error('Error: No connector "nope" (or more than one).'); process.exit(1); } st.connectors[opt('--name') ?? sub] = { kind: 'key', state: 'waiting', waitsFor: ['LINEAR_API_KEY'] }; save(); console.log('+ ' + sub); }
 else if (cmd === 'remove') { delete st.connectors[sub]; save(); console.log('- ' + sub); }
+else if (cmd === 'rename') { const acc = opt('--account'); const base = sub.replace(/-[a-z0-9-]+$/, (m) => (st.connectors[sub]?.account ? '' : m)); const to = acc ? base + '-' + acc.toLowerCase().replace(/[^a-z0-9]+/g, '-') : base; st.connectors[to] = { ...st.connectors[sub], ...(acc ? { account: acc } : {}) }; if (!acc) delete st.connectors[to].account; if (to !== sub) delete st.connectors[sub]; save(); console.log(sub + ' → ' + to + ' (login kept)'); }
 else if (cmd === 'hang') setTimeout(() => {}, 60000);
 else if (cmd === 'garbage') console.log('not json');
 else { console.error('taskdesk: unknown command'); process.exit(1); }
@@ -90,7 +91,7 @@ KIT_DIR='${dir}' exec '${process.execPath}' '${dir}/kit.cjs' "$user" "$@" "fake-
     accountOrder: [],
     allowAgentWake: 'no',
   });
-  fs.writeFileSync(path.join(data, 'people.json'), JSON.stringify({ people: [person('alice', 7391), person('bob', 7392)] }));
+  fs.writeFileSync(path.join(data, 'people.json'), JSON.stringify({ people: [person('alice', 7391), person('bob', 7392), person('carol', 7393)] }));
   kit = await import('./kit.ts');
   mcp = await import('./mcp.ts');
   const { Router } = await import('./routes/router.ts');
@@ -336,6 +337,27 @@ test('both /api/connectors/login and /api/logins/login pass the hosted CIMD clie
   } finally {
     S.setSigninReturn(null);
   }
+});
+
+test('rename: the account name, the same for every connector; folder rules and a failed sign-in go along', async () => {
+  await call('carol', 'POST', '/api/connectors', { rules: [{ folder: '~/Source/site', servers: ['notion', 'slack'] }], default: ['notion'] });
+  const { noteSignin, signinFailedOf } = await import('./logins.ts');
+  noteSignin('carol', 'notion', 'Google said no');
+  assert.equal((await call(null, 'POST', '/api/connectors/rename', { name: 'notion', account: 'work' })).status, 403);
+  const r = await call('carol', 'POST', '/api/connectors/rename', { name: 'notion', account: 'Work' });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.name, 'notion-work');
+  assert.deepEqual((r.json.connectors as { name: string }[]).map((c) => c.name).sort(), ['notion-work', 'slack']);
+  assert.ok(argvLog().split('\n').some((l) => l.startsWith('td-carol') && l.includes('rename notion --account Work')));
+  const rules = (await call('carol', 'GET', '/api/connectors')).json;
+  assert.deepEqual(rules.rules, [{ folder: '~/Source/site', servers: ['notion-work', 'slack'] }]);
+  assert.deepEqual(rules.default, ['notion-work']);
+  assert.equal(signinFailedOf('carol', 'notion'), null);
+  assert.equal(signinFailedOf('carol', 'notion-work')?.error, 'Google said no');
+  // Back to the plain service name.
+  assert.equal((await call('carol', 'POST', '/api/connectors/rename', { name: 'notion-work', account: '' })).json.name, 'notion');
+  assert.equal((await call('carol', 'POST', '/api/connectors/rename', { name: 'nope', account: 'x' })).status, 404);
+  assert.equal((await call('carol', 'POST', '/api/connectors/rename', { name: 'notion', account: 'a\nb' })).status, 400);
 });
 
 test('folder rules are per person; a session gets its own gateway only under a limit', async () => {
