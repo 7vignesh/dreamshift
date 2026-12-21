@@ -286,6 +286,8 @@ export const DE_SERVER: Record<string, string> = {
   'restored {n} files (+{added} −{removed})': '{n} Dateien wiederhergestellt (+{added} −{removed})',
   'restored 1 file (+{added} −{removed})': '1 Datei wiederhergestellt (+{added} −{removed})',
   'Dreamshift restarted while the orchestrator looked at this stop, so it waits for you.': 'Dreamshift wurde neu gestartet, während der Orchestrator diesen Halt prüfte, deshalb wartet sie auf dich.',
+  'This task waited for {name}’s computer to connect again, so its last step there stopped. Check where it stopped and continue. Files that were not committed and pushed there are not here.': 'Dieser Chat hat darauf gewartet, dass sich der Computer von {name} wieder verbindet, deshalb wurde sein letzter Schritt dort gestoppt. Prüfe, wo er aufgehört hat, und mach weiter. Dateien, die dort nicht committet und gepusht waren, sind nicht hier.',
+  'Dreamshift restarted before this task went on after {name} handed it over, so it waits for you. Check where it stopped and continue.': 'Dreamshift wurde neu gestartet, bevor dieser Chat nach der Übergabe durch {name} weiterging, deshalb wartet er auf dich. Prüfe, wo er aufgehört hat, und mach weiter.',
   'Started by incoming webhook “{name}”.': 'Gestartet vom eingehenden Webhook „{name}“.',
   'The provider "{provider}" of this task was removed. Pick another model: ⌘⇧M (⌘K → Model…).': 'Der Anbieter „{provider}“ dieser Aufgabe wurde entfernt. Wähle ein anderes Modell: ⌘⇧M (⌘K → Modell…).',
   'The place "{place}" of this task was removed. Pick another one: ⌘K → Run this task on….': 'Der Ort „{place}“ dieser Aufgabe wurde entfernt. Wähle einen anderen: ⌘K → Aufgabe ausführen auf….',

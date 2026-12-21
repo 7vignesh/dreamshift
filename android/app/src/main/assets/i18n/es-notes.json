@@ -45,6 +45,8 @@
   "Forked from “{title}” before “{text}”.": "Bifurcado de “{title}” antes de “{text}”.",
   "Dreamshift restarted before this voice message reached the agent. Send it again.": "Dreamshift se reinició antes de que este mensaje de voz llegara al agente. Envíalo de nuevo.",
   "Dreamshift restarted while the orchestrator looked at this stop, so it waits for you.": "Dreamshift se reinició mientras el orquestador revisaba esta parada, así que espera tu respuesta.",
+  "This task waited for {name}’s computer to connect again, so its last step there stopped. Check where it stopped and continue. Files that were not committed and pushed there are not here.": "Este chat esperaba a que el ordenador de {name} volviera a conectarse, así que su último paso allí se detuvo. Comprueba dónde se quedó y continúa. Los archivos a los que no se hizo commit y push allí no están aquí.",
+  "Dreamshift restarted before this task went on after {name} handed it over, so it waits for you. Check where it stopped and continue.": "Dreamshift se reinició antes de que este chat continuara tras el traspaso de {name}, así que espera tu respuesta. Comprueba dónde se quedó y continúa.",
   "Nothing to merge: the other task is archived or gone.": "Nada que combinar: el otro chat está archivado o ha desaparecido.",
   "Same work stream as “{title}”? {reason}. Dreamshift asks there whether to merge the two.": "¿Mismo flujo de trabajo que “{title}”? {reason}. Dreamshift pregunta allí si fusionar ambos.",
   "Started by incoming webhook “{name}”.": "Iniciado por el webhook entrante “{name}”.",

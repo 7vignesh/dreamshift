@@ -91,6 +91,9 @@ const STATUS: Def[] = [
   // Restarts (runner.ts recover)
   ['Dreamshift restarted before this voice message reached the agent. Send it again.', 'warn', 'warn'],
   ['Dreamshift restarted while the orchestrator looked at this stop, so it waits for you.', 'warn', 'warn'],
+  // A chat another person took over (handover.ts: it waited for the old owner's computer; runner.ts recover: a restart before it went on)
+  ['This task waited for {name}’s computer to connect again, so its last step there stopped. Check where it stopped and continue. Files that were not committed and pushed there are not here.', 'info', 'computer'],
+  ['Dreamshift restarted before this task went on after {name} handed it over, so it waits for you. Check where it stopped and continue.', 'info', 'info'],
   // Work streams and webhooks (streams.ts, routes/tasks.ts)
   ['Nothing to merge: the other task is archived or gone.', 'info', 'info'],
   ['Same work stream as “{title}”? {reason}. Dreamshift asks there whether to merge the two.', 'info', 'fork'],

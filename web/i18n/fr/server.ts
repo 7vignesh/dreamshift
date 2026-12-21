@@ -266,6 +266,8 @@ export const FR_SERVER: Record<string, string> = {
   "restored {n} files (+{added} −{removed})": "{n} fichiers restaurés (+{added} −{removed})",
   "restored 1 file (+{added} −{removed})": "1 fichier restauré (+{added} −{removed})",
   "Dreamshift restarted while the orchestrator looked at this stop, so it waits for you.": "Dreamshift a redémarré pendant que l’orchestrateur examinait cet arrêt ; il vous attend donc.",
+  "This task waited for {name}’s computer to connect again, so its last step there stopped. Check where it stopped and continue. Files that were not committed and pushed there are not here.": "Cette discussion attendait que l’ordinateur de {name} se reconnecte ; sa dernière étape s’y est donc arrêtée. Vérifiez où elle s’est arrêtée et continuez. Les fichiers qui n’y ont pas été commités et poussés ne sont pas ici.",
+  "Dreamshift restarted before this task went on after {name} handed it over, so it waits for you. Check where it stopped and continue.": "Dreamshift a redémarré avant que cette discussion ne reprenne après son transfert par {name} ; elle vous attend donc. Vérifiez où elle s’est arrêtée et continuez.",
   "Started by incoming webhook “{name}”.": "Démarré par le webhook entrant « {name} ».",
   "The provider \"{provider}\" of this task was removed. Pick another model: ⌘⇧M (⌘K → Model…).": "Le fournisseur « {provider} » de cette tâche a été supprimé. Choisissez un autre modèle : ⌘⇧M (⌘K → Modèle…).",
   "The place \"{place}\" of this task was removed. Pick another one: ⌘K → Run this task on….": "L’emplacement « {place} » de cette tâche a été supprimé. Choisissez-en un autre : ⌘K → Exécuter cette tâche sur….",

@@ -310,6 +310,23 @@
    "de": "Dreamshift hat den Ordner ~/Source/app gewählt: it holds the code the task names."
   },
   {
+   "name": "a chat taken over while it waited for the old owner's computer",
+   "ev": {
+    "kind": "status",
+    "text": "This task waited for Ann’s computer to connect again, so its last step there stopped. Check where it stopped and continue. Files that were not committed and pushed there are not here."
+   },
+   "item": {
+    "labelKey": "This task waited for {name}’s computer to connect again, so its last step there stopped. Check where it stopped and continue. Files that were not committed and pushed there are not here.",
+    "labelVars": {
+     "name": "Ann"
+    },
+    "icon": "computer",
+    "tone": "info"
+   },
+   "en": "This task waited for Ann’s computer to connect again, so its last step there stopped. Check where it stopped and continue. Files that were not committed and pushed there are not here.",
+   "de": "Dieser Chat hat darauf gewartet, dass sich der Computer von Ann wieder verbindet, deshalb wurde sein letzter Schritt dort gestoppt. Prüfe, wo er aufgehört hat, und mach weiter. Dateien, die dort nicht committet und gepusht waren, sind nicht hier."
+  },
+  {
    "name": "Dreamshift's message with lines for the agent below: the first line is the line",
    "ev": {
     "kind": "user",
