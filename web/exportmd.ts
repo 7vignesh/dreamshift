@@ -105,7 +105,8 @@ function formatAskCard(ev: Ev<'ask'>, answer: CardAnswer | undefined): string[] 
 
 function formatDoneCard(ev: Ev<'done'>, answer: DoneAnswer | undefined): string[] {
   const parts: string[] = [];
-  if (ev.summary.trim()) parts.push(ev.summary.trim());
+  const summary = closeFence(ev.summary.trim());
+  if (summary) parts.push(summary);
   if (ev.todos?.length) {
     parts.push(ev.todos.map((t) => `- [${t.done ? 'x' : ' '}] ${t.text}`).join('\n'));
   }
