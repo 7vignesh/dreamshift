@@ -112,3 +112,15 @@ test('a teammate\'s Restore Bot does not start the owner\'s routines', async () 
   assert.deepEqual(jobs(id), []);
   assert.equal(store.getTask(id)!.endedJobs?.length, 2);
 });
+
+test('End Bot again after a message to the ended Bot keeps the routines for Restore Bot', async () => {
+  // Given: ann's Bot with two routines, ended, written to, and ended again
+  const id = await makeBot();
+  await post(id, 'archive', { endJobs: true });
+  store.updateTask(id, { status: 'input', pending: 'reply' }); // a message takes it out of Ended Bots; its routines stay kept
+  await post(id, 'archive', { endJobs: true });
+  // When: Restore Bot
+  await post(id, 'unarchive', {});
+  // Then
+  assert.deepEqual(jobs(id).map((j) => j.title).sort(), ['Issue watch', 'Morning']);
+});

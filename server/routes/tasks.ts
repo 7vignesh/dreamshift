@@ -1914,7 +1914,7 @@ export function register(router: Router) {
             return json(res, 200, { ok: true });
           }
           stop(task.id);
-          updateTask(task.id, { status: 'archived', pending: null, remindAt: null, ...(body.endJobs === true ? { workflow: null, endedJobs: task.workflow?.jobs ?? null } : {}) });
+          updateTask(task.id, { status: 'archived', pending: null, remindAt: null, ...(body.endJobs === true ? { workflow: null, endedJobs: [...(task.endedJobs ?? []), ...(task.workflow?.jobs ?? [])] } : {}) });
           archiveSideChats(task);
           activity(task.id, 'archive', 'Archived', { by: byOf(ctx, task.id) });
           return json(res, 200, { ok: true });
