@@ -119,13 +119,3 @@ export function chatPath(text: string, cwd: string): { path: string; line?: numb
  *  and calls `copied` (the click copied the text). */
 export const OPEN_FILE_EVENT = "taskdesk:open-file";
 export type OpenFileDetail = { text: string; copied: () => void };
-
-/** A page's address for the list: without http(s)://, and a file of the task's folder relative to it. */
-export function shortUrl(url: string, cwd: string): string {
-  const root = cwd.replace(/\/+$/, "");
-  if (root && url.startsWith(root + "/")) return url.slice(root.length + 1);
-  // A task's file in the local browser (server/localbrowser.ts): /local-browser/<token>/<file> (or legacy /preview/).
-  const file = /^\/(?:local-browser|preview)\/[\w-]+\/(.*)$/.exec(url);
-  if (file) return decodeURIComponent(file[1]) || url;
-  return url.replace(/^https?:\/\//, "");
-}

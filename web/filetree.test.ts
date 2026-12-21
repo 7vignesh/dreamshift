@@ -81,13 +81,6 @@ test("chatPath: a range of lines opens at its first line", () => {
   assert.equal(chatPath("web/App.tsx:120-", cwd), null);
 });
 
-test("shortUrl: folder files, preview files and web pages", async () => {
-  const { shortUrl } = await import("./filetree.ts");
-  assert.equal(shortUrl("/home/u/p/docs/a.md", "/home/u/p"), "docs/a.md");
-  assert.equal(shortUrl("/preview/abc-1/docs/a%20b.md", "/home/u/p"), "docs/a b.md");
-  assert.equal(shortUrl("http://localhost:5173/x", "/home/u/p"), "localhost:5173/x");
-});
-
 test("closing a background file preserves the active file's line target", () => {
   const files = openFile(openFile(NO_FILES, "background.ts"), "active.ts", 42);
   assert.deepEqual(closeFile(files, "background.ts"), { open: ["active.ts"], active: "active.ts", line: { number: 42 } });
