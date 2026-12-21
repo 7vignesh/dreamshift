@@ -62,6 +62,13 @@ const step = () => {
     clearInterval(timer);
     out(msg('user', [{ type: 'tool_result', tool_use_id: 'tool-1', content: 'ok' }]));
     ev('tool-done');
+    // <unit>.refused: the provider refused its key (Claude Code's output for an HTTP 401); the background shell goes on.
+    if (fs.existsSync(L + '/' + unit + '.refused')) {
+      const t = 'Failed to authenticate. API Error: 401 {"error":{"message":"User not found.","code":401}}';
+      out({ ...msg('assistant', [{ type: 'text', text: t }]), error: 'authentication_failed', is_api_error_message: true, api_error_status: 401 });
+      busy = false;
+      return out({ type: 'result', subtype: 'success', is_error: true, api_error_status: 401, duration_ms: 1, duration_api_ms: 1, num_turns: 1, result: t, session_id: sid, total_cost_usd: 0, usage: {}, uuid: 'r-' + Math.random() });
+    }
     // <unit>.credits: the provider's credits ran out (Claude Code's output for an HTTP 402); the background shell goes on.
     if (fs.existsSync(L + '/' + unit + '.credits')) {
       const t = 'API Error: 402 Insufficient credits. Add more using https://openrouter.ai/settings/credits';
@@ -332,6 +339,19 @@ test('send now on an orphaned queued row while a turn is running delivers it imm
     await until('next session reads orphaned message', () => reads(unit, 1).length > 0);
     assert.match(reads(unit, 1)[0], /stopped your current step to send this now.* orphaned follow-up$/);
     await until('orphaned message loses queued mark', () => userEv(t.id, 'orphaned follow-up').queued === false);
+  } finally {
+    stop(t.id);
+  }
+});
+
+test('another provider refuses its key with a background shell open: the chat leaves Working at once', async () => {
+  const t = store.createTask({ prompt: 'p', cwd: work, model: 'some-model', owner: 'sam', createdBy: { kind: 'person', person: 'sam' } });
+  store.updateTask(t.id, { provider: 'custom' });
+  const unit = unitForTask(t.id);
+  for (const f of ['bg', 'refused', 'release']) fs.writeFileSync(path.join(log, `${unit}.0.${f}`), '');
+  void send(t.id, 'start', 'continue', 'person', undefined, { person: 'sam' });
+  try {
+    await until('the refused key is handled', () => store.getEvents(t.id).some((e) => (e.kind === 'activity' && /Moved from Custom endpoint/.test(e.text)) || (e.kind === 'error' && /refused the key/.test(e.text))), 5000);
   } finally {
     stop(t.id);
   }

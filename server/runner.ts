@@ -3378,13 +3378,14 @@ async function readSession(task: Task, run: Run, provider: Provider, q: ReturnTy
     // A turn ended. Close the session unless a message is still unread or a background subagent still works
     // (its result starts another turn).
     if (m.type === 'result') {
-      // At a usage limit, failed sign-in, another provider's 402 or server account problem no new turn can work:
+      // At a usage limit, failed sign-in, another provider's 402 or refused key, or server account problem no new turn can work:
       // the background tasks end too, or they keep the session open and the stop is never shown or handled.
       if (m.is_error && !run.inbox.unread.size) {
         const cannotGoOn =
           run.outcome.limit ||
           claudeLoginFailed(provider, run.outcome) ||
           !!providerOutOfCredits(provider, run.outcome) ||
+          !!providerKeyRefused(provider, run.outcome) ||
           (provider.kind === 'claude' && isServer() && isMultiplayer() && !!run.account && !!accountProblem([run.outcome.lastText, run.outcome.error]));
         if (cannotGoOn) {
           for (const id of run.live) q.stopTask(id).catch(() => {});
@@ -5723,6 +5724,13 @@ function providerOutOfCredits(p: Provider, outcome: Pick<TurnOutcome, 'error' | 
   return [outcome.lastText, outcome.error].find((t) => t && /^API Error:/.test(t.trim()) && LIMIT_ERROR.test(t));
 }
 
+/** Another provider refused its key (401/403, see `keyRefused`): no turn of this session can work until it is fixed.
+ *  Only with an error: without one, the same text is the agent's answer. */
+function providerKeyRefused(p: Provider, outcome: Pick<TurnOutcome, 'error' | 'lastText'>): string | null {
+  if (p.kind === 'claude' || !outcome.error) return null;
+  return keyRefused([outcome.lastText, outcome.error]);
+}
+
 /** How long an idle session may keep a message from before a restart unacknowledged before it counts as lost. Claude
  *  Code takes a message it has right after its turn ends (in milliseconds), so this is long enough. */
 const RESTORED_GRACE = 30_000;
@@ -6291,8 +6299,8 @@ async function settleTurn(taskId: string, run: Run) {
   }
   // Another provider refused its key (a custom endpoint, OpenRouter, …): no crash to retry and no Dreamshift bug.
   // Say so at once and where to fix it, like Dreamshift's own agent loop does for a 401/403 (runLoopTurn).
-  if (outcome.error && !outcome.limit && !outcome.aborted && getProvider(task.provider).kind !== 'claude') {
-    const refused = keyRefused([outcome.lastText, outcome.error]);
+  if (!outcome.limit && !outcome.aborted) {
+    const refused = providerKeyRefused(getProvider(task.provider), outcome);
     if (refused) {
       setTries(taskId, 'crash', null);
       outcome.error = `${getProvider(task.provider).name} refused the key (${refused.replace(/\.$/, '')}). Check the key in Settings › AI providers.`;
