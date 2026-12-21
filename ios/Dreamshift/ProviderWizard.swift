@@ -837,7 +837,12 @@ struct ProviderWizardView: View {
             busy = true
             let removeId = c.id
             Task {
-                try? await api.removeProvider(removeId)
+                do { try await api.removeProvider(removeId) } catch {
+                    // Still on the server: stay on this step with the error (as the web does), not a wizard that forgot it.
+                    self.error = error.localizedDescription
+                    busy = false
+                    return
+                }
                 existing.removeAll { $0.id == removeId }
                 created = nil
                 prov = nil

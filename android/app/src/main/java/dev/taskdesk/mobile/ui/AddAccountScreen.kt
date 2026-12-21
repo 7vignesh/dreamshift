@@ -178,7 +178,13 @@ fun AddAccountScreen(api: Api, shared: Boolean, adds: Boolean = shared, connecto
         if (step == ProviderWizard.Step.SIGNIN && c != null && prov?.ready != true && catalog?.canEdit == true) {
             busy = true
             scope.launch {
-                runCatching { api.removeProvider(c.id) }
+                val gone = runCatching { api.removeProvider(c.id) }
+                if (gone.isFailure) {
+                    // Still on the server: stay on this step with the error (as the web does).
+                    error = gone.exceptionOrNull()?.message
+                    busy = false
+                    return@launch
+                }
                 existing = existing.filter { it.id != c.id }
                 created = null
                 prov = null
