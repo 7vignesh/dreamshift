@@ -341,6 +341,35 @@ test('a send that fails keeps the draft written while it waited', async () => {
   assert.equal(t.state, 'needs');
 });
 
+test('a forward reports its own delivery even when the reply draft failed', async () => {
+  const id = await thread('tforward');
+  const send = async (key: string, body: Record<string, unknown>, sendAt?: number) => {
+    const r = await api('POST', '/api/inbox/outbox', { key, kind: 'reply', thread: id, body, sendAt });
+    assert.equal(r.status, 200);
+    now = r.body.item.sendAt;
+    await out.tickOut(null, now);
+    return out.readOut(null).items.find((i) => i.id === key)!;
+  };
+  const forward = { mode: 'forward', msg: 'tforward-a', to: 'team@example.com', text: 'For review' };
+  const before = sent.length;
+  failThread = 'tforward';
+  try {
+    assert.equal((await send('reply-refused', { mode: 'reply', text: 'My reply' })).state, 'failed');
+    assert.equal((await send('forward-refused', forward)).state, 'failed');
+  } finally {
+    failThread = '';
+  }
+  const draft = structuredClone(inbox.findThread(null, id)!.draft);
+  assert.equal(draft?.state, 'failed');
+  assert.equal(draft.text, 'My reply');
+  const item = await send('forward-accepted', forward, now + 60_000);
+  assert.equal(sent.length, before + 1);
+  assert.match(Buffer.from(sent.at(-1)!.raw, 'base64url').toString(), /^To: team@example\.com\r?$/m);
+  assert.equal(item.state, 'sent');
+  assert.equal(item.result?.messageId, inbox.findThread(null, id)!.messages.at(-1)!.id);
+  assert.deepEqual(inbox.findThread(null, id)!.draft, draft);
+});
+
 test('after a restart, two due replies to one thread go out in order on successive ticks', async () => {
   const id = await thread('catchup');
   const other = await thread('unrelated');
