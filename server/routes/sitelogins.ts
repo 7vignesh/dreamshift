@@ -160,6 +160,7 @@ export function register(router: Router) {
         return json(res, 200, { vault: { slug: v.slug, name: v.name, tier: v.tier, items: v.index?.length ?? null } });
       }
       if (what === 'remove') {
+        if (isOwnVault(p, body.slug)) return json(res, 400, { error: 'Delete this vault in Settings › Passwords and keys.' });
         const ok = removeVault(p, body.slug, { keepOnComputer: body.keepOnComputer === true });
         // The computer forgets its token for it now (or when it connects next).
         if (ok && typeof body.slug === 'string') forgetOnMac(p, [body.slug]);
