@@ -103,7 +103,7 @@ import { isPinned, pinsAfter, pinSections, PINNED_HEAD, REST_HEAD, withPins } fr
 // Whose pins the sidebar shows (web/pins.ts): mine; '' in single-user mode.
 const pinWho = () => myId() ?? "";
 import { forLists, linkTarget, mainOf, readSidePicks, shownSide, sideChatCounts, sideChatsOf, sideRedirect, stepChat, stepSide } from "./sidechats.ts";
-import { giveSideInput, setSideRoot, sideOwns } from "./chatowner.ts";
+import { giveSideInput, setSideRoot, sideOwns, useSideOwns } from "./chatowner.ts";
 import { SideTabs } from "./SideTabs.tsx";
 import { Peek } from "./Peek.tsx";
 import { RESYNC_MS, forkedTitle, loadRetryMs, mergeLoaded, mergeSome } from "./tasksync.ts";
@@ -3225,6 +3225,8 @@ export function App() {
   const closeSideComposer = useCallback(() => setSideComposing(false), []);
   // The embedded chat's root (chatowner.ts: the app's chat keys go to it while the person works in it).
   const sideRootRef = useCallback((el: HTMLDivElement | null) => setSideRoot(el), []);
+  // Which of the two chats on screen gets the keys and the typing (chatowner.ts): the other one fades a little.
+  const sideHasKeys = useSideOwns();
   const sideMoveId = sideMove?.side.id;
   useEffect(() => {
     if (!sideMove) return;
@@ -8187,7 +8189,7 @@ export function App() {
     />
   ) : null;
   const sideChatPane = mainTask && sideChat ? (
-    <div className="side-chat-pane" ref={sideRootRef}>
+    <div className={`side-chat-pane ${sideHasKeys ? "has-keys" : "no-keys"}`} ref={sideRootRef}>
       <SideTabs
         sides={sideTabs}
         current={sideChat.id}
@@ -9381,7 +9383,7 @@ export function App() {
         )}
       </aside>
 
-      <main className="center">
+      <main className={`center${sideHasKeys ? " keys-in-side" : ""}`}>
         {pageView ? (
           pageView
         ) : creating ? (

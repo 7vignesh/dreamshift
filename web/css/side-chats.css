@@ -20,3 +20,12 @@
 .side-chat-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .side-chat-pane > .side-tabs { padding: 0 6px; }
 .side-chat-pane > .chat { flex: 1; min-height: 0; height: auto; }
+/* Two chats on screen (a main chat and the Side chat tab): the keys and the typing go to one of them (chatowner.ts).
+   The other one's title, tabs and reply box fade, so it is clear at a glance where a shortcut lands. A click in a chat
+   gives it the keys. */
+.center .chat-head .chat-title, .center .chat-foot, .side-chat-pane > .side-tabs, .side-chat-pane .chat-foot { transition: opacity 120ms ease; }
+.center.keys-in-side .chat-head .chat-title, .center.keys-in-side .chat-foot,
+.side-chat-pane.no-keys > .side-tabs, .side-chat-pane.no-keys .chat-foot { opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) {
+  .center .chat-head .chat-title, .center .chat-foot, .side-chat-pane > .side-tabs, .side-chat-pane .chat-foot { transition: none; }
+}
