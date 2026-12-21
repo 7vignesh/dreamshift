@@ -218,6 +218,7 @@ test('worktrees a command adds', () => {
   assert.deepEqual(worktreeAdds('git worktree add ../repo-slug -b slug origin/master', '/Users/a/Source/repo'), ['/Users/a/Source/repo-slug']);
   assert.deepEqual(worktreeAdds('cd ~/Source/repo && git fetch && git worktree add -q -b x "../repo two" main', '/Users/a/x'), ['/Users/a/Source/repo two']);
   assert.deepEqual(worktreeAdds('git -C /srv/r worktree add --detach wt; git worktree list', '/tmp'), ['/srv/r/wt']);
+  assert.deepEqual(worktreeAdds('git -C /srv/r -C packages/app worktree add ../wt', '/tmp'), ['/srv/r/packages/wt']);
   assert.deepEqual(worktreeAdds('git worktree add "$WT"', '/tmp'), [], 'a variable is not followed');
   assert.deepEqual(worktreeAdds('git status', '/tmp'), []);
 });
