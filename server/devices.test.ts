@@ -66,3 +66,9 @@ test('thisComputerChannel: the channel file; the desktop app\'s own service with
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('cleanDevice keeps a long device id or name whole at its limit', () => {
+  const d = cleanDevice({ kind: 'iphone', id: `${'i'.repeat(79)}\u{1F600}tail`, name: `${'n'.repeat(79)}\u{1F600}tail` }, 5)!;
+  assert.equal(d.id, 'i'.repeat(79));
+  assert.equal(d.name, 'n'.repeat(79));
+});

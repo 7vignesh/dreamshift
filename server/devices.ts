@@ -11,6 +11,7 @@ import path from 'node:path';
 import { DATA_DIR } from './store.ts';
 import { CHANNELS, computerChannel, type Channel } from './serverupdate.ts';
 import { desktopService } from './mode.ts';
+import { clip } from '../web/imagerefs.ts';
 
 import type { DeviceKind, SeenDevice } from '../web/devices.ts';
 
@@ -25,7 +26,7 @@ const MAX_PER_PERSON = 30;
 type Book = Record<string, SeenDevice[]>;
 const keyOf = (person: string | null) => person ?? '';
 
-const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? clip(v.trim(), max) : undefined);
 const chan = (v: unknown): Channel | undefined => {
   const s = v === 'trunk' ? 'edge' : v;
   return CHANNELS.includes(s as Channel) ? (s as Channel) : undefined;
