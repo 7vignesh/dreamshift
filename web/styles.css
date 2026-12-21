@@ -2157,7 +2157,9 @@ button.mrow.team-more { border-top: 1px solid var(--line); }
    while the pointer is on the bottom or it has focus; when something is near its limit it shows in the list instead. */
 .side-bottom { position: relative; flex: none; }
 .side-bottom > .sys-hosts.quiet { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; padding: 6px 14px 4px; border-top: 1px solid var(--line); background: var(--sidebar); opacity: 0; pointer-events: none; transition: opacity 120ms ease; z-index: 2; }
-.side-bottom:hover > .sys-hosts.quiet, .side-bottom:focus-within > .sys-hosts.quiet { opacity: 1; pointer-events: auto; }
+/* Keyboard focus only (:focus-visible): after a click, or after the × on the CPU, memory or disk notice moves focus to
+   the account row, a plain :focus-within kept the list open over the chat list until something else got focus. */
+.side-bottom:hover > .sys-hosts.quiet, .side-bottom:has(:focus-visible) > .sys-hosts.quiet { opacity: 1; pointer-events: auto; }
 
 /* The one "Set up" item, bottom left of the sidebar (AppsBox.tsx): its head opens the setup session, a row per app. */
 .apps-open { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: auto; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; }
