@@ -67,6 +67,9 @@ export function buildSiteReport(key: string, r: { site: string; how: BlockHow; e
 
 type Fetcher = (url: string, init: RequestInit) => Promise<{ status: number }>;
 
+/** One queued report: the time it was ticked and this install's id for its site. */
+const queuedId = (q: Queued) => `${q.at}|${q.report.server}`;
+
 /** Sends what waits; keeps what the receiver did not take (a 4xx other than 429 is dropped: it would never pass). */
 export async function flushSiteReports(env: NodeJS.ProcessEnv = process.env, fetcher: Fetcher = fetch as Fetcher, now = Date.now()): Promise<number> {
   const url = siteReportUrl(env);
@@ -92,7 +95,11 @@ export async function flushSiteReports(env: NodeJS.ProcessEnv = process.env, fet
       keep.push({ ...q, tries: q.tries + 1 });
     }
   }
-  save({ ...load(env), queue: keep }, env);
+  // A report ticked while this flush waited on the receiver was saved (queueSiteReport) after the queue was read here:
+  // it stays for the next flush instead of being written over.
+  const read = new Set(s.queue.map(queuedId));
+  const now2 = load(env);
+  save({ ...now2, queue: [...keep, ...now2.queue.filter((q) => !read.has(queuedId(q)))] }, env);
   return sent;
 }
 

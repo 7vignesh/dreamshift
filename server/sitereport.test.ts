@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { homeData } from './datahome.ts';
-import { queueSiteReport } from './sitereport.ts';
+import { buildSiteReport, flushSiteReports, queueSiteReport } from './sitereport.ts';
 import { until } from './testuntil.ts';
 
 test('the site reports file is in the home folder, also where HOME is not set (Windows)', async () => {
@@ -35,5 +35,27 @@ test('the site reports file is in the home folder, also where HOME is not set (W
       else process.env[k] = v;
     }
     fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('a report ticked while an earlier flush waits on the receiver is kept, not written over', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'td-siterace-'));
+  // The second report's own flush goes to a closed port, so it fails at once and keeps the report for later.
+  const env = { TASKDESK_DATA: data, TASKDESK_SITE_REPORT_URL: 'http://127.0.0.1:1/v1/report' };
+  const file = path.join(data, 'site-reports.json');
+  const queued = () => (JSON.parse(fs.readFileSync(file, 'utf8')).queue as { report: { site: string } }[]).map((q) => q.report.site);
+  const key = 'a'.repeat(64);
+  fs.writeFileSync(file, JSON.stringify({ key, queue: [{ report: buildSiteReport(key, { site: 'first.example', how: 'cloudflare', exit: 'server' }), at: Date.now(), tries: 0 }], days: {} }));
+  try {
+    // A slow receiver: while it answers the first report, the person ticks a second card.
+    const sent = await flushSiteReports(env, async () => {
+      assert.equal(queueSiteReport({ site: 'second.example', how: 'datadome', exit: 'server' }, env), true);
+      await new Promise((r) => setTimeout(r, 500)); // allow: a slow receiver, so the second tick lands while the flush waits
+      return { status: 200 };
+    });
+    assert.equal(sent, 1);
+    assert.deepEqual(queued(), ['second.example']);
+  } finally {
+    fs.rmSync(data, { recursive: true, force: true });
   }
 });
