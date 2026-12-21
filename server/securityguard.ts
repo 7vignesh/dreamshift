@@ -560,8 +560,8 @@ export function newsOf(scan: Scan | null, seen: Seen | null, now: number, enable
     errors: errors && errors !== prev.errors ? scan.errors : [],
     stale: false,
   };
-  // The first scan establishes the port baseline.
-  if (!seen) news.ports = [];
+  // The first scan establishes the port baseline (even after a stale missing-scan alert saved `seen`).
+  if (!seen || seen.scanAt === undefined) news.ports = [];
   return { news: news.act.length || news.ports.length || news.errors.length ? news : null, seen: next };
 }
 

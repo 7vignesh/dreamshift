@@ -103,8 +103,9 @@ test('newsOf wakes the bot once if no scan has run since enabling it', () => {
   const missing = g.newsOf(null, null, late, NOW);
   assert.equal(missing.news?.stale, true);
   assert.equal(g.newsOf(null, missing.seen, late + 1, NOW).news, null);
-  const recovered = g.newsOf(scanOf(late + 2, []), missing.seen, late + 2, NOW);
+  const recovered = g.newsOf(scanOf(late + 2, [], [{ proto: 'tcp', port: 22, exposure: 'open' }]), missing.seen, late + 2, NOW);
   assert.equal(recovered.seen.staleSent, undefined);
+  assert.equal(recovered.news, null, 'first real scan establishes port baseline after a missing-scan alert');
   assert.equal(g.newsOf(null, recovered.seen, late + 3, NOW).news, null, 'briefly missing report after a fresh scan');
 });
 
