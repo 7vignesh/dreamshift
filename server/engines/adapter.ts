@@ -5,6 +5,7 @@
 import type { ChatItem, ItemStatus, ReasoningItem } from '../../shared/contracts/chatitem.gen.ts';
 import { capThought } from '../../shared/items/thinking.ts';
 import { THINKING_TOOL, toolItem } from '../../shared/items/toolitem.ts';
+import { clip } from '../../web/imagerefs.ts';
 
 /** What an engine's native event stream provides directly without Dreamshift guessing. */
 export type EngineAdapterCaps = {
@@ -74,13 +75,13 @@ const lineCount = (t: unknown): number => (typeof t === 'string' && t ? t.replac
 
 /** Short one-line summary of a tool's input (matches runner.ts summarizeInput). */
 export function summarizeToolInput(name: string, input: Record<string, unknown>): string {
-  if (name === 'Bash' || name === 'run_command') return String(input.description ?? input.command ?? input.CommandLine ?? '').split('\n')[0].slice(0, 160);
-  if (name === 'Read' || name === 'Edit' || name === 'Write') return String(input.file_path ?? input.path ?? '').slice(0, 160);
-  if (name === 'Grep' || name === 'Glob') return String(input.pattern ?? '').slice(0, 160);
-  if (name === 'WebFetch') return String(input.url ?? '').slice(0, 160);
-  if (name === 'WebSearch') return String(input.query ?? '').slice(0, 160);
+  if (name === 'Bash' || name === 'run_command') return clip(String(input.description ?? input.command ?? input.CommandLine ?? '').split('\n')[0], 160);
+  if (name === 'Read' || name === 'Edit' || name === 'Write') return clip(String(input.file_path ?? input.path ?? ''), 160);
+  if (name === 'Grep' || name === 'Glob') return clip(String(input.pattern ?? ''), 160);
+  if (name === 'WebFetch') return clip(String(input.url ?? ''), 160);
+  if (name === 'WebSearch') return clip(String(input.query ?? ''), 160);
   const first = Object.values(input).find((v) => typeof v === 'string' && v.trim());
-  return first ? String(first).split('\n')[0].slice(0, 160) : '';
+  return first ? clip(String(first).split('\n')[0], 160) : '';
 }
 
 /** Extract plain text from a tool_result / MCP content field (string or array of content blocks). */

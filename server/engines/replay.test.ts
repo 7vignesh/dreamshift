@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { CHAT_ITEM_TYPES, type ChatItem, type ItemStatus } from '../../shared/contracts/chatitem.gen.ts';
 import { itemProblems } from '../../shared/contracts/validate.ts';
 import type { EngineAdapter, ItemUpdate } from './adapter.ts';
+import { summarizeToolInput } from './adapter.ts';
 import { claudeAdapter } from './claude/items.ts';
 import { codexAdapter } from './codex/items.ts';
 import { acpAdapter } from './acp/items.ts';
@@ -299,4 +300,14 @@ test('loop: compaction, error failure/retry, and [exit code N] fallback', () => 
   } else {
     assert.fail('expected failed command item');
   }
+});
+
+test('summarizeToolInput keeps a long tool summary whole at 160 characters', () => {
+  const text = `${'a'.repeat(159)}\u{1F600}tail`;
+  assert.equal(summarizeToolInput('Bash', { description: text }), 'a'.repeat(159));
+  assert.equal(summarizeToolInput('Read', { file_path: text }), 'a'.repeat(159));
+  assert.equal(summarizeToolInput('Grep', { pattern: text }), 'a'.repeat(159));
+  assert.equal(summarizeToolInput('WebFetch', { url: text }), 'a'.repeat(159));
+  assert.equal(summarizeToolInput('WebSearch', { query: text }), 'a'.repeat(159));
+  assert.equal(summarizeToolInput('Custom', { note: text }), 'a'.repeat(159));
 });
