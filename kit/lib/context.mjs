@@ -43,10 +43,12 @@ const MILLION = /\[1m\]|fable|sonnet-([5-9]|\d\d)(?!\d)|haiku-5-5|haiku-([6-9]|\
  */
 export function compactWindow({ model = '', settings = {}, env = process.env, config = {} } = {}) {
   if (config.contextWindow) return config.contextWindow
-  const modelWindow = MILLION.test(model) && (env.CLAUDE_CODE_DISABLE_1M_CONTEXT ?? settings.env?.CLAUDE_CODE_DISABLE_1M_CONTEXT) !== '1' ? 1_000_000 : 200_000
+  const disable1m = env.CLAUDE_CODE_DISABLE_1M_CONTEXT || settings.env?.CLAUDE_CODE_DISABLE_1M_CONTEXT
+  const modelWindow = MILLION.test(model) && disable1m !== '1' ? 1_000_000 : 200_000
   const base = String(model).replace(/\[1m\]$/i, '')
   const set =
-    parseTokens(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW ?? settings.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW) ??
+    parseTokens(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW) ??
+    parseTokens(settings.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW) ??
     parseTokens(settings.modelSettings?.[model]?.autoCompactWindow ?? settings.modelSettings?.[base]?.autoCompactWindow) ??
     parseTokens(settings.autoCompactWindow)
   return set ? Math.min(set, modelWindow) : modelWindow

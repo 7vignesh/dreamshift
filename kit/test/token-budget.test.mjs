@@ -43,6 +43,8 @@ test('parseTokens and the auto-compact window, in Claude Code\'s order', () => {
   assert.equal(compactWindow({ model: 'claude-opus-5-5', settings, env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '250k' } }), 250000, 'the variable wins')
   assert.equal(compactWindow({ model: 'claude-opus-4-6', settings: { autoCompactWindow: 500000 }, env: {} }), 200000, 'capped at the model window')
   assert.equal(compactWindow({ model: 'claude-opus-5-5', env: { CLAUDE_CODE_DISABLE_1M_CONTEXT: '1' } }), 200000)
+  assert.equal(compactWindow({ model: 'claude-opus-5-5', env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '', CLAUDE_CODE_DISABLE_1M_CONTEXT: '' }, settings: { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400k', CLAUDE_CODE_DISABLE_1M_CONTEXT: '1' } } }), 200000, 'empty env does not shadow settings.env')
+  assert.equal(compactWindow({ model: 'claude-opus-5-5', env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: 'invalid' }, settings: { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400k' } } }), 400000, 'invalid env falls through to settings.env')
   assert.equal(compactWindow({ model: 'x', env: {}, config: { contextWindow: 123456 } }), 123456, 'the kit override')
 })
 
