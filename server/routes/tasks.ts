@@ -1425,7 +1425,7 @@ export function register(router: Router) {
         }
         return json(res, 405, { error: 'Not allowed.' });
       }
-      if (method === 'GET' && action === 'linear') return json(res, 200, await linearIssues(issueKeys(getEvents(task.id))));
+      if (method === 'GET' && action === 'linear') return json(res, 200, await linearIssues(issueKeys(getEvents(task.id)), ctx.person));
       // A Bot's settings with its folder (`dir`), for its agent (`api` GET /api/tasks/self/bot); null when it is no Bot.
       if (method === 'GET' && action === 'bot') return json(res, 200, { bot: task.bot ?? null });
       // A Bot's work list (worklist.ts): its one-off items in the order they show, and its routines.

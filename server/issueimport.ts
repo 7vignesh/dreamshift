@@ -11,11 +11,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { linearKey } from './linear.ts';
+import { linearKeyFor } from './linear.ts';
 import { importIssues, importedCount, openImported, type ImportedIssue } from './issues.ts';
 import { DATA_DIR } from './store.ts';
 import { getPerson, isMultiplayer, listPeople, type Person } from './people.ts';
-import { serverSecret } from './secrets.ts';
 import { githubLogin, githubLoginNow } from './github.ts';
 import { runAs } from './runas.ts';
 import { capOutput } from './capout.ts';
@@ -104,14 +103,6 @@ const QUERY_ALL = allTeams(QUERY);
 // neither without includeArchived, so they would stay open here for good.
 const QUERY_IDS = `query($ids: [ID!], $teams: [String!]) { issues(first: 100, includeArchived: true, filter: { id: { in: $ids }, team: { key: { in: $teams } } }) { nodes { ${FIELDS} } } }`;
 const QUERY_IDS_ALL = allTeams(QUERY_IDS);
-
-/** The Linear key this person imports with: their own (LINEAR_API_KEY in their Keys), else the server's. */
-export function linearKeyFor(person: string | null): { key: string; own: boolean } | null {
-  const own = serverSecret(person, 'LINEAR_API_KEY') ?? serverSecret(person, 'LINEAR_ADMIN_API_KEY');
-  if (own) return { key: own, own: true };
-  const k = linearKey();
-  return k ? { key: k, own: false } : null;
-}
 
 export const NO_LINEAR_KEY = 'No Linear key yet: add your Linear API key as LINEAR_API_KEY (Settings › Passwords and keys › Keys). Linear makes one under Settings › Account › Security & access › Personal API keys.';
 
