@@ -106,8 +106,7 @@ export function proxySites(env: NodeJS.ProcessEnv = process.env): string[] {
 
 /** A PAC script: the listed sites and their subdomains go through the proxy, everything else direct. */
 export function proxyPac(proxy: string, sites: string[]): string {
-  const m = /^(\w+):\/\/(.+)$/.exec(proxy);
-  const target = m && m[1].startsWith('socks') ? `SOCKS5 ${m[2]}` : `PROXY ${m?.[2] ?? ''}`;
+  const target = pacTarget(proxy);
   return [
     'function FindProxyForURL(url, host) {',
     `  var sites = ${JSON.stringify(sites)};`,
@@ -293,7 +292,9 @@ export function siteOfUrl(url: string, sites: string[]): string | null {
 /** The PAC target for a proxy URL. */
 function pacTarget(proxy: string): string {
   const m = /^(\w+):\/\/(.+)$/.exec(proxy);
-  return m && m[1].startsWith('socks') ? `SOCKS5 ${m[2]}` : `PROXY ${m?.[2] ?? ''}`;
+  if (!m) return 'PROXY ';
+  if (m[1].startsWith('socks')) return `SOCKS5 ${m[2]}`;
+  return `${m[1] === 'https' ? 'HTTPS' : 'PROXY'} ${m[2]}`;
 }
 
 /** A PAC script with exceptions: the listed sites use their proxy, local addresses stay direct, the rest the default. */

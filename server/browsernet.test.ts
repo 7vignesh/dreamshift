@@ -78,6 +78,7 @@ test('with a site list only those sites use the proxy (PAC), the rest goes direc
   assert.equal(find('https://notopenai.com/', 'notopenai.com'), 'DIRECT');
   assert.equal(find('https://github.com/', 'github.com'), 'DIRECT');
   assert.match(proxyPac('http://10.0.0.1:8080', ['a.com']), /"PROXY 10\.0\.0\.1:8080"/);
+  assert.match(proxyPac('https://192.0.2.1:8443', ['a.com']), /"HTTPS 192\.0\.2\.1:8443"/);
 });
 
 test('a site list with non-Latin domains: the punycode hosts, typed in either form; a bad xn-- label is left out', () => {
