@@ -141,7 +141,7 @@ export async function updateHere(o: { env?: NodeJS.ProcessEnv; repo?: string; ho
         p.on('close', (code) => (clearTimeout(t), resolve({ code, out })));
       }));
   const r = await run(script);
-  if (r.code !== 0) return { exitCode: r.code, output: r.out.slice(-2000), ms: Date.now() - started, error: 'The update did not start on this computer.' };
+  if (r.code !== 0) return { exitCode: r.code, output: r.out.slice(-2000).replace(/^[\uDC00-\uDFFF]/, ''), ms: Date.now() - started, error: 'The update did not start on this computer.' };
   return { exitCode: 0, output: JSON.stringify({ state: 'started' }), ms: Date.now() - started };
 }
 

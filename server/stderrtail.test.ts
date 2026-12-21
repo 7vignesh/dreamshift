@@ -39,3 +39,9 @@ test('the tail keeps the last part and never a key', () => {
   assert.doesNotMatch(text, /sk-ant-oat01|abc\.def|ghp_Z/);
   assert.match(text, /\[hidden\]/);
 });
+
+test('an emoji across the tail cut drops its half instead of keeping a lone surrogate', () => {
+  const t = stderrTail(10);
+  t.add('a'.repeat(10) + '😀' + 'b'.repeat(9));
+  assert.equal(t.text(), '…bbbbbbbbb');
+});

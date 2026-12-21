@@ -20,11 +20,11 @@ export function stderrTail(max = STDERR_TAIL_CHARS): StderrTail {
   let tail = '';
   return {
     add(chunk) {
-      tail = (tail + chunk).slice(-4 * max);
+      tail = (tail + chunk).slice(-4 * max).replace(/^[\uDC00-\uDFFF]/, '');
     },
     text() {
       const clean = tail.replace(ANSI, '').replace(SECRETS, (_m, _key, bearer) => (bearer ? `${bearer}[hidden]` : '[hidden]')).trim();
-      return clean.length > max ? `…${clean.slice(-max).replace(/^\S*\s/, '')}` : clean;
+      return clean.length > max ? `…${clean.slice(-max).replace(/^[\uDC00-\uDFFF]/, '').replace(/^\S*\s/, '')}` : clean;
     },
   };
 }

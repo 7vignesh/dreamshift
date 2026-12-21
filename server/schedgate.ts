@@ -84,9 +84,9 @@ export function gateResult(child: EventEmitter & { stdout: Readable | null; stde
       out += d;
       if (out.length <= 64_000) return;
       // A skip line the trim cuts off still counts: it stays in front of the kept end.
-      out = (SKIP_LINE.test(out) ? `${SKIP_MARKER}\n` : '') + out.slice(-64_000);
+      out = (SKIP_LINE.test(out) ? `${SKIP_MARKER}\n` : '') + out.slice(-64_000).replace(/^[\uDC00-\uDFFF]/, '');
     });
-    child.stderr?.setEncoding('utf8').on('data', (d: string) => (err = (err + d).slice(-8_000)));
+    child.stderr?.setEncoding('utf8').on('data', (d: string) => (err = (err + d).slice(-8_000).replace(/^[\uDC00-\uDFFF]/, '')));
     let settled = false;
     let late: NodeJS.Timeout | undefined;
     const finish = (code: number | null) => {
