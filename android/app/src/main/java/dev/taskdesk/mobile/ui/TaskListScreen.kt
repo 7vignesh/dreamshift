@@ -417,7 +417,8 @@ fun TaskListScreen(
             if (updating && !offline && tasks.isNotEmpty()) ShimmerText(tr("Updating…"), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
             else if (offline || dev.taskdesk.mobile.RestartNotice.demo) OfflineLine()
             else if (error != null) Text(error, color = p.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            val found = { t: TaskItem -> dev.taskdesk.mobile.SearchMatch.matchesTerms(listOf(t.title, t.cwd), terms) }
+            // The title the row shows is searched too (a Bot's name, #6395), so a title copied from the row finds its chat.
+            val found = { t: TaskItem -> dev.taskdesk.mobile.SearchMatch.matchesTerms(listOf(t.title, dev.taskdesk.mobile.RowStatus.title(t), t.cwd), terms) }
             val rows = listFor(shown, segment, workingChip = workingChip, smartOrder = smartOrder, botsOn = botsOn, viewer = viewer).filter { it.second.id !in hidden && found(it.second) }
             val pinWho = viewer.person ?: ""
             val sections = sectionsWithPins(rows, tasks.filter { it.id !in hidden && found(it) }, segment, pinWho)

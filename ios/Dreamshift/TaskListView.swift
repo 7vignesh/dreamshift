@@ -153,10 +153,11 @@ struct TaskListView: View {
     /// One of the tile pages (Later, Scheduled, Archived) is open instead of Chats.
     private var onTilePage: Bool { section != .input }
     private var searchQuery: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
-    /// The chat search (docs/search.md): every term in the title or the folder, in any order; the list keeps its order.
+    /// The chat search (docs/search.md): every term in the title, the title the row shows (a Bot's name, #6395) or the
+    /// folder, in any order; the list keeps its order.
     private var isSearching: Bool { !SearchMatch.terms(searchText).isEmpty }
     private func filterMatches(_ tasks: [TaskItem]) -> [TaskItem] {
-        isSearching ? SearchMatch.filter(tasks, searchText) { [$0.title, $0.cwd] } : tasks
+        isSearching ? SearchMatch.filter(tasks, searchText) { [$0.title, $0.rowTitle, $0.cwd] } : tasks
     }
     /// What the open page lists: Chats is Pinned, Needs you, then Working.
     private var list: [TaskItem] {

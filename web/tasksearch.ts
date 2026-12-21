@@ -4,9 +4,11 @@
 
 import { matches } from './search.ts';
 
-/** Same terms as the server archive search, over the fields already in the chat list. */
-export const taskMatches = (t: { title: string; cwd: string; prompt: string; brief?: string }, q: string) =>
-  matches([t.title, t.cwd, t.prompt, t.brief], q);
+/** Same terms as the server archive search, over the fields already in the chat list, and what the row shows
+ *  (#6395): a Bot's row shows its name, and `shown` is the title as the row draws it (`serverText`: a title
+ *  Dreamshift wrote itself shows translated), so a title copied from the row always finds its chat. */
+export const taskMatches = (t: { title: string; cwd: string; prompt: string; brief?: string; bot?: { name?: string } | null }, q: string, shown?: string) =>
+  matches([t.title, shown, t.bot?.name, t.cwd, t.prompt, t.brief], q);
 
 /** What the service found in the archive for one search. */
 export type ArchiveFound = { q: string; ids: ReadonlySet<string> };
