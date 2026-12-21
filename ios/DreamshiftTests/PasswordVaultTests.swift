@@ -224,4 +224,18 @@ final class PasswordVaultTests: XCTestCase {
         let parsed = try PwCrypto.key(fromToken: " \ntdv_\(b64url(payload))\n", person: "alice", vault: vault)
         XCTAssertEqual(parsed.rawRepresentation, full)
     }
+
+    @MainActor
+    func testSavePreservesSecondaryUrls() async throws {
+        let key = P256.KeyAgreement.PrivateKey()
+        let item = PwItem(id: "item02", kind: "login", title: "Example", urls: ["https://a.example", "https://auth.a.example", "androidapp://com.a"], hosts: ["a.example", "auth.a.example"], folder: nil, last4: nil, exp: nil, updatedAt: 0, archived: false, versions: 0, fields: [:])
+        let vault = PwVault(slug: "personal", name: "Personal", level: "approval", publicKey: key.publicKey.x963Representation.base64EncodedString(), keep: nil, from: nil, items: [item])
+        let session = PwSession()
+        session.page = PwPage(person: "alice", vaults: [vault])
+        session.openForTests(vault: vault.slug, key: key)
+        var body: [String: Any]?
+        let ok = await session.save(vault: vault, item: item, title: "Example", url: "https://login.a.example", values: [:]) { body = $0 }
+        XCTAssertTrue(ok)
+        XCTAssertEqual(body?["urls"] as? [String], ["https://login.a.example", "https://auth.a.example", "androidapp://com.a"])
+    }
 }

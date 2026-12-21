@@ -36,6 +36,12 @@ class PwEditTest {
         assertEquals(emptyMap<String, Any?>(), moved["fields"])
     }
 
+    @Test fun editPreservesSecondaryUrls() {
+        val item = PwItem(id = "id1", title = "Example", urls = listOf("https://a.example", "https://auth.a.example", "androidapp://com.a"))
+        val edited = PwEdit.body("v1", "id1", item, "Example", "https://login.a.example", emptyMap(), emptyMap(), seal)
+        assertEquals(listOf("https://login.a.example", "https://auth.a.example", "androidapp://com.a"), edited["urls"])
+    }
+
     @Test fun generate() {
         repeat(200) {
             val s = PwEdit.generate()

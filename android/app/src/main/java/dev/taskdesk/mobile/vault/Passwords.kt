@@ -627,7 +627,10 @@ object PwEdit {
             put("vault", vault); put("id", id); put("title", title.trim()); put("fields", fields)
             val u = url.trim()
             // A passkey keeps its site (the relying party): only its title, notes and folder change here.
-            if ((item?.kind ?: kind) != "passkey" && (item?.urls?.firstOrNull() ?: "") != u) put("urls", if (u.isEmpty()) emptyList<String>() else listOf(u))
+            if ((item?.kind ?: kind) != "passkey" && (item?.urls?.firstOrNull() ?: "") != u) {
+                val rest = item?.urls?.drop(1)?.filter { it != u }.orEmpty()
+                put("urls", if (u.isEmpty()) rest else listOf(u) + rest)
+            }
             if (item == null) put("kind", kind)
             folder?.trim()?.let { f -> if (f != (item?.folder ?: "")) put("folder", f) }
             // The list shows a card by its last four digits and expiry without opening it (pwstore.ts putSealedItem).
