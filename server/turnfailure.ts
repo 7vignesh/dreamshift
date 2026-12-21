@@ -49,8 +49,10 @@ export const failurePolicy = (kind: FailureKind): FailurePolicy => POLICY[kind];
 
 /** Tries per failed turn on the same provider before the task waits for the person (then the Resume button) or moves on. */
 export const CRASH_RETRIES = Number(process.env.TASKDESK_CRASH_RETRIES ?? 3);
-/** Claude Code cannot resume the task's session: its transcript is gone (another user or machine, a cleaned folder). */
-export const SESSION_LOST = /No conversation found with session ID/i;
+/** The engine cannot resume the task's session: Claude Code's transcript is gone (another user or machine, a cleaned
+ *  folder), or Codex's thread was archived in Codex or its rollout file is gone. Codex says it only in words: its
+ *  -32600 is also the code of any bad request. */
+export const SESSION_LOST = /No conversation found with session ID|\bsession \S+ is archived\b|no rollout found for thread id/i;
 /** Errors of the API or the network that pass by themselves. */
 export const TRANSIENT_ERROR =
   /\b(overloaded(_error)?|API Error: (5\d\d|529)|Internal server error|Bad Gateway|Service Unavailable|Gateway Time-?out|ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|socket hang up|fetch failed|Connection error|Request timed out|stream disconnected|not your usage limit)\b|\b(?:INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN)\s*\(code\s+(?:5\d\d|529)\)/i;

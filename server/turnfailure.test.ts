@@ -61,6 +61,10 @@ test('failureFromText: the known words only, everything else unknown', () => {
   assert.equal(kind('Claude Code is not installed here, so the agent cannot start. Install it (curl -fsSL https://claude.ai/install.sh | bash), then press Resume.'), 'setup');
   assert.equal(kind('Unable to locate Codex CLI binaries for aarch64-unknown-linux-musl.'), 'setup');
   assert.equal(kind('Claude Code returned an error result: No conversation found with session ID: a0cfcb56-d0cb-42aa-a1c4-5fa8d64b2816'), 'session');
+  assert.equal(kind('session 01a29133-c344-7ac1-b3e9-6c3ad8ef563d is archived. Run `codex unarchive 01a29133-c344-7ac1-b3e9-6c3ad8ef563d` to unarchive it first.'), 'session');
+  assert.equal(kind('no rollout found for thread id 019b0000-0000-7000-8000-00000000abcd'), 'session');
+  assert.equal(kind('Invalid request: unknown variant `no-such-mode`, expected one of `read-only`, `workspace-write`, `danger-full-access`'), 'unknown', 'a bad request is no lost thread');
+  assert.equal(kind('invalid session id: invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `n` at 1'), 'unknown');
   assert.equal(kind('Google Antigravity stopped answering: nothing came from it for 30 minutes, so Dreamshift ended the turn'), 'transient');
   assert.equal(kind('API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'), 'transient');
   assert.equal(kind('UNAVAILABLE (code 503): The service is currently unavailable.'), 'transient');
