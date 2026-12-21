@@ -85,8 +85,10 @@ test('the computer says which agent CLIs it has; one it lacks never runs there',
   assert.equal(agents.claude?.cli, true, 'the fake claude in ~/.local/bin');
   assert.equal(agents.muse?.cli, false);
   const muse = providers.getProvider('muse');
-  const host = mc.macStatus('ann').host!;
-  assert.equal(macplace.macAgentProblem(muse, 'ann'), `Muse Code is not installed on ${host}: install it and sign in there.`);
+  // People read the computer's display name ("Ann’s MacBook Air"), which can differ from its hostname.
+  const name = mc.macStatusOf('ann').label;
+  assert.ok(name, 'the computer has a display name');
+  assert.equal(macplace.macAgentProblem(muse, 'ann'), `Muse Code is not installed on ${name}: install it and sign in there.`);
   assert.equal(macplace.macAgentProblem(providers.getProvider('claude'), 'ann'), null);
   assert.equal(runner.fitsPlace(muse, { place: 'my-mac', owner: 'ann' }), false, 'no automatic move onto it there');
   // A task already there: the turn stops with the reason, never a usage limit, and stays (its work may not be pushed).
