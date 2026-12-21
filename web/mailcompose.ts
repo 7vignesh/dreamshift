@@ -15,7 +15,7 @@ export const isBlank = (d: MailDraft) => !d.to.trim() && !d.cc.trim() && !d.bcc.
 
 /** The reminder is part of the retry key. Restore it with the draft if the send response is lost. */
 export function composePayload(draft: MailDraft) {
-  const clean = (v: string) => v.trim().replace(/,\s*$/, "");
+  const clean = (v: string) => v.trim().replace(/[,;]\s*$/, "");
   const { to, cc, bcc, subject, text, remind } = draft;
   return { body: { to: clean(to), cc: clean(cc), bcc: clean(bcc), subject, text }, remind, snapshot: { ...draft } };
 }

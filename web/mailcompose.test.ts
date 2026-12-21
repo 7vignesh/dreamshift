@@ -76,6 +76,7 @@ test("recipientsProblem and lastPart: a semicolon separates like a comma, as Out
   assert.equal(recipientsProblem({ to: '"Doe; Max" <max@example.com>', cc: "", bcc: "" }), null, "a semicolon inside quotes");
   assert.deepEqual(recipientsProblem({ to: "a@example.com", cc: "b@example.com; bob", bcc: "" }), { field: "cc", bad: "bob" });
   assert.deepEqual(lastPart("a@example.com; Ja"), { before: "a@example.com, ", part: "Ja" });
+  assert.deepEqual(composePayload({ ...emptyDraft("work"), to: "a@example.com; ", cc: "b@example.com;", bcc: "c@example.com, " }).body, { to: "a@example.com", cc: "b@example.com", bcc: "c@example.com", subject: "", text: "" });
 });
 
 test("sendingSource: the draft's channel, else the filtered one, else the first mail channel; isBlank", () => {
