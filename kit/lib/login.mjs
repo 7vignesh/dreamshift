@@ -61,6 +61,7 @@ export function client(name, spawnChild = () => launch(name)) {
   }
   child.on('error', e => failAll(new Error(`${name}: could not start (${e.message})`)))
   child.on('exit', (code, signal) => failAll(new Error(`${name}: exited early (${signal ?? code ?? 'unknown'})`)))
+  child.stdout?.setEncoding('utf8')
   child.stdout?.on('data', d => {
     buf += d
     let i
