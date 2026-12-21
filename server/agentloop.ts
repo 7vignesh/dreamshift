@@ -107,6 +107,8 @@ export class LoopHttpError extends Error {
 
 const DEFAULT_WINDOW = 128_000;
 const OUT_MAX = 30_000;
+/** The lines of one Read: OUT_MAX with room for the note on the rest. */
+const READ_MAX = OUT_MAX - 100;
 
 /** The chat completions URL of a base address: `https://openrouter.ai/api` → `…/api/v1/chat/completions`. */
 export function chatUrl(base: string): string {
@@ -518,7 +520,7 @@ const BUILTINS: { name: string; description: string; parameters: Record<string, 
   },
   {
     name: 'Read',
-    description: 'Read a text file. Lines come numbered (cat -n). offset: first line (1-based), limit: number of lines (default 2000).',
+    description: 'Read a text file. Lines come numbered (cat -n). offset: first line (1-based), limit: number of lines (default 2000). A long file comes in parts: the last line says where to read on.',
     parameters: { type: 'object', properties: { file_path: { type: 'string' }, offset: { type: 'number' }, limit: { type: 'number' } }, required: ['file_path'] },
   },
   {
@@ -695,10 +697,20 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
       // Past the end is no empty file: a model told so may write over the file.
       if (from > lines.length) return { text: `offset ${from} is past the end of ${file}: it has ${lines.length} line${lines.length === 1 ? '' : 's'}.`, isError: true };
       const n = Math.max(1, Number(a.limit) || 2000);
-      // clip, not slice: a very long line never reaches the model with half an emoji at the cut.
-      const shown = lines.slice(from - 1, from - 1 + n).map((l, i) => `${String(from + i).padStart(6)}\t${l.length > 2000 ? `${clip(l, 2000)}…` : l}`);
-      const more = from - 1 + n < lines.length ? `\n[${lines.length - (from - 1 + n)} more lines: read on with offset ${from + n}]` : '';
-      return { text: cut(shown.join('\n') + more) };
+      // Whole lines up to the output limit, then the offset of the first line left out: a cut in the middle would lose
+      // lines that the note then skips.
+      const shown: string[] = [];
+      let size = 0;
+      for (const l of lines.slice(from - 1, from - 1 + n)) {
+        // clip, not slice: a very long line never reaches the model with half an emoji at the cut.
+        const row = `${String(from + shown.length).padStart(6)}\t${l.length > 2000 ? `${clip(l, 2000)}…` : l}`;
+        size += row.length + 1;
+        if (size > READ_MAX) break;
+        shown.push(row);
+      }
+      const next = from + shown.length;
+      const more = next <= lines.length ? `\n[${lines.length - next + 1} more lines: read on with offset ${next}]` : '';
+      return { text: shown.join('\n') + more };
     }
     case 'Write': {
       if (typeof a.content !== 'string') return { text: 'Write requires content as a string.', isError: true };

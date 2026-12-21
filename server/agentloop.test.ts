@@ -700,6 +700,20 @@ test('Read cuts a very long line at 2,000 without half an emoji', async () => {
   assert.equal(r.text, `     1\t${'a'.repeat(1999)}…\n     2\tsecond`);
 });
 
+test('Read: a long file read on by its notes shows every line once', async () => {
+  const f = path.join(dir, 'long.txt');
+  const want = Array.from({ length: 2500 }, (_, i) => `line ${i + 1} ${'x'.repeat(60)}`);
+  fs.writeFileSync(f, want.join('\n') + '\n');
+  const got: string[] = [];
+  for (let offset = 1; offset; ) {
+    const { text } = await runBuiltin('Read', { file_path: f, offset }, { cwd: dir });
+    assert.ok(text.length <= 30_000);
+    got.push(...[...text.matchAll(/^ *\d+\t(.*)$/gm)].map((m) => m[1]));
+    offset = Number(text.match(/read on with offset (\d+)\]$/)?.[1] ?? 0);
+  }
+  assert.deepEqual(got, want);
+});
+
 test('Read: an empty file says so, and an offset past the end is an error with the line count, not "(empty file)"', async () => {
   const empty = path.join(dir, 'empty.txt');
   fs.writeFileSync(empty, '');
