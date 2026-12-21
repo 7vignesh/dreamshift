@@ -6,15 +6,16 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.TASKDESK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'td-codexfresh-'));
-const { needsRenewal, codexRenewal, freshBeforeCopy, renewNow, FRESH_DAYS, COPY_DAYS } = await import('./codexfresh.ts');
+const { needsRenewal, codexRenewal, freshBeforeCopy, renewNow, FRESH_DAYS, COPY_DAYS, SETTLE_READS, SETTLE_MS } = await import('./codexfresh.ts');
 const { createRefreshService, FIRST_BACKOFF_MS } = await import('./auth/refresh.ts');
 const { readAuthEvents, recordAuthEvent } = await import('./authevents.ts');
 type Deps = Parameters<typeof codexRenewal>[0];
 
-/** A refresh service of its own with only the Codex adapter on `deps` (the clock is deps.now). */
+/** A refresh service of its own with only the Codex adapter on `deps` (the clock is deps.now; re-reads after a renewal
+ *  do not wait). */
 function serviceFor(deps: Deps) {
   const service = createRefreshService({ now: () => deps.now(), deadlineMs: 60_000, log: recordAuthEvent });
-  service.register(codexRenewal(deps));
+  service.register(codexRenewal({ wait: async () => {}, ...deps }));
   return service;
 }
 const freshRound = (deps: Deps, service = serviceFor(deps)) => service.round();
@@ -80,6 +81,38 @@ test('the round goes on after a failing check', async () => {
     now: () => now,
   });
   assert.deepEqual(done, [], 'b renewed in Codex but the file did not move: not counted');
+});
+
+test('a login file written a moment after Codex answers still counts as renewed', async () => {
+  let reads = 0;
+  let renewedAt: number | null = null;
+  const waits: number[] = [];
+  const deps = {
+    targets: () => [{ id: 'codex-7', kind: 'codex', person: 'kim' }],
+    // Codex answers before its new auth.json is on disk: the file moves on the third read after the renewal.
+    facts: async () => (renewedAt !== null && ++reads >= 3 ? { ...own(0), lastRefresh: renewedAt } : own(9)),
+    renew: async () => ((renewedAt = now), true),
+    now: () => now,
+    wait: async (ms: number) => void waits.push(ms),
+  };
+  const done = await freshRound(deps);
+  assert.deepEqual(done, ['codex/kim/codex-7']);
+  assert.deepEqual(waits, [SETTLE_MS, SETTLE_MS], 'two waits before the third read');
+  const rows = readAuthEvents(now - DAY, now + DAY, null).filter((r) => r.account === 'codex-7');
+  assert.deepEqual(rows.map((r) => r.kind), ['renewed']);
+});
+
+test('a login file that never moves after Codex answers is read SETTLE_READS more times, then fails', async () => {
+  let reads = 0;
+  let renewed = false;
+  const deps = {
+    targets: () => [{ id: 'codex-8', kind: 'codex', person: 'kim' }],
+    facts: async () => (renewed && reads++, own(9)),
+    renew: async () => ((renewed = true), true),
+    now: () => now,
+  };
+  assert.deepEqual(await freshRound(deps), []);
+  assert.equal(reads, SETTLE_READS + 1, 'one read right after the answer, then one after each wait');
 });
 
 test('a failed login waits before the next try, longer after each failure', async () => {

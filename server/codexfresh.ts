@@ -27,7 +27,13 @@ export type FreshDeps = {
   now: () => number;
   /** The person whose Linux user is this (shared servers). */
   personOf?: (linuxUser: string) => string | undefined;
+  /** Waits between reads of the login file after a renewal (tests pass an instant one). */
+  wait?: (ms: number) => Promise<void>;
 };
+
+/** After Codex answered a renewal: read its login file again up to this many times, SETTLE_MS apart, until it moved. */
+export const SETTLE_READS = 5;
+export const SETTLE_MS = 1_000;
 
 /** Whether a login with these facts needs a renewal now: an own ChatGPT login (a refresh token, no API key) whose last
  *  renewal is FRESH_DAYS old or older. Pure, tested. */
@@ -63,10 +69,16 @@ export function codexRenewal(deps: FreshDeps): RenewAdapter<boolean> {
       ages.set(keyOf(l), ageOf(before));
       if (!needsRenewal(before, deps.now(), 0)) throw new RenewError('No ChatGPT refresh token to renew');
       const ok = await deps.renew(t);
-      const after = ok ? await deps.facts(t) : {};
-      const moved = typeof after.lastRefresh === 'number' && after.lastRefresh !== before.lastRefresh;
-      if (!ok || !moved) throw new RenewError(ok ? 'Codex answered, but the login file did not change' : 'Codex did not renew the login');
-      return true;
+      if (!ok) throw new RenewError('Codex did not renew the login');
+      // Codex answers `account/read` before its new auth.json is on disk: read the file again for a few seconds
+      // before calling it unchanged (a renewal seen live as "did not change" 1.6 s before the file moved).
+      const moved = (f: Facts) => typeof f.lastRefresh === 'number' && f.lastRefresh !== before.lastRefresh;
+      const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+      for (let i = 0; ; i++) {
+        if (moved(await deps.facts(t))) return true;
+        if (i >= SETTLE_READS) throw new RenewError('Codex answered, but the login file did not change');
+        await wait(SETTLE_MS);
+      }
     },
   };
 }
