@@ -13,7 +13,7 @@ import { DATA_DIR, addEvent, createTask, getEvents, getTask, listTasks, updateTa
 import { setAside } from './setaside.ts';
 import { isMultiplayer, listPeople, getPerson } from './people.ts';
 import { insideHome, personHome } from './authz.ts';
-import { nextCron, personZone } from './cronzone.ts';
+import { jobZone, nextCron, personZone } from './cronzone.ts';
 import { retroIntro, retroRunPrompt } from './prompts.ts';
 import { userName } from './settings.ts';
 import { isServer } from './mode.ts';
@@ -245,8 +245,10 @@ export function setNightly(person: string | null, on: boolean): NightlyStatus {
   }
   if (task?.workflow) {
     const ids = new Set(jobs.map((j) => j.id));
-    const next = nextCron(RETRO_CRON, Date.now(), personZone(task.owner)) ?? Date.now() + 864e5;
-    updateTask(task.id, { workflow: { jobs: task.workflow.jobs.map((j) => (ids.has(j.id) ? (on ? { ...j, paused: null, failures: 0, nextRunAt: j.nextRunAt > Date.now() ? j.nextRunAt : next } : { ...j, paused: Date.now() }) : j)) } });
+    // A next run that passed while care was off goes to the job's own next time (Scheduled › Edit schedule may have
+    // moved it from 03:30), as Resume does (resume-job).
+    const next = (j: { cron: string; tz?: string | null }) => nextCron(j.cron, Date.now(), jobZone(task, j)) ?? Date.now() + 864e5;
+    updateTask(task.id, { workflow: { jobs: task.workflow.jobs.map((j) => (ids.has(j.id) ? (on ? { ...j, paused: null, failures: 0, nextRunAt: j.nextRunAt > Date.now() ? j.nextRunAt : next(j) } : { ...j, paused: Date.now() }) : j)) } });
   }
   return nightlyStatus(person);
 }

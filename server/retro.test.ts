@@ -127,6 +127,28 @@ test('nightly care: Settings › Maintenance pauses and resumes only the own nig
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'retro.json'), 'utf8'))._.off, undefined);
 });
 
+test('nightly care turned back on: a next run that passed goes to the job\'s own time and zone, not 03:30', async () => {
+  const { setNightly } = await import('./retro.ts');
+  const { nextCron } = await import('./cronzone.ts');
+  const id = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'retro.json'), 'utf8'))._.taskId as string;
+  const mine = () => store.getTask(id)!.workflow!.jobs.find((j) => j.id === 'mine')!;
+  const before = mine();
+  // The person moved it to 23:00 Tokyo (Scheduled › Edit schedule), turned care off, and the run passed meanwhile.
+  const edit = (patch: object) => store.updateTask(id, { workflow: { jobs: store.getTask(id)!.workflow!.jobs.map((j) => (j.id === 'mine' ? { ...j, ...patch } : j)) } });
+  edit({ cron: '0 23 * * *', tz: 'Asia/Tokyo' });
+  assert.equal(setNightly(null, false).on, false);
+  edit({ nextRunAt: Date.now() - 3_600_000 });
+  assert.equal(setNightly(null, true).on, true);
+  assert.equal(mine().nextRunAt, nextCron('0 23 * * *', Date.now(), 'Asia/Tokyo'));
+  // A next run still ahead stays as it is.
+  assert.equal(setNightly(null, false).on, false);
+  edit({ nextRunAt: Date.now() + 3_600_000 });
+  const ahead = mine().nextRunAt;
+  assert.equal(setNightly(null, true).on, true);
+  assert.equal(mine().nextRunAt, ahead);
+  edit({ cron: before.cron, tz: before.tz, nextRunAt: before.nextRunAt });
+});
+
 test('a quiet night costs no model call; anything new, a failure, an update problem or a week without a run does', () => {
   const now = Date.now();
   const quiet = { episodes: 0, messages: 0, openFailures: 0, updateProblem: false, lastRunAt: now - 864e5 };
