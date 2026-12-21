@@ -1325,7 +1325,19 @@ const MAX_INLINE_N = 8
  *  image, so a small mail that names one image a thousand times would grow to hundreds of MB; the input limits above
  *  only cover what is fetched. 8 images of MAX_INLINE, each named once, fit. */
 export const MAX_INLINE_TOTAL = 8_000_000
-const mentions = (html, needle) => html.split(needle).length - 1
+// A shorter Content-ID must not consume the start of another image's address.
+function splitCid(html, ref) {
+  const chunks = []
+  let start = 0
+  for (let i = html.indexOf(ref); i !== -1; i = html.indexOf(ref, i + ref.length)) {
+    const end = i + ref.length
+    if (end < html.length && !/["'\s>)]/.test(html[end])) continue
+    chunks.push(html.slice(start, i))
+    start = end
+  }
+  chunks.push(html.slice(start))
+  return chunks
+}
 
 /** The parts of a Gmail payload: the HTML body, the plain body, attachments and inline images (by Content-ID). Pure. */
 export function mailParts(payload) {
@@ -1368,8 +1380,8 @@ export async function readMail(a, { fetcher = fetch, dir = CONFIG_DIR } = {}) {
       let html = parts.html && parts.html.length <= MAX_HTML ? parts.html : null
       if (html) {
         for (const img of parts.inline) {
-          const ref = `cid:${img.cid}`
-          const n = mentions(html, ref)
+          const chunks = splitCid(html, `cid:${img.cid}`)
+          const n = chunks.length - 1
           // An image that would not fit stays a cid: address and is not fetched (Gmail's size is the decoded size).
           if (!n || !img.id || img.size > MAX_INLINE || budget <= 0 || n * Math.ceil((img.size * 4) / 3) > room) continue
           budget--
@@ -1379,7 +1391,7 @@ export async function readMail(a, { fetcher = fetch, dir = CONFIG_DIR } = {}) {
             const address = `data:${img.mime};base64,${data}`
             if (data.length > Math.ceil((MAX_INLINE * 4) / 3) + 4 || n * address.length > room) continue
             room -= n * address.length
-            html = html.split(ref).join(address)
+            html = chunks.join(address)
           } catch {}
         }
       }
