@@ -1876,7 +1876,9 @@ function cardDone(taskId: string, cmd: Command, r: MacResult, card: { askId: str
   else if (code !== 0) notify(taskId, `The command \`${cmd.command}\` failed on the computer (exit code ${r.exitCode ?? 'none'}${r.error ? `: ${r.error}` : ''}).${cmd.secret ? '' : `\nOutput (last lines):\n\`\`\`\n${tailOf(r)}\n\`\`\``}\nThe card stays open for its other commands; once each ran, you get all results.`, 'wait');
 }
 
-const tailOf = (r: MacResult) => (r.error ? `${r.output ? `${r.output.slice(-1500)}\n` : ''}${r.error}` : r.output.slice(-1500));
+export const outputTail = (text: string, max: number) => text.slice(-max).replace(/^[\uDC00-\uDFFF]/, '');
+
+const tailOf = (r: MacResult) => (r.error ? `${r.output ? `${outputTail(r.output, 1500)}\n` : ''}${r.error}` : outputTail(r.output, 1500));
 
 /** The task is archived, deleted or handed over (taskapprovals.ts): the card commands approved for a computer that was
  *  away do not run any more; a new owner's computer must never run what the old owner approved. */
@@ -1922,7 +1924,7 @@ async function runQueued(person: string | null, macId?: string) {
 export function resultText(cmd: { command: string; secret?: boolean; mac?: string }, r: MacResult, why: string): string {
   const on = cmd.mac && r.mac ? r.mac : 'the computer';
   if (r.exitCode === null) return `It did not run on ${on}: ${r.error ?? 'unknown error'}.`;
-  const out = cmd.secret ? '(Output not shown: secret.)' : `Output:\n\`\`\`\n${(r.output || '').slice(-8000)}\n\`\`\``;
+  const out = cmd.secret ? '(Output not shown: secret.)' : `Output:\n\`\`\`\n${outputTail(r.output || '', 8000)}\n\`\`\``;
   return `Ran on ${on} (${why}), exit code ${r.exitCode}.\n${out}`;
 }
 
