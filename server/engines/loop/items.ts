@@ -2,6 +2,7 @@
 // ids. Keeps process/HTTP I/O in server/agentloop.ts and server/runner.ts.
 import type { ChatItem, Phase, Tone } from '../../../shared/contracts/chatitem.gen.ts';
 import { exitCodeOf, toItem } from '../../../shared/items/chatitem.ts';
+import { clip } from '../../../web/imagerefs.ts';
 import {
   buildReasoningItem,
   editLineStats,
@@ -155,7 +156,7 @@ export const loopAdapter: EngineAdapter<LoopNativeEvent> = {
             const at = tracked?.at ?? now();
             const endedAt = now();
             const isShell = tracked?.isShell ?? name === 'Bash';
-            const resultText = e.result.text.slice(0, 4000);
+            const resultText = clip(e.result.text, 4000);
             const failed = e.result.isError === true;
             const code = typeof e.result.exitCode === 'number' ? e.result.exitCode : isShell ? exitCodeOf(resultText) : null;
             const item = toItem({
