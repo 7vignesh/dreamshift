@@ -35,3 +35,12 @@ test('react: newest person message, a named one, removal, refuses text', async (
   const none = await tool.handler({ emoji: '👍', message: 'nothing like it' });
   assert.equal(none.isError, true);
 });
+
+test('react: the quoted message cut at 60 characters keeps a whole emoji', async () => {
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
+  store.addEvent(t.id, { kind: 'user', text: `${'x'.repeat(59)}\u{1F600}tail`, by: 'person' } as never);
+  const res = await reactTool(t.id, 'Alice').handler({ emoji: '\u{1F44D}' });
+  const out = res.content.map((c) => ('text' in c ? c.text : '')).join('');
+  assert.equal(out, `Reacted with \u{1F44D} on "${'x'.repeat(59)}".`);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(out));
+});
