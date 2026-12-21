@@ -376,3 +376,22 @@ test('whenText: a day in another year names its year', () => {
   assert.equal(whenText(d(2025, 12, 17, 9), now, undefined, 'en-US'), 'Wed, Dec 17, 2025, 9:00 AM');
   assert.equal(whenText(d(2026, 12, 28, 9), now, undefined, 'en-US'), 'Mon, Dec 28, 9:00 AM');
 });
+
+test('explicit 24-hour times 13:00-17:59 after an evening word keep their hour', async () => {
+  const { readReminder, resolveReminder } = await import('./reminder-phrase.ts');
+  const now = Date.parse('2026-12-20T10:00:00Z');
+  const cases: [string, string][] = [
+    ['tonight 13:00', '2026-12-20T13:00:00.000Z'],
+    ['tonight 17:30', '2026-12-20T17:30:00.000Z'],
+    ['tomorrow evening 15:00', '2026-12-21T15:00:00.000Z'],
+    ['friday evening 16:00', '2026-12-25T16:00:00.000Z'],
+    ['heute abend 17:00', '2026-12-20T17:00:00.000Z'],
+    // Bare 12-hour evening inputs still roll to the small hours after midnight.
+    ['tonight 1', '2026-12-21T01:00:00.000Z'],
+    ['tomorrow night 5', '2026-12-22T05:00:00.000Z'],
+  ];
+  for (const [phrase, expected] of cases) {
+    const at = resolveReminder(readReminder(phrase), now, { timeZone: 'UTC' });
+    assert.equal(at === null ? null : new Date(at).toISOString(), expected, phrase);
+  }
+});
