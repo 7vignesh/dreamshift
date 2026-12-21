@@ -140,6 +140,7 @@ test('appServerThread: a whole recorded turn, with the requests Dreamshift sends
   assert.equal(out[0].type, 'thread.started');
   assert.equal(out.at(-1)!.type, 'turn.completed');
   assert.ok(thread.started);
+  assert.equal(thread.threadId, 'id-1');
   assert.ok(thread.lines > 100, 'the handled output lines are counted (the relay skips them on reattach)');
   const sent = f.sent();
   assert.deepEqual(sent.filter((m) => m.method).map((m) => m.method), ['initialize', 'initialized', 'thread/start', 'turn/start']);
