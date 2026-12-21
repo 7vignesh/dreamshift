@@ -145,6 +145,15 @@ test('a used-up plan is a skip, any other failure is red', () => {
   assert.equal(capacityReason({}, [{ id: 'e', kind: 'error', text: 'listen on port 4290 failed' }], 'codex'), null, 'a number is not a 429');
 });
 
+test('a busy provider does not skip the rest of the canary', () => {
+  const reason = (text) => capacityReason({}, [{ id: 'e', kind: 'error', text }], 'claude');
+  assert.equal(reason('API Error: Server is temporarily limiting requests (not your usage limit) · Rate limited'), null);
+  assert.equal(reason('429 Too Many Requests'), null);
+  assert.match(reason("You've hit your session limit · resets 3pm"), /session limit/);
+  assert.match(reason('Weekly limit reached'), /Weekly limit/);
+  assert.match(reason('Error 429: Individual quota reached. Resets in 4h.'), /quota reached/);
+});
+
 test('no capacity before the run: every account used up, or limited until a reset', () => {
   assert.equal(noCapacity({ usage: [{ window: '5h', pct: 34 }, { window: 'week', pct: 80 }] }), null);
   assert.match(noCapacity({ usage: [{ window: 'week', pct: 100 }] }), /100%/);

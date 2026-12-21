@@ -2,6 +2,7 @@
 // a step's expectation holds, whether a failure is only a used-up plan (skipped, never red), the ChatItem contract on
 // real events, and the report. Pure, tested in chat-canary-lib.test.mjs.
 import { deflateSync } from 'node:zlib';
+import { failureFromText } from '../server/turnfailure.ts';
 import { itemProblems } from '../shared/contracts/validate.ts';
 import { fieldsReply } from '../web/cardparts.ts';
 import { askIsOpen, combineReplies, withNote } from '../web/dock.ts';
@@ -245,7 +246,11 @@ export function streamDiff(engine, recordedEvents, fixtureEvents) {
   };
 }
 
-const LIMIT = /usage limit|rate.?limit|quota|limit (reached|hit)|out of (usage|credits|quota)|weekly limit|resets? (at|in)|insufficient.?credits|credit balance|\b429\b|too many requests/i;
+// A busy API can say "not your usage limit". Only fall back to plan wording the runner did not recognize.
+function usedUp(text) {
+  const { kind } = failureFromText(text);
+  return kind === 'quota' || (kind === 'unknown' && /usage limit|weekly limit|out of usage/i.test(text));
+}
 
 /**
  * Why a failed step is only a used-up plan (the canary reports it skipped, never red), or null: the task says it hit a
@@ -260,8 +265,8 @@ export function capacityReason(task, events, provider) {
   for (const e of events) {
     if (!shown(e)) continue;
     const t = e.kind === 'error' || e.kind === 'status' || e.kind === 'activity' ? String(e.text ?? '') : '';
-    if (t && LIMIT.test(t)) return t.slice(0, 200);
-    if (e.kind === 'ask' && e.proposal && LIMIT.test(e.question ?? '')) return String(e.question).slice(0, 200);
+    if (t && usedUp(t)) return t.slice(0, 200);
+    if (e.kind === 'ask' && e.proposal && usedUp(e.question ?? '')) return String(e.question).slice(0, 200);
   }
   return null;
 }
