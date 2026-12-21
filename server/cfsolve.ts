@@ -59,6 +59,10 @@ export function findTurnstileFrame(node: any): number | null {
       if (f) return f;
     }
   }
+  if (node.contentDocument) {
+    const f = findTurnstileFrame(node.contentDocument);
+    if (f) return f;
+  }
   return null;
 }
 

@@ -27,9 +27,11 @@ test('only Cloudflare bot cookies of the site are copied', () => {
   assert.equal('expires' in out[1], false);
 });
 
-test('the Turnstile frame is found through shadow roots', () => {
+test('the Turnstile frame is found through shadow roots and contentDocument', () => {
   const tree = { nodeName: '#document', children: [{ nodeName: 'DIV', attributes: [], shadowRoots: [{ nodeName: '#document-fragment', children: [{ nodeName: 'IFRAME', backendNodeId: 42, attributes: ['src', 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/x'] }] }] }] };
   assert.equal(findTurnstileFrame(tree), 42);
+  const nested = { nodeName: '#document', children: [{ nodeName: 'IFRAME', attributes: ['src', 'https://example.com/frame'], contentDocument: { nodeName: '#document', children: [{ nodeName: 'IFRAME', backendNodeId: 77, attributes: ['src', 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/y'] }] } }] };
+  assert.equal(findTurnstileFrame(nested), 77);
   assert.equal(findTurnstileFrame({ nodeName: 'IFRAME', backendNodeId: 1, attributes: ['src', 'https://example.com/'] }), null);
 });
 
