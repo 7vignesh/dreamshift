@@ -43,6 +43,9 @@ object Cards {
         return null
     }
 
+    private fun closesCard(e: ChatEvent): Boolean =
+        e.kind == "user" && e.hidden == null && e.explain != true && e.by == "person" && e.voice?.state != "empty"
+
     private fun voiceOnItsWay(e: ChatEvent): Boolean =
         e.kind == "user" && e.hidden == null && e.explain != true && e.by != "system" && e.by != "orchestrator" && e.voice?.state == "pending"
 
@@ -50,6 +53,53 @@ object Cards {
     fun voiceAnswered(events: List<ChatEvent>): Set<String> {
         val last = events.indexOfLast(::voiceOnItsWay)
         return (0 until maxOf(last, 0)).map { events[it] }.filter { askIsOpen(it) && it.proposal == null }.map { it.id }.toSet()
+    }
+
+    /** Open bug-report offer cards (`proposal.kind == "bug"`) superseded by a later `done` card or by a person's direct
+     *  message while no plain question card consumed that message (web/dock.ts `supersededBugOffers`). */
+    fun supersededBugOffers(events: List<ChatEvent>): Set<String> {
+        val out = mutableSetOf<String>()
+        var waitingPlain = mutableListOf<ChatEvent>()
+        val openBugs = mutableListOf<String>()
+        for (e in events) {
+            if (e.hidden != null) continue
+            when {
+                e.kind == "ask" -> {
+                    val plainTakesReply =
+                        e.proposal == null &&
+                            e.closed == null &&
+                            e.byOrchestrator != true &&
+                            e.watch?.done == null &&
+                            e.approval?.done == null &&
+                            e.deciding != true &&
+                            !(e.answered == true && !e.commands.isNullOrEmpty() && e.options.isNullOrEmpty())
+                    if (plainTakesReply) waitingPlain += e
+                    else if (e.proposal?.kind == "bug" && askIsOpen(e)) openBugs += e.id
+                }
+                e.kind == "activity" && e.act == "remind" -> waitingPlain.removeAll { it.answered == true }
+                e.kind == "done" -> {
+                    out += openBugs
+                    openBugs.clear()
+                    waitingPlain.clear()
+                }
+                closesCard(e) || voiceOnItsWay(e) -> {
+                    if (waitingPlain.isNotEmpty()) {
+                        waitingPlain = waitingPlain.filter { e.asks == true && sideQuestion(it, e.text.orEmpty()) }.toMutableList()
+                    } else if (openBugs.isNotEmpty()) {
+                        out += openBugs
+                        openBugs.clear()
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    /** Open question cards and superseded bug-report offer cards closed by a person's message or done card below them. */
+    fun answeredBelow(events: List<ChatEvent>): Set<String> {
+        val last = events.indexOfLast(::closesCard)
+        val plain = (0 until maxOf(last, 0)).map { events[it] }.filter { askIsOpen(it) && it.proposal == null }.map { it.id }
+        return voiceAnswered(events) + plain + supersededBugOffers(events)
     }
 
     /** The replies of a Bot takeover card's two buttons (server routes/tasks.ts answerProposal, web/takeover.ts). */
@@ -75,8 +125,8 @@ object Cards {
      *  (null on a single-user Dreamshift): a takeover offer for someone else is never this person's card. */
     fun dockOf(events: List<ChatEvent>, live: Boolean, me: String? = null): Dock {
         if (!live) return Dock(proposal = events.lastOrNull { askIsOpen(it) && it.proposal?.kind == "takeover" && me != null && proposalShown(it.proposal, me) })
-        val byVoice = voiceAnswered(events)
-        val open = events.filter { askIsOpen(it) && it.id !in byVoice }
+        val closedBelow = answeredBelow(events)
+        val open = events.filter { askIsOpen(it) && it.id !in closedBelow }
         open.lastOrNull { it.proposal == null }?.let { return Dock(ask = it) }
         Stacks.openStack(events)?.let { return Dock(stack = it) }
         open.lastOrNull { it.proposal != null && proposalShown(it.proposal, me) }?.let { return Dock(proposal = it) }
@@ -214,7 +264,8 @@ object Cards {
     fun replyArchive(events: List<ChatEvent>, dock: Dock, busy: Boolean, status: String): String? {
         // Whenever the agent is idle and no card is open, whatever the turn ended with (also a question or an error).
         if (busy || status != "input") return null
-        if (dock.card != null || events.any { it.kind == "ask" && it.answered != true && it.closed == null && it.hidden == null }) return null
+        val closedBelow by lazy { answeredBelow(events) }
+        if (dock.card != null || events.any { it.kind == "ask" && it.answered != true && it.closed == null && it.hidden == null && it.id !in closedBelow }) return null
         val last = events.lastOrNull {
             it.hidden == null &&
                 ((it.kind == "user" && it.by != "system" && it.by != "orchestrator") || it.kind in setOf("ask", "done", "assistant"))

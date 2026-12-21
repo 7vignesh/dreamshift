@@ -2950,8 +2950,8 @@ struct TaskChat: View {
         let local = ChatEvent(id: Self.localPrefix + kept.id, at: kept.at, kind: "user", text: t, by: "person", mode: mode, person: store.me?.person)
         let fromBox = note != nil || typed == draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let boxText = note != nil ? draft : typed
-        // The card it answers, and the open done card (it ends with any reply).
-        let answers = [askId, dockDone?.id].compactMap { $0 }
+        // The card it answers, any open bug-report offer superseded by a direct reply, and the open done card (it ends with any reply).
+        let answers = [askId, askId == nil && dockProposal?.proposal?.kind == "bug" ? dockProposal?.id : nil, dockDone?.id].compactMap { $0 }
         // No animation: the card moves from the bottom into the chat and the reply appears below it in one step.
         outbox.append(Outgoing(event: local, before: replyCount))
         repliedCards.formUnion(answers)

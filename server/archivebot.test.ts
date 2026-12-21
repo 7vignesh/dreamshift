@@ -107,3 +107,17 @@ test('Archive on a Bot is its team\'s, its model and place stay the owner\'s; a 
   const { id: plain } = store.createTask({ prompt: 'x', cwd: path.join(dir, 'home', 'td-ann'), model: 'opus', owner: 'ann' });
   await post(plain, 'brief', {}, ctx('bob'));
 });
+
+test('Archive (Back to Bots) on a Bot with an open proposal or question card closes the card and leaves Needs you', async () => {
+  const id = await reportingBot();
+  store.updateTask(id, { status: 'input', pending: null });
+  const bug = store.addEvent(id, { kind: 'ask', question: 'Report this error to the Dreamshift team?', options: [{ label: 'Not now', reply: 'bug-no' }], links: [], commands: [], proposal: { kind: 'bug', report: 'br_1' } });
+  assert.equal(task(id).asking, true);
+  assert.equal(where(id), 'input');
+  await post(id, 'archive', {});
+  assert.equal(task(id).asking, false);
+  assert.equal(store.hasOpenCard(id), false);
+  assert.equal(where(id), 'bots');
+  const after = store.getEvents(id).find((e) => e.id === bug.id);
+  assert.equal(after?.kind === 'ask' && after.closed, 'Back to Bots');
+});

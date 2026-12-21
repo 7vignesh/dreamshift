@@ -174,3 +174,44 @@ test('hasOpenCard: an open proposal card counts (until answered or rewound), so 
   store.patchEvent(task.id, p.id, { hidden: false, answered: true });
   assert.equal(store.hasOpenCard(task.id), false);
 });
+
+test('bug-report offer cards close on report_done, on a direct person reply, and when healing older disk histories', async () => {
+  const br = await import('./bugreport.ts');
+  const { send } = await import('./runner.ts');
+
+  // 1) report_done closes an earlier open bug-report offer and declines its stored offer, without counting it as an agent question card.
+  const t1 = newTask();
+  assert.equal(br.offerReport(t1.id, 'orchestrator', 'The local browser failed on an existing file with does not exist.').ok, true);
+  const bug1 = store.getEvents(t1.id).find((e): e is Ask => e.kind === 'ask' && e.proposal?.kind === 'bug')!;
+  const rep1 = (bug1.proposal as { report: string }).report;
+  const r = await tools(t1.id).tool('report_done').handler({ summary: 'Fixed and verified.' });
+  assert.doesNotMatch(r.content[0].text, /Closed .* open question card/);
+  assert.equal(card(t1.id, bug1.id).answered, true);
+  assert.equal(card(t1.id, bug1.id).closed, 'Closed with the done report.');
+  assert.equal(br.getStored(rep1)?.status, 'declined');
+  assert.equal(store.hasOpenCard(t1.id), false);
+
+  // 2) A person's direct reply while a bug offer is open (no plain question card open) closes the bug offer and declines it.
+  const t2 = newTask();
+  assert.equal(br.offerReport(t2.id, 'error', 'TypeError: cannot read properties of null').ok, true);
+  const bug2 = store.getEvents(t2.id).find((e): e is Ask => e.kind === 'ask' && e.proposal?.kind === 'bug')!;
+  const rep2 = (bug2.proposal as { report: string }).report;
+  await send(t2.id, 'Fix that error directly.', 'wait', 'person');
+  assert.equal(card(t2.id, bug2.id).answered, true);
+  assert.equal(card(t2.id, bug2.id).closed, 'No longer needed.');
+  assert.equal(br.getStored(rep2)?.status, 'declined');
+
+  // 3) Older chats stored on disk before this fix heal superseded bug offers on read / startup recovery.
+  const t3 = newTask();
+  const stale = store.addEvent(t3.id, { kind: 'ask', question: 'Report this error to the Dreamshift team?', options: [{ label: 'Not now', reply: 'bug-no' }], links: [], commands: [], proposal: { kind: 'bug', report: 'br_old' } }) as Ask;
+  store.addEvent(t3.id, { kind: 'user', text: 'Try fixing it right away.', by: 'person', mode: 'continue' });
+  const laterAsk = ask(t3.id, 'Which draft did you post?');
+  store.patchEvent(t3.id, laterAsk.id, { answered: true });
+  store.addEvent(t3.id, { kind: 'user', text: '(skipped)', by: 'person', mode: 'continue' });
+  store.sweepEvents(0);
+  store.scanTaskRecovery(t3.id, false);
+  assert.equal(store.hasOpenCard(t3.id), false);
+  assert.equal(store.getTask(t3.id)?.asking, false);
+  assert.equal(card(t3.id, stale.id).answered, true);
+  assert.equal(card(t3.id, stale.id).closed, 'No longer needed.');
+});

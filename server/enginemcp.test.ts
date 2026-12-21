@@ -204,9 +204,25 @@ test('engineSafeSchema: an array without items gets items {} at any depth; the r
   assert.deepEqual(safe.default, { tags: [] });
 });
 
-test('engineSafeAnswer: only a tools/list answer changes', () => {
-  const list = { jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'a', inputSchema: { type: 'object', properties: { v: { type: 'array' } } } }, { name: 'b' }] } };
-  assert.deepEqual(engineSafeAnswer({ method: 'tools/list' }, list).result.tools, [{ name: 'a', inputSchema: { type: 'object', properties: { v: { type: 'array', items: {} } } } }, { name: 'b' }]);
+test('engineSafeAnswer: only a tools/list answer changes, and null or empty inputSchema becomes an object schema', () => {
+  const list = {
+    jsonrpc: '2.0',
+    id: 1,
+    result: {
+      tools: [
+        { name: 'a', inputSchema: { type: 'object', properties: { v: { type: 'array' } } } },
+        { name: 'b' },
+        { name: 'c', inputSchema: null },
+        { name: 'd', inputSchema: {} },
+      ],
+    },
+  };
+  assert.deepEqual(engineSafeAnswer({ method: 'tools/list' }, list).result.tools, [
+    { name: 'a', inputSchema: { type: 'object', properties: { v: { type: 'array', items: {} } } } },
+    { name: 'b' },
+    { name: 'c', inputSchema: { type: 'object', properties: {} } },
+    { name: 'd', inputSchema: { type: 'object', properties: {} } },
+  ]);
   const call = { jsonrpc: '2.0', id: 2, result: { tools: [{ name: 'x', inputSchema: { type: 'array' } }] } };
   assert.equal(engineSafeAnswer({ method: 'tools/call' }, call), call);
   assert.equal(engineSafeAnswer({ method: 'tools/list' }, null), null);

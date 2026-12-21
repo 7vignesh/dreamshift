@@ -50,9 +50,48 @@ export function openDoneOf(events: ChatEvent[]): DoneEv | null {
  *  question the agent only answers or a voice message whose transcript is not ready yet). The card goes off the screen at once, before
  *  the service's copy says `answered`. Not an Explain, not Dreamshift's or an agent's messages, not a voice message in
  *  which nothing was said (the service gives it to nobody). */
-const closesCard = (e: ChatEvent): boolean => e.kind === 'user' && !e.hidden && !e.explain && e.by === 'person' && e.voice?.state !== 'empty';
+const closesCard = (e: ChatEvent): e is Ev<'user'> => e.kind === 'user' && !e.hidden && !e.explain && e.by === 'person' && e.voice?.state !== 'empty';
 
-/** The open question cards a person's message below them answers: every one before the newest such message. */
+/** Open bug-report offer cards (`proposal.kind === 'bug'`) superseded by a later `done` card or by a person's direct
+ *  message while no plain question card consumed that message, mapped to their close reason. */
+export function supersededBugOffers(events: readonly ChatEvent[]): Map<string, 'No longer needed.' | 'Closed with the done report.'> {
+  const out = new Map<string, 'No longer needed.' | 'Closed with the done report.'>();
+  let waitingPlain: AskEv[] = [];
+  let openBugs: string[] = [];
+  for (const e of events) {
+    if (e.hidden) continue;
+    if (e.kind === 'ask') {
+      const plainTakesReply =
+        !e.proposal &&
+        !e.closed &&
+        !e.byOrchestrator &&
+        !e.watch?.done &&
+        !e.approval?.done &&
+        !(e as { deciding?: boolean }).deciding &&
+        !(e as { macJob?: boolean }).macJob &&
+        !(e as { signIn?: unknown }).signIn &&
+        !(e.answered && e.commands.length > 0 && e.options.length === 0);
+      if (plainTakesReply) waitingPlain.push(e);
+      else if (e.proposal?.kind === 'bug' && askIsOpen(e)) openBugs.push(e.id);
+    } else if (e.kind === 'activity' && e.act === 'remind') {
+      waitingPlain = waitingPlain.filter((a) => !a.answered);
+    } else if (e.kind === 'done') {
+      for (const id of openBugs) out.set(id, 'Closed with the done report.');
+      openBugs = [];
+      waitingPlain = [];
+    } else if (closesCard(e)) {
+      if (waitingPlain.length) {
+        waitingPlain = waitingPlain.filter((a) => !!e.asks && sideQuestion(a, e.text));
+      } else {
+        for (const id of openBugs) out.set(id, 'No longer needed.');
+        openBugs = [];
+      }
+    }
+  }
+  return out;
+}
+
+/** The open question cards (and superseded bug-report offer cards) a person's message or done card below them closes. */
 // Once per events list (web/evcache.ts): the chat, its dock and the app shell ask for the same list. The web's lists never
 // change in place; the server, whose events are patched in place, uses neither.
 export const answeredBelow = perList(answeredWalk);
@@ -60,6 +99,7 @@ function answeredWalk(events: ChatEvent[]): Set<string> {
   const out = new Set<string>();
   const last = events.findLastIndex(closesCard);
   for (let i = 0; i < last; i++) if (isOpenAsk(events[i]) && !(events[i] as AskEv).proposal) out.add(events[i].id);
+  for (const id of supersededBugOffers(events).keys()) out.add(id);
   return out;
 }
 

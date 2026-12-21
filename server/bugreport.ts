@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { uploadMayGo } from './routes/media.ts';
 import { readSafe } from './safefile.ts';
-import { DATA_DIR, addEvent, getEvents, getTask, type ChatEvent, type Task } from './store.ts';
+import { DATA_DIR, addEvent, getEvents, getTask, patchEvent, type ChatEvent, type Task } from './store.ts';
 import { isThinking } from '../web/toolitem.ts';
 import { getSettings, saveSettings } from './settings.ts';
 import { isMultiplayer, listPeople } from './people.ts';
@@ -587,6 +587,22 @@ export function offerReport(taskId: string, source: Exclude<ReportSource, 'manua
     proposal: { kind: 'bug', report: report.report_id },
   });
   return { ok: true };
+}
+
+/** Closes open bug-report offer cards (`proposal.kind === 'bug'`, optionally stopping before `beforeEventId`) when the
+ *  person moves on with a message or the task finishes with `report_done`, declining their stored offers so they never
+ *  reappear in the dock later. */
+export function closeOpenBugOffers(taskId: string, reason: string, beforeEventId?: string): number {
+  let closed = 0;
+  for (const e of getEvents(taskId)) {
+    if (beforeEventId && e.id === beforeEventId) break;
+    if (e.kind !== 'ask' || e.proposal?.kind !== 'bug' || e.answered || e.closed || e.hidden) continue;
+    const s = getStored(e.proposal.report);
+    if (s && s.status === 'offered') saveStored({ ...s, status: 'declined' });
+    patchEvent(taskId, e.id, { answered: true, closed: reason });
+    closed++;
+  }
+  return closed;
 }
 
 /**

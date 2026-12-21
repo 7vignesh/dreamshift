@@ -41,4 +41,18 @@ final class DockTests: XCTestCase {
         XCTAssertEqual("[Rust](https://w.org/Rust_(lang)) and [`**kwargs`](u)".noMarks, "Rust and **kwargs")
         XCTAssertEqual("Check [draft\nSee [the PR](u)".noMarks, "Check [draft\nSee the PR")
     }
+
+    func testSupersededBugOffersCloseOnDirectReplyOrDoneButStayBehindPlainQuestionAnswer() throws {
+        let bug = try event(#"{"id":"b1","at":1,"kind":"ask","question":"Report this error?","options":[{"label":"Not now","reply":"bug-no"}],"proposal":{"kind":"bug","report":"br_1"}}"#)
+        let fix = try event(#"{"id":"u1","at":2,"kind":"user","text":"Fix that error directly","by":"person","mode":"continue"}"#)
+        let q = try event(#"{"id":"q1","at":3,"kind":"ask","question":"Which draft?","options":[{"label":"A"}],"answered":true}"#)
+        let skip = try event(#"{"id":"u2","at":4,"kind":"user","text":"(skipped)","by":"person","mode":"continue"}"#)
+        let done = try event(#"{"id":"d1","at":5,"kind":"done","summary":"Fixed.","links":[]}"#)
+        let bugAfterDone = try event(#"{"id":"b2","at":6,"kind":"ask","question":"Report this error?","options":[],"proposal":{"kind":"bug","report":"br_2"}}"#)
+
+        XCTAssertEqual(DockRules.supersededBugOffers([bug]), [])
+        XCTAssertEqual(DockRules.supersededBugOffers([bug, fix, q, skip]), ["b1"])
+        XCTAssertEqual(DockRules.supersededBugOffers([bug, done, bugAfterDone]), ["b1"])
+        XCTAssertEqual(DockRules.supersededBugOffers([bug, q, skip]), [])
+    }
 }

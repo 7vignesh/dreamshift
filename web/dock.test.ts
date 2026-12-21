@@ -322,3 +322,22 @@ test('Tab in a card form field goes to the next field, Shift+Tab to the previous
   assert.equal(fieldTabTarget(0, 3, true), null);
   assert.equal(fieldTabTarget(0, 1, false), null);
 });
+
+test('a bug-report offer card closes when superseded by a direct reply or a done report, but stays when a plain question took the reply', () => {
+  const bug = ask('Report this error to the Dreamshift team?', { proposal: { kind: 'bug', report: 'br_1' } });
+  assert.equal(dockOf([user('a'), bug], true).proposal?.id, bug.id);
+  // Direct reply while the bug offer is on screen closes it, and does not bring it back after a later card is skipped.
+  const q = ask('Which draft did you post?', { answered: true });
+  assert.equal(dockOf([user('a'), bug, user('Fix that error directly'), q, user('(skipped)')], true).proposal, null);
+  // A done report after the bug offer closes it too; a bug offer added after the done report stays open.
+  const d = done();
+  assert.equal(dockOf([user('a'), bug, d], true).proposal, null);
+  assert.equal(dockOf([user('a'), bug, d], true).done?.id, d.id);
+  const bugAfterDone = ask('Report this error to the Dreamshift team?', { proposal: { kind: 'bug', report: 'br_2' } });
+  assert.equal(dockOf([user('a'), d, bugAfterDone], true).proposal?.id, bugAfterDone.id);
+  // If a plain question card arrived after an unhandled bug offer and took the person's skip/pick, the bug offer stays.
+  assert.equal(dockOf([user('a'), bug, q, user('(skipped)')], true).proposal?.id, bug.id);
+  // Merge proposals keep waiting across plain messages.
+  const merge = ask('Merge with X?', { proposal: { kind: 'merge' } });
+  assert.equal(dockOf([user('a'), merge, user('More work')], true).proposal?.id, merge.id);
+});

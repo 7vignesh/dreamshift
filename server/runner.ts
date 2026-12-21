@@ -6,7 +6,7 @@ import { parseDecision, type Decision } from './decision.ts';
 import { SESSION_FILE_CAP, capOutput } from './capout.ts';
 import { codexRewindPoint, compactCodexThread, compactRequest, forkCodexThread, lastCodexTurn, readCodexContext, revertCodexThread } from './codexcontext.ts';
 import { BRIEF_TITLE_SYSTEM, briefTitlePrompt, mayRetitle, parseBriefTitle } from './firsttitle.ts';
-import { notABug, offerReport, reportRepo } from './bugreport.ts';
+import { closeOpenBugOffers, notABug, offerReport, reportRepo } from './bugreport.ts';
 import { REPAIR_WAIT_MS, addFailure, careForJob, jobRanFine, loadCare, queueRepair, queuedRepairs, saveCare, setRepair, wantsRepair, withCare, type FailureInput } from './care.ts';
 import { isRetroJob, nightSignals, nightWork, retroKit } from './retro.ts';
 import { openModel } from './openmodels.ts';
@@ -2071,7 +2071,10 @@ export const openAsks = (taskId: string) => getEvents(taskId).filter((e): e is A
 function markAnswered(taskId: string, askId: string | undefined, who: string, text: string | null, msgId?: string): string {
   const open = openAsks(taskId);
   const ev = askId ? open.find((e) => e.id === askId) : open[open.length - 1];
-  if (!ev) return '';
+  if (!ev) {
+    if (text !== null && !askId) closeOpenBugOffers(taskId, 'No longer needed.');
+    return '';
+  }
   patchEvent(taskId, ev.id, { answered: true });
   // The message answered a card: it is never stamped `asks` at the turn's end (that stamp marks a question the card
   // stayed open for in older chats, web/dock.ts cardAnswers).

@@ -5,6 +5,7 @@
 // the same API routes as the app, in process (no HTTP call to the service itself) and with the agent's Ctx: in
 // multiplayer that is the task's owner with actor { kind: 'agent' }, so the same rules apply as for the owner's own
 // clicks, and settings, places and accounts are the owner's. In single-user mode the Ctx is LOCAL_CTX, as for the app.
+import { closeOpenBugOffers } from './bugreport.ts';
 import { changeStack, currentStack, stacksOf, stackUnfinished } from './stackflow.ts';
 import { stackSummary } from './stack.ts';
 import { mayRetitle } from './firsttitle.ts';
@@ -742,6 +743,7 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
         // Done means no question is left: open cards from before would show an outdated "Needs you" next to it.
         const stale = closableAsks(taskId);
         for (const a of stale) closeAsk(taskId, a.id, 'Closed with the done report.');
+        closeOpenBugOffers(taskId, 'Closed with the done report.', ev.id);
         outcome().ask = null;
         const unseenDone = cardNeedsText(taskId) ? writeTextNow(n) : '';
         return text(`Reported to ${n}. End your turn now.${unseenDone}${stale.length ? `\nClosed ${stale.length} open question card(s) with it: ${stale.map((a) => `"${a.question}"`).join(', ')}.${ownTodos ? ` Anything still needed from ${n} belongs in open_todos.` : ''}` : ''}`);

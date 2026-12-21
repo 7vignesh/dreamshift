@@ -13,9 +13,10 @@ import { randomUUID } from 'node:crypto';
 import type { VoiceMeta } from './voice.ts';
 import type { Route } from './modelroute.ts';
 import { viewOf } from '../web/view.ts';
+import { supersededBugOffers } from '../web/dock.ts';
 import { openApproval, type Approval } from './approval.ts';
 import type { CardWatch } from './cardwatch.ts';
-import type { Bot } from './bots.ts';
+import { standingBot, type Bot } from './bots.ts';
 import type { JobLast, WorkItem } from './worklist.ts';
 import { EDIT_TOOLS, gitOf } from './gitplace.ts';
 import { addPrs, prsIn } from '../web/prs.ts';
@@ -851,9 +852,11 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
   if (task.status === 'archived') {
     if (!wasArchived) task.archivedAt = now;
   } else delete task.archivedAt;
-  // Archiving a task with a schedule puts its open cards away: the person decided, and an archived workflow with an
-  // open card would stay under Needs input (viewOf in push.ts, the apps' `view`). A card a later run puts up still shows.
-  const closing = !wasArchived && task.status === 'archived' && !!task.workflow?.jobs?.length;
+  // Archiving a task with a schedule (or sending a standing Bot Back to Bots) puts its open cards away: the person
+  // decided, and an archived workflow or idle Bot with an open card would stay under Needs input (viewOf in push.ts,
+  // the apps' `view`). A card a later run puts up still shows.
+  const backToBotsClose = standingBot(task) && task.status !== 'archived' && patch.asking === false;
+  const closing = (!wasArchived && task.status === 'archived' && !!task.workflow?.jobs?.length) || backToBotsClose;
   if (closing && task.asking) task.asking = false;
   save(id);
   emit({ type: 'task', task });
@@ -865,9 +868,10 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
     if (wasArchivedAt && !task.sideOf) bringBackSideChats(id, wasArchivedAt);
   }
   if (closing) {
+    const why = backToBotsClose ? 'Back to Bots' : 'Archived';
     for (const e of storedEvents(id)) {
-      if (e.kind === 'ask' && !e.answered && !e.closed) patchEvent(id, e.id, { answered: true, closed: 'Archived', mac: {} });
-      if (e.kind === 'stack' && !e.closed && stackWaits(e)) patchEvent(id, e.id, { closed: 'Archived' });
+      if (e.kind === 'ask' && !e.answered && !e.closed && !isTakeover(e)) patchEvent(id, e.id, { answered: true, closed: why, mac: {} });
+      if (e.kind === 'stack' && !e.closed && stackWaits(e)) patchEvent(id, e.id, { closed: why });
     }
   }
   return task;
@@ -1071,6 +1075,22 @@ function storedEvents(taskId: string, preloadedText?: string): ChatEvent[] {
   // with their closed reason) so every card that appeared in the chat stays traceable.
   for (const ev of list) {
     if (ev.kind === 'ask' && ev.hidden === 'replaced') delete ev.hidden;
+  }
+  // Heal older chats whose bug-report offer cards stayed open across a direct person reply or a done report.
+  if (list.some((e) => e.kind === 'ask' && e.proposal?.kind === 'bug' && !e.answered && !e.closed && !e.hidden)) {
+    const owner = getTask(taskId)?.owner;
+    const normalized = list.map((e) => (e.kind === 'user' ? normalizeEvent(e, owner) : e));
+    const closedBugs = supersededBugOffers(normalized as unknown as Parameters<typeof supersededBugOffers>[0]);
+    if (closedBugs.size) {
+      for (const ev of list) {
+        if (ev.kind !== 'ask') continue;
+        const reason = closedBugs.get(ev.id);
+        if (reason) {
+          ev.answered = true;
+          ev.closed = reason;
+        }
+      }
+    }
   }
   size = compactEvents(taskId, list, size, patchBytes);
   events.set(taskId, list);
@@ -1624,7 +1644,11 @@ function finalizeRecoveryScan(taskId: string, seen: Map<string, ChatEvent>, text
     if (ev.kind === 'ask' && ev.hidden === 'replaced') delete ev.hidden;
     if (ev.kind === 'ask' || ev.kind === 'stack') asks.push(ev);
   }
-  if (!events.has(taskId)) askIndex.set(taskId, asks);
+  if (!events.has(taskId) && asks.some((e) => e.kind === 'ask' && e.proposal?.kind === 'bug' && !e.answered && !e.closed && !e.hidden)) {
+    storedEvents(taskId, text);
+  } else if (!events.has(taskId)) {
+    askIndex.set(taskId, asks);
+  }
   syncAsking(taskId);
   const res = recoveryFromRows(rows, checkCards, owner);
   const task = getTask(taskId);

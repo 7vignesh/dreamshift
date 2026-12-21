@@ -2643,7 +2643,7 @@ export const Chat = memo(function Chat(props: {
     () =>
       live
         ? (events ?? []).filter(
-            (e): e is Ev<"ask"> => e.kind === "ask" && !e.answered && proposalShown(e.proposal, myId()),
+            (e): e is Ev<"ask"> => e.kind === "ask" && !e.answered && !e.closed && !answeredBelow(events ?? []).has(e.id) && proposalShown(e.proposal, myId()),
           )
         : [],
     [events, live],

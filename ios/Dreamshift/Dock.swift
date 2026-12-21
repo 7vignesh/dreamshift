@@ -1460,6 +1460,46 @@ enum DockRules {
     static func movesOn(_ e: ChatEvent) -> Bool {
         e.kind == "user" && (e.handover == true || (e.by != "system" && e.by != "orchestrator")) && e.explain != true && e.asks != true && e.mode != "wait" && e.voice?.state != "empty"
     }
+
+    /// Open bug-report offer cards (`proposal.kind == "bug"`) superseded by a later `done` card or by a person's direct
+    /// message while no plain question card consumed that message (web/dock.ts `supersededBugOffers`).
+    static func supersededBugOffers(_ events: [ChatEvent]) -> Set<String> {
+        var out: Set<String> = []
+        var waitingPlain: [ChatEvent] = []
+        var openBugs: [String] = []
+        for e in events {
+            if e.kind == "ask" {
+                let plainTakesReply =
+                    e.proposal == nil &&
+                    e.closed == nil &&
+                    e.byOrchestrator != true &&
+                    e.watch?.done == nil &&
+                    e.approval?.done == nil &&
+                    e.deciding != true &&
+                    !(e.answered == true && !(e.commands ?? []).isEmpty && (e.options ?? []).isEmpty)
+                if plainTakesReply {
+                    waitingPlain.append(e)
+                } else if e.proposal?.kind == "bug", e.answered != true, e.closed == nil, e.deciding != true {
+                    openBugs.append(e.id)
+                }
+            } else if e.kind == "activity", e.act == "remind" {
+                waitingPlain.removeAll { $0.answered == true }
+            } else if e.kind == "done" {
+                out.formUnion(openBugs)
+                openBugs.removeAll()
+                waitingPlain.removeAll()
+            } else if e.kind == "user", e.by != "system", e.by != "orchestrator", e.explain != true, e.voice?.state != "empty" {
+                if !waitingPlain.isEmpty {
+                    let body = Attachments.split(e.text ?? "").body
+                    waitingPlain = waitingPlain.filter { e.asks == true && PastAnswer.sideQuestion(card: $0, text: body) }
+                } else if !openBugs.isEmpty {
+                    out.formUnion(openBugs)
+                    openBugs.removeAll()
+                }
+            }
+        }
+        return out
+    }
 }
 
 /// A card's small form (ask_user `fields`), in the decision look (web Dock.tsx CardFields): one row per field with its
