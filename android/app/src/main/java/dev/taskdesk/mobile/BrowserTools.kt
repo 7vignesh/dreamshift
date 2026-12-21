@@ -2,6 +2,7 @@ package dev.taskdesk.mobile
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.net.IDN
 import java.net.URI
 import java.net.URLEncoder
 import kotlin.math.*
@@ -14,18 +15,21 @@ fun previewAddress(input: String): String? {
     if (s.startsWith('/') || s.startsWith("~/")) return null
     val address = when {
         Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(s) -> s
-        Regex("""^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$""").matches(s) && !numberLike(s) -> "https://$s"
+        Regex("""^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+(:\d+)?([/?#]\S*)?$""").matches(s) && !numberLike(s) -> "https://$s"
         Regex("""^[a-zA-Z][\w+.-]*:""").containsMatchIn(s) -> return null
         else -> return "https://www.google.com/search?q=" + URLEncoder.encode(s, "UTF-8")
     }
-    return runCatching { URI(address) }.getOrNull()?.takeIf { it.host != null && it.userInfo == null }?.toString()
+    // URI reads no host with letters outside ASCII (müller.de): it gets the host's xn-- form.
+    return runCatching { URI(address.replace(HOST) { it.groupValues[1] + IDN.toASCII(it.groupValues[2]) }) }.getOrNull()?.takeIf { it.host != null && it.userInfo == null }?.toString()
 }
+
+private val HOST = Regex("""^(https?://)([^/:?#@]+)""", RegexOption.IGNORE_CASE)
 
 /** A number or a version ("3.14", "1.2.3", "v1.2.3"): dotted, its last label digits only, and no four-part IPv4
  *  address. A site's last label has a letter, so this is words to search for (`numberLike` in web/omnibox.ts). */
 internal fun numberLike(s: String): Boolean {
     val host = s.trim().split(Regex("[:/?#]"))[0]
-    return Regex("""^[\w-]+(\.[\w-]+)+$""").matches(host) &&
+    return Regex("""^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+$""").matches(host) &&
         Regex("""\.[0-9]+$""").containsMatchIn(host) &&
         !Regex("""^[0-9]{1,3}(\.[0-9]{1,3}){3}$""").matches(host)
 }

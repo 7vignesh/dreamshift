@@ -97,6 +97,10 @@ test('www, apex, http and https of one site are one site entry', () => {
 
 test('the preview bar opens an address, else searches Google for the words', () => {
   assert.equal(addressOrSearch('example.com'), 'https://example.com');
+  // A host with letters of any script is an address too.
+  assert.equal(addressOrSearch('müller.de/kontakt'), 'https://müller.de/kontakt');
+  assert.equal(addressOrSearch('пример.рф'), 'https://пример.рф');
+  assert.equal(addressOrSearch('größe 1.5'), 'https://www.google.com/search?q=gr%C3%B6%C3%9Fe%201.5');
   assert.equal(addressOrSearch('localhost:5173'), 'http://localhost:5173');
   assert.equal(addressOrSearch('localhost'), 'http://localhost');
   assert.equal(addressOrSearch('[::1]:5173/a'), 'http://[::1]:5173/a');

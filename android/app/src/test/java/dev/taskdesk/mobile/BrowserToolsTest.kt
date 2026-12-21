@@ -22,6 +22,9 @@ class BrowserToolsTest {
         assertEquals("https://example.com/page", previewAddress("https://example.com/page"))
         assertEquals("https://example.com/docs?q=1", previewAddress("example.com/docs?q=1"))
         assertEquals("https://www.google.com/search?q=hello+world", previewAddress("hello world"))
+        // A host with letters of any script is an address too (web/omnibox.test.ts).
+        assertEquals("https://xn--mller-kva.de/kontakt", previewAddress("müller.de/kontakt"))
+        assertEquals("https://xn--mller-kva.de", previewAddress("https://müller.de"))
     }
 
     @Test fun numbersAndVersionsAreSearchedLikeTheWeb() {
