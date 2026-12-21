@@ -2,6 +2,7 @@
 // The server copies a subagent's state (task.subagents, runner.ts) onto its `agent` step as `sub`; every client shows
 // it the same way: closed, a quiet meta after the label ("Running · 12 tool uses · 1m 4s", "8 tool uses · 2m 3s",
 // "Failed · 3 tool uses"); opened, its result summary. shared/items/stepsub.cases.json holds the cases for all three apps.
+import { clip } from '../../web/imagerefs.ts';
 
 export type SubStatus = 'running' | 'completed' | 'failed' | 'stopped';
 /** A subagent's state as its step carries it. */
@@ -54,7 +55,7 @@ export const SUB_KEYS = ['Running', 'Failed', 'Stopped', '1 tool use', '{n} tool
 
 /** A subagent of the task (server store.ts Subagent) as its step's `sub`: only the fields a step shows, the summary cut. */
 export function stepSubOf(a: { status: SubStatus; toolUses?: number; tokens?: number; summary?: string; startedAt?: number; endedAt?: number }): StepSub {
-  const summary = typeof a.summary === 'string' ? a.summary.trim().slice(0, SUB_SUMMARY_MAX) : '';
+  const summary = typeof a.summary === 'string' ? clip(a.summary.trim(), SUB_SUMMARY_MAX) : '';
   return {
     status: a.status,
     ...(typeof a.toolUses === 'number' ? { toolUses: a.toolUses } : {}),

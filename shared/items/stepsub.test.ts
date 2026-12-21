@@ -42,3 +42,9 @@ test('fuzz: subMeta never throws and never shows NaN, a minus or an empty part',
     for (const p of subMeta(sub, now)) assert.ok('text' in p ? p.text.length > 0 : SUB_KEYS.includes(p.key));
   }
 });
+
+test('stepSubOf keeps a long summary whole at its 400-character limit', () => {
+  const s = stepSubOf({ status: 'completed', summary: `${'s'.repeat(399)}\u{1F600}tail` });
+  assert.equal(s.summary, 's'.repeat(399));
+  assert.ok(!/[\uD800-\uDBFF]$/.test(s.summary ?? ''));
+});
