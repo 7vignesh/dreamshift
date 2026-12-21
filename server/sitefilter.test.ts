@@ -42,6 +42,10 @@ test('normSite: what the person types', () => {
   for (const suffix of ['github.io', 'github.io..', 'https://github.io/alice', 'a.run.app', 'co.uk']) assert.equal(normSite(suffix), null, suffix);
   assert.equal(normSite('alice.github.io'), 'alice.github.io');
   assert.equal(normSite('127.0.0.1'), '127.0.0.1');
+  assert.equal(normSite('müller.de'), 'xn--mller-kva.de');
+  assert.equal(normSite('https://müller.de'), 'xn--mller-kva.de');
+  assert.equal(normSite('Müller.DE/login'), 'xn--mller-kva.de');
+  assert.equal(normSite('сбербанк.рф'), 'xn--80abap1arsf.xn--p1ai');
 });
 
 test('onSite: the site and its subdomains, nothing that only ends the same', () => {

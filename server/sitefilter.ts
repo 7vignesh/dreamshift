@@ -2,6 +2,7 @@
 // of the profile (httpOnly ones too), so this filter is the only thing that keeps other sites' sessions on the Mac.
 // Used on the Mac (what to send) and again on the server (what to accept).
 import { getDomain, getDomainWithoutSuffix, getPublicSuffix } from 'tldts';
+import { siteHost } from './browserproxy.ts';
 
 /** Sessions that never leave the Mac by handoff (security rule 8): Google and Apple accounts, email providers. */
 const NEVER = ['google.com', 'gmail.com', 'youtube.com', 'googleusercontent.com', 'apple.com', 'icloud.com', 'live.com', 'outlook.com', 'microsoftonline.com', 'microsoft.com', 'office.com', 'yahoo.com', 'proton.me', 'protonmail.com', 'gmx.de', 'gmx.net', 'web.de', 'fastmail.com'];
@@ -29,6 +30,7 @@ export function normSite(input: string): string | null {
     return null;
   }
   s = bareHost(s.split('/')[0]);
+  if (/[^\x00-\x7f]/.test(s)) { const a = siteHost(s); if (!a) return null; s = a; }
   if (!/^[a-z0-9.-]+$/.test(s) || !s.includes('.') || s.startsWith('.') || s.includes('..')) return null;
   const site = siteOf(s);
   return getPublicSuffix(site, { allowPrivateDomains: true }) === site ? null : site; // "github.io": every site below it has its own owner
