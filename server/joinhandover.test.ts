@@ -212,6 +212,17 @@ test('a completed computer tour carries preferences into Cloud and the hosted to
   assert.equal(view.current, 'hello');
 });
 
+test('pure: a cut message never ends on half an emoji', () => {
+  // A long message cut right after the first half of an emoji: the moved chat goes to the new server's agent, and a
+  // lone half is not text (strict model APIs refuse it).
+  const long = `${'a'.repeat(19_999)}😀 and more`;
+  const ev = j.movedEvents([{ kind: 'user', text: long }, { kind: 'ask', question: `${'q'.repeat(1_999)}😀?`, options: [] }] as never);
+  const user = (ev[0] as { text: string }).text;
+  assert.ok(user.isWellFormed(), 'no lone surrogate at the cut');
+  assert.equal(user, `${'a'.repeat(19_999)}…`);
+  assert.ok((ev[1] as { question: string }).question.isWellFormed());
+});
+
 test('pure: events, settings, items, the note', () => {
   const many = [{ kind: 'user', text: 'goal' }, ...Array.from({ length: 500 }, (_, i) => ({ kind: 'assistant', text: `a${i}` }))] as never;
   const ev = j.movedEvents(many);
