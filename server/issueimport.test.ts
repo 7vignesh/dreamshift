@@ -228,6 +228,12 @@ test('CSV: separators, quotes, the columns of Jira, Asana and Trello, dates and 
   assert.deepEqual(fromCsv(parseCsv('Title\nBuy milk, eggs and bread\n'), 'shopping.csv').items.map((i) => i.text), ['Buy milk, eggs and bread']);
   const leadingBlankLines = parseCsv('\uFEFF \r\n\r\nTitle;Description\r\nBuy milk, eggs and bread;For Friday\r\n');
   assert.deepEqual(fromCsv(leadingBlankLines, 'shopping.csv').items.map((i) => i.text), ['Buy milk, eggs and bread'], 'leading blank lines do not hide the CSV header');
+  // Classic Mac CR-only line endings: separator detection reads only the header row.
+  assert.deepEqual(parseCsv('Title;Description\rBuy milk, eggs, butter;Store\rCall Ada, Bob, Eve;Office'), [
+    ['Title', 'Description'],
+    ['Buy milk, eggs, butter', 'Store'],
+    ['Call Ada, Bob, Eve', 'Office'],
+  ]);
   assert.deepEqual(['2026-12-16', '16/Dec/26 10:00 AM', '12/16/2026', '16.12.2026', 'Dec 16, 2026', 'soon'].map((d) => csvDate(d)), ['2026-12-16', '2026-12-16', '2026-12-16', '2026-12-16', '2026-12-16', null]);
   // Day first (UK, Europe, India): a column decides it by a first number over 12, as a spreadsheet does.
   assert.equal(csvDate('16/12/2026', true), '2026-12-16');

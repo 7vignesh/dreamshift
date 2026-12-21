@@ -329,7 +329,7 @@ export function parseCsv(text: string): string[][] {
   const directive = /^sep=([,;\t|])(?:\r\n?|\n)/i.exec(input);
   const t = directive ? input.slice(directive[0].length) : input;
   // The header line without its quoted names, so "Due date, local" in a ;-file is no comma separator.
-  const head = t.slice(0, t.search(/\r?\n/) >>> 0 || t.length).replace(/"(?:[^"]|"")*"/g, '');
+  const head = t.slice(0, t.search(/\r\n?|\n/) >>> 0 || t.length).replace(/"(?:[^"]|"")*"/g, '');
   const [best, parts] = [',', ';', '\t'].map((s) => [s, head.split(s).length] as const).sort((a, b) => b[1] - a[1])[0];
   const sep = directive?.[1] ?? (parts > 1 ? best : null);
   const rows: string[][] = [];
