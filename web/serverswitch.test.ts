@@ -93,3 +93,8 @@ test("browserView and forget: this origin current, never forgotten", () => {
   assert.equal(forget(list, "https://b.example.com", "https://b.example.com").length, 3);
   assert.deepEqual(forget(list, "https://b.example.com", "https://a.example.com").map((s) => s.host), ["b.example.com", "c.example.com"]);
 });
+
+test("entryFor keeps a long server name whole at 80 characters", () => {
+  const e = entryFor("https://home.example.com", `${"n".repeat(79)}\u{1F600}tail`);
+  assert.equal(e.name, "n".repeat(79));
+});

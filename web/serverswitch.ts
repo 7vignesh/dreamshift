@@ -4,6 +4,7 @@
 // The desktop app keeps its list in server.json instead (electron/servers.cjs); both use the rules of servers.ts.
 import { removeServer, serverKey, serverLabels, upsertServer } from "./servers.ts";
 import { altGrText } from "./keys.ts";
+import { clip } from "./imagerefs.ts";
 
 /** One saved server in the browser: servers.ts's entry plus where it is. */
 export type StoredServer = { id: string; name: string; host: string; url: string };
@@ -49,7 +50,7 @@ export function normalizeAddress(input: string): string {
 /** A browser entry for an origin. */
 export function entryFor(origin: string, name = ""): StoredServer {
   const url = new URL(origin).origin;
-  return { id: serverKey(url), name: String(name || "").slice(0, 80), host: new URL(url).host, url };
+  return { id: serverKey(url), name: clip(String(name || ""), 80), host: new URL(url).host, url };
 }
 
 /** The saved list as stored (JSON text, or anything else: an empty list); entries without a valid address are dropped. */
