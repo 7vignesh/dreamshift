@@ -265,6 +265,8 @@ test('asideUrls: the address ends before the punctuation that ends a sentence', 
   assert.equal(set('see https://example.com/a.'), 'see [https://example.com/a].');
   assert.equal(set('(see https://example.com/a)'), '(see [https://example.com/a])');
   assert.equal(set('https://en.wikipedia.org/wiki/Foo_(bar)'), '[https://en.wikipedia.org/wiki/Foo_(bar)]');
+  assert.equal(set('HTTPS://example.com/pkg/__init__.py'), '[HTTPS://example.com/pkg/__init__.py]');
+  assert.equal(set('Https://example.com/pkg/__init__.py'), '[Https://example.com/pkg/__init__.py]');
   assert.equal(set('**https://example.com/x**, then'), '**[https://example.com/x]**, then');
   assert.equal(set('&lt;https://example.com/x&gt;'), '&lt;[https://example.com/x]&gt;');
   assert.equal(set('just https:// alone'), 'just https:// alone');

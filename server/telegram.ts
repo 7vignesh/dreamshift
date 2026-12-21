@@ -71,7 +71,7 @@ export function toTelegram(md: string): string {
   s = esc(s)
     .replace(/^#{1,6}\s+(.+)$/gm, '<b>$1</b>')
     .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, url: string) => aside(url))
-    .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, label: string, url: string) => `<a href="${aside(url.replace(/"/g, '&quot;'))}">${label}</a>`);
+    .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/gi, (_m, label: string, url: string) => `<a href="${aside(url.replace(/"/g, '&quot;'))}">${label}</a>`);
   s = asideUrls(s, aside)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/__(.+?)__/g, '<b>$1</b>')

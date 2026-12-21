@@ -220,6 +220,8 @@ test('mrkdwn: a link whose address has brackets links the whole address', () => 
   assert.equal(sl.toSlack('see [docs](https://example.com/a_(b)_c) (old)'), 'see <https://example.com/a_(b)_c|docs> (old)');
   assert.equal(sl.toSlack('([site](https://example.com))'), '(<https://example.com|site>)');
   assert.equal(sl.toSlack('![Mercury](https://upload.wikimedia.org/wiki/Mercury_(planet).png)'), 'https://upload.wikimedia.org/wiki/Mercury_(planet).png');
+  assert.equal(sl.toSlack('[docs](HTTPS://example.com)'), '<HTTPS://example.com|docs>');
+  assert.equal(sl.toSlack('[docs](Https://example.com)'), '<Https://example.com|docs>');
 });
 
 test('mrkdwn: no mark rule runs inside an address, a link\'s or a bare one', () => {
