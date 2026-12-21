@@ -262,6 +262,8 @@ test('markdown out, readable text in', () => {
   assert.equal(dc.toDiscord('\u00000\u0000 and `secret`'), '0 and `secret`');
   assert.equal(dc.toDiscord('x\u00009\u0000y'), 'x9y');
   assert.equal(dc.fromDiscord(`hi <@${ADA}> and <@!${ZED}>`, { [ADA]: 'Ada Lovelace' }), `hi @Ada Lovelace and @${ZED}`);
+  assert.equal(dc.fromDiscord('at <t:0:F>'), 'at 1970-01-01T00:00:00.000Z');
+  assert.equal(dc.fromDiscord('bad <t:99999999999999:F>'), 'bad <t:99999999999999:F>');
   assert.ok(dc.isBotToken(TOKEN));
   assert.ok(!dc.isBotToken('xoxb-1'));
 });

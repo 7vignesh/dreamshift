@@ -104,7 +104,10 @@ export const fromDiscord = (t: string, names: Record<string, string> = {}) =>
   t
     .replace(/<@!?(\d+)>/g, (_m, id: string) => `@${names[id] ?? id}`)
     .replace(/<a?:(\w+):\d+>/g, ':$1:')
-    .replace(/<t:(\d+)(?::\w)?>/g, (_m, s: string) => new Date(Number(s) * 1000).toISOString());
+    .replace(/<t:(\d+)(?::\w)?>/g, (m, s: string) => {
+      const d = new Date(Number(s) * 1000);
+      return Number.isNaN(d.getTime()) ? m : d.toISOString();
+    });
 
 // ---------- state ----------
 
