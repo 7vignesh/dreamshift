@@ -13,6 +13,7 @@ import dns from 'node:dns/promises';
 import { getDomain, getPublicSuffix } from 'tldts';
 import { internalAddress } from './netaddr.ts';
 import { quoteHeadAt } from '../kit/lib/quotehead.mjs';
+import { clip } from '../web/imagerefs.ts';
 import { ImapFlow } from 'imapflow';
 import { simpleParser, type ParsedMail } from 'mailparser';
 import nodemailer from 'nodemailer';
@@ -235,7 +236,7 @@ const REST_MAX = 8000;
 /** The message for the agent: the person's words, then the rest of the mail as one marked block. */
 export function withRest(text: string, rest: string): string {
   if (!rest) return text;
-  const r = rest.length > REST_MAX ? `${rest.slice(0, REST_MAX)}\n… (${rest.length - REST_MAX} more characters)` : rest;
+  const r = rest.length > REST_MAX ? `${clip(rest, REST_MAX)}\n… (${rest.length - REST_MAX} more characters)` : rest;
   return `${text ? `${text}\n\n` : ''}[The rest of the mail, below what they wrote: quoted or forwarded text, signature]\n${r}\n[End of the rest of the mail]`;
 }
 

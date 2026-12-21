@@ -213,3 +213,11 @@ test('a card goes out by email with its choices once', async () => {
     else process.env.TASKDESK_EMAIL_PLAIN = plain;
   }
 });
+
+test('withRest keeps the rest of a long mail whole at its 8000-character limit', () => {
+  const rest = `${'a'.repeat(7999)}\u{1F600}tail`;
+  const out = withRest('hi', rest);
+  assert.ok(out.includes(`[End of the rest of the mail]`));
+  assert.ok(out.includes(`${'a'.repeat(7999)}\n… (5 more characters)`), JSON.stringify(out.slice(-60)));
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(out));
+});
