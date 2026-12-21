@@ -26,7 +26,7 @@ export function freezeIdleMs(env: NodeJS.ProcessEnv = process.env): number {
   if (!v) return 5 * 60_000;
   if (/^(0|off|false|no)$/i.test(v)) return 0;
   const n = Number(v);
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 60_000) : 5 * 60_000;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 60_000) : 5 * 60_000;
 }
 
 export type FreezeTab = { id: string; url: string; lastUse: number };

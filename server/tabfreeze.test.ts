@@ -43,6 +43,8 @@ test('freeze after: 5 minutes by default, 0 or off never, minutes as given', () 
   assert.equal(freezeIdleMs({}), 5 * 60_000);
   assert.equal(freezeIdleMs({ TASKDESK_TAB_FREEZE_MIN: 'off' }), 0);
   assert.equal(freezeIdleMs({ TASKDESK_TAB_FREEZE_MIN: '0' }), 0);
+  assert.equal(freezeIdleMs({ TASKDESK_TAB_FREEZE_MIN: '0.0' }), 0);
+  assert.equal(freezeIdleMs({ TASKDESK_TAB_FREEZE_MIN: '00' }), 0);
   assert.equal(freezeIdleMs({ TASKDESK_TAB_FREEZE_MIN: '2' }), 2 * 60_000);
   assert.equal(freezeIdleMs({ TASKDESK_TAB_FREEZE_MIN: 'soon' }), 5 * 60_000);
 });
