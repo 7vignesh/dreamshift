@@ -29,6 +29,8 @@ test('focus-taking calls are refused', () => {
   assert.match(check({ tool_name: 'mcp__cua-driver__bring_to_front', tool_input: { pid: 1 } }), /bring_to_front/)
   assert.match(check({ tool_name: 'mcp__cua-driver__press_key', tool_input: { key: 'return', scope: 'desktop' } }), /desktop/)
   assert.match(check({ tool_name: 'mcp__cua_mac__move_cursor', tool_input: { x: 1, y: 1, scope: 'desktop' } }), /desktop/)
+  assert.match(check({ tool_name: 'mcp__cua-driver__run_steps', tool_input: { steps: [{ tool: 'mcp__cua-driver__bring_to_front', args: { pid: 1 } }] } }), /run_steps: bring_to_front/)
+  assert.match(check({ tool_name: 'mcp__cua_mac__run_steps', tool_input: { steps: [{ tool: 'mcp__cua_mac__click', args: { scope: 'desktop' } }] } }), /run_steps: click on the desktop scope/)
 })
 
 test('the hook exits 2 with a reason, 0 otherwise', () => {

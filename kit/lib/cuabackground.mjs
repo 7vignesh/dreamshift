@@ -36,7 +36,7 @@ export function realPointerUse(tool, args) {
   if (desktop && KEYS.has(tool)) return `${tool} on the desktop scope (it types into the app in front)`
   if (tool === 'run_steps' && Array.isArray(args.steps)) {
     for (const s of args.steps) {
-      const why = typeof s?.tool === 'string' ? realPointerUse(s.tool, s.args) : null
+      const why = typeof s?.tool === 'string' ? realPointerUse(bareTool(s.tool), s.args) : null
       if (why) return `run_steps: ${why}`
     }
   }
