@@ -424,6 +424,18 @@ test('readable: Google accounts and Slack workspaces to add with one click', asy
   ])
 })
 
+test('slackThread: Inbox search gets file names even when the message has text', async () => {
+  const { slackThread } = await import('../lib/inboxsync.mjs')
+  const { messages } = slackThread({ channel: { id: 'D1', is_im: true }, ext: 'D1' }, [
+    { ts: '1.0', text: 'Report', files: [{ name: 'report.pdf' }, { title: 'Notes' }] },
+    { ts: '2.0', text: 'Thanks' },
+    { ts: '3.0', files: [{ mode: 'tombstone' }, { mode: 'hidden_by_limit' }] },
+  ], 'ME', {})
+  assert.deepEqual(messages[0].files, ['report.pdf', 'Notes'])
+  assert.equal(messages[1].files, undefined)
+  assert.equal(messages[2].files, undefined)
+})
+
 test('slackThread: a thread only apps wrote in is automatic (FYI), one with a person is not', async () => {
   const { slackThread } = await import('../lib/inboxsync.mjs')
   const cv = { ext: 'D1', channel: { id: 'D1', is_im: true } }

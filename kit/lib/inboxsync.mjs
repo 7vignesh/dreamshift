@@ -903,6 +903,11 @@ export function slackThread(cv, msgs, me, names, teamUrl = '') {
     fromMe: m.user === me,
     at: Math.round(Number(m.ts) * 1000),
     text: clip(slackText(m.text, names)) || clip((m.attachments ?? []).map(a => slackText([a.pretext, a.title, a.text || a.fallback].filter(Boolean).join('\n'), names)).join('\n\n')) || (m.files?.length ? `[${m.files.length} file${m.files.length > 1 ? 's' : ''}]` : ''),
+    ...(() => {
+      const files = (m.files ?? []).filter(f => f && f.mode !== 'tombstone' && f.mode !== 'hidden_by_limit')
+        .slice(0, 20).map(f => cutText(String(f.name || f.title || 'File'), 200))
+      return files.length ? { files } : {}
+    })(),
     ...(cv.thread && m.ts !== cv.thread ? { reply: cv.thread } : !cv.thread && m.thread_ts && m.thread_ts !== m.ts ? { reply: m.thread_ts } : {}),
   }))
   const people = [...new Set(messages.filter(m => !m.fromMe).map(m => m.from))].slice(0, 10)
