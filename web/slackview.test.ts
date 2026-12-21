@@ -152,6 +152,14 @@ test("compose: keep @ in pasted URLs while converting nearby Slack mentions", as
   assert.equal(toSlackText("<https://example.com/@Alex|profile> @Alex", people), "<https://example.com/@Alex|profile> <@U3>");
 });
 
+test("compose: spaces in a Slack link label do not turn its text into mentions", async () => {
+  const { toSlackText } = await import("./slackview.ts");
+  const people = [{ id: "U3", name: "Alex" }];
+  const link = "<https://example.com/docs|Guide for @channel and @Alex>";
+  assert.equal(toSlackText(`${link} @Alex & @here`, people), `${link} <@U3> &amp; <!here>`);
+  assert.equal(toSlackText("<https://example.com/a b>", people), "&lt;https://example.com/a b&gt;");
+});
+
 test("inline: link labels and text entities unescape once without re-parsing angle brackets", () => {
   assert.deepEqual(inline("<https://docs.example.com|Array&lt;string&gt;>"), [
     { k: "link", href: "https://docs.example.com", kids: [{ k: "text", text: "Array<string>" }] },
