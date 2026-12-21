@@ -432,10 +432,10 @@ export function publisherOf(registryName) {
  */
 const CATEGORY_WORDS = [
   ['money', /\b(payments?|invoices?|invoicing|accounting|bank(ing)?|stripe|paypal|finance|financial|expenses?|billing|crypto|wallet|ledger)\b/],
-  ['sales', /\b(crm|sales|leads?|hubspot|salesforce|pipedrive|marketing|email campaigns?|newsletter|ads|advertising|seo|customer support|customer service|support tickets?|help ?desk)\b/],
+  ['sales', /\b(crm|sales|leads?|hubspot|salesforce|pipedrive|zendesk|intercom|freshdesk|marketing|email campaigns?|newsletter|ads|advertising|seo|customer support|customer service|support tickets?|help ?desk|help ?center)\b/],
   ['code', /\b(github|gitlab|bitbucket|git|code|coding|repos?|repository|repositories|pull requests?|ci|cd|devops|sentry|debug(ging)?|ide|npm|pypi|compiler|lint)\b/],
   ['cloud', /\b(aws|azure|gcp|google cloud|cloudflare|vercel|netlify|kubernetes|k8s|docker|terraform|serverless|hosting|deploy(ments?)?|infrastructure|dns)\b/],
-  ['data', /\b(databases?|sql|postgres(ql)?|mysql|mongodb|redis|supabase|bigquery|snowflake|analytics|data warehouse|spreadsheets?|csv|metrics|vector|monitoring|observability|logs|logging|dashboards?|traces|tracing)\b/],
+  ['data', /\b(databases?|sql|postgres(ql)?|mysql|mongodb|redis|supabase|bigquery|snowflake|analytics|data warehouse|spreadsheets?|csv|metrics|vector|monitoring|observability|logs|logging|dashboards?|traces|tracing|pagerduty|datadog|grafana|incidents?|on ?call)\b/],
   ['tasks', /\b(tasks?|todos?|issues?|tickets?|projects?|jira|linear|asana|trello|clickup|kanban|sprints?)\b/],
   ['design', /\b(design|figma|canva|images?|photos?|videos?|graphics|ui|ux|diagrams?|illustrations?)\b/],
   ['web', /\b(browser|web search|search engine|scrap(e|ing|er)|crawl(er|ing)?|websites?|urls?|news|weather|maps?)\b/],
@@ -618,13 +618,19 @@ export function fromRegistry(serverJson, opts = {}) {
   const repository = isObj(server.repository) && typeof server.repository.url === 'string' && /^https:\/\/\S+$/.test(server.repository.url) ? server.repository.url : undefined
   const websiteUrl = typeof server.websiteUrl === 'string' && /^https?:\/\/\S+$/.test(server.websiteUrl) ? server.websiteUrl : undefined
   const thisMachine = origin === 'builtin' && (meta.thisMachine === true || !!machine)
+  const publisher = publisherOf(name)
   const m = {
     id,
     title,
     about: String(server.description ?? '').slice(0, 300),
-    publisher: publisherOf(name),
+    publisher,
     ...(icon ? { icon } : {}),
-    category: CATEGORIES.includes(meta.category) ? meta.category : categoryOf(`${title} ${name.split('/')[1] ?? ''} ${server.description ?? ''}`),
+    category: CATEGORIES.includes(meta.category)
+      ? meta.category
+      : [
+          categoryOf(`${title} ${name.split('/')[1] ?? ''} ${publisher.domain ?? ''}`),
+          categoryOf(server.description ?? ''),
+        ].find(c => c !== 'other') ?? 'other',
     registryName: name,
     ...(server.version ? { version: String(server.version) } : {}),
     ...(websiteUrl ? { websiteUrl } : {}),
