@@ -12,10 +12,10 @@
 export type LinkLine = { url: string; label: string };
 export type Callout = 'note' | 'tip' | 'important' | 'warning' | 'caution';
 
-const URL_ = String.raw`https?://[^\s<>\`()\[\]]{1,2000}?[^\s<>\`()\[\].,;:!?'"]`;
+const URL_ = String.raw`https?://(?:[^\s<>\`()\[\]]|\([^\s<>\`()\[\]]*\)){1,1999}(?:\([^\s<>\`()\[\]]*\)|[^\s<>\`()\[\].,;:!?'"])`;
 const BARE = new RegExp(`^(${URL_})$`);
 const ANGLE = /^<(https?:\/\/[^\s<>`]{1,2000})>$/;
-const MDLINK = /^\[([^\]\n`]{1,160})\]\((https?:\/\/[^\s<>`()]{1,2000})\)$/;
+const MDLINK = /^\[([^\]\n`]{1,160})\]\((https?:\/\/(?:[^\s<>`()]|\([^\s<>`()]*\)){1,2000})\)$/;
 
 /** The link row of one paragraph or list item's markdown source (only one link, nothing else), or null. */
 export function linkLine(src: string): LinkLine | null {

@@ -7,10 +7,10 @@ import Foundation
 enum CardParts {
     struct LinkLine: Equatable { var url: String; var label: String }
 
-    private static let urlRule = "https?://[^\\s<>`()\\[\\]]{1,2000}?[^\\s<>`()\\[\\].,;:!?'\"]"
+    private static let urlRule = "https?://(?:[^\\s<>`()\\[\\]]|\\([^\\s<>`()\\[\\]]*\\)){1,1999}(?:\\([^\\s<>`()\\[\\]]*\\)|[^\\s<>`()\\[\\].,;:!?'\"])"
     private static let bare = try! NSRegularExpression(pattern: "^(" + urlRule + ")$")
     private static let angle = try! NSRegularExpression(pattern: "^<(https?://[^\\s<>`]{1,2000})>$")
-    private static let mdLink = try! NSRegularExpression(pattern: "^\\[([^\\]\\n`]{1,160})\\]\\((https?://[^\\s<>`()]{1,2000})\\)$")
+    private static let mdLink = try! NSRegularExpression(pattern: "^\\[([^\\]\\n`]{1,160})\\]\\((https?://(?:[^\\s<>`()]|\\([^\\s<>`()]*\\)){1,2000})\\)$")
     private static let alert = try! NSRegularExpression(pattern: "^\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\][ \\t]*(?:\\n|$)", options: [.caseInsensitive])
 
     private static func groups(_ re: NSRegularExpression, _ s: String) -> [String]? {

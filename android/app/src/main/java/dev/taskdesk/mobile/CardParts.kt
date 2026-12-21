@@ -9,10 +9,10 @@ package dev.taskdesk.mobile
 object CardParts {
     data class LinkLine(val url: String, val label: String)
 
-    private const val URL = "https?://[^\\s<>`()\\[\\]]{1,2000}?[^\\s<>`()\\[\\].,;:!?'\"]"
+    private const val URL = "https?://(?:[^\\s<>`()\\[\\]]|\\([^\\s<>`()\\[\\]]*\\)){1,1999}(?:\\([^\\s<>`()\\[\\]]*\\)|[^\\s<>`()\\[\\].,;:!?'\"])"
     private val BARE = Regex("^($URL)$")
     private val ANGLE = Regex("^<(https?://[^\\s<>`]{1,2000})>$")
-    private val MDLINK = Regex("^\\[([^\\]\\n`]{1,160})\\]\\((https?://[^\\s<>`()]{1,2000})\\)$")
+    private val MDLINK = Regex("^\\[([^\\]\\n`]{1,160})\\]\\((https?://(?:[^\\s<>`()]|\\([^\\s<>`()]*\\)){1,2000})\\)$")
     private val ALERT = Regex("^\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\][ \\t]*(?:\\n|$)", RegexOption.IGNORE_CASE)
 
     /** The link row of one line's markdown (only one link, nothing else), or null. */
