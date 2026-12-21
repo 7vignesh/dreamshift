@@ -1,5 +1,5 @@
 import type { SlackView } from "../kit/lib/slackview.mjs";
-import { rankBy, terms } from "./search.ts";
+import { fold, rankBy, terms } from "./search.ts";
 
 // Slack's message format for the Inbox's Slack view (docs/inbox.md, "Reading Slack"; pure, tested in slackview.test.ts).
 // Slack sends "mrkdwn": *bold*, _italic_, ~strike~, `code`, ```code blocks```, "> " quotes, and its own <…> entities
@@ -216,11 +216,12 @@ export function mentionQuery(text: string, caret: number): { start: number; q: s
   return m ? { start: caret - m[2].length - 1, q: m[2] } : null;
 }
 
-/** Members whose display name, full name or a word of them starts with the query, the first ones first. */
+/** Members whose display name, full name or a word of them starts with the query (accents do not count: "jose"
+ *  finds José), the first ones first. */
 export function matchMembers(members: Member[], q: string, limit = 8): Member[] {
-  const s = q.toLowerCase();
-  const words = (m: Member) => [m.name, m.full ?? ""].flatMap((x) => x.toLowerCase().split(/[\s._-]+/)).filter(Boolean);
-  const head = members.filter((m) => m.name.toLowerCase().startsWith(s) || (m.full ?? "").toLowerCase().startsWith(s));
+  const s = fold(q);
+  const words = (m: Member) => [m.name, m.full ?? ""].flatMap((x) => fold(x).split(/[\s._-]+/)).filter(Boolean);
+  const head = members.filter((m) => fold(m.name).startsWith(s) || fold(m.full ?? "").startsWith(s));
   const rest = members.filter((m) => !head.includes(m) && words(m).some((w) => w.startsWith(s)));
   return [...head, ...rest].slice(0, limit);
 }

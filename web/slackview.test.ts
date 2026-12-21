@@ -132,6 +132,8 @@ test("compose: mention query, match, insert, Slack's form, wrap", async () => {
   assert.deepEqual(matchMembers(ms, "an").map((m) => m.id), ["U1"]);
   assert.deepEqual(matchMembers(ms, "ch").map((m) => m.id), ["U2"]);
   assert.deepEqual(matchMembers(ms, "").map((m) => m.id), ["U1", "U2", "U3"]);
+  const accents = [{ id: "U4", name: "José Núñez" }, { id: "U5", name: "Lukas", full: "Łukasz Groß" }];
+  for (const [q, id] of [["jose", "U4"], ["nun", "U4"], ["JOSÉ", "U4"], ["lukasz", "U5"], ["gross", "U5"]]) assert.deepEqual(matchMembers(accents, q).map((m) => m.id), [id], q);
   assert.deepEqual(insertMention("hi @an thanks", 3, 6, "Ana"), { text: "hi @Ana thanks", caret: 8 });
   assert.equal(toSlackText("@Ana Diaz and @Bo Chen: 1 < 2 & @here, not ana@example.com or @Anabel", ms), "<@U1> and <@U2>: 1 &lt; 2 &amp; <!here>, not ana@example.com or @Anabel");
   assert.equal(toSlackText("> quoted\nsee <https://x.example> and <@U9>", ms), "> quoted\nsee <https://x.example> and <@U9>");
