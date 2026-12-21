@@ -3378,7 +3378,7 @@ async function readSession(task: Task, run: Run, provider: Provider, q: ReturnTy
     // A turn ended. Close the session unless a message is still unread or a background subagent still works
     // (its result starts another turn).
     if (m.type === 'result') {
-      // At a usage limit, failed sign-in, another provider's 402 or refused key, or server account problem no new turn can work:
+      // At a usage limit, failed sign-in, another provider's 402 or refused key, the model's image limit, or server account problem no new turn can work:
       // the background tasks end too, or they keep the session open and the stop is never shown or handled.
       if (m.is_error && !run.inbox.unread.size) {
         const cannotGoOn =
@@ -3386,6 +3386,7 @@ async function readSession(task: Task, run: Run, provider: Provider, q: ReturnTy
           claudeLoginFailed(provider, run.outcome) ||
           !!providerOutOfCredits(provider, run.outcome) ||
           !!providerKeyRefused(provider, run.outcome) ||
+          imageLimit([run.outcome.lastText, run.outcome.error]) !== null ||
           (provider.kind === 'claude' && isServer() && isMultiplayer() && !!run.account && !!accountProblem([run.outcome.lastText, run.outcome.error]));
         if (cannotGoOn) {
           for (const id of run.live) q.stopTask(id).catch(() => {});
