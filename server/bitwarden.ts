@@ -134,7 +134,7 @@ export function parseCardItem(it: BwItem, scope: string, n: BwNames): { meta: Ca
   const m = month(c.expMonth);
   const y = year(c.expYear);
   const code = typeof c.code === 'string' ? c.code.replace(/\s/g, '') : '';
-  const name = typeof c.cardholderName === 'string' && c.cardholderName.trim() ? c.cardholderName.trim().slice(0, 120) : undefined;
+  const name = typeof c.cardholderName === 'string' && c.cardholderName.trim() ? clip(c.cardholderName.trim(), 120) : undefined;
   const meta: CardMeta = { id: it.id, title: title(it), last4: number.slice(-4), ...(m && y ? { exp: `${m}/${y}` } : {}) };
   const changed = typeof it.revisionDate === 'string' && !isNaN(Date.parse(it.revisionDate)) ? new Date(it.revisionDate).toISOString() : undefined;
   return { meta, secrets: { number, ...(name ? { name } : {}), ...(m && y ? { expMonth: m, expYear: y } : {}), ...(/^\d{3,4}$/.test(code) ? { cvc: code } : {}), ...(changed ? { changedAt: changed } : {}) } };
