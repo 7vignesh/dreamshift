@@ -3834,7 +3834,7 @@ async function codexTurn(task: Task, run: Run, provider: Provider, message: stri
     // Heavy-job slots (heavy.ts): Codex has no hook that can change a command, so its shell reads kit/bin/heavy-env
     // (BASH_ENV), which takes a slot for a heavy command. Set through its own config, so it reaches every shell. Not on
     // another place: its shell has no kit and its commands use that machine, not this one.
-    ...(incog || away || !heavyOn() ? {} : { shell_environment_policy: { set: heavyEngineEnv(task.id) } }),
+    ...(incog || away || !heavyOn() ? {} : { shell_environment_policy: { set: heavyEngineEnv(task.id, { sharedCodex: shared }) } }),
     mcp_servers: incog ? {} : {
       ...connectors,
       taskdesk: away ? codexBridge(away, away.url(), 20) : { url: `http://127.0.0.1:${PORT}/mcp/${task.id}`, http_headers: headers, ...auth, tool_timeout_sec: 3600, startup_timeout_sec: 20, default_tools_approval_mode: 'approve' },

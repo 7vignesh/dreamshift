@@ -60,9 +60,11 @@ export function heavyEnvScript(): string {
 
 /** The env of a Codex or ACP agent turn on this server for the heavy-job slots: every `bash -c` it starts reads
  *  heavy-env first, which takes a slot for a heavy command (same rule as the Claude Code hook). Empty when off. */
-export function heavyEngineEnv(taskId: string): Record<string, string> {
+export function heavyEngineEnv(taskId: string, { sharedCodex = false } = {}): Record<string, string> {
   if (!heavyOn()) return {};
-  return { BASH_ENV: heavyEnvScript(), TASKDESK_HEAVY_SLOTS: String(heavySlots()), TASKDESK_TASK: taskId };
+  // Bash can exec Node with SHLVL back at 0. With Node's socket stdin, a nested bash -c
+  // then reads ~/.bashrc instead of BASH_ENV. Start shared Codex shells one level higher.
+  return { BASH_ENV: heavyEnvScript(), TASKDESK_HEAVY_SLOTS: String(heavySlots()), TASKDESK_TASK: taskId, ...(sharedCodex ? { SHLVL: '1' } : {}) };
 }
 
 /** How long a command may wait for a slot: a foreground one has Bash's 10-minute limit (so 2 min, leaving 8 for the

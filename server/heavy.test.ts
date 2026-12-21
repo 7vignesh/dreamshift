@@ -358,6 +358,21 @@ test("heavy-env: Codex's shell snapshot and the wrapper around each command take
   await hold;
 });
 
+test('shared Codex: a Node script running bash -c takes the heavy-job slot', { skip: process.platform !== 'linux' || !hasFlock }, async () => {
+  const { heavyEngineEnv } = await import('./heavy.ts');
+  const cwd = fs.mkdtempSync(path.join(dir, 'codex-'));
+  // Bash can exec the last command directly. Leave the inner shell's stdin at Node's default (a socket).
+  const command = 'tsc() { test -f "$TASKDESK_HEAVY_DIR/run.$$"; }; tsc --noEmit';
+  fs.writeFileSync(path.join(cwd, 'run.cjs'), `require('node:child_process').execFileSync('bash', ['-c', ${JSON.stringify(command)}]);`);
+  const env = heavyEngineEnv('abababab', { sharedCodex: true });
+  const r = spawnSync('bash', ['-c', 'node run.cjs'], {
+    cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { PATH: process.env.PATH, HOME: cwd, ...env, BASH_ENV: ENVFILE, TASKDESK_HEAVY_SLOTS: '1', TASKDESK_HEAVY_DIR: process.env.TASKDESK_HEAVY_DIR },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(heavyMarks(), []);
+});
+
 test('heavyEngineEnv: BASH_ENV, the slots and the task on Linux, nothing when off', async () => {
   const { heavyEngineEnv } = await import('./heavy.ts');
   const old = process.env.TASKDESK_HEAVY_SLOTS;
@@ -368,9 +383,11 @@ test('heavyEngineEnv: BASH_ENV, the slots and the task on Linux, nothing when of
       assert.equal(env.TASKDESK_HEAVY_SLOTS, '3');
       assert.equal(env.TASKDESK_TASK, 't1');
       assert.match(env.BASH_ENV, /kit\/bin\/heavy-env$/);
+      assert.equal(env.SHLVL, undefined);
     } else assert.deepEqual(env, {});
     process.env.TASKDESK_HEAVY_SLOTS = 'off';
     assert.deepEqual(heavyEngineEnv('t1'), {});
+    assert.deepEqual(heavyEngineEnv('t1', { sharedCodex: true }), {});
   } finally {
     if (old === undefined) delete process.env.TASKDESK_HEAVY_SLOTS;
     else process.env.TASKDESK_HEAVY_SLOTS = old;
