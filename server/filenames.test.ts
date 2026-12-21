@@ -22,6 +22,11 @@ test('folders, slashes, control and invisible direction characters never reach t
   assert.equal(safeFileName('tab\there.txt', 'file'), 'tab_here.txt');
 });
 
+test('the same name on every system: a colon is no drive and a backslash no folder', () => {
+  assert.equal(safeFileName('c:report.pdf', 'file'), 'c_report.pdf');
+  assert.equal(safeFileName('a\\b.txt', 'file'), 'a_b.txt');
+});
+
 test('brackets only where asked for (browser downloads)', () => {
   assert.equal(safeFileName('report (2).pdf', 'file'), 'report _2_.pdf');
   assert.equal(safeFileName('report (2).pdf', 'download', { parens: true }), 'report (2).pdf');

@@ -12,7 +12,8 @@ const MAX_BYTES = 120;
  */
 export function safeFileName(name: string, fallback: string, opts: { parens?: boolean } = {}): string {
   const drop = opts.parens ? /[^\p{L}\p{M}\p{N}_.\- ()]+/gu : /[^\p{L}\p{M}\p{N}_.\- ]+/gu;
-  const chars = Array.from(path.basename(name).normalize('NFC').replace(drop, '_'));
+  // posix: the same name on every system. Windows' basename reads `a:` in `a:b.txt` as a drive and drops it.
+  const chars = Array.from(path.posix.basename(name).normalize('NFC').replace(drop, '_'));
   let bytes = 0;
   let from = chars.length;
   while (from > 0 && bytes + Buffer.byteLength(chars[from - 1]) <= MAX_BYTES) bytes += Buffer.byteLength(chars[--from]);
