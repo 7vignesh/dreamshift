@@ -105,6 +105,14 @@ test("toggleReaction and searchEmoji", async () => {
   assert.deepEqual(searchEmoji(map, {}, "skin"), []);
 });
 
+test("compose: a picked name with an ampersand takes precedence over a shorter name", async () => {
+  const { insertMention, toSlackText } = await import("./slackview.ts");
+  const people = [{ id: "U1", name: "Sam" }, { id: "U2", name: "Sam (R&D)" }];
+  const picked = insertMention("@sa", 0, 3, "Sam (R&D)");
+  assert.equal(toSlackText(picked.text + "& @Sam", people), "<@U2> &amp; <@U1>");
+  assert.equal(toSlackText("@Sam (R&D) 1 < 2", people.slice(1)), "<@U2> 1 &lt; 2");
+});
+
 test("compose: mention query, match, insert, Slack's form, wrap", async () => {
   const { mentionQuery, matchMembers, insertMention, toSlackText, wrapSelection, hasMarkup } = await import("./slackview.ts");
   assert.deepEqual(mentionQuery("hi @an", 6), { start: 3, q: "an" });

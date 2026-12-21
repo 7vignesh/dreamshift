@@ -230,18 +230,19 @@ export function toSlackText(text: string, people: Member[]): string {
   for (const p of people) for (const n of [p.name, p.full]) if (n && !names.has(n.toLowerCase())) names.set(n.toLowerCase(), p.id);
   const sorted = [...names.keys()].sort((a, b) => b.length - a.length);
   const keep: string[] = [];
-  // Slack's own <…> forms stay as they are; everything else is escaped.
-  let out = text.replace(/<(@[UW][A-Z0-9]+|#[CG][A-Z0-9]+(\|[^<>]*)?|!(here|channel|everyone)|https?:[^<>\s]+)>/g, (all) => `\u0000${keep.push(all) - 1}\u0000`);
-  out = out.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // Match names before escaping the text. Keep Slack markup intact through that final escape.
+  const preserve = (value: string) => `\u0000${keep.push(value) - 1}\u0000`;
+  let out = text.replace(/<(@[UW][A-Z0-9]+|#[CG][A-Z0-9]+(\|[^<>]*)?|!(here|channel|everyone)|https?:[^<>\s]+)>/g, preserve);
   // The lookbehind reads the text itself, so "@Ana and @Bo" finds both.
   out = out.replace(/(?<![\p{L}\p{N}_@.])@([\p{L}\p{N}][^\n@]{0,80})/gu, (all, rest: string) => {
     const low = rest.toLowerCase();
     const hit = sorted.find((n) => low.startsWith(n) && !/[\p{L}\p{N}_]/u.test(rest.charAt(n.length)));
-    if (hit) return `<@${names.get(hit)}>${rest.slice(hit.length)}`;
+    if (hit) return preserve(`<@${names.get(hit)}>`) + rest.slice(hit.length);
     const special = /^(here|channel|everyone)(?![\p{L}\p{N}_])/u.exec(low);
-    if (special) return `<!${special[1]}>${rest.slice(special[1].length)}`;
+    if (special) return preserve(`<!${special[1]}>`) + rest.slice(special[1].length);
     return all;
   });
+  out = out.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   // "> " at a line start stays a quote.
   out = out.replace(/(^|\n)&gt; /g, "$1> ");
   return out.replace(/\u0000(\d+)\u0000/g, (_, i: string) => keep[Number(i)]);
