@@ -192,3 +192,15 @@ test('skip decides a card without an option; instructions alone are the answer; 
   assert.equal(u.stack.cards[0].state, 'open');
   assert.ok('error' in pick(s, { card: 'b', option: -2, rev: 1 }));
 });
+
+test('a pick note and an open question in the summary keep whole characters at their limits', () => {
+  const s = made(['pr-1']);
+  const note = `${'n'.repeat(1999)}\u{1F600}tail`;
+  const r = pick(s, { card: 'pr-1', option: 0, rev: 1, note }, 1000);
+  assert.ok('stack' in r);
+  assert.equal(r.card.decision?.note, 'n'.repeat(1999));
+  const q = `${'q'.repeat(119)}\u{1F600}tail`;
+  const withQa = { ...r.stack, cards: [{ ...r.card, qa: [{ id: 'q1', q, at: 1 }] } as never] };
+  const summary = stackSummary(withQa);
+  assert.ok(summary.includes(`open question "q1": ${'q'.repeat(119)} (answer with card_answer)`), summary);
+});

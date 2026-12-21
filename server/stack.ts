@@ -241,7 +241,7 @@ export function pick(stack: Stack, p: PickInput, now = Date.now(), nameOf: (pers
   const o: { label: string; reply?: string; description?: string } | undefined = p.option === SKIP ? { label: note ? 'Instructions only' : 'Skipped', reply: note ? 'No option picked: follow the note.' : 'Skipped: the person wants nothing done on this card.' } : c.options[p.option];
   if (!o) return { error: 'No such option.', status: 400 };
   const skip = (p.skip ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < (c.items?.length ?? 0));
-  const decision: StackDecision = { option: p.option, label: o.label, reply: o.reply ?? o.label, ...(o.description ? { description: o.description } : {}), ...(note ? { note: note.slice(0, 2000) } : {}), ...(skip.length ? { skip } : {}), ...(p.by ? { by: p.by } : {}), at: now };
+  const decision: StackDecision = { option: p.option, label: o.label, reply: o.reply ?? o.label, ...(o.description ? { description: o.description } : {}), ...(note ? { note: clip(note, 2000) } : {}), ...(skip.length ? { skip } : {}), ...(p.by ? { by: p.by } : {}), at: now };
   const card: StackCard = { ...c, state: 'decided', decision };
   return { stack: { ...stack, cards: stack.cards.map((x) => (x.id === c.id ? card : x)) }, card };
 }
@@ -329,7 +329,7 @@ export function stackSummary(s: Stack): string {
     // A decision still to act on (decided, running, failed) shows the chosen option in full (description, reply): after a
     // restart, a compaction or a switch of model the agent has nothing else to go on. Done and withdrawn cards stay one line.
     const full = c.decision && (c.state === 'decided' || c.state === 'running' || c.state === 'failed') ? chosenText(c, c.decision, '    ') : '';
-    const asked = (c.qa ?? []).filter((q) => !q.a).map((q) => ` · open question "${q.id}": ${q.q.slice(0, 120)} (answer with card_answer)`).join('');
+    const asked = (c.qa ?? []).filter((q) => !q.a).map((q) => ` · open question "${q.id}": ${clip(q.q, 120)} (answer with card_answer)`).join('');
     return `- [${c.id}] ${c.state}${d}${c.note ? ` · ${c.note}` : ''} · ${c.question}${asked}${full}`;
   });
   const counts = countStates(s);
