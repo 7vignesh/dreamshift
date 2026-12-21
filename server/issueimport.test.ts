@@ -208,6 +208,15 @@ test('GitHub repositories with the same first letters keep separate groups on la
   assert.equal(new Set(api.map((i) => i.key)).size, 3);
 });
 
+test('CSV import: an Excel sep= line selects the separator before the header', () => {
+  const csv = '\uFEFFsep=;\r\nTitle;Due Date\r\nShip;2026-12-25\r\n';
+  const [item] = previewCsv(csv, 'Ship.csv').sample;
+  assert.deepEqual([item?.text, item?.due], ['Ship', '2026-12-25']);
+  assert.equal(importCsv(null, csv, 'Ship.csv').added, 1);
+  assert.deepEqual(parseCsv('SEP=|\nTitle|Notes\nPlan|a,b\n'), [['Title', 'Notes'], ['Plan', 'a,b']]);
+  assert.deepEqual(parseCsv('Title\nsep=;\n'), [['Title'], ['sep=;']]);
+});
+
 test('CSV: separators, quotes, the columns of Jira, Asana and Trello, dates and words', () => {
   assert.deepEqual(parseCsv('a;b\n"x;1";"say ""hi"""\n'), [['a', 'b'], ['x;1', 'say "hi"']]);
   // A comma inside a quoted header name is no separator: the ;-file and the tab file are read by theirs.
