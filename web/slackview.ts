@@ -250,7 +250,7 @@ export function toSlackText(text: string, people: Member[]): string {
     const low = rest.toLowerCase();
     const hit = sorted.find((n) => low.startsWith(n) && !/[\p{L}\p{N}_]/u.test(rest.charAt(n.length)));
     if (hit) return preserve(`<@${names.get(hit)}>`) + rest.slice(hit.length);
-    const special = /^(here|channel|everyone)(?![\p{L}\p{N}_])/u.exec(low);
+    const special = /^(here|channel|everyone)(?![\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])/u.exec(low);
     if (special) return preserve(`<!${special[1]}>`) + rest.slice(special[1].length);
     return all;
   });

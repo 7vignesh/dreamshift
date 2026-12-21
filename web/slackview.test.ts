@@ -216,3 +216,14 @@ test("a picked Slack name starting with _ or - still mentions the member on send
     assert.equal(toSlackText("@" + name + "a", people), "@" + name + "a");
   }
 });
+test("toSlackText: a package scope starting with here, channel or everyone stays as typed (#6233)", async () => {
+  const { toSlackText } = await import("./slackview.ts");
+  assert.equal(toSlackText("npm install @channel-tools/sdk", []), "npm install @channel-tools/sdk");
+  assert.equal(toSlackText("npm install @here-maps/core", []), "npm install @here-maps/core");
+  assert.equal(toSlackText("@everyone/pkg", []), "@everyone/pkg");
+  assert.equal(toSlackText("see @here.io/docs", []), "see @here.io/docs");
+  // real broadcasts still work
+  assert.equal(toSlackText("@channel - heads up", []), "<!channel> - heads up");
+  assert.equal(toSlackText("thanks @here.", []), "thanks <!here>.");
+  assert.equal(toSlackText("@everyone, deploy at 5", []), "<!everyone>, deploy at 5");
+});
