@@ -170,3 +170,12 @@ test('the API: status with the defaults, settings by person or own agent, failur
   assert.equal(n.status, 200);
   assert.equal(care.loadCare(null).nightly?.summary, 'Up to date; 1 repaired.');
 });
+
+test('the nightly care summary keeps a long text whole at 600 characters', async () => {
+  const { callApi } = await import('./tools.ts');
+  const task = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', title: 'Night watch' });
+  const agent = { person: null, actor: { kind: 'agent' as const, taskId: task.id, person: null as unknown as string } };
+  const r = (await callApi(agent as never, 'POST' as never, '/api/care/nightly', { summary: `${'s'.repeat(599)}\u{1F600}tail` })) as { status: number };
+  assert.equal(r.status, 200);
+  assert.equal(care.loadCare(null).nightly?.summary, 's'.repeat(599));
+});

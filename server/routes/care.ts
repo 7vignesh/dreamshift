@@ -21,6 +21,7 @@ import { versionInfo } from '../serverversion.ts';
 import { nightlyStatus, setNightly } from '../retro.ts';
 import { CARE_REPORTS, careReportsOf, loadCare, patchFailure, summary, withCare, type CareReports, type Failure } from '../care.ts';
 import { buildReport, overLimit, previewOf, reportRepo, reportUrl, sendReport, type Report } from '../bugreport.ts';
+import { clip } from '../../web/imagerefs.ts';
 
 /** The masked report of a failure: the task's state, steps and error, as a bug report would hold them. */
 function reportOf(person: string | null, f: Failure): Report {
@@ -79,7 +80,7 @@ export function register(router: Router) {
     }
     if (parts.length === 3 && parts[2] === 'nightly' && method === 'POST') {
       const body = await readBody(req);
-      const text = typeof body.summary === 'string' ? body.summary.trim().slice(0, 600) : '';
+      const text = typeof body.summary === 'string' ? clip(body.summary.trim(), 600) : '';
       if (!text) return json(res, 400, { error: 'summary is required' });
       withCare(person, (file) => {
         file.nightly = { at: Date.now(), summary: text };
