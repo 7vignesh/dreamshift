@@ -1,7 +1,7 @@
 // "[image #2]" in a message's text names the second image attached to it, like Conductor's image chips. The composer
 // puts the label in at the cursor when an image is added; the file list after the text says which file it is
 // ("- /path/x.png (image #2)"), so the agent knows exactly which image the text means. Pure, tested.
-import { splitPicks } from './picker.ts';
+import { pickedHeadAt, splitPicks } from './picker.ts';
 import { splitQuote } from './quote.ts';
 
 // In the reply box the label's space is a no-break space, so the box never wraps a label over two lines (its chip could
@@ -77,6 +77,17 @@ export function parseFileLine(line: string): { path: string; n?: number } {
 
 /** The head of the file list the composer appends to a message (server/voice.ts puts a transcript before it). */
 export const ATTACHED = 'Attached files (open them with the Read tool):';
+
+/** Typed text and dictated text as one message (what the chat shows and the agent reads). The dictated text goes before
+ *  the blocks the composer appends (picked elements, then the file list), so every client's parser (splitPicks,
+ *  splitAttachments and their iPhone and Android ports) still reads them, and the spoken words show as text, not as file
+ *  names (#2503). One rule for the service (server/voice.ts joinVoice) and the app (voicetext.ts joinSaid). */
+export function joinTranscript(typed: string, said: string): string {
+  const at = [pickedHeadAt(typed)?.at ?? -1, typed.indexOf(ATTACHED)].filter((i) => i >= 0);
+  if (!at.length) return [typed.trim(), said.trim()].filter(Boolean).join('\n\n');
+  const i = Math.min(...at);
+  return [typed.slice(0, i).trim(), said.trim(), typed.slice(i).trim()].filter(Boolean).join('\n\n');
+}
 
 /** Splits the file list the composer appends ("Attached files ...") off a message; `refs`: image number → its file. */
 export function splitAttachments(text: string): { body: string; files: string[]; refs: Map<number, string> } {

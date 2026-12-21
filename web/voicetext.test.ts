@@ -35,6 +35,13 @@ test('insertAt puts the text at the cursor with spaces where needed', () => {
   assert.equal(v.joinSaid('', 'said'), 'said');
 });
 
+test('dictated text joined in the app goes before the file list, as the service joins it (#2503)', async () => {
+  const { splitAttachments } = await import('./imagerefs.ts');
+  const sent = v.joinSaid('See [image #1]\n\nAttached files (open them with the Read tool):\n- /tmp/a.png (image #1)', 'Make it blue.');
+  assert.deepEqual(splitAttachments(sent).files, ['/tmp/a.png']);
+  assert.equal(splitAttachments(sent).body, 'See [image #1]\n\nMake it blue.');
+});
+
 test('around keeps the box text nearest the cursor, never half an emoji', () => {
   // No cursor (an unfocused box): the end, cut at 1500 without starting on an emoji's second half.
   const value = `${'a'.repeat(10)}🚀${'b'.repeat(1499)}`;

@@ -7,6 +7,7 @@
 // even closing the app loses nothing once the upload is done).
 import { api } from "./api.ts";
 import { getLang, translate } from "./i18n.ts";
+import { joinTranscript } from "./imagerefs.ts";
 import { textWindow } from "./textwindow.ts";
 import { isLost } from "./unsent.ts";
 import type { Recording } from "./voice.ts";
@@ -35,8 +36,9 @@ export function around(el: { value: string; selectionStart: number | null } | nu
   return textWindow(text.slice(0, at), text.slice(at), 1500);
 }
 
-/** Typed text and dictated text as one message (as server/voice.ts joinVoice). */
-export const joinSaid = (typed: string, said: string) => [typed.trim(), said.trim()].filter(Boolean).join("\n\n");
+/** Typed text and dictated text as one message, the dictated text before the picked elements and the file list (as
+ *  server/voice.ts joinVoice): Apple Speech here, or several recordings, join it in the app. */
+export const joinSaid = joinTranscript;
 
 /** A box's saved text with dictated text added at its end. */
 export const appendSaid = (saved: string, said: string) => (saved.trim() ? `${saved.replace(/\s+$/, "")} ${said.trim()}` : said.trim());
