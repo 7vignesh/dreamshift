@@ -57,7 +57,7 @@ test('the address that starts with the input completes inline; titles never do',
 
 test('an address opens, words search', () => {
   for (const u of ['example.com', 'https://x.y', 'localhost:5173', 'a.b.c/d?e', '10.0.0.1:80', '[::1]:5173', '[::1]/a', 'localhost:3000?tab=1', 'localhost:5173#/x', 'localhost?a=1', '[::1]:3000?tab=1']) assert.ok(looksLikeUrl(u), u);
-  for (const w of ['hello world', 'taskdesk', 'what is 1.5', 'localhosting', 'localhost:abc']) assert.ok(!looksLikeUrl(w), w);
+  for (const w of ['hello world', 'taskdesk', 'what is 1.5', 'localhosting', 'localhost:abc', '192.0.2.10:abc', '192.0.2.10:8080foo']) assert.ok(!looksLikeUrl(w), w);
   // A number or a version is searched: a site's last label has a letter (3.14 is no address, 10.0.0.1 is).
   for (const w of ['3.14', '1.2.3', 'v1.2.3', '2.0.1-beta.4', '1.2.3.4.5', '3.14/2']) assert.ok(!looksLikeUrl(w), w);
   assert.equal(addressOrSearch('3.14'), 'https://www.google.com/search?q=3.14');

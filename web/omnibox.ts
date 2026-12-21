@@ -135,7 +135,7 @@ export function numberLike(q: string): boolean {
 export function looksLikeUrl(q: string): boolean {
   const s = q.trim();
   if (!s || /\s/.test(s) || numberLike(s)) return false;
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(localhost|\[::1\])(:\d+)?(\/|$|\?|#)/i.test(s) || /^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+(:\d+)?(\/|$|\?|#)/u.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?/.test(s);
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(localhost|\[::1\])(:\d+)?(\/|$|\?|#)/i.test(s) || /^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+(:\d+)?(\/|$|\?|#)/u.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$|\?|#)/.test(s);
 }
 
 /**
