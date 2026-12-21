@@ -21,11 +21,16 @@ export function readTidy(raw: string, groups: { id: string; name: string }[], la
     const picked: string[] = [];
     for (const x of j.labels) {
       if (typeof x !== 'string' || !x.trim()) continue;
-      const k = known.get(x.trim().toLowerCase());
-      if (k) picked.push(k);
-      else if (fresh < 2 && x.trim().length <= 20) (fresh++, picked.push(x.trim().toLowerCase()));
+      const lower = x.trim().toLowerCase();
+      const k = known.get(lower);
+      if (k) {
+        if (!picked.includes(k)) picked.push(k);
+      } else if (!picked.includes(lower) && fresh < 2 && x.trim().length <= 20) {
+        fresh++;
+        picked.push(lower);
+      }
     }
-    if (picked.length) out.labels = [...new Set(picked)].slice(0, 3);
+    if (picked.length) out.labels = picked.slice(0, 3);
   }
   return out;
 }

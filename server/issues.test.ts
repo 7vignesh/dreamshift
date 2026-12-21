@@ -494,6 +494,7 @@ test('the background tidy reads only what exists: a known group, at most two new
   const { readTidy } = await import('./issuetidy.ts');
   const groups = [{ id: 'g1', name: 'Linedesk' }];
   assert.deepEqual(readTidy('Sure: {"title": "Buy a gift for Mom", "group": "linedesk", "labels": ["Errand", "a", "b", "c"]}', groups, ['errand']), { title: 'Buy a gift for Mom', group: 'g1', labels: ['errand', 'a', 'b'] });
+  assert.deepEqual(readTidy('{"labels": ["foo", "FOO", "bar", "baz"]}', groups, []), { labels: ['foo', 'bar'] });
   assert.deepEqual(readTidy('{"title": "x", "group": "Nope", "labels": []}', groups, []), { title: 'x' });
   assert.deepEqual(readTidy(`{"title": "${'a'.repeat(119)}🚀tail"}`, groups, []), { title: 'a'.repeat(119) });
   assert.deepEqual(readTidy('no json', groups, []), {});
