@@ -86,6 +86,25 @@ export function blocked(ip: string): boolean {
 const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', '#38': '&', '#x26': '&', '#39': "'", '#34': '"' };
 const unentity = (s: string) => s.replace(/&(amp|quot|apos|lt|gt|#38|#x26|#39|#34);/gi, (_, e: string) => ENTITIES[e.toLowerCase()] ?? _);
 
+/** URLs from an HTML `srcset` value, keeping commas inside CDN paths (e.g. `w_400,q_80/hero.jpg 400w`). */
+function srcsetUrls(value: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < value.length) {
+    while (i < value.length && /[\s,]/.test(value[i])) i++;
+    if (i >= value.length) break;
+    const start = i;
+    while (i < value.length && !/\s/.test(value[i])) i++;
+    const token = value.slice(start, i);
+    const url = token.replace(/,+$/, '');
+    if (url) out.push(url);
+    if (url !== token) continue;
+    while (i < value.length && value[i] !== ',') i++;
+    if (i < value.length) i++;
+  }
+  return out;
+}
+
 /** Every http(s) image address in a mail's HTML (src, srcset, background, CSS url()), as the page's DOM reads it
  *  (entities decoded), each with its signed path. Pure but for the key; tested. */
 export function imageLinks(person: string | null, html: string): Record<string, string> {
@@ -96,7 +115,7 @@ export function imageLinks(person: string | null, html: string): Record<string, 
   };
   html = html.replace(/<!--[\s\S]*?-->/g, ''); // never what a comment holds
   for (const m of html.matchAll(/\b(?:src|background|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) add(m[1] ?? m[2] ?? m[3] ?? '');
-  for (const m of html.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) for (const part of (m[1] ?? m[2] ?? '').split(',')) add(part.trim().split(/\s+/)[0] ?? '');
+  for (const m of html.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) for (const u of srcsetUrls(m[1] ?? m[2] ?? '')) add(u);
   for (const m of html.matchAll(/url\(\s*(?:&quot;|["'])?\s*(https?:[^)"'\s]+?)\s*(?:&quot;|["'])?\s*\)/gi)) add(m[1]);
   const out: Record<string, string> = {};
   for (const a of [...found].slice(0, MAX_LINKS)) out[a] = imagePath(person, a);

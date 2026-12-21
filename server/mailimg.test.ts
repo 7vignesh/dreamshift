@@ -21,6 +21,17 @@ test('imageLinks: every remote image of a mail, as the DOM reads it, signed for 
   assert.equal(imagePath('alice', 'https://example.com/x.png'), imagePath('alice', 'https://example.com/x.png'));
 });
 
+test('imageLinks: srcset keeps commas inside CDN image URLs', () => {
+  const html = `<img srcset="https://cdn.example.com/image/upload/w_400,q_80/hero.jpg 400w, https://cdn.example.com/image/upload/w_800,q_80/hero.jpg 800w">
+    <img srcset="https://example.com/a,1.png, https://example.com/b,2.png">`;
+  assert.deepEqual(Object.keys(imageLinks('alice', html)).sort(), [
+    'https://cdn.example.com/image/upload/w_400,q_80/hero.jpg',
+    'https://cdn.example.com/image/upload/w_800,q_80/hero.jpg',
+    'https://example.com/a,1.png',
+    'https://example.com/b,2.png',
+  ]);
+});
+
 test('fetchable / blocked: only public http(s) addresses on usual ports', () => {
   assert.ok(fetchable('https://example.com/a.png'));
   assert.ok(fetchable('http://example.com:8080/a.png'));
