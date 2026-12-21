@@ -358,6 +358,16 @@ test('xlsx: sheets as tabs, shared strings, styles, merges; hidden sheets left o
   assert.ok(html.includes('>second<'));
 });
 
+test('xlsx: a missing boolean formula result stays blank while cached zero means false', () => {
+  const buf = zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Check" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="b"><f>1=1</f></c><c r="B1" t="b"><f>2=2</f><v/></c><c r="C1" t="b"><v>0</v></c><c r="D1" t="b"><v>1</v></c></row></sheetData></worksheet>',
+  });
+  const html = xlsxPage('check.xlsx', buf, '');
+  assert.ok(html.includes('<td data-f="1=1"></td><td data-f="2=2"></td><td>FALSE</td><td>TRUE</td>'));
+});
+
 test('xlsx: a formula without a cached result keeps its cell and extends the grid', () => {
   const buf = zip({
     'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Formulas" sheetId="1" r:id="rId1"/></sheets></workbook>`,
