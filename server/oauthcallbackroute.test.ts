@@ -82,3 +82,11 @@ test('in multiplayer mode, a person cannot probe or hit ports they do not own or
     assert.deepEqual(hits, []);
   }
 });
+
+test('signinResultPage keeps a long error whole at 200 characters', async () => {
+  const { signinResultPage } = await import('./routes/connectors.ts');
+  const error = `${'e'.repeat(199)}\u{1F600}tail`;
+  const html = signinResultPage('github', false, error);
+  assert.ok(html.includes(`${'e'.repeat(199)} Start the sign-in again in Dreamshift.`));
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(html));
+});
