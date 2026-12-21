@@ -803,9 +803,9 @@ function breakdown(days: string[], o: CostSplitOptions, tokens: TokenTally) {
   let work = 0;
   const unassigned = 'k:unassigned-plan';
   return {
-    add(row: UsageLocation, provider: string, cost: number, unassignedFee = false) {
+    add(row: UsageLocation, provider: string, cost: number, unassignedFee = false, dayKey?: string) {
       if (!cost) return;
-      const key = date(row.t);
+      const key = dayKey ?? date(row.t);
       const day = daily.get(key);
       if (!day) return;
       day[provider] = (day[provider] ?? 0) + cost;
@@ -923,7 +923,7 @@ export function costSplit(rows: UsageRow[], fees: FeeLike[], o: CostSplitOptions
     const kind = VENDOR_KIND[fee.vendor ?? 'claude'] ?? fee.vendor ?? 'claude';
     const group = (kind === 'claude' && fee.id ? usage.get(fee.id) : undefined) ?? usage.get(groupOf(kind, fee.owner));
     if (!group?.length) {
-      for (const day of days) actual.add({ t: Date.parse(day), p: fee.owner }, kind, fee.inPeriod / days.length, true);
+      for (const day of days) actual.add({ t: Date.parse(day), p: fee.owner }, kind, fee.inPeriod / days.length, true, day);
       continue;
     }
     const value = group.reduce((sum, item) => sum + item.value, 0);

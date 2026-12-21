@@ -193,6 +193,27 @@ test("a call counts on the viewer's own day: 02:00 in India is the 21st, not the
   assert.deepEqual(on(u.summarize(rows, o).daily), ['2026-12-20'], 'without a zone: the UTC day, as before');
 });
 
+test('costSplit keeps unassigned subscription fees on every report day across time zones', () => {
+  const from = Date.parse('2026-12-19T08:00:00Z'); // 2026-12-19 00:00 in America/Los_Angeles
+  const to = Date.parse('2026-12-20T08:00:00Z');   // 2026-12-20 00:00 in America/Los_Angeles
+  const west = u.costSplit([], [{ id: 'claude', vendor: 'claude', inPeriod: 100 }], { from, to, tz: 'America/Los_Angeles' });
+  assert.equal(west.actual.work, 100);
+  assert.deepEqual(west.actual.perDay.map((d) => [d.day, d.cost]), [
+    ['2026-12-19', 50],
+    ['2026-12-20', 50],
+  ]);
+  const east = u.costSplit([], [{ id: 'claude', vendor: 'claude', inPeriod: 100 }], {
+    from: Date.parse('2026-12-18T10:00:00Z'), // 2026-12-19 00:00 in Pacific/Kiritimati (+14:00)
+    to: Date.parse('2026-12-19T10:00:00Z'),   // 2026-12-20 00:00 in Pacific/Kiritimati (+14:00)
+    tz: 'Pacific/Kiritimati',
+  });
+  assert.equal(east.actual.work, 100);
+  assert.deepEqual(east.actual.perDay.map((d) => [d.day, d.cost]), [
+    ['2026-12-19', 50],
+    ['2026-12-20', 50],
+  ]);
+});
+
 test('actually paid: calls paid per use at their list price; Claude accounts and local models cost nothing', async () => {
   const { setPriceList, parseOpenRouter } = await import('./prices.ts');
   setPriceList(parseOpenRouter({ data: [{ id: 'deepseek/deepseek-v4-pro', pricing: { prompt: '0.000001', completion: '0.000002' } }] }, 5));
