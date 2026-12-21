@@ -165,6 +165,7 @@ test('addresses and mail text', () => {
   assert.equal(isAddress('ada at example'), false);
   assert.equal(isAddress('"a"@example.com'), false);
   assert.equal(toEmail('See [the PR](https://example.com/1) and ![x](https://example.com/a.png)\n\n\n\nok'), 'See the PR (https://example.com/1) and https://example.com/a.png\n\nok');
+  assert.equal(toEmail('![Mercury](https://upload.wikimedia.org/wiki/Mercury_(planet).png)'), 'https://upload.wikimedia.org/wiki/Mercury_(planet).png');
 });
 
 // Email has no buttons, so a card's text is the whole mail: cardAsk and cardDone list its choices, numbered, with one

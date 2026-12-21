@@ -70,7 +70,7 @@ export function toTelegram(md: string): string {
   const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
   s = esc(s)
     .replace(/^#{1,6}\s+(.+)$/gm, '<b>$1</b>')
-    .replace(/!\[[^\]]*\]\(([^)]+)\)/g, (_m, url: string) => aside(url))
+    .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, url: string) => aside(url))
     .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, label: string, url: string) => `<a href="${aside(url.replace(/"/g, '&quot;'))}">${label}</a>`);
   s = asideUrls(s, aside)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')

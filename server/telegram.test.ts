@@ -160,6 +160,7 @@ test('Telegram HTML: a link whose address has brackets links the whole address',
   assert.equal(tg.toTelegram('[Foo](https://en.wikipedia.org/wiki/Foo_(bar))'), '<a href="https://en.wikipedia.org/wiki/Foo_(bar)">Foo</a>');
   assert.equal(tg.toTelegram('see [docs](https://example.com/a_(b)_c) (old)'), 'see <a href="https://example.com/a_(b)_c">docs</a> (old)');
   assert.equal(tg.toTelegram('([site](https://example.com))'), '(<a href="https://example.com">site</a>)');
+  assert.equal(tg.toTelegram('![Mercury](https://en.wikipedia.org/wiki/Mercury_(planet).png)'), 'https://en.wikipedia.org/wiki/Mercury_(planet).png');
 });
 
 test('Telegram HTML: no mark rule runs inside an address, a link\'s or a bare one', () => {

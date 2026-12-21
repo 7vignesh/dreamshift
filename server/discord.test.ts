@@ -256,6 +256,7 @@ test('Disconnect forgets the token, who may write and open link codes', async ()
 test('markdown out, readable text in', () => {
   assert.equal(dc.toDiscord('#### Deep\n**bold**'), '**Deep**\n**bold**');
   assert.equal(dc.toDiscord('Write `![alt](https://example.com/a.png)` in Markdown'), 'Write `![alt](https://example.com/a.png)` in Markdown');
+  assert.equal(dc.toDiscord('![Mercury](https://upload.wikimedia.org/wiki/Mercury_(planet).png)'), 'https://upload.wikimedia.org/wiki/Mercury_(planet).png');
   assert.equal(dc.toDiscord('#### **Summary**'), '**Summary**');
   // A message carrying the mark of a part set aside keeps its own text.
   assert.equal(dc.toDiscord('\u00000\u0000 and `secret`'), '0 and `secret`');

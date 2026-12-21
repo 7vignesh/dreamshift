@@ -91,7 +91,7 @@ export function toDiscord(md: string): string {
     .replace(/```[\s\S]*?```/g, aside)
     .replace(/`([^`\n]+)`/g, aside);
   s = s
-    .replace(/!\[[^\]]*\]\(([^)\s]+)\)/g, '$1')
+    .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, '$1')
     .replace(/^#{4,6}\s+(.+)$/gm, (_m, h: string) => `**${unbold(h)}**`)
     // A markdown table: Discord draws none, so it goes as a code block (columns stay aligned).
     .replace(/(^\|.*\|[ \t]*\n\|[ \t:|-]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*)/gm, (t) => `\`\`\`\n${t.replace(/\n$/, '')}\n\`\`\`\n`)
