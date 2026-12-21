@@ -6,6 +6,7 @@ import { stackWaits } from './stack.ts';
 import type { Traits } from '../web/modeloptions.ts';
 import { unpublishTask } from './publish.ts';
 import { promptTitle } from './firsttitle.ts';
+import { clip } from '../web/imagerefs.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -1519,7 +1520,7 @@ const PLAN_TEXT_MAX = 300;
 /** Sets Task.plan to the list (cut to PLAN_MAX steps of PLAN_TEXT_MAX characters); whether it changed. */
 function setPlan(task: Task, plan: PlanItem[] | null): boolean {
   const next = plan?.length
-    ? plan.slice(0, PLAN_MAX).map((p) => ({ ...p, content: p.content.slice(0, PLAN_TEXT_MAX), ...(p.activeForm !== undefined ? { activeForm: p.activeForm.slice(0, PLAN_TEXT_MAX) } : {}) }))
+    ? plan.slice(0, PLAN_MAX).map((p) => ({ ...p, content: clip(p.content, PLAN_TEXT_MAX), ...(p.activeForm !== undefined ? { activeForm: clip(p.activeForm, PLAN_TEXT_MAX) } : {}) }))
     : null;
   if (task.plan !== undefined && sameJson(task.plan, next)) return false;
   task.plan = next;

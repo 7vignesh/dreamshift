@@ -288,6 +288,17 @@ test('the Now line of a step is in present tense with its key, so each app trans
   assert.equal(store.getTask(t.id)?.plan ?? null, null);
 });
 
+test('Task.plan keeps a long step content and active form whole at 300 characters', () => {
+  const t = store.createTask({ prompt: 'p', cwd: dir, model: 'm' });
+  const subject = `${'s'.repeat(299)}\u{1F600}tail`;
+  const activeForm = `${'a'.repeat(299)}\u{1F600}tail`;
+  const ev = store.addEvent(t.id, { kind: 'tool', name: 'TaskCreate', summary: subject, input: JSON.stringify({ subject, activeForm }) });
+  store.patchEvent(t.id, ev.id, { result: 'Task #1 created successfully: x' });
+  const step = store.getTask(t.id)?.plan?.[0];
+  assert.equal(step?.content, 's'.repeat(299));
+  assert.equal(step?.activeForm, 'a'.repeat(299));
+});
+
 test('a chat file that is mostly patches is written again as its events and reads the same', () => {
   const t = store.createTask({ prompt: 'p', cwd: dir, model: 'm' });
   store.addEvent(t.id, { kind: 'assistant', text: 'hello' });
