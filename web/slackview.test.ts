@@ -132,6 +132,15 @@ test("compose: mention query, match, insert, Slack's form, wrap", async () => {
   assert.equal(hasMarkup("a *b*"), true);
 });
 
+test("compose: keep @ in pasted URLs while converting nearby Slack mentions", async () => {
+  const { toSlackText } = await import("./slackview.ts");
+  const people = [{ id: "U3", name: "Alex" }];
+  assert.equal(toSlackText("@Alex see https://example.com/@Alex/docs", people), "<@U3> see https://example.com/@Alex/docs");
+  assert.equal(toSlackText("https://example.com/@channel/42 @here", people), "https://example.com/@channel/42 <!here>");
+  assert.equal(toSlackText("HTTP://example.com/?tag=@Alex&team=@here", people), "HTTP://example.com/?tag=@Alex&amp;team=@here");
+  assert.equal(toSlackText("<https://example.com/@Alex|profile> @Alex", people), "<https://example.com/@Alex|profile> <@U3>");
+});
+
 test("inline: link labels and text entities unescape once without re-parsing angle brackets", () => {
   assert.deepEqual(inline("<https://docs.example.com|Array&lt;string&gt;>"), [
     { k: "link", href: "https://docs.example.com", kids: [{ k: "text", text: "Array<string>" }] },
