@@ -74,6 +74,7 @@ enum AppleSpeech {
         let de = Locale(identifier: "de-DE"), en = Locale(identifier: "en-US")
         let first = locale(chosen: nil, heard: heard, languages: languages)
         let mine = languages.map { $0.lowercased() }
+        if mine.count == 1 { return [first] }
         let all: [Locale] = mine.count > 1
             ? mine.prefix(3).map { $0 == "de" ? de : $0 == "en" ? en : Locale(identifier: $0) }
             : [de, en]
