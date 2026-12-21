@@ -7,6 +7,7 @@
 // even closing the app loses nothing once the upload is done).
 import { api } from "./api.ts";
 import { getLang, translate } from "./i18n.ts";
+import { textWindow } from "./textwindow.ts";
 import { isLost } from "./unsent.ts";
 import type { Recording } from "./voice.ts";
 
@@ -31,7 +32,7 @@ export type BoxDraft = { before: string; after: string };
 export function around(el: { value: string; selectionStart: number | null } | null | undefined, focused: boolean): BoxDraft {
   const text = el?.value ?? "";
   const at = focused && el?.selectionStart != null ? el.selectionStart : text.length;
-  return { before: text.slice(0, at).slice(-1500), after: text.slice(at).slice(0, 1500) };
+  return textWindow(text.slice(0, at), text.slice(at), 1500);
 }
 
 /** Typed text and dictated text as one message (as server/voice.ts joinVoice). */

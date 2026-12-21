@@ -7,6 +7,7 @@ import path from 'node:path';
 import { caps, isServer } from './mode.ts';
 import { getSettings } from './settings.ts';
 import { clip } from '../web/imagerefs.ts';
+import { textWindow } from '../web/textwindow.ts';
 import { listProviders, readKeyFor } from './providers.ts';
 import { isMultiplayer } from './people.ts';
 import { SPEECH_MODELS, effectiveLanguage, setupModel, speechModel, type SpeechModel } from './speech/catalog.ts';
@@ -811,8 +812,7 @@ export const BOX_CONTEXT_MAX = 1500;
 /** The box's text for a clean-up: it tells the topic, names and terms, so misheard words are fixed the way the box
  *  writes them. Empty when the box is empty. */
 export function boxContext(draft?: BoxDraft | null): string {
-  const before = (draft?.before ?? '').slice(-BOX_CONTEXT_MAX);
-  const after = (draft?.after ?? '').slice(0, BOX_CONTEXT_MAX);
+  const { before, after } = textWindow(draft?.before ?? '', draft?.after ?? '', BOX_CONTEXT_MAX);
   if (!before.trim() && !after.trim()) return '';
   return `The transcript will be inserted at the cursor between box_before and box_after. Use the box's text and the insertion point to resolve ambiguity and correct likely recognition errors in the transcript: it can clarify the topic, references, terminology and how the new speech fits with nearby text. Prefer an interpretation supported by the box when the speech plausibly matches it. Do not invent content, change clear speech, or include the box's text in the result.
 <box_before>
@@ -825,8 +825,7 @@ ${after}
 
 /** A box draft from a request (query or JSON body); null when it carries none. */
 export function boxDraftOf(before: unknown, after: unknown): BoxDraft | null {
-  const b = typeof before === 'string' ? before.slice(-BOX_CONTEXT_MAX) : '';
-  const a = typeof after === 'string' ? after.slice(0, BOX_CONTEXT_MAX) : '';
+  const { before: b, after: a } = textWindow(typeof before === 'string' ? before : '', typeof after === 'string' ? after : '', BOX_CONTEXT_MAX);
   return b.trim() || a.trim() ? { before: b, after: a } : null;
 }
 

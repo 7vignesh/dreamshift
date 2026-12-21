@@ -35,6 +35,18 @@ test('insertAt puts the text at the cursor with spaces where needed', () => {
   assert.equal(v.joinSaid('', 'said'), 'said');
 });
 
+test('around keeps the box text nearest the cursor, never half an emoji', () => {
+  // No cursor (an unfocused box): the end, cut at 1500 without starting on an emoji's second half.
+  const value = `${'a'.repeat(10)}🚀${'b'.repeat(1499)}`;
+  const d = v.around({ value, selectionStart: null }, false);
+  assert.equal(d.before, 'b'.repeat(1499));
+  assert.equal(d.after, '');
+  // A cursor between the two halves of one emoji.
+  const text = 'hello 🚀 world';
+  const at = text.indexOf('🚀') + 1;
+  assert.deepEqual(v.around({ value: text, selectionStart: at }, true), { before: 'hello ', after: ' world' });
+});
+
 test('a text that is ready goes into the open box, else into its saved draft', async () => {
   v._reset();
   const got: string[] = [];
