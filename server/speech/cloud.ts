@@ -65,11 +65,14 @@ export function cloudReady(c: Cloud | null, person: string | null | undefined): 
 }
 
 /** A custom endpoint's transcription address from what the person typed: the base (with or without /v1) or the
- *  whole path. Pure. */
+ *  whole path, which is used as typed. A base gets /v1 only when its path has no version yet (DeepInfra's base is
+ *  `…/v1/openai`); a query (`?api-version=…`) stays at the end. Pure. */
 export function customUrl(typed: string): string {
-  let base = typed.trim().replace(/\/+$/, '').replace(/\/audio\/transcriptions$/, '');
-  if (!/\/v1$/.test(base)) base += '/v1';
-  return `${base}/audio/transcriptions`;
+  const [, path = '', query = ''] = /^([^?#]*)(\?[^#]*)?/.exec(typed.trim()) ?? [];
+  const base = path.replace(/\/+$/, '');
+  if (/\/audio\/transcriptions$/.test(base)) return base + query;
+  const versioned = /\/v\d+(?:beta\d*)?(?:\/|$)/i.test(base.replace(/^[a-z]+:\/\/[^/]*/i, ''));
+  return `${base}${versioned ? '' : '/v1'}/audio/transcriptions${query}`;
 }
 
 /** The request for one provider. Pure (tested): the form fields each API takes, the person's words as key terms. */

@@ -98,6 +98,13 @@ test('cloud: each provider gets its own address, key header and fields', () => {
   assert.equal(customUrl('http://x/v1/audio/transcriptions'), 'http://x/v1/audio/transcriptions');
 });
 
+test('a custom speech address keeps a version inside its path (DeepInfra: …/v1/openai), a whole path and a query as typed', () => {
+  assert.equal(customUrl('https://api.deepinfra.com/v1/openai'), 'https://api.deepinfra.com/v1/openai/audio/transcriptions');
+  assert.equal(customUrl('https://api.deepinfra.com/v1/openai/audio/transcriptions'), 'https://api.deepinfra.com/v1/openai/audio/transcriptions');
+  assert.equal(customUrl('https://example.com/openai/deployments/whisper/audio/transcriptions?api-version=2024-06-01'), 'https://example.com/openai/deployments/whisper/audio/transcriptions?api-version=2024-06-01');
+  assert.equal(customUrl('https://api.groq.com/openai'), 'https://api.groq.com/openai/v1/audio/transcriptions');
+});
+
 test('words: filler words out, the dictionary spells names', () => {
   assert.equal(removeSpeechFillerWords('Um, I think, uh, we should go.', 'en'), 'I think, we should go.');
   assert.equal(removeSpeechFillerWords('Hm, ähm, ich wollte öhm kurz fragen, ähem.', 'de'), 'ich wollte kurz fragen,');
