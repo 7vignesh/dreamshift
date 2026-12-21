@@ -1,3 +1,5 @@
+import { getDomainWithoutSuffix } from 'tldts';
+
 // Guided split after a password import into a "free" (Fills at once) vault (#927):
 // identifies cards and logins that look like banking, payments or shopping so the person can move them into a
 // protected vault (approval / never) in one confirmed step. Pure, no network calls, no secrets read.
@@ -135,12 +137,10 @@ function matchesDomain(host: string, list: readonly string[]): boolean {
 }
 
 function matchesBrand(host: string, brands: ReadonlySet<string>): boolean {
-  const parts = host.toLowerCase().replace(/\.$/, '').split('.');
-  // Match brand as the registrable label (e.g. amazon.com, www.amazon.co.uk, smile.amazon.de).
-  for (let i = 0; i < parts.length - 1; i++) {
-    if (brands.has(parts[i])) return true;
-  }
-  return false;
+  const h = host.toLowerCase().replace(/\.$/, '');
+  const label = getDomainWithoutSuffix(h);
+  // Match brand only as the registrable label (e.g. amazon.com, www.amazon.co.uk, smile.amazon.de).
+  return !!label && brands.has(label);
 }
 
 /** Classifies a single vault item as card, banking, shopping, or null (ordinary login/note). Pure. */

@@ -43,6 +43,11 @@ test('classifyItem and suggestProtected: cards, banking, and shopping only; ordi
   assert.equal(classifyItem({ id: '8', kind: 'login', title: 'GitHub', hosts: ['github.com'] }), null);
   assert.equal(classifyItem({ id: '9', kind: 'login', title: 'Linear', hosts: ['linear.app'] }), null);
   assert.equal(classifyItem({ id: '10', kind: 'note', title: 'Bank PIN note', hosts: [] }), null);
+  // A retail brand in a subdomain of another registrable domain is not that store.
+  assert.equal(classifyItem({ id: '11', kind: 'login', title: 'Internal app', hosts: ['amazon.internal.example.com'] }), null);
+  assert.equal(classifyItem({ id: '12', kind: 'login', title: 'Research', hosts: ['saturn.example.org'] }), null);
+  assert.equal(classifyItem({ id: '13', kind: 'login', title: 'Smile', hosts: ['smile.amazon.de'] }), 'shopping');
+  assert.equal(classifyItem({ id: '14', kind: 'login', title: 'UK Store', hosts: ['www.amazon.co.uk'] }), 'shopping');
 
   const s = suggestProtected([
     { id: 's1', kind: 'login', title: 'Amazon', hosts: ['amazon.com'] },
