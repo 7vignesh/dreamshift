@@ -10,7 +10,7 @@ export function readTidy(raw: string, groups: { id: string; name: string }[], la
   const j = firstJsonObject(raw, (o) => 'title' in o || 'group' in o || 'labels' in o) as { title?: unknown; group?: unknown; labels?: unknown } | null;
   if (!j) return {};
   const out: { title?: string; group?: string; labels?: string[] } = {};
-  if (typeof j.title === 'string' && j.title.trim()) out.title = j.title.replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (typeof j.title === 'string' && j.title.trim()) out.title = clip(j.title.replace(/\s+/g, ' ').trim(), 120);
   if (typeof j.group === 'string') {
     const g = groups.find((x) => x.name.toLowerCase() === String(j.group).trim().toLowerCase());
     if (g) out.group = g.id;

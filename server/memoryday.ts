@@ -1,12 +1,13 @@
 // What the nightly curator reads to find facts worth keeping (docs/memory.md, kit/retro/NIGHTLY.md "Memory"): the
 // person's own messages of the day across their tasks, each with the agent's text right before it (a correction makes
 // sense only with what it corrects). Pure: the store's tasks and events come in. Tests: memory.test.ts.
+import { clip } from '../web/imagerefs.ts';
 import type { ChatEvent, Task } from './store.ts';
 
 export type DayMessage = { at: number; text: string; before?: string };
 export type DayTask = { id: string; title: string; folder: string; chat?: boolean; messages: DayMessage[] };
 
-const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)} …` : s);
+const cut = (s: string, n: number) => (s.length > n ? `${clip(s, n)} …` : s);
 
 /** Tasks of `owner` (null: every task, one user) with person messages since `since`, newest task last. */
 export function dayMessages(tasks: Task[], events: (id: string) => ChatEvent[], owner: string | null, since: number, opts: { max?: number; text?: number } = {}): { tasks: DayTask[]; messages: number } {
