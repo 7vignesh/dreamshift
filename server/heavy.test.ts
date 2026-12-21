@@ -196,6 +196,8 @@ test('hooksPathOf reads core.hooksPath like git does', () => {
   assert.equal(hooksPathOf('[core]\n\thooksPath = a\n[remote "origin"]\n\thooksPath = b\n'), 'a');
   assert.equal(hooksPathOf('[core]\n\thooksPath = a\n[core]\n\thooksPath = b\n'), 'b');
   assert.equal(hooksPathOf('[core] hooksPath = c\n'), 'c');
+  assert.equal(hooksPathOf('[core]\n\thooksPath = "/tmp/my #1/hooks" # trailing comment\n'), '/tmp/my #1/hooks');
+  assert.equal(hooksPathOf('[core]\n\thooksPath = "/tmp/a ; b/hooks" ; trailing comment\n'), '/tmp/a ; b/hooks');
 });
 
 test('script suffixes count, watchers do not', () => {
