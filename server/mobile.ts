@@ -963,7 +963,7 @@ export function mobileHandler(api: ApiHandler, media: Handler, localCtx = mobile
         if (url.pathname === '/api/tasks/archive' && method === 'GET') {
           const list = phoneTasks();
           if (url.searchParams.get('counts') === '1') return void jsonCached(req, res, archiveCounts(list, ctx.person, isAdmin(ctx)));
-          const page = archivePage(list, archiveQuery(url));
+          const page = archivePage(list, { ...archiveQuery(url), person: ctx.person });
           return void jsonCached(req, res, { tasks: page.tasks.map(listed), next: page.next, total: page.total });
         }
         // One task (a push or a link to a task the list has not loaded, e.g. an archived one).

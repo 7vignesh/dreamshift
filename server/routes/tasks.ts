@@ -1310,7 +1310,7 @@ export function register(router: Router) {
     if (parts[1] === 'tasks' && parts[2] === 'archive' && parts.length === 3 && method === 'GET') {
       const list = listFor(ctx);
       if (url.searchParams.get('counts') === '1') return jsonCached(req, res, archiveCounts(list, ctx.person, isAdmin(ctx)));
-      const page = archivePage(list, archiveQuery(url));
+      const page = archivePage(list, { ...archiveQuery(url), person: ctx.person });
       return jsonCached(req, res, { tasks: page.tasks.map(slimTask), next: page.next, total: page.total });
     }
     if (parts[1] === 'tasks' && parts[2]) {

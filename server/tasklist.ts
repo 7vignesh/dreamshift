@@ -111,16 +111,17 @@ export function matches(t: Pick<Task, 'id' | 'title' | 'prompt' | 'cwd'> & { bri
  */
 export function archivePage<T extends Pick<Task, 'id' | 'title' | 'prompt' | 'cwd' | 'status' | 'archivedAt' | 'updatedAt'> & { brief?: string }>(
   list: T[],
-  opts: { before?: string | null; limit?: number | null; q?: string | null },
+  opts: { before?: string | null; limit?: number | null; q?: string | null; /** the viewer: the same `viewFor` rule as `archiveCounts` */ person?: string | null },
 ): ArchivePage<T> {
   const asked = Math.floor(Number(opts.limit));
   const limit = Math.min(MAX_PAGE, asked > 0 ? asked : PAGE);
   const cur = parseCursor(opts.before);
   const q = opts.q ?? '';
+  const person = opts.person ?? null;
   let total = 0;
   const after: T[] = [];
   for (const t of list) {
-    if (t.status !== 'archived' || !matches(t, q)) continue;
+    if (t.status !== 'archived' || viewFor(t as never, person) !== 'archived' || !matches(t, q)) continue;
     // The total includes earlier pages, but only the remaining rows need sorting.
     total++;
     if (!cur || archivedTime(t) < cur.time || (archivedTime(t) === cur.time && t.id < cur.id)) after.push(t);

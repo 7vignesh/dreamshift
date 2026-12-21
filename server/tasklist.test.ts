@@ -103,6 +103,16 @@ test('archivePage: newest archived first, pages by a cursor without gaps or repe
   assert.deepEqual(archivePage(later, { before: p1.next, limit: 2 }).tasks.map((t) => t.id), ['a4', 'a1']);
 });
 
+test('archivePage leaves out what archiveCounts leaves out for the viewer (an archived workflow, a task offered to them)', () => {
+  const list = [
+    task('job', { status: 'archived', archivedAt: 5, workflow: { jobs: [{}] } }),
+    task('offer', { status: 'archived', archivedAt: 4, owner: 'bob', ownerOffer: { to: 'ann', from: 'bob', at: 1 } }),
+    task('plain', { status: 'archived', archivedAt: 3 }),
+  ];
+  const page = archivePage(list, { person: 'ann' });
+  assert.deepEqual([page.tasks.map((t) => t.id), page.total], [['plain'], 1]);
+});
+
 test('archivePage: limits and search', () => {
   const list = Array.from({ length: 300 }, (_, i) => task(`t${i}`, { status: 'archived', archivedAt: i, title: i === 7 ? 'Fix the Login page' : 'Other' }));
   assert.equal(archivePage(list, {}).tasks.length, 50);
