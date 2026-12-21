@@ -179,7 +179,7 @@ export function parseAddStatus(text: string | null): AddStatus {
     return { installed: true };
   }
   const out: AddStatus = { installed: true };
-  const str = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : undefined);
+  const str = (v: unknown, max: number) => (typeof v === 'string' && v ? clip(v, max) : undefined);
   const rid = str(raw.rid, 32);
   if (rid && /^[0-9a-f]{8,32}$/.test(rid)) out.rid = rid;
   if (raw.kind === 'add' || raw.kind === 'remove') out.kind = raw.kind;

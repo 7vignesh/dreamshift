@@ -374,3 +374,11 @@ test('a server for one person: the commands that make it a team server keep its 
   // No name: mesh-first.sh's own default.
   assert.equal(soloToTeamCommands({ name: '  ', home: '/x', deployDir: '/srv/d' })[0], 'sudo TASKDESK_OWNER_ID=owner WITH_HARDEN=0 /srv/d/scripts/server/mesh-first.sh');
 });
+
+test('parseAddStatus keeps a long name or message whole at its limit', () => {
+  const name = `${'a'.repeat(59)}\u{1F600}tail`;
+  const message = `${'m'.repeat(1499)}\u{1F600}tail`;
+  const st = parseAddStatus(JSON.stringify({ state: 'failed', name, message, at: 1 }));
+  assert.equal(st.name, 'a'.repeat(59));
+  assert.equal(st.message, 'm'.repeat(1499));
+});
