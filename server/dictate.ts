@@ -268,10 +268,11 @@ function engines(person: string | null | undefined, voice: boolean): Engine[] {
   return out;
 }
 
-async function cloudCall(wav: Buffer, language: string, e: Engine, signal?: AbortSignal): Promise<string> {
+async function cloudCall(wav: Buffer, language: string, e: Engine, signal?: AbortSignal, german = true): Promise<string> {
   // The prompt sets style and vocabulary; German and English are often mixed in one sentence. Another fixed language
-  // gets the vocabulary only: the German sentence would name the wrong languages for it.
-  const mixed = language === 'auto' || language === 'de' || language === 'en';
+  // gets the vocabulary only: the German sentence would name the wrong languages for it. So does a detected language
+  // ("auto") for a person who speaks no German (`german`): French and English, say.
+  const mixed = language === 'de' || language === 'en' || (language === 'auto' && german);
   const send = (withLanguage: boolean) => {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(wav)], { type: 'audio/wav' }), 'audio.wav');
@@ -305,14 +306,14 @@ const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 /** Cloud transcript: the first engine that answers. A transcript far too short for the speech goes once more through
  *  the next engine, and the longer one wins: a skipped sentence costs more than a second call. `parallel`: the next
  *  engine starts at once as a backup (voice messages: Voxtral sometimes takes 20 s or more, then the backup is there). */
-async function keyCloudTranscribe(wav: Buffer, language: string, list: Engine[], parallel = false, signal?: AbortSignal): Promise<string> {
+async function keyCloudTranscribe(wav: Buffer, language: string, list: Engine[], parallel = false, signal?: AbortSignal, german = true): Promise<string> {
   const speech = speechSeconds(wav);
   if (speech !== null && speech < 0.3) return '';
   const started = new Map<number, Promise<string>>();
   const run = (i: number) => {
     let p = started.get(i);
     if (!p) {
-      p = cloudCall(wav, language, list[i], signal);
+      p = cloudCall(wav, language, list[i], signal, german);
       p.catch(() => {}); // a backup nobody reads must not end the service
       started.set(i, p);
     }
@@ -518,7 +519,8 @@ async function legacyTranscribe(wav: Buffer, language: string, opts: { person?: 
   const list = engines(opts.person, !!opts.voice);
   if (list.length && (cloudFirst() || !local)) {
     try {
-      return await keyCloudTranscribe(wav, language, list, !!opts.voice && list[0].url.includes('openrouter'), opts.signal);
+      const german = languagesOf(speechPrefs(opts.person), getSettings(opts.person ?? null).language).some((l) => /^de(-|$)/i.test(l));
+      return await keyCloudTranscribe(wav, language, list, !!opts.voice && list[0].url.includes('openrouter'), opts.signal, german);
     } catch (e) {
       if (!local || opts.signal?.aborted) throw e;
       console.error(`[dictate] cloud failed, using whisper.cpp: ${(e as Error).message}`);

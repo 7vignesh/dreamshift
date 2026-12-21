@@ -206,7 +206,7 @@ async function sent(language: string): Promise<{ language: string | null; prompt
   return { language: form.get('language') as string | null, prompt: String(form.get('prompt')) };
 }
 
-test('a fixed language reaches the Automatic engines; only German and English get the mixed-language hint', async () => {
+test('a fixed language reaches the Automatic engines; only German and English, or a German speaker, get the mixed-language hint', async () => {
   const mixed = 'Deutsch und Englisch, oft gemischt.';
   // Before, only "de" and "en" were sent: Turkish or French was detected, next to a prompt that named German and English.
   for (const code of ['tr', 'fr']) {
@@ -221,10 +221,25 @@ test('a fixed language reaches the Automatic engines; only German and English ge
     assert.ok(s.prompt.startsWith(mixed));
   }
   assert.equal((await sent('pt-BR')).language, 'pt');
-  // A code Whisper does not know is detected, as before.
+  // A code Whisper does not know is detected, as before; the hint names German, so it needs a person who speaks it.
   const unknown = await sent('xx');
   assert.equal(unknown.language, null);
-  assert.ok(unknown.prompt.startsWith(mixed));
+  assert.ok(!unknown.prompt.includes(mixed), unknown.prompt);
+  // Several languages are detected too: German and English keep the hint, French and English get the vocabulary only.
+  const { setSpeechPrefs } = await import('./speech/prefs.ts');
+  try {
+    setSpeechPrefs(null, { languages: ['de', 'en'] });
+    const both = await sent('auto');
+    assert.equal(both.language, null);
+    assert.ok(both.prompt.startsWith(mixed));
+    setSpeechPrefs(null, { languages: ['fr', 'en'] });
+    const french = await sent('auto');
+    assert.equal(french.language, null);
+    assert.ok(!french.prompt.includes(mixed), french.prompt);
+    assert.ok(french.prompt.includes('Dreamshift'));
+  } finally {
+    setSpeechPrefs(null, { languages: [] });
+  }
 });
 
 test('an engine that refuses the language code is asked again without it (Voxtral refuses he, sw, cy, …)', async () => {
