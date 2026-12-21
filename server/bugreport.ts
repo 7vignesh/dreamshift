@@ -245,7 +245,7 @@ const asTyped = (s: string): string => {
  *  Each text is masked before it is cut, so a secret at the cut keeps no part of it. */
 export function trailOf(events: ChatEvent[], max = 40, masked?: (s: string) => string): string[] {
   const known = masked ? [] : knownWords();
-  const cut = (s: string, n: number) => (masked ?? ((t: string) => mask(t, known)))(s).slice(0, n);
+  const cut = (s: string, n: number) => clip((masked ?? ((t: string) => mask(t, known)))(s), n);
   const lines: string[] = [];
   for (const ev of events) {
     const at = new Date(ev.at).toISOString().slice(11, 19);
@@ -333,7 +333,7 @@ export type BuildInput = {
 
 const cleanClient = (c: ClientInfo | undefined): ClientInfo | undefined => {
   if (!c) return undefined;
-  const s = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined);
+  const s = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? clip(v.trim(), n) : undefined);
   const out: ClientInfo = { platform: s(c.platform, 20), version: s(c.version, 40), device: s(c.device, 80), screen: s(c.screen, 40), userAgent: s(c.userAgent, 300) };
   return Object.values(out).some(Boolean) ? (Object.fromEntries(Object.entries(out).filter(([, v]) => v)) as ClientInfo) : undefined;
 };
@@ -409,7 +409,7 @@ export function buildReport(input: BuildInput): Report {
   }
   if (include.errors) {
     // The client's performance lines go after its errors, each marked `perf:` (the schema stays as the receiver knows it).
-    const perf = (input.clientPerf ?? []).filter((x) => typeof x === 'string' && x.trim()).slice(-PERF_LINES).map((x) => `perf: ${m(x).slice(0, PERF_LINE_MAX)}`);
+    const perf = (input.clientPerf ?? []).filter((x) => typeof x === 'string' && x.trim()).slice(-PERF_LINES).map((x) => `perf: ${clip(m(x), PERF_LINE_MAX)}`);
     const client = [...clientErrorsOf(input.person).map(m), ...(input.clientErrors ?? []).filter((x) => typeof x === 'string').slice(-10).map((x) => clip(m(x), 2000)), ...perf];
     const service = serviceLinesFor(task?.id).map(m);
     if (client.length || service.length) report.errors = { ...(client.length ? { client } : {}), ...(service.length ? { service } : {}) };

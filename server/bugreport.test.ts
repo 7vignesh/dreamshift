@@ -327,3 +327,18 @@ test('issueOf: the report as a GitHub issue, and the prefilled new-issue address
   assert.ok(long.length <= 7000 + 200, 'cut to fit');
   assert.match(decodeURIComponent(long), /cut: the rest did not fit/);
 });
+
+test('buildReport and trailOf cut the client fields, performance lines and error text at whole characters', () => {
+  const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  const r = br.buildReport({
+    person: null,
+    text: 'x',
+    client: { platform: 'linux', userAgent: `${'a'.repeat(299)}\u{1F600}tail` },
+    clientPerf: [`${'a'.repeat(1999)}\u{1F600}tail`],
+  });
+  assert.equal(r.client?.userAgent, 'a'.repeat(299));
+  assert.equal(r.errors?.client?.[0], `perf: ${'a'.repeat(1999)}`);
+  const trail = br.trailOf([{ id: 'e', at: 0, kind: 'error', text: `${'a'.repeat(1499)}\u{1F600}tail` } as never])[0];
+  assert.ok(!lone.test(trail), JSON.stringify(trail));
+  assert.ok(trail.endsWith(`ERROR ${'a'.repeat(1499)}`), JSON.stringify(trail));
+});
