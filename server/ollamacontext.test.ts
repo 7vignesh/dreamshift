@@ -39,6 +39,9 @@ test('loadedContext: the context a loaded model runs with, by name with or witho
   assert.equal(loadedContext(ps, 'qwen2.5:0.5b'), 4096);
   assert.equal(loadedContext(ps, 'llama3.2'), 65536);
   assert.equal(loadedContext(ps, 'gemma3:1b'), null);
+  const registry = { models: [{ name: 'models.example.com:5000/team/llama:latest', context_length: 8192 }] };
+  assert.equal(loadedContext(registry, 'models.example.com:5000/team/llama'), 8192);
+  assert.equal(loadedContext(registry, 'models.example.com:5000/team/llama:8b'), null);
   assert.equal(loadedContext({ models: [{ name: 'old:1b' }] }, 'old:1b'), null, 'an older Ollama does not say');
   assert.equal(loadedContext(null, 'x'), null);
 });

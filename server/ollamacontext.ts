@@ -19,8 +19,12 @@ type Fetch = typeof fetch;
 
 /** `name` and `name:latest` are the same model to Ollama. */
 const same = (a: string, b: string) => {
-  const n = (s: string) => (s.includes(':') ? s : `${s}:latest`);
-  return n(a.trim()) === n(b.trim());
+  const n = (s: string) => {
+    const name = s.trim();
+    const leaf = name.slice(name.lastIndexOf('/') + 1);
+    return leaf.includes(':') ? name : `${name}:latest`;
+  };
+  return n(a) === n(b);
 };
 
 /** The context a loaded model runs with, from `/api/ps` (`context_length`, Ollama 0.12 and newer), or null. */
