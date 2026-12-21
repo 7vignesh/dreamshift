@@ -42,13 +42,28 @@ export const PHONE_SKIP = [
  *  server's chat has it (the app uses it for 10 minutes). */
 export const PHONE_FULL_PROMPT = 15 * 60_000;
 
-/** A task for the phone's list (`?for=phone`): slim, without the fields it never reads, and an older task's prompt
- *  cut like an archived one's (the app searches titles and folders only). */
+/** How much of a workflow job's prompt the phone's list keeps: the apps show it only as a row's name when the job has
+ *  no title (two or three lines), never edit it. A Bot's routines carried ~1.7 KB each, a third of the phone's list. */
+export const PHONE_JOB_PROMPT = 300;
+/** How much of a Bot work item's note the phone's list keeps (the Bot sheet shows it under the item's title). */
+export const PHONE_WORK_NOTE = ARCHIVED_TEXT;
+
+/** A task for the phone's list (`?for=phone`): slim, without the fields it never reads, and long texts it only shows
+ *  as a line or two cut short: an older task's prompt (the app searches titles and folders only), its workflow jobs'
+ *  prompts and its Bot work notes. The stored task is not changed. */
 export function phoneTask<T extends Partial<Task>>(t: T, now = Date.now()): T {
   const out: Record<string, unknown> = slimTask(t);
   for (const k of PHONE_SKIP) delete out[k];
   const p = out.prompt;
   if (typeof p === 'string' && p.length > ARCHIVED_TEXT && now - (t.createdAt ?? 0) > PHONE_FULL_PROMPT) out.prompt = clip(p, ARCHIVED_TEXT);
+  const jobs = t.workflow?.jobs;
+  if (jobs?.some((j) => typeof j.prompt === 'string' && j.prompt.length > PHONE_JOB_PROMPT)) {
+    out.workflow = { ...t.workflow, jobs: jobs.map((j) => (typeof j.prompt === 'string' && j.prompt.length > PHONE_JOB_PROMPT ? { ...j, prompt: clip(j.prompt, PHONE_JOB_PROMPT) } : j)) };
+  }
+  const work = t.work;
+  if (work?.some((w) => typeof w.note === 'string' && w.note.length > PHONE_WORK_NOTE)) {
+    out.work = work.map((w) => (typeof w.note === 'string' && w.note.length > PHONE_WORK_NOTE ? { ...w, note: clip(w.note, PHONE_WORK_NOTE) } : w));
+  }
   return out as T;
 }
 

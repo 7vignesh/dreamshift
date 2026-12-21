@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import zlib from 'node:zlib';
 import { parseBriefTitle } from './firsttitle.ts';
 import { nowOf } from './now.ts';
-import { ARCHIVED_TEXT, PHONE_FULL_PROMPT, archiveCounts, archivePage, matches, parseCursor, phoneTask, slimTask } from './tasklist.ts';
+import { ARCHIVED_TEXT, PHONE_FULL_PROMPT, PHONE_JOB_PROMPT, PHONE_WORK_NOTE, archiveCounts, archivePage, matches, parseCursor, phoneTask, slimTask } from './tasklist.ts';
 import { CACHED_BODY_MS, DELTA_VERSIONS, jsonCached, jsonCachedBy, jsonListBy } from './routes/router.ts';
 
 const task = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: `Task ${id}`, prompt: 'p', cwd: '/w', status: 'input' as const, updatedAt: 1, createdAt: 1, ...extra });
@@ -54,6 +54,24 @@ test('phoneTask: a new task keeps its whole prompt, an older one only its start'
   const now = 10 * PHONE_FULL_PROMPT;
   assert.equal(phoneTask(task('a', { prompt: long, createdAt: now - 60_000 }), now).prompt.length, long.length);
   assert.equal(phoneTask(task('a', { prompt: long, createdAt: now - 2 * PHONE_FULL_PROMPT }), now).prompt.length, ARCHIVED_TEXT);
+});
+
+test('phoneTask: cuts long workflow job prompts and Bot work notes, keeps short ones and the stored task', () => {
+  const long = 'y'.repeat(PHONE_JOB_PROMPT * 4);
+  const note = 'n'.repeat(PHONE_WORK_NOTE * 2);
+  const t = task('a', {
+    workflow: { jobs: [{ id: 'j1', cron: '0 9 * * *', prompt: long, nextRunAt: 1 }, { id: 'j2', cron: '0 9 * * *', prompt: 'short', nextRunAt: 1 }] },
+    work: [{ id: 'w1', title: 'One', status: 'done', note, createdAt: 1, updatedAt: 1 }, { id: 'w2', title: 'Two', status: 'open', note: 'ok', createdAt: 1, updatedAt: 1 }],
+  });
+  const s = phoneTask(t) as unknown as { workflow: { jobs: { prompt: string }[] }; work: { note: string }[] };
+  assert.equal(s.workflow.jobs[0].prompt.length, PHONE_JOB_PROMPT);
+  assert.equal(s.workflow.jobs[1].prompt, 'short');
+  assert.equal(s.work[0].note.length, PHONE_WORK_NOTE);
+  assert.equal(s.work[1].note, 'ok');
+  assert.equal(((t as Record<string, unknown>).workflow as { jobs: { prompt: string }[] }).jobs[0].prompt.length, long.length, 'the stored job is not changed');
+  assert.equal(((t as Record<string, unknown>).work as { note: string }[])[0].note.length, note.length, 'the stored work item is not changed');
+  const plain = task('b', { workflow: { jobs: [{ id: 'j', cron: '* * * * *', prompt: 'p', nextRunAt: 1 }] } });
+  assert.equal((phoneTask(plain) as unknown as { workflow: unknown }).workflow, (plain as Record<string, unknown>).workflow, 'nothing to cut: the same object');
 });
 
 test('archive totals follow Mine and Everyone across pages and separate ended Bots from chats', () => {
