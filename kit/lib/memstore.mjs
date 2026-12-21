@@ -717,7 +717,23 @@ export function antigravityFolders(home = os.homedir()) {
   return [path.join(home, '.gemini', 'antigravity', 'knowledge'), path.join(home, '.gemini', 'antigravity-cli', 'knowledge')].filter((d) => fs.existsSync(d))
 }
 
-const clip = (body) => (body.length > LIMITS.body ? `${body.slice(0, LIMITS.body - 20).trimEnd()}\n\n(shortened)` : body)
+/** An imported body over the store's limit, cut at whole characters with a line that says so. The limit is in bytes, as
+ *  `save` and `lint` count it: a cut by UTF-16 units left a body in Chinese or Urdu (three bytes a character) far over
+ *  it, so lint called the note too long, and a cut through an emoji kept half of it. */
+const clip = (body) => {
+  if (Buffer.byteLength(body) <= LIMITS.body) return body
+  const room = LIMITS.body - 20
+  let used = 0
+  let end = 0
+  for (const ch of body) {
+    used += Buffer.byteLength(ch)
+    if (used > room) break
+    end += ch.length
+  }
+  return `${body.slice(0, end).trimEnd()}\n\n(shortened)`
+}
+/** `s` cut to `n` UTF-16 units (what `save` counts for a description), never between the two halves of an emoji. */
+const cutText = (s, n) => (s.length <= n ? s : s.slice(0, /[\uD800-\uDBFF]/.test(s[n - 1]) ? n - 1 : n))
 const sectionOf = (text, heading) => {
   const m = new RegExp(`^## ${heading}\\s*$([\\s\\S]*?)(?=^#{1,2} |(?![\\s\\S]))`, 'mi').exec(text)
   return m ? m[1].trim() : ''
@@ -849,7 +865,7 @@ export function importOthers({ home = os.homedir(), store = new Store(storeDir(h
         fs.mkdirSync(trash, { recursive: true })
         fs.copyFileSync(dest, path.join(trash, `${now}-${fname}`))
       }
-      const description = oneLine(it.description).slice(0, LIMITS.description)
+      const description = cutText(oneLine(it.description), LIMITS.description)
       writeAtomic(dest, renderNote({ name: it.name, description, type: it.type, updated: today(it.mtime, tz), source: s.source, project: it.project }, clip(it.body.trim())), it.mtime)
       if (stones[fname]) delete stones[fname]
       ;(have ? res.updated : res.imported).push(it.name)
