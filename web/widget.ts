@@ -38,7 +38,7 @@ export function embedAspect(html: string, aspect?: string | null): Aspect | null
 // Inside the frame: taskdesk.prompt(text), the height of the body (never of the page, which is as tall as the frame),
 // and comment mode: while the parent turns it on, a click on an element is not passed to the page; it gets a numbered
 // pin and its label (tag and first words, like `button "OK"`) goes to the parent with the click's place.
-const bridge = (id: string) => `<script>(function(){var id=${JSON.stringify(id)},pick=false,hov=null,pins={};
+const bridge = (id: string) => `<script>(function(){var id=${JSON.stringify(id)},pick=false,hov=null,pins={},draft=0;
 function post(m){m.dreamshiftWidget=id;parent.postMessage(m,'*');}
 window.taskdesk={prompt:function(t){post({prompt:String(t).slice(0,4000)});}};
 function h(){if(document.body)post({height:Math.ceil(document.body.getBoundingClientRect().height)});}
@@ -48,12 +48,14 @@ addEventListener('DOMContentLoaded',function(){document.head.appendChild(st);});
 function label(el){var t=(el.innerText||el.textContent||el.getAttribute('aria-label')||el.getAttribute('alt')||'').replace(/\\s+/g,' ').trim();if(t.length>40)t=t.slice(0,40)+'…';return el.tagName.toLowerCase()+(t?' "'+t+'"':'');}
 addEventListener('message',function(e){if(e.source!==parent||!e.data||e.data.dreamshiftWidget!==id)return;var d=e.data;
 if('pick' in d){pick=!!d.pick;if(!pick&&hov){hov.classList.remove('td-pick-hov');hov=null;}}
-if(d.unpin!=null&&pins[d.unpin]){pins[d.unpin].remove();delete pins[d.unpin];}
-if(d.unpinAll){for(var k in pins)pins[k].remove();pins={};}});
-addEventListener('mouseover',function(e){if(!pick)return;if(hov)hov.classList.remove('td-pick-hov');hov=e.target;if(hov&&hov.classList)hov.classList.add('td-pick-hov');},true);
-addEventListener('click',function(e){if(!pick)return;e.preventDefault();e.stopPropagation();var el=e.target;if(!el||!el.tagName)return;
+if('draft' in d)draft=Number(d.draft)||0;
+if(d.unpin!=null&&pins[d.unpin]){pins[d.unpin].remove();delete pins[d.unpin];if(draft===d.unpin)draft=0;}
+if(d.unpinAll){for(var k in pins)pins[k].remove();pins={};draft=0;}});
+addEventListener('mouseover',function(e){if(!pick)return;if(hov)hov.classList.remove('td-pick-hov');hov=e.target;if(hov&&hov.classList&&hov!==document.documentElement&&hov!==document.body&&(!hov.closest||!hov.closest('.td-pin')))hov.classList.add('td-pick-hov');},true);
+addEventListener('click',function(e){if(!pick)return;e.preventDefault();e.stopPropagation();var el=e.target;if(!el||!el.tagName||el===document.documentElement||el===document.body||(el.closest&&el.closest('.td-pin')))return;
+if(draft&&pins[draft]){pins[draft].remove();delete pins[draft];draft=0;}
 var n=Object.keys(pins).length?Math.max.apply(null,Object.keys(pins).map(Number))+1:1;var p=document.createElement('div');p.className='td-pin';var value=document.createElement('span');value.textContent=n;p.appendChild(value);
-var r=el.getBoundingClientRect();p.style.left=(r.right+scrollX)+'px';p.style.top=(r.top+scrollY)+'px';document.body.appendChild(p);pins[n]=p;
+var r=el.getBoundingClientRect();p.style.left=(r.right+scrollX)+'px';p.style.top=(r.top+scrollY)+'px';document.body.appendChild(p);pins[n]=p;draft=n;
 post({picked:{n:n,label:label(el),x:e.clientX,y:e.clientY}});},true);})();</script>`;
 
 // The opening of a whole page: comments, <!doctype html>, <html …>, <head …>, each optional, in this order (an attribute
