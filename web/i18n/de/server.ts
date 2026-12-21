@@ -231,6 +231,10 @@ export const DE_SERVER: Record<string, string> = {
   'Stopped after {n} model calls in one turn.': 'Nach {n} Modellaufrufen in einem Durchgang gestoppt.',
   'Claude Code could not go on from the rewind point; the next turn goes on from the end of the session.': 'Claude Code konnte nicht ab dem Zurückspulpunkt weitermachen; der nächste Durchgang macht am Ende der Sitzung weiter.',
   '{text} Switch the account or provider (⇧A) to go on.': '{text} Wechsle Konto oder Anbieter (⇧A), um weiterzumachen.',
+  'Claude rejected the token of this Claude account (run claude setup-token again).': 'Claude hat das Token dieses Claude-Kontos abgelehnt (führe claude setup-token noch einmal aus).',
+  'The Claude login expired and could not renew itself. Sign in again: ⇧A, then S on the account.': 'Die Claude-Anmeldung ist abgelaufen und konnte sich nicht selbst erneuern. Melde dich erneut an: ⇧A, dann S auf dem Konto.',
+  'No Claude account is usable right now (all limited, past their usage cap or broken).': 'Gerade ist kein Claude-Konto nutzbar (alle am Limit, über ihrer Nutzungsgrenze oder defekt).',
+  'No AI model is connected yet. Connect one in Settings › AI providers (⇧A), then reply to go on.': 'Es ist noch kein KI-Modell verbunden. Verbinde eines unter Einstellungen › KI-Anbieter (⇧A) und antworte dann, um weiterzumachen.',
   '{why} Trying again in {s} s ({tries}/{max}).': '{why} Neuer Versuch in {s} s ({tries}/{max}).',
   'The folder {dir} does not exist any more, so the agent cannot start there. Start a new chat in another folder, or make the folder again and reply.': 'Den Ordner {dir} gibt es nicht mehr, deshalb kann der Agent dort nicht starten. Starte einen neuen Chat in einem anderen Ordner, oder leg den Ordner wieder an und antworte.',
   // A model Claude Code cannot run (server/providers.ts cannotRunText, #1600)

@@ -158,6 +158,28 @@
    "de": "You have hit your limit · resets 5pm. Wechsle Konto oder Anbieter (⇧A), um weiterzumachen."
   },
   {
+   "name": "a Claude login that expired: Dreamshift's own text before the hint is a part of its own",
+   "ev": {
+    "kind": "status",
+    "text": "The Claude login expired and could not renew itself. Sign in again: ⇧A, then S on the account. Switch the account or provider (⇧A) to go on."
+   },
+   "item": {
+    "labelKey": "{text} Switch the account or provider (⇧A) to go on.",
+    "labelVars": {
+     "text": "The Claude login expired and could not renew itself. Sign in again: ⇧A, then S on the account."
+    },
+    "labelSubs": {
+     "text": {
+      "key": "The Claude login expired and could not renew itself. Sign in again: ⇧A, then S on the account."
+     }
+    },
+    "icon": "warn",
+    "tone": "warn"
+   },
+   "en": "The Claude login expired and could not renew itself. Sign in again: ⇧A, then S on the account. Switch the account or provider (⇧A) to go on.",
+   "de": "Die Claude-Anmeldung ist abgelaufen und konnte sich nicht selbst erneuern. Melde dich erneut an: ⇧A, dann S auf dem Konto. Wechsle Konto oder Anbieter (⇧A), um weiterzumachen."
+  },
+  {
    "name": "an unknown status line: info, shown as it came",
    "ev": {
     "kind": "status",
