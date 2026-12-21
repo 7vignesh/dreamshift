@@ -20,10 +20,7 @@ private func inboxDayString(_ date: Date) -> String {
 }
 
 private func inboxQueryPath(_ base: String, items: [URLQueryItem]) -> String {
-    var c = URLComponents()
-    c.path = base
-    c.queryItems = items
-    return c.string ?? base
+    API.queryPath(base, items: items)
 }
 
 private func safeWebURL(_ link: String?) -> URL? {

@@ -1762,6 +1762,22 @@ struct API {
         return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
     }
 
+    /// One query parameter value, percent-encoded so `+`, `&`, `=`, `#`, and `?` survive Node's `URLSearchParams`.
+    static func queryPart(_ s: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=#?")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    /// A path with query items encoded for Node's `URLSearchParams` (a bare `+` becomes `%2B` instead of a space).
+    static func queryPath(_ base: String, items: [URLQueryItem]) -> String {
+        var c = URLComponents()
+        c.path = base
+        c.queryItems = items.isEmpty ? nil : items
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return c.string ?? base
+    }
+
     /// A request's path for the error log (ErrorLog, bug reports): without its query.
     static func logPath(_ path: String) -> String { String(path.split(separator: "?", maxSplits: 1).first ?? Substring(path)) }
 
@@ -1855,7 +1871,7 @@ struct API {
     }
     /// The hidden events of one server-folded finished turn (loaded on demand when the user expands the fold).
     func foldEvents(_ id: String, fold: String) async throws -> [ChatEvent] {
-        let q = fold.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? fold
+        let q = API.queryPart(fold)
         return try JSONDecoder().decode([ChatEvent].self, from: await send("/api/tasks/\(id)/events?fold=\(q)"))
     }
     /// The person's projects and which chat is in which (Projects.swift). Older servers answer 404: then nil.
@@ -1954,8 +1970,7 @@ struct API {
     /// Ready providers the person can switch a limited chat onto (web/limitOffers.ts, GET /api/providers?offersFor=...).
     func limitOffers(for provider: String?, away: Bool) async throws -> [LimitOffer] {
         struct Resp: Decodable { var offers: [LimitOffer]? }
-        let cur = (provider?.isEmpty == false ? provider! : "claude")
-            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "claude"
+        let cur = API.queryPart(provider?.isEmpty == false ? provider! : "claude")
         let path = "/api/providers?offersFor=\(cur)&away=\(away ? "1" : "0")"
         return try JSONDecoder().decode(Resp.self, from: await send(path, timeout: 20)).offers ?? []
     }
@@ -2473,7 +2488,7 @@ struct API {
 
     func subfolders(_ dir: String) async throws -> [String] {
         struct Response: Decodable { let folders: [String] }
-        let query = dir.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let query = API.queryPart(dir)
         return try JSONDecoder().decode(Response.self, from: await send("/api/folders/sub?dir=\(query)")).folders
     }
 
@@ -2532,10 +2547,8 @@ struct API {
     /// `before`: dictation into a box: the box's text before the new text, for the clean-up.
     func voice(wav: Data, key: String? = nil, before: String = "") async throws -> VoiceUpload {
         if API.viewOnly { throw APIError.viewOnly }
-        var q = URLComponents()
-        q.path = "/api/voice"
-        q.queryItems = [URLQueryItem(name: "lang", value: "auto")] + (before.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? [] : [URLQueryItem(name: "before", value: String(before.suffix(1500)))])
-        let path = q.string ?? "/api/voice?lang=auto"
+        let items = [URLQueryItem(name: "lang", value: "auto")] + (before.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? [] : [URLQueryItem(name: "before", value: String(before.suffix(1500)))])
+        let path = API.queryPath("/api/voice", items: items)
         let (data, resp) = try await perform({
             guard var r = request(path, method: "POST") else { return nil }
             r.setValue("audio/wav", forHTTPHeaderField: "content-type")
@@ -2572,10 +2585,7 @@ struct API {
     }
 
     func mediaRequest(_ path: String) -> URLRequest? {
-        var c = URLComponents()
-        c.path = "/media"
-        c.queryItems = [URLQueryItem(name: "path", value: path)]
-        return c.string.flatMap { request($0) }
+        request(API.queryPath("/media", items: [URLQueryItem(name: "path", value: path)]))
     }
 
     /// A voice message's recording, to play it in the chat (server voice.ts, `/media?voice=<id>`).

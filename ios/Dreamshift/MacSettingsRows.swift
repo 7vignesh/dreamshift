@@ -131,7 +131,7 @@ extension API {
         try JSONDecoder().decode(MacBrowserSites.self, from: await send("/api/macbrowser/sites", timeout: 70))
     }
     func macBrowserPreview(_ site: String) async throws -> MacBrowserPreview {
-        let q = site.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let q = API.queryPart(site)
         return try JSONDecoder().decode(MacBrowserPreview.self, from: await send("/api/macbrowser/preview?site=\(q)", timeout: 70))
     }
     /// Opens the Dreamshift Chrome on the computer (the person signs in there).
