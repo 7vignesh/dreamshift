@@ -6,6 +6,7 @@ import { type ComputerPlatform, computerName } from '../web/device.ts';
 import { browserExits, carefulSites } from './browsernet.ts';
 import { loadSensitive } from './sensitive.ts';
 import { meshConfig } from './mesh.ts';
+import { clip } from '../web/imagerefs.ts';
 
 const S = isServer();
 
@@ -271,8 +272,8 @@ D. At the end: POST /api/care/nightly {"summary": "<one or two lines: updated or
 /** The first message of an immediate repair (care.ts, startRepairs in runner.ts): a scheduled job of this task failed. */
 export const careRepairPrompt = (o: { n: string; id: string; kind: string; text: string; cron?: string; jobId?: string; gate?: string; prompt?: string; paused: boolean }) => `[Dreamshift care: a scheduled job of this chat just failed. Repair it now, by yourself; ask ${o.n} only when only ${o.n} can fix it.]
 
-What failed (${o.kind}): ${o.text.slice(0, 1500)}
-${o.cron ? `The job${o.jobId ? ` ${o.jobId}` : ''}: cron \`${o.cron}\`${o.paused ? ' (Dreamshift paused it after failed runs in a row)' : ''}${o.gate ? `, gate \`${o.gate.slice(0, 500)}\`` : ', no gate'}. Its prompt:\n> ${(o.prompt ?? '').slice(0, 2500).replace(/\n/g, '\n> ')}\n` : ''}
+What failed (${o.kind}): ${clip(o.text, 1500)}
+${o.cron ? `The job${o.jobId ? ` ${o.jobId}` : ''}: cron \`${o.cron}\`${o.paused ? ' (Dreamshift paused it after failed runs in a row)' : ''}${o.gate ? `, gate \`${clip(o.gate, 500)}\`` : ', no gate'}. Its prompt:\n> ${clip(o.prompt ?? '', 2500).replace(/\n/g, '\n> ')}\n` : ''}
 1. Find the cause: the job's prompt and its state file, the gate (run it yourself in this chat's folder and read its output and exit code), the script or tool that failed, its log.
 2. Fix it within this chat's level on this machine: its folder, its scripts, its gate and schedule, ${o.n}'s own installed Dreamshift. Never other people's things, production, money or messages to other people; never loosen a limit.
 3. Run the job's work once more now (or the gate) and check that it works.
@@ -430,7 +431,7 @@ export function inboxManagerNote(
     `- End each round with one short line per conversation in this chat (what you did and why). No cards and no report_done: the Inbox shows the result. ${n} reads this chat only when they want to.`,
     '',
     `### ${n}'s sorting rules`,
-    rules?.trim() ? rules.trim().slice(0, 20000) : `None written yet (${n} can add them in Inbox › Channels and style). Use your judgement and your memory.`,
+    rules?.trim() ? clip(rules.trim(), 20000) : `None written yet (${n} can add them in Inbox › Channels and style). Use your judgement and your memory.`,
     '',
     '### Channels and their writing style',
     'Every draft follows its channel\'s profile exactly: language, address, greeting, sign-off, length, punctuation, typical phrases.',
@@ -438,7 +439,7 @@ export function inboxManagerNote(
   for (const s of sources) {
     const lvl = s.level === 0 ? 'read only: sort, no drafts' : s.level === 1 ? 'drafts only' : s.level === 2 ? 'you may send routine replies yourself (confirmations, scheduling, thanks)' : 'you may send replies you are sure of yourself';
     lines.push('', `#### ${s.label || `${s.channel} · ${s.account}`} (channel id ${s.id}, ${s.channel}${s.connector ? `, connector ${s.connector}` : ''}; level ${s.level}: ${lvl})`);
-    lines.push(s.styleState === 'ready' && s.style ? s.style.text.slice(0, 4000) : `Style not studied yet: read ${n}'s own sent messages in this channel first and write like them.`);
+    lines.push(s.styleState === 'ready' && s.style ? clip(s.style.text, 4000) : `Style not studied yet: read ${n}'s own sent messages in this channel first and write like them.`);
   }
   return lines.join('\n');
 }
@@ -472,11 +473,11 @@ export function inboxThreadNote(
     `- Never write to anyone else, never reveal that an assistant writes.`,
     '',
     `### ${n}'s sorting rules`,
-    rules?.trim() ? rules.trim().slice(0, 20000) : `None written yet (${n} can add them in Inbox › Channels and style). Use your judgement and your memory.`,
+    rules?.trim() ? clip(rules.trim(), 20000) : `None written yet (${n} can add them in Inbox › Channels and style). Use your judgement and your memory.`,
     '',
     '### Writing style of this channel',
   ];
-  if (s?.styleState === 'ready' && s.style) lines.push('Follow it exactly: language, address, greeting, sign-off, length, punctuation, typical phrases.', s.style.text.slice(0, 6000));
+  if (s?.styleState === 'ready' && s.style) lines.push('Follow it exactly: language, address, greeting, sign-off, length, punctuation, typical phrases.', clip(s.style.text, 6000));
   else lines.push(`Not studied yet. Read ${n}'s own sent messages in this channel first and write like them.`);
   return lines.join('\n');
 }
