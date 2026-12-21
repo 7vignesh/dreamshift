@@ -107,7 +107,7 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
   assert.deepEqual(splitMail('2\n\nOn Mon, 7 Dec 2026 at 22:01, Dreamshift Agent\n<agent@example.com> wrote:\n> Shall I book the room for Friday? 1. Yes 2. No Answer with the number.', [SENT]), { text: '2', own: '2', rest: '' });
   assert.equal(splitMail('Ja\n\nAm 07.12.2026 um 22:01 schrieb Dreamshift <agent@example.com>:\n> Frage', ['Frage']).rest, '');
   // Other languages: the header is known by its shape (the address, a date, ":" at the end) right above the quote.
-  for (const head of ['Le lun. 7 déc. 2026 à 22:01, Dreamshift <agent@example.com> a écrit :', 'În lun., 7 dec. 2026 la 22:01, Dreamshift <agent@example.com> a\nscris:'])
+  for (const head of ['Le lun. 7 déc. 2026 à 22:01, Dreamshift <agent@example.com> a écrit :', 'În lun., 7 dec. 2026 la 22:01, Dreamshift <agent@example.com> a\nscris:', '2026年12月7日 22:01、Dreamshift <agent@example.com>：'])
     assert.deepEqual(splitMail(`Sí\n\n${head}\n> Frage`, ['Frage']), { text: 'Sí', own: 'Sí', rest: '' }, head);
   // The shape alone is not a quote header: it needs the date and the quote below it.
   assert.equal(splitMail('Ask Ada <ada@example.com>:\n> Which day?').own, 'Ask Ada <ada@example.com>:');
