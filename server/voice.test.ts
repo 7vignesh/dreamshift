@@ -357,3 +357,16 @@ test('a dictated send keeps asText on the chat row through the transcript', asyn
   assert.equal(ev.text, 'Mach weiter.');
   assert.equal(ev.voice?.asText, true);
 });
+
+test('a failed transcription keeps a long error whole at 200 characters', async () => {
+  try {
+    voice._resetVoice(async () => {
+      throw new Error(`${'e'.repeat(199)}\u{1F600}tail`);
+    });
+    const v = voice.saveVoice(wav(0.1), null);
+    const r = await voice.voiceResult(v.id);
+    assert.deepEqual(r, { state: 'failed', text: '', error: 'e'.repeat(199) });
+  } finally {
+    voice._resetVoice();
+  }
+});

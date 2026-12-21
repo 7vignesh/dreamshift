@@ -10,7 +10,7 @@ import { cleanup, transcribe, type BoxDraft } from './dictate.ts';
 import { applySnippets } from './dictformat.ts';
 import { speechPrefs } from './speech/prefs.ts';
 import { uploadPaths } from './uploadpaths.ts';
-import { joinTranscript } from '../web/imagerefs.ts';
+import { clip, joinTranscript } from '../web/imagerefs.ts';
 
 const DIR = path.join(DATA_DIR, 'voice');
 
@@ -159,7 +159,7 @@ export function voiceResult(id: string): Promise<VoiceResult> {
           r = text ? { state: 'done', text } : { state: 'empty', text: '' };
           break;
         } catch (e) {
-          r = { state: 'failed', text: '', error: ctrl.signal.aborted ? why() : (e as Error).message.slice(0, 200) };
+          r = { state: 'failed', text: '', error: ctrl.signal.aborted ? why() : clip((e as Error).message, 200) };
           if (ctrl.signal.aborted) break;
           if (attempt < 2) await Promise.race([new Promise((ok) => setTimeout(ok, 1500 * (attempt + 1))), cancelled.catch(() => {})]);
         }
