@@ -13,6 +13,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { getTask } from './store.ts';
 import type { Task } from './store.ts';
 import { kitText } from './kit.ts';
+import { clip } from '../web/imagerefs.ts';
 import { checkHelperHeaders } from './mcpproxy.ts';
 // Sealed connectors link their requests to a key request on the person's devices (its hooks register on import).
 import './connseal.ts';
@@ -222,7 +223,7 @@ export function toolMode(account: Pick<Account, 'provider'>, tool: string, readO
 }
 
 /** A short, readable line of a tool call for the person's phone: its name and its first arguments. */
-const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const cut = (s: string, n: number) => (s.length > n ? `${clip(s, n - 1)}…` : s);
 export function callSummary(tool: string, args: unknown): string {
   const parts = Object.entries((args && typeof args === 'object' ? args : {}) as Record<string, unknown>)
     .filter(([k]) => !/^user_google_email$|^account$/.test(k))

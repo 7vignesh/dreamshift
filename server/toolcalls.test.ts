@@ -24,6 +24,8 @@ test('argsLine: one short line', () => {
   assert.equal(long.length, 160);
   assert.ok(long.endsWith('…'));
   assert.equal(argsLine(undefined), '{}');
+  // An emoji across the cut goes whole: half of it is a broken character.
+  assert.equal(argsLine({ t: `${'x'.repeat(152)}😀😀` }), `{"t":"${'x'.repeat(152)}…`);
 });
 
 test('ask_user and report_done are not kept (their own events show them); the list is capped', () => {

@@ -4,6 +4,7 @@
 // a title and a legend. Other kinds (3D surfaces, radar, bubble, stock) draw what they can as columns or say so.
 // Pure: the file's text only goes into the SVG escaped, colours only through the caller's checked `color`.
 import { child, find, findAll, kids, type XmlNode } from './officezip.ts';
+import { clip as cutAt } from '../web/imagerefs.ts';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -127,7 +128,7 @@ export function shortNum(v: number, pct = false, step?: number): string {
   return `${text}${['k', 'M', 'B'][u]}`;
 }
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const clip = (s: string, n: number) => (s.length > n ? `${cutAt(s, n - 1)}…` : s);
 
 /** The chart as an SVG that fills a box of `w`×`h` (any unit: only the ratio counts). `palette`: the theme's accents. Pure. */
 export function chartSvg(chart: Chart, w: number, h: number, palette: string[]): string {

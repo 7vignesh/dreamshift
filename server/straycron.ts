@@ -6,6 +6,7 @@
 import type { Task } from './store.ts';
 import { isRetroJob } from './retro.ts';
 import { careForJob } from './care.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export type WorkflowJob = NonNullable<Task['workflow']>['jobs'][number];
 type ScheduleTask = Pick<Task, 'bot' | 'channel' | 'workflow' | 'owner' | 'quiet'>;
@@ -23,7 +24,7 @@ export function jobLabel(job: Pick<WorkflowJob, 'title' | 'prompt' | 'cron'>): s
   if (title) return title;
   const first = (job.prompt ?? '').replace(/\s+/g, ' ').trim();
   if (!first) return job.cron;
-  return first.length > 48 ? `${first.slice(0, 47)}…` : first;
+  return first.length > 48 ? `${clip(first, 47)}…` : first;
 }
 
 // One-line summary of active jobs, e.g. `"Master CI watch" (*/10 * * * *)`.

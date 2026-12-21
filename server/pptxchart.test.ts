@@ -27,6 +27,12 @@ test('a chart title linked to a cell uses its cached text', () => {
   assert.match(chartSvg(chart, 16, 9, []), />Revenue &amp; costs<\/text>/);
 });
 
+test('chartSvg: a long title cut at an emoji keeps it whole', () => {
+  const svg = chartSvg({ title: `${'T'.repeat(88)}📈 more`, groups: [{ kind: 'bar', horizontal: false, grouping: 'clustered', series: [{ name: 'S', cats: ['Q1'], vals: [1], points: new Map() }] }] }, 16, 9, []);
+  assert.ok(svg.includes(`>${'T'.repeat(88)}…</text>`));
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])/.test(svg));
+});
+
 test('chartSvg: columns, a pie, and the file’s text only escaped', () => {
   const tree = parseXml(`<c:chartSpace ${C}><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>&lt;script&gt;x</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:barDir val="col"/>${ser('A', [1, 2, 3])}</c:barChart></c:plotArea></c:chart></c:chartSpace>`);
   const svg = chartSvg(readChart(tree, noColor)!, 16, 9, ['#112233']);

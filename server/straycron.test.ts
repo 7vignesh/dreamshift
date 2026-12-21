@@ -29,6 +29,8 @@ test('jobLabel prefers title and truncates long prompts cleanly', () => {
   const long = jobLabel(job({ title: undefined, prompt: 'A'.repeat(60) }));
   assert.equal(long.length, 48);
   assert.ok(long.endsWith('…'));
+  // An emoji across the cut goes whole: half of it is a broken character.
+  assert.equal(jobLabel(job({ title: undefined, prompt: `${'A'.repeat(46)}😀 and more` })), `${'A'.repeat(46)}…`);
 });
 
 test('nonBotScheduleNote lists active jobs and skips Bots and paused-only tasks', () => {

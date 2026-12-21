@@ -637,6 +637,10 @@ test('Updates.replaceHeld strips a trailing warning before flush without emittin
   assert.equal(u.last, 'Checked the diff.');
 });
 
+test('acpErrorMessage keeps an emoji at the cut whole', () => {
+  assert.equal(acpErrorMessage({ message: `${'x'.repeat(498)}😀 and more` }), `${'x'.repeat(498)}…`);
+});
+
 test('acpErrorMessage adds the agent\'s own words to a bare internal error', () => {
   // Qwen Code: the API's answer only in data.details.
   assert.equal(
