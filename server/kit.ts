@@ -359,7 +359,7 @@ export async function setKey(person: KitPerson | null, name: string, value: stri
   if (name === GATEWAY_KEY) throw new KitError(`${GATEWAY_KEY} is your gateway key; change it with taskdesk export-to from your Mac.`, null);
   if (typeof value !== 'string' || !value.trim()) throw new KitError('The key is empty.', null);
   if (value.length > 64 * 1024 || value.includes('\0')) throw new KitError('That is not a key.', null);
-  await kitText(person, ['secret', 'set', name, '--stdin'], { stdin: value });
+  await kitText(person, ['secret', 'set', name, '--stdin'], { stdin: value.trim() });
   await kitText(person, ['apply']).catch(() => '');
 }
 

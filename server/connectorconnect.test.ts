@@ -202,7 +202,10 @@ test('connect: a missing key answers 400 with the plan, nothing stored; then the
   assert.equal((await call('bob', 'POST', '/api/connectors/connect', { id: 'linear', keys: { TASKDESK_KIT_GATEWAY_TOKEN: 'v' } })).status, 400);
 
   const value = 'lin_api_SUPERSECRET_9';
-  const ok = await call('bob', 'POST', '/api/connectors/connect', { id: 'linear', keys: { LINEAR_API_KEY: value } });
+  const empty = await call('bob', 'POST', '/api/connectors/connect', { id: 'linear', keys: { LINEAR_API_KEY: ' \t ' } });
+  assert.equal(empty.status, 400);
+  assert.match(String(empty.json.error), /LINEAR_API_KEY is empty/);
+  const ok = await call('bob', 'POST', '/api/connectors/connect', { id: 'linear', keys: { LINEAR_API_KEY: ` \t${value} \r\n` } });
   assert.equal(ok.status, 200, ok.text);
   assert.deepEqual(ok.json, { name: 'linear', next: 'done' });
   assert.equal(state('td-bob').values.LINEAR_API_KEY, value);
