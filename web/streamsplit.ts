@@ -20,8 +20,10 @@ export function splitStreamed(text: string): { done: string; tail: string } {
     const fence = FENCE.exec(line);
     if (fence) {
       const mark = fence[1];
-      if (open === null) open = mark;
-      else if (mark[0] === open[0] && mark.length >= open.length && !line.slice(line.indexOf(mark) + mark.length).trim()) open = null;
+      const rest = line.slice(fence[0].length);
+      if (open === null) {
+        if (mark[0] !== '`' || !rest.includes('`')) open = mark;
+      } else if (mark[0] === open[0] && mark.length >= open.length && !rest.trim()) open = null;
     }
     const isBlank = !line.trim();
     // A blank line after text, outside a fence, with a line after it: what came before is a finished block.

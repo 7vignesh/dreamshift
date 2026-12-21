@@ -46,3 +46,8 @@ test('splitStreamed: handles code fences indented inside nested lists', () => {
   const tabbed = 'A\n\n\t~~~\n\tline1\n\n\tline2';
   assert.deepEqual(parts(tabbed), { done: 'A\n\n', tail: '\t~~~\n\tline1\n\n\tline2' });
 });
+
+test('splitStreamed: inline backtick spans starting a line do not open a fence', () => {
+  assert.deepEqual(parts('```code```\n\nAfter'), { done: '```code```\n\n', tail: 'After' });
+  assert.deepEqual(parts('```a``` and more\n\nAfter'), { done: '```a``` and more\n\n', tail: 'After' });
+});
