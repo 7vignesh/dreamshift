@@ -51,3 +51,18 @@ test("a backslash in single quotes is plain text, so the string ends at the next
   // The comment after such a string is seen as one: its "\\" does not pull the output into the command Run starts.
   assert.equal(commandOf("$ tr '\\' / < paths.txt # ends in \\\na/b", "console"), "tr '\\' / < paths.txt # ends in \\");
 });
+
+test("heredoc delimiters are read from tokens, not quoted strings or shifts, and allow backslash-quoted words", () => {
+  // Single-quoted and double-quoted <<EOF must not start a heredoc or swallow following output and prompts.
+  assert.equal(commandOf("$ grep '<<EOF' script.sh\ncat <<EOF\nhello\n$ ls\nREADME.md", "console"), "grep '<<EOF' script.sh\nls");
+  assert.equal(commandOf('$ echo "use <<EOF for heredocs"\nuse <<EOF for heredocs\n$ pwd\n/home', "console"), 'echo "use <<EOF for heredocs"\npwd');
+  // A quoted <<EOF before a real heredoc must not hide the real delimiter.
+  assert.equal(commandOf("$ echo '<<EOF' && cat <<END\nbody\nEND\nok", "console"), "echo '<<EOF' && cat <<END\nbody\nEND");
+  // An arithmetic shift with variable names starts no heredoc.
+  assert.equal(commandOf("$ echo $((a<<b))\n8\n$ ls\nfile.txt", "console"), "echo $((a<<b))\nls");
+  // Backslash-quoted and <<- heredoc delimiters are recognized.
+  assert.equal(commandOf("$ cat <<\\EOF > a.txt\nhello\nEOF\nok", "console"), "cat <<\\EOF > a.txt\nhello\nEOF");
+  assert.equal(commandOf("$ cat <<-\\EOF\n\thello\n\tEOF\nok", "console"), "cat <<-\\EOF\n\thello\n\tEOF");
+  assert.equal(commandOf("$ cat <<-'EOF'\n\thello\n\tEOF\nok", "console"), "cat <<-'EOF'\n\thello\n\tEOF");
+  assert.equal(commandOf('$ cat <<- "EOF"\n\thello\n\tEOF\nok', "console"), 'cat <<- "EOF"\n\thello\n\tEOF');
+});

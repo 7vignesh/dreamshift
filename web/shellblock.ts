@@ -16,8 +16,34 @@ const code = (line: string) =>
     .join("");
 /** Whether a command line goes on in the next one: it ends in an unescaped `\` (one in a comment ends nothing). */
 const continues = (line: string) => (/\\+$/.exec(code(line))?.[0].length ?? 0) % 2 === 1;
-/** The end word of a heredoc a command line starts (`cat <<'EOF'`, `<<-END`), if any; not a `<<<` string or `1<<2`. */
-const heredocEnd = (line: string) => /(?<!<)<<(?!<)-?\s*(['"]?)([A-Za-z_][\w.-]*)\1/.exec(code(line))?.[2];
+const HEREDOC_WORD = /^\\?([A-Za-z_][\w.-]*)$/;
+const HEREDOC_QUOTED = /^(?:'([A-Za-z_][\w.-]*)'|"([A-Za-z_][\w.-]*)")$/;
+
+/** The end word of a heredoc a command line starts (`cat <<'EOF'`, `<<-END`, `<<\EOF`), if any; ignores `<<` inside
+ *  quotes or comments, `<<<` here-strings, and arithmetic shifts like `$((1<<2))` or `$((a<<b))`. */
+function heredocEnd(line: string): string | undefined {
+  const toks = shellTokens(line);
+  for (let i = 0; i + 1 < toks.length; i++) {
+    if (toks[i].k !== "op" || toks[i].t !== "<" || toks[i + 1].k !== "op" || toks[i + 1].t !== "<") continue;
+    if (i > 0 && toks[i - 1].k === "op" && toks[i - 1].t === "<") continue;
+    let j = i + 2;
+    if (toks[j]?.k === "op" && toks[j].t === "<") continue;
+    if (toks[j] && toks[j].k !== "str" && toks[j].k !== "com" && toks[j].t.startsWith("-")) {
+      if (toks[j].t === "-") j++;
+      else {
+        const m = HEREDOC_WORD.exec(toks[j].t.slice(1));
+        if (m) return m[1];
+        continue;
+      }
+    }
+    while (j < toks.length && /^\s+$/.test(toks[j].t)) j++;
+    const tok = toks[j];
+    if (!tok || tok.k === "com" || tok.k === "op" || tok.k === "var") continue;
+    const m = tok.k === "str" ? HEREDOC_QUOTED.exec(tok.t) : HEREDOC_WORD.exec(tok.t);
+    if (m) return m[1] ?? m[2];
+  }
+  return undefined;
+}
 
 /** The command to run from a block's text: `$ ` prompts dropped; when some lines have a prompt, only those count (the
  *  rest is output), together with the lines that belong to a prompted command: those after a line ending in `\` and
