@@ -211,10 +211,10 @@ export function cleanSendAt(v: unknown, now: number): number | null {
 /** Seconds left of an undo window (for the toast's countdown), never below 0. */
 export const secondsLeft = (sendAt: number, now: number) => Math.max(0, Math.ceil((sendAt - now) / 1000));
 
-/** A fetch that got no answer (the network, a timeout) or only a proxy's bare 502/503/504 (no error of the service's
- *  own): the service may have the send or not. */
+/** A fetch that got no answer (the network, a timeout), a proxy's bare 502/503/504 (no error of the service's own) or
+ *  api.ts's LostError (every try of the request rule got no answer): the service may have the send or not. */
 export const isNetworkError = (e: unknown): boolean =>
-  e instanceof TypeError || (typeof DOMException !== "undefined" && e instanceof DOMException && (e.name === "AbortError" || e.name === "TimeoutError")) || (e instanceof Error && /^HTTP 50[234]$/.test(e.message));
+  e instanceof TypeError || (e instanceof Error && e.name === "LostError") || (typeof DOMException !== "undefined" && e instanceof DOMException && (e.name === "AbortError" || e.name === "TimeoutError")) || (e instanceof Error && /^HTTP 50[234]$/.test(e.message));
 
 const newAttempt = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, "");
 

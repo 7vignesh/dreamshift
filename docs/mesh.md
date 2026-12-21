@@ -91,9 +91,12 @@ Besides its own window, a computer reaches the server in four more ways. Each go
 
 Not yet over the Dreamshift network: the server browser's live video (WebRTC needs a TURN path through the network; the live view's JPEG pictures work).
 
-## Requests and the connection (phone apps)
+## Requests and the connection (every app)
 
-One model for every request of the iPhone and Android apps. Before it, the
+One model for every request of the iPhone and Android apps, and for every change (a send, an action) of the web and
+desktop app (`web/connection.ts`, `change` in `web/api.ts`: the same budgets, failure kinds and waits; the browser
+cannot tell "refused" from "no answer", so a failed fetch counts as no answer unless the browser knows it is offline,
+and a proxy's 502/503/504 without the service's own error text counts as no answer too; it has no node to start). Before it, the
 apps failed fast and differently in each place: a send while the node started again after a return to the app or a
 network change showed "Cannot reach the server over the Dreamshift network", a new chat whose answer was lost showed
 "Not started" and, sent again with a new id, started twice (#984), one failed list load made the app view only, and
@@ -109,7 +112,7 @@ each waiting request ran a failed node start again, each up to a minute.
    two such requesters ended each other's node every few seconds and neither server ever connected. A join with a new
    server's code (`takeOver`) and a notification's button in the background still start the other server's node.
 2. **Every request waits, then tries again by one rule.** `web/connection.cases.json` is the rule (iPhone
-   `ConnectionRules` in `ios/Dreamshift/Connection.swift`, Android `api/ConnectionRules.kt`; both run every case). A
+   `ConnectionRules` in `ios/Dreamshift/Connection.swift`, Android `api/ConnectionRules.kt`, web `web/connection.ts`; all three run every case). A
    request has a budget (a read 20 s, a send 30 s, longer when its own timeout is longer). A failure is one of:
    `refused` (nothing took the connection, e.g. the node's proxy is gone), `unreachable` (the proxy found no path to
    the server: its 502 says `X-Taskdesk-Net-Error: unreachable`), `noNetwork`, `start` (the node did not start) or

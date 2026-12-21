@@ -3092,7 +3092,12 @@ export const Chat = memo(function Chat(props: {
             </div>
           );
         })()}
-        {!ev.queued && (
+        {!ev.queued && ev.local && ev.sendState === "sending" && (
+          // Its call still runs (and tries again by the request rule, connection.ts): said quietly in the toolbar's place,
+          // only after a moment, so a send that gets through at once shows nothing.
+          <div className="msg-toolbar msg-sending">{tr("Sending…")}</div>
+        )}
+        {!ev.queued && !(ev.local && ev.sendState === "sending") && (
         <div className="msg-toolbar">
           {canReact && !ev.local && <ReactPicker onPick={(e) => stable.react(ev.id, e, !reactionChips(ev.reactions, isMultiplayer() ? myId() ?? undefined : undefined).some((c) => c.emoji === e && c.mine))} />}
           {canQuote(ev) && (

@@ -65,6 +65,10 @@ test('only a lost connection makes a message "Not sent" with Retry; a refusal of
   assert.ok(isLost(timeout));
   assert.ok(isLost(new Error('HTTP 502')));
   assert.ok(isLost(new Error('HTTP 503')));
+  // The request rule's own verdict after its budget (connection.ts), also for a proxy's 502 with a text of its own.
+  const lost = new Error('The server is restarting or not answering (HTTP 502). Try again in a moment.');
+  lost.name = 'LostError';
+  assert.ok(isLost(lost));
   assert.ok(!isLost(new Error('Empty reply')));
   assert.ok(!isLost(new Error('HTTP 403')));
   assert.ok(!isLost('nope'));

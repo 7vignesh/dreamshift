@@ -132,6 +132,9 @@ test("send keys: one per attempt, kept after a lost answer, new after an answer 
   assert.equal(isNetworkError(new Error("HTTP 502")), true, "a proxy's bare 502: the service may have it");
   assert.equal(isNetworkError(new Error("The conversation is gone.")), false);
   assert.equal(isNetworkError(new Error("HTTP 400")), false);
+  // Every try of the request rule got no answer (api.ts): the service may have the send.
+  const { LostError } = await import("./connection.ts");
+  assert.equal(isNetworkError(new LostError("Failed to fetch", "noAnswer")), true);
 });
 
 test("a late answer for one mail leaves the next mail's retry key alone", async () => {

@@ -23,8 +23,7 @@ export const SENT_KEEP_MS = 15_000;
 /** A full load of the chat that finished this long after the service's OK is the truth: the event is in it, or the
  *  service shows it under another text (a note, files). */
 export const SYNC_GRACE_MS = 2_000;
-/** The longest the reply call may run before it counts as not sent (api.ts `reply`): the service answers at once. */
-export const SEND_TIMEOUT_MS = 30_000;
+
 
 const same = (a: string, b: string) => a.trim() === b.trim();
 
@@ -53,7 +52,8 @@ export function isEcho(e: ChatEvent, l: Pick<PendingMsg, "ev" | "seen"> & { stat
  */
 export function isLost(e: unknown): boolean {
   if (!(e instanceof Error)) return false;
-  if (e.name === "TypeError" || e.name === "AbortError" || e.name === "TimeoutError" || e.name === "NetworkError") return true;
+  // LostError: the request rule (connection.ts) used up the send's budget without an answer of the service.
+  if (e.name === "LostError" || e.name === "TypeError" || e.name === "AbortError" || e.name === "TimeoutError" || e.name === "NetworkError") return true;
   return /^HTTP (0|502|503|504)$/.test(e.message);
 }
 

@@ -22,7 +22,7 @@ import type { UpdateFeed } from './updateprogress.ts';
 import type { SessionCommand } from './slash.ts';
 import { asList } from './lists.ts';
 import type { SeenDevice } from './devices.ts';
-import { SEND_TIMEOUT_MS } from './unsent.ts';
+import { budget, failureOfAnswer, failureOfError, LostError, plan, SEND_TRY_MS, type Failure } from './connection.ts';
 import type { Priority } from './priority.ts';
 import type { JobLast, WorkItem, WorkStatus } from './worklist.ts';
 import type { AutoDraft, InboxSource, InboxThread } from './inbox-rules.ts';
@@ -438,7 +438,7 @@ export type TodoFields = { text?: string; notes?: string; group?: string | null;
 /** 'coordinator': the removed Coordinator session wrote it (old chats only). */
 export type UserBy = 'person' | 'orchestrator' | 'system' | 'coordinator';
 /** Where a user message sits in the Claude Code session (server/store.ts): set once it went in; `queued` while the agent has not read it. */
-export type SessionRef = { uuid?: string; parentUuid?: string | null; sessionId?: string; queued?: boolean; /** Send now was pressed: the agent's step is stopping, it reads this at once */ sendingNow?: boolean; /** web only: shown at once, the service does not have it yet */ local?: true; /** web only, with `local`: `sent` the service answered OK (its copy is on the way), `failed` it did not get through (Retry) (unsent.ts) */ sendState?: 'sent' | 'failed' };
+export type SessionRef = { uuid?: string; parentUuid?: string | null; sessionId?: string; queued?: boolean; /** Send now was pressed: the agent's step is stopping, it reads this at once */ sendingNow?: boolean; /** web only: shown at once, the service does not have it yet */ local?: true; /** web only, with `local`: `sending` its call runs (tries again by the request rule, connection.ts), `sent` the service answered OK (its copy is on the way), `failed` it did not get through (Retry) (unsent.ts) */ sendState?: 'sending' | 'sent' | 'failed' };
 export type Act = 'split' | 'kept' | 'merge' | 'closed' | 'account' | 'provider' | 'clear' | 'place' | 'schedule' | 'unschedule' | 'remind' | 'unremind' | 'reminded' | 'archive' | 'unarchive' | 'reply' | 'stop' | 'resume' | 'rename' | 'access' | 'report' | 'priority' | 'page' | 'widget' | 'import' | 'clipboard' | 'overlap';
 /** One field of a card's form (ask_user `fields`). */
 export type CardField = { label: string; placeholder?: string; value?: string; kind?: 'long' | 'code' };
@@ -529,6 +529,9 @@ async function call<T>(method: string, url: string, body?: unknown, timeoutMs?: 
     if (existing) return existing as Promise<T>;
   }
   const run = (async () => {
+    // A change (a send, an action) follows the request rule of every app (connection.ts): a try that got no answer goes
+    // out again until its budget is spent, a keyed one in short tries. Only then it counts as not sent (LostError).
+    if (method !== 'GET') return (await change(method, url, body, timeoutMs, key)) as T;
     const started = Date.now();
     for (;;) {
       const res = await fetch(url, {
@@ -571,6 +574,65 @@ async function call<T>(method: string, url: string, body?: unknown, timeoutMs?: 
     );
   }
   return run;
+}
+
+/** No network known to the browser: a hint only (a VPN or a captive portal can fool it), used to tell a fetch that
+ *  never left the device from one that may have reached the service. */
+const browserOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+
+/**
+ * One change (POST, PUT, DELETE …) by the request rule of every app (connection.ts, docs/mesh.md "Requests and the
+ * connection"): a try that got no answer (the network, a timeout, a proxy's 502/503/504 while the service is away)
+ * goes out again within the budget (30 s, or the call's own longer wait). A keyed send (`key`: its Idempotency-Key,
+ * the service answers a repeat with the first answer) goes out again in any case, in tries of at most 10 s; a send
+ * without a key only when nothing of it left this device (the Dreamshift network's proxy says so). After the budget it
+ * throws LostError: not sent, Retry may send it again with the same key. Any answer of the service is final.
+ */
+async function change(method: string, url: string, body: unknown, timeoutMs: number | undefined, key: string | undefined): Promise<unknown> {
+  const started = Date.now();
+  const total = Math.max(budget(method), timeoutMs ?? 0);
+  for (let attempt = 1; ; attempt++) {
+    const left = total - (Date.now() - started);
+    // A call with a longer wait of its own (a slow action) keeps it per try.
+    const tryMs = key ? Math.min(Math.max(timeoutMs ?? 0, SEND_TRY_MS), Math.max(left, 1000)) : timeoutMs;
+    let failure: Failure;
+    let status: number | undefined;
+    let last: string;
+    // Known before the try: a device that went offline while the request was out may still have sent it.
+    const online = browserOnline();
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { 'x-taskdesk': '1', ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { 'idempotency-key': key } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        ...(tryMs ? { signal: AbortSignal.timeout(tryMs) } : {}),
+      });
+      // An empty or non-JSON body is an answer; a body cut off by the network or the try's time is none.
+      const data = await res.json().catch((e) => {
+        if (failureOfError(e)) throw e;
+        return {};
+      });
+      const payload = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+      const f = failureOfAnswer(res.status, res.headers.get('x-taskdesk-net-error'), typeof payload.error === 'string');
+      // This device left the Dreamshift network: no try gets through again (the desktop app shows its own page).
+      if (f === 'removed') throw new ApiError(res.status, tr('The server is restarting or not answering (HTTP {status}). Try again in a moment.', { status: res.status }), payload);
+      if (!f) {
+        if (!res.ok) throw new ApiError(res.status, typeof payload.error === 'string' ? payload.error : `HTTP ${res.status}`, payload);
+        return data;
+      }
+      [failure, status, last] = [f, res.status, `HTTP ${res.status}`];
+    } catch (e) {
+      const f = failureOfError(e, online);
+      if (!f) throw e;
+      [failure, status, last] = [f, undefined, (e as Error).message];
+    }
+    const next = plan({ method, keyed: !!key, failure, attempt, elapsed: Date.now() - started, settling: false, budget: total });
+    if (!next.retry) {
+      const message = status ? tr('The server is restarting or not answering (HTTP {status}). Try again in a moment.', { status }) : last;
+      throw new LostError(message, failure, status);
+    }
+    if (next.wait) await new Promise((r) => setTimeout(r, next.wait));
+  }
 }
 
 /** A GET that answers with a list: anything else throws (lists.ts). */
@@ -786,7 +848,7 @@ const rawApi = {
   speechKey: (provider: SpeechCloudId, value: string, url?: string) => call<{ hasKey: boolean }>('POST', '/api/speech/key', { provider, value, ...(url ? { url } : {}) }),
   speechOpenRouterModels: () => call<{ models: { id: string; name: string }[] }>('GET', '/api/speech/openrouter-models'),
   speechTest,
-  replyVoice: (id: string, text: string, mode: 'wait' | 'continue', askId: string | undefined, voice: string, asText = false, key?: string) => call('POST', `/api/tasks/${id}/reply`, { text, mode, askId, voice, ...(asText ? { voiceText: true } : {}) }, SEND_TIMEOUT_MS, key),
+  replyVoice: (id: string, text: string, mode: 'wait' | 'continue', askId: string | undefined, voice: string, asText = false, key?: string) => call('POST', `/api/tasks/${id}/reply`, { text, mode, askId, voice, ...(asText ? { voiceText: true } : {}) }, undefined, key),
   /** A recording's text for the reply box (dictation, web/voicetext.ts): waits up to 50 s on the service. */
   voiceText: (rec: string) => call<{ state: VoiceMeta['state']; text: string; error?: string }>('GET', `/api/voice/${encodeURIComponent(rec)}/text`, undefined, 70_000),
   /** "Transcribe again" on a voice message whose transcription failed (`event`: its chat row). */
@@ -987,7 +1049,7 @@ const rawApi = {
   /** `note`: the person's own text along with a picked option ("option + note", docs/cards.md). */
   // The service answers a reply at once: one that hangs (a restart, a dead connection) counts as not sent (unsent.ts).
   // `key`: the message's Idempotency-Key (sendKey), the same on Retry.
-  reply: (id: string, text: string, mode: 'wait' | 'continue', askId?: string, note?: string, key?: string) => call('POST', `/api/tasks/${id}/reply`, { text, mode, askId, ...(note?.trim() ? { note } : {}) }, SEND_TIMEOUT_MS, key),
+  reply: (id: string, text: string, mode: 'wait' | 'continue', askId?: string, note?: string, key?: string) => call('POST', `/api/tasks/${id}/reply`, { text, mode, askId, ...(note?.trim() ? { note } : {}) }, undefined, key),
   /** A bug report card's option (docs/bug-reports.md): `open: 'report'` asks the client to open its report dialog. */
   replyBugCard: (id: string, text: string, askId: string, client: unknown) => call<{ ok?: boolean; open?: 'report' | 'github'; newTaskId?: string; report?: string | { id: string; status: string } }>('POST', `/api/tasks/${id}/reply`, { text, mode: 'continue', askId, client }),
   bugReports: () => call<{ sending: boolean; offers: boolean; reports: BugReportRow[]; repo?: string; github?: string | null }>('GET', '/api/bug-reports'),

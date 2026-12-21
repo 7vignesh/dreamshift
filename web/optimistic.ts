@@ -177,7 +177,7 @@ export function withLocal(evs: ChatEvent[], l: { msgs: PendingMsg[]; patches: Re
         return p && Date.now() - p.at <= KEEP_MS ? ({ ...e, ...p.patch } as ChatEvent) : e;
       })
     : evs;
-  return l.msgs.length ? [...patched, ...l.msgs.map((m) => (m.state === "sending" ? m.ev : { ...m.ev, sendState: m.state }))] : patched;
+  return l.msgs.length ? [...patched, ...l.msgs.map((m) => ({ ...m.ev, sendState: m.state }))] : patched;
 }
 
 /**
