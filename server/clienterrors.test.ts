@@ -43,3 +43,11 @@ test('recordClientError writes one line per kept report', () => {
   assert.equal(lines.length, 1);
   assert.deepEqual(JSON.parse(lines[0]), { at: now, person: 'td-alice', kind: 'error', message: 'TypeError: x is undefined', where: '/' });
 });
+
+test('cleanReport keeps a long message, stack or where whole at its limit', () => {
+  const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  const r = cleanReport({ message: `${'a'.repeat(499)}\u{1F600}tail`, stack: `${'s'.repeat(3999)}\u{1F600}tail`, where: `/${'w'.repeat(298)}\u{1F600}` })!;
+  assert.equal(r.message, 'a'.repeat(499));
+  assert.equal(r.stack, 's'.repeat(3999));
+  assert.ok(!lone.test(r.where ?? ''), JSON.stringify(r.where));
+});

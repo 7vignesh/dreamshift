@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './store.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export type ClientError = { at: number; person: string | null; kind: string; message: string; stack?: string; where?: string; build?: string };
 
@@ -12,7 +13,7 @@ const SAME_GAP = 10 * 60_000;
 
 /** Cuts a report to what helps find the bug, and drops what is not one. */
 export function cleanReport(body: Record<string, unknown>): Omit<ClientError, 'at' | 'person'> | null {
-  const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+  const str = (v: unknown, n: number) => (typeof v === 'string' ? clip(v, n) : undefined);
   const message = str(body.message, 500)?.trim();
   if (!message) return null;
   const kind = ['error', 'rejection', 'render'].includes(String(body.kind)) ? String(body.kind) : 'error';
