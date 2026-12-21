@@ -307,3 +307,32 @@ test('Claude Code: an incomplete newer copy does not block importing a listed se
   assert.equal((await listSessions({ home, now })).find(s => s.id === id)?.title, 'Login page')
   assert.equal((await showSession('claude', id, { home }))?.title, 'Login page')
 })
+
+test('a title or message cut at its limit never ends in half an emoji', async () => {
+  const at = new Date().toISOString()
+  const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+  const codexTitle = (text) => readCodex([
+    j({ type: 'session_meta', timestamp: at, payload: { id: 'cccccccc-3333', cwd: '/x', originator: 'codex_cli_rs' } }),
+    j({ type: 'response_item', timestamp: at, payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text } ] } }),
+  ]).meta.title
+  const claudeTitle = (text) => readClaude([j({ type: 'user', entrypoint: 'cli', cwd: '/x', timestamp: at, message: { role: 'user', content: text } })], 'aaaaaaaa-1111').meta.title
+  for (const title of [codexTitle, claudeTitle]) {
+    // The cut at 120 falls inside the emoji: it is left out whole.
+    assert.equal(title('a'.repeat(119) + '😀 and more'), 'a'.repeat(119) + '…')
+    // An emoji that ends at the limit stays.
+    assert.equal(title('a'.repeat(118) + '😀 and more'), 'a'.repeat(118) + '😀…')
+    // Exactly at the limit: not cut.
+    assert.equal(title('a'.repeat(118) + '😀'), 'a'.repeat(118) + '😀')
+  }
+  // A message cut at 6000 in show.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'td-sessions-'))
+  const proj = path.join(home, '.claude', 'projects', '-x')
+  fs.mkdirSync(proj, { recursive: true })
+  fs.writeFileSync(path.join(proj, 'aaaaaaaa-1111.jsonl'), [
+    j({ type: 'user', entrypoint: 'cli', cwd: '/x', timestamp: at, message: { role: 'user', content: 'x'.repeat(5999) + '🎉 the rest' } }),
+    j({ type: 'assistant', cwd: '/x', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }] } }),
+  ].join('\n'))
+  const s = await showSession('claude', 'aaaaaaaa-1111', { home })
+  assert.equal(s.messages[0].text, 'x'.repeat(5999) + '…')
+  assert.ok(!s.messages.some((m) => lone.test(m.text)) && !lone.test(s.title))
+})
