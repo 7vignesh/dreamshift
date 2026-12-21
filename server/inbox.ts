@@ -21,6 +21,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DATA_DIR, broadcast, getTask, updateTask } from './store.ts';
 import { setAside } from './setaside.ts';
+import { readOut } from './inboxsend.ts';
 import { AUTO_DEFAULT, cleanLevel, cleanState, keptThreads, lastOther, MAX_MESSAGES, MAX_THREADS, type AutoDraft, type InboxData, type InboxMessage, type InboxSource, type InboxThread, type SourceSync, type ThreadState } from '../web/inbox-rules.ts';
 import { searchParticipants } from '../web/inboxsearch.ts';
 import { clip } from '../web/imagerefs.ts';
@@ -59,7 +60,8 @@ export function readInbox(person: string | null): InboxData {
 }
 
 function save(person: string | null, data: InboxData) {
-  data.threads = keptThreads(data.threads, MAX_THREADS);
+  const out = readOut(person);
+  data.threads = keptThreads(data.threads, MAX_THREADS, new Set([...out.items.filter((i) => i.state === 'waiting' || i.state === 'sending').map((i) => i.thread), ...out.followups.map((f) => f.thread)].filter((x): x is string => !!x)));
   cache.set(key(person), data);
   const file = fileOf(person);
   fs.mkdirSync(path.dirname(file), { recursive: true });

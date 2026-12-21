@@ -448,3 +448,20 @@ test('a failed cancel leaves the send waiting, so the retry saves the cancellati
   out.resetOutboxCache();
   assert.equal(out.readOut(null).items.find((i) => i.id === key)?.state, 'cancelled');
 });
+
+test('a send later and its reminder keep their conversation when 800 newer archived ones come in', async () => {
+  // Newer than the held conversation's last change, which is stamped with the real clock.
+  const fill = (tag: string) => { for (let i = 0; i < 800; i++) inbox.upsertThread(null, { source: src.id, ext: `${tag}-${i}`, subject: 'News', state: 'done', messages: [{ id: `${tag}-${i}-a`, from: 'Bob', at: Date.now() + 86_400_000 + i, text: 'hi' }] }); };
+  const id = await thread('kept-1');
+  const at = now + 5 * 86_400_000;
+  const r = await api('POST', '/api/inbox/outbox', { key: 'kept-0001', kind: 'reply', thread: id, sendAt: at, remind: { after: 7 * 86_400_000 }, body: { text: 'Here is the offer.' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  fill('k1');
+  now = at;
+  await out.tickOut(null, now);
+  assert.equal(out.readOut(null).items.find((i) => i.id === 'kept-0001')!.state, 'sent');
+  fill('k2');
+  now += 7 * 86_400_000 + 1000;
+  await out.tickOut(null, now);
+  assert.equal(out.readOut(null).followups.find((f) => f.thread === id)?.state, 'due');
+});

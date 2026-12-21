@@ -195,11 +195,12 @@ export const sortThreads = <T extends Pick<InboxThread, "lastAt" | "updatedAt" |
  *  (not Done) go first, then by when they were last touched: their newest message or the last change (`updatedAt`).
  *  An older mail the person opens from the mailbox's search is read in as Done with an old newest message; ranked by
  *  that message alone it was cut again in the same save once the Inbox was full, and the page said "This conversation
- *  is gone". */
-export function keptThreads<T extends Pick<InboxThread, "lastAt" | "updatedAt" | "messages" | "state">>(ts: T[], max: number): T[] {
+ *  is gone". Conversations a waiting send or reminder of the outbox needs (`needed`) are kept like open ones. */
+export function keptThreads<T extends Pick<InboxThread, "id" | "lastAt" | "updatedAt" | "messages" | "state">>(ts: T[], max: number, needed: Set<string> = new Set()): T[] {
   if (ts.length <= max) return sortThreads(ts);
   const touched = (t: T) => Math.max(lastAt(t), t.updatedAt ?? 0);
-  const ranked = [...ts].sort((a, b) => Number(a.state === "done") - Number(b.state === "done") || touched(b) - touched(a));
+  const done = (t: T) => Number(t.state === "done" && !needed.has(t.id));
+  const ranked = [...ts].sort((a, b) => done(a) - done(b) || touched(b) - touched(a));
   return sortThreads(ranked.slice(0, max));
 }
 
