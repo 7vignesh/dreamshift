@@ -32,7 +32,8 @@ export const isOwnFlagNotice = (text: unknown): boolean => typeof text === 'stri
 const LOGIN_EXPIRED_STATUS = /\blogin expired\b|rejected the token of this Claude account/i;
 /** A status/error row already covered by the active limit banner (`limitNoModel`, `limitSignedOut`, `limitFailed`, `limitRemoved`, usage limit). */
 const LIMIT_BANNER_STATUS = /No AI model is connected yet\.|Switch the account or provider \(⇧A\) to go on\.|could not finish the turn:[\s\S]+(?:Dreamshift|Taskdesk) goes on when another subscription has room\./;
-const LIMIT_BANNER_ERROR = /^The provider "[^"]+" of this task was removed\./;
+// "of this chat" as the server writes it today (runner.ts providerOf), "of this task" in chats from before.
+const LIMIT_BANNER_ERROR = /^The provider "[^"]+" of this (?:task|chat) was removed\./;
 /** A raw authentication error echoed by the engine as an assistant row. */
 const AUTH_ERROR_ECHO = /^Failed to authenticate\b/i;
 

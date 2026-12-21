@@ -82,9 +82,10 @@ test('other limit banners (no-model, usage limit, failed, removed) suppress matc
   const noModel = { id: 'nm', at: 10, kind: 'status', text: 'No AI model is connected yet. Connect one in Settings › AI providers (⇧A), then reply to go on.' };
   const usage = { id: 'ul', at: 20, kind: 'status', text: 'Claude hit its usage limit. Switch the account or provider (⇧A) to go on.' };
   const failed = { id: 'fl', at: 30, kind: 'status', text: 'Codex could not finish the turn: 500 error. Dreamshift goes on when another subscription has room.' };
-  const removed = { id: 'rm', at: 40, kind: 'error', text: 'The provider "Custom" of this task was removed. Pick another model: ⌘⇧M (⌘K → Model…).' };
+  const removed = { id: 'rm', at: 40, kind: 'error', text: 'The provider "Custom" of this chat was removed. Pick another model: ⌘⇧M (⌘K → Model…).' };
   const ok = { id: 'ok', at: 50, kind: 'assistant', text: 'Here is what I checked.' };
   assert.deepEqual(shownRows([noModel, usage, failed, removed, ok], { limitBanner: true }).map((e) => e.id), ['ok']);
   assert.deepEqual(shownRows([{ ...failed, text: failed.text.replace('Dreamshift', 'Taskdesk') }], { limitBanner: true }), [], 'from before the rename');
+  assert.deepEqual(shownRows([{ ...removed, text: removed.text.replace('this chat', 'this task') }], { limitBanner: true }), [], 'from before chats were called chats');
   assert.deepEqual(shownRows([noModel, usage, failed, removed, ok], { limitBanner: false }).map((e) => e.id), ['nm', 'ul', 'fl', 'rm', 'ok']);
 });
