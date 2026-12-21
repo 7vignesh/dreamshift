@@ -60,10 +60,12 @@ async function call<T>(token: string, method: string, body?: Record<string, unkn
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Markdown as Telegram HTML: bold, italic, strike, code, code blocks, links; everything else escaped. A link's address
- *  and a bare one are set aside like code, so no mark rule runs inside them (`asideUrls`). */
+ *  and a bare one are set aside like code, so no mark rule runs inside them (`asideUrls`). `\u0000` goes first, as in
+ *  `toChatText`: it is the mark a part set aside carries, so a message that holds one of its own would be read as such
+ *  a part and come back as another part's text. */
 export function toTelegram(md: string): string {
   const blocks: string[] = [];
-  let s = md.replace(/\r/g, '').replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, code: string) => `\u0000${blocks.push(`<pre>${esc(code.replace(/\n$/, ''))}</pre>`) - 1}\u0000`);
+  let s = md.replace(/[\r\u0000]/g, '').replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, code: string) => `\u0000${blocks.push(`<pre>${esc(code.replace(/\n$/, ''))}</pre>`) - 1}\u0000`);
   s = s.replace(/`([^`\n]+)`/g, (_m, code: string) => `\u0000${blocks.push(`<code>${esc(code)}</code>`) - 1}\u0000`);
   const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
   s = esc(s)
@@ -78,7 +80,7 @@ export function toTelegram(md: string): string {
     .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,:;!?]|$)/g, '$1<b>$2</b>')
     .replace(/(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=[\s).,:;!?]|$)/g, '$1<i>$2</i>')
     .replace(/\n{3,}/g, '\n\n');
-  return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => blocks[Number(i)]).trim();
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m).trim();
 }
 
 

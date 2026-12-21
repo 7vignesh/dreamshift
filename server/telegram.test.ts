@@ -184,6 +184,11 @@ test('Telegram HTML: a command keeps its first word, on a card and in a one-line
   assert.equal(tg.toTelegram('```c++\nint x;\n```'), '<pre>int x;</pre>');
 });
 
+test('Telegram HTML: a message carrying the mark of a part set aside keeps its own text', () => {
+  assert.equal(tg.toTelegram('\u00000\u0000 and `secret`'), '0 and <code>secret</code>');
+  assert.equal(tg.toTelegram('x\u00009\u0000y'), 'x9y');
+});
+
 test('chunks: a code block cut in two stays a code block in both parts', () => {
   const nums = Array.from({ length: 1300 }, (_, i) => i + 1).join(' ');
   const parts = ch.chunks(`Here:\n\`\`\`sh\n${nums}\n\`\`\`\nDone.`, 3800);

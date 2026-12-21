@@ -336,3 +336,9 @@ test('mrkdwn: bold inside a heading is not doubled', () => {
   assert.equal(sl.toSlack('### Step 1: **Install** it'), '*Step 1: Install it*');
   assert.equal(sl.toSlack('## Plan'), '*Plan*');
 });
+
+test('mrkdwn: a message carrying one of the marks of the conversion keeps its own text', () => {
+  assert.equal(sl.toSlack('\u00000\u0000 and `secret`'), '0 and `secret`');
+  assert.equal(sl.toSlack('x\u00009\u0000y'), 'x9y');
+  assert.equal(sl.toSlack('a\u0001b'), 'ab');
+});

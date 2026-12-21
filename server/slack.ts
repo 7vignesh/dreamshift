@@ -73,10 +73,12 @@ async function call<T = Record<string, unknown>>(token: string, method: string, 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Markdown as Slack mrkdwn: *bold*, _italic_, ~strike~, code, code blocks, <url|label> links; the rest escaped. A
- *  link's address and a bare one are set aside as code is, so no mark rule runs inside them (`asideUrls`). */
+ *  link's address and a bare one are set aside as code is, so no mark rule runs inside them (`asideUrls`). `\u0000`
+ *  (a part set aside) and `\u0001` (bold, until it becomes `*`) go first, as `\u0000` does in `toChatText`: a message
+ *  that holds one of its own would be read as such a mark and come back as another part's text or as a stray star. */
 export function toSlack(md: string): string {
   const blocks: string[] = [];
-  let s = md.replace(/\r/g, '').replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, code: string) => `\u0000${blocks.push('```' + esc(code.replace(/\n$/, '')) + '```') - 1}\u0000`);
+  let s = md.replace(/[\r\u0000\u0001]/g, '').replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, code: string) => `\u0000${blocks.push('```' + esc(code.replace(/\n$/, '')) + '```') - 1}\u0000`);
   s = s.replace(/`([^`\n]+)`/g, (_m, code: string) => `\u0000${blocks.push('`' + esc(code) + '`') - 1}\u0000`);
   const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
   s = esc(s)
@@ -91,7 +93,7 @@ export function toSlack(md: string): string {
     .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,:;!?]|$)/g, '$1_$2_')
     .replace(/\u0001/g, '*')
     .replace(/\n{3,}/g, '\n\n');
-  return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => blocks[Number(i)]).trim();
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m).trim();
 }
 
 /** Slack's Block Kit section text limit. */

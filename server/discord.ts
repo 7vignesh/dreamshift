@@ -80,12 +80,14 @@ async function call<T = Record<string, unknown>>(token: string, method: string, 
 
 // ---------- text ----------
 
-/** Markdown as Discord shows it: nearly the same; images become their address, deep headings bold, tables code. */
+/** Markdown as Discord shows it: nearly the same; images become their address, deep headings bold, tables code.
+ *  `\u0000` goes first, as in `toChatText`: it is the mark a part set aside carries, so a message that holds one of its
+ *  own would be read as such a part and come back as another part's text. */
 export function toDiscord(md: string): string {
   const blocks: string[] = [];
   const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
   let s = md
-    .replace(/\r/g, '')
+    .replace(/[\r\u0000]/g, '')
     .replace(/```[\s\S]*?```/g, aside)
     .replace(/`([^`\n]+)`/g, aside);
   s = s
@@ -94,7 +96,7 @@ export function toDiscord(md: string): string {
     // A markdown table: Discord draws none, so it goes as a code block (columns stay aligned).
     .replace(/(^\|.*\|[ \t]*\n\|[ \t:|-]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*)/gm, (t) => `\`\`\`\n${t.replace(/\n$/, '')}\n\`\`\`\n`)
     .replace(/\n{3,}/g, '\n\n');
-  return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => blocks[Number(i)]).trim();
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m).trim();
 }
 
 /** A message as Discord sends it, back to plain text: mentions readable. */

@@ -257,6 +257,9 @@ test('markdown out, readable text in', () => {
   assert.equal(dc.toDiscord('#### Deep\n**bold**'), '**Deep**\n**bold**');
   assert.equal(dc.toDiscord('Write `![alt](https://example.com/a.png)` in Markdown'), 'Write `![alt](https://example.com/a.png)` in Markdown');
   assert.equal(dc.toDiscord('#### **Summary**'), '**Summary**');
+  // A message carrying the mark of a part set aside keeps its own text.
+  assert.equal(dc.toDiscord('\u00000\u0000 and `secret`'), '0 and `secret`');
+  assert.equal(dc.toDiscord('x\u00009\u0000y'), 'x9y');
   assert.equal(dc.fromDiscord(`hi <@${ADA}> and <@!${ZED}>`, { [ADA]: 'Ada Lovelace' }), `hi @Ada Lovelace and @${ZED}`);
   assert.ok(dc.isBotToken(TOKEN));
   assert.ok(!dc.isBotToken('xoxb-1'));
