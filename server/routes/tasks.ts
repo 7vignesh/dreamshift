@@ -867,15 +867,17 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
     // (it asked for the move; Always would also let it run on the Mac without asking).
     if (ctx.actor.kind === 'agent' || ctx.via) return { status: 403, body: { error: 'Only the owner of this chat can move it to their computer, by their own click.' } };
     if (notOwner) return { status: 403, body: { error: 'Only the owner of this chat can move it to their computer.' } };
-    patchEvent(task.id, card.id, { answered: true });
-    if (choice === 'move-always') setMacAuto(owner, true);
     if (choice !== 'move' && choice !== 'move-always') {
+      patchEvent(task.id, card.id, { answered: true });
       activity(task.id, 'place', 'Stays here, not on the Mac');
       void send(task.id, `${userName()} keeps this chat here (not on the Mac). Go on here; use run_on_mac for single steps on the Mac.`, 'continue', 'system');
       return { status: 200, body: { ok: true } };
     }
+    // No computer any more: nothing moves, so the card stays open and Always turns nothing on.
     const mac = listPlaces(task.owner ?? null).find((x) => x.id === p.place);
     if (!mac) return { status: 400, body: { error: 'No computer is paired any more.' } };
+    patchEvent(task.id, card.id, { answered: true });
+    if (choice === 'move-always') setMacAuto(owner, true);
     const prov = getProvider(task.provider);
     const no = elsewhereProblem(prov, mac.name, hubName(), false) ?? macAgentProblem(prov, task.owner ?? null);
     if (no) {
@@ -941,7 +943,11 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   if (!fs.existsSync(task.cwd)) return { status: 400, body: { error: 'The folder of this chat does not exist any more.' } };
   patchEvent(task.id, card.id, { answered: true });
   const m = await sameModel(task);
-  if ('error' in m) return { status: 400, body: { error: m.error } };
+  // No model to start the new chat: the card opens again, so Split works once a model is picked.
+  if ('error' in m) {
+    patchEvent(task.id, card.id, { answered: undefined });
+    return { status: 400, body: { error: m.error } };
+  }
   const { want, routed, model } = m;
   const prompt = `${p.brief}
 
