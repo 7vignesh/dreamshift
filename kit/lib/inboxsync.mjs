@@ -289,7 +289,8 @@ function htmlToText(h) {
 function bodyPart(p, type, skip) {
   if (!p) return null
   const mime = String(p.mimeType ?? '').toLowerCase()
-  if (mime === type) return p.body?.data && !skip(p) ? partText(p) : null
+  if (mime === 'message/rfc822' || mime === 'message/global' || skip(p)) return null
+  if (mime === type) return p.body?.data ? partText(p) : null
   const kids = p.parts ?? []
   for (let i = 0; i < kids.length; i++) {
     const t = bodyPart(kids[i], type, skip)

@@ -60,3 +60,5 @@ Snippet name variables use the same recipient separators and quoted display name
 Only supplied snippet variables are expanded. Custom fields such as {constructor} stay available to fill (web/snippets.test.ts).
 
 Gmail's HTML mail can reference an inline image by Content-ID even when the image part has no filename. The thread view resolves it under the usual inline-image limits. Covered by kit/test/inboxsync.test.mjs.
+
+Gmail body selection skips attached message parts and their descendants, even when they appear before the outer message body. The attachment still appears in the file list when Gmail gives it a filename.

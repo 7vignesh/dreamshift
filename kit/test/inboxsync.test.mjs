@@ -1360,7 +1360,7 @@ test('searchMail: a query cut at 500 units keeps emojis whole instead of throwin
   const { fetcher } = quotaGmail({ recent: [] })
   const r = await s.searchMail({ ...src, q: 'a'.repeat(499) + '🚀tail' }, { fetcher, dir, ...fakeTime() })
   assert.equal(r.ok, true)
-})  
+})
 
 test('HTML mail keeps table headers separate from adjacent values in text and forwards', () => {
   const html = '<table><tr><th>Order</th><th>Total</th></tr><tr><th scope="row">123</th><td>45</td></tr></table>'
@@ -1368,4 +1368,24 @@ test('HTML mail keeps table headers separate from adjacent values in text and fo
   const expected = 'Order Total\n123 45'
   assert.equal(s.bodyOf(payload), expected)
   assert.ok(s.forwardBlock({ payload }).endsWith('\n\n' + expected))
+})
+
+test('Gmail uses the outer message body even when an attached message is listed first', () => {
+  const part = (mimeType, text) => ({ mimeType, body: { data: enc(text) } })
+  const attachment = {
+    mimeType: 'message/rfc822',
+    filename: 'original.eml',
+    body: { attachmentId: 'attached-message' },
+    parts: [part('text/plain', 'The attached message'), part('text/html', '<p>The attached message</p>')],
+  }
+  const html = '<p>Please read the attachment.</p>'
+  const payload = { mimeType: 'multipart/mixed', parts: [attachment, part('text/html', html)] }
+
+  assert.equal(s.bodyOf(payload), 'Please read the attachment.')
+  assert.deepEqual(s.mailParts(payload), {
+    html, text: null, inline: [],
+    files: [{ name: 'original.eml', size: 0, mime: 'message/rfc822', id: 'attached-message' }],
+  })
+  assert.equal(s.bodyOf({ ...payload, parts: [{ ...attachment, filename: '' }, ...payload.parts.slice(1)] }), 'Please read the attachment.')
+
 })
