@@ -11,6 +11,7 @@ import { createHmac } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { killWithEnv } from './strays.ts';
+import { clip } from '../web/imagerefs.ts';
 
 /** One login item, no secrets: what the agent and the approval card see. */
 export type ItemMeta = { id: string; title: string; hosts: string[]; user?: string; /** false: the item holds nothing to type (no username, password or one-time code: a passkey or "Sign in with …" entry) */ fill?: false };
@@ -57,7 +58,7 @@ export function parseList(json: string): ItemMeta[] {
     const hosts = [...new Set(urls.map((u) => hostOf(u?.href)).filter((h): h is string => !!h))];
     if (!hosts.length) continue;
     const user = typeof it.additional_information === 'string' && it.additional_information.length < 200 ? it.additional_information : undefined;
-    out.push({ id: it.id, title: String(it.title ?? '').slice(0, 120) || it.id, hosts, ...(user ? { user } : {}) });
+    out.push({ id: it.id, title: clip(String(it.title ?? ''), 120) || it.id, hosts, ...(user ? { user } : {}) });
   }
   return out;
 }
@@ -77,7 +78,7 @@ export function parseItem(json: string): { meta: ItemMeta | null; secrets: ItemS
   const otp = val(fields.find((f) => f.type === 'OTP'));
   const urls = Array.isArray(it.urls) ? (it.urls as { href?: unknown }[]) : [];
   const hosts = [...new Set(urls.map((u) => hostOf(u?.href)).filter((h): h is string => !!h))];
-  const meta: ItemMeta | null = typeof it.id === 'string' ? { id: it.id, title: String(it.title ?? '').slice(0, 120) || it.id, hosts, ...(!username && !password && !otp ? { fill: false as const } : {}) } : null;
+  const meta: ItemMeta | null = typeof it.id === 'string' ? { id: it.id, title: clip(String(it.title ?? ''), 120) || it.id, hosts, ...(!username && !password && !otp ? { fill: false as const } : {}) } : null;
   return { meta, secrets: { ...(username ? { username } : {}), ...(password ? { password } : {}), ...(otp ? { otp } : {}) } };
 }
 
@@ -268,7 +269,7 @@ export function parseCardList(json: string): CardMeta[] {
   const out: CardMeta[] = [];
   for (const it of v as Record<string, unknown>[]) {
     if (!it || typeof it.id !== 'string' || it.category !== 'CREDIT_CARD') continue;
-    out.push({ id: it.id, title: String(it.title ?? '').slice(0, 120) || it.id, last4: last4Of(it.additional_information) });
+    out.push({ id: it.id, title: clip(String(it.title ?? ''), 120) || it.id, last4: last4Of(it.additional_information) });
   }
   return out;
 }
@@ -305,15 +306,15 @@ export function parseCard(json: string): { meta: CardMeta | null; secrets: CardS
   // A billing address: an ADDRESS field (an object), or plain fields named like one.
   const addr = fields.find((f) => f.type === 'ADDRESS' && f.value && typeof f.value === 'object')?.value as Record<string, unknown> | undefined;
   const labelled = (re: RegExp) => str(fields.find((f) => f.type !== 'ADDRESS' && re.test(String(f.label ?? ''))));
-  const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : undefined);
+  const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? clip(v.trim(), 200) : undefined);
   const zip = pick(addr?.zip) ?? labelled(/\b(zip|postal|post ?code|plz)\b/i);
   const address = pick(addr?.street) ?? labelled(/\b(street|address|billing address|stra(ss|ß)e)\b/i);
   const city = pick(addr?.city) ?? labelled(/\b(city|town|ort|stadt)\b/i);
   const country = pick(addr?.country) ?? labelled(/\b(country|land)\b/i);
-  const meta: CardMeta = { id: it.id, title: String(it.title ?? '').slice(0, 120) || it.id, last4: number.slice(-4), ...(exp ? { exp: `${exp.month}/${exp.year}` } : {}) };
+  const meta: CardMeta = { id: it.id, title: clip(String(it.title ?? ''), 120) || it.id, last4: number.slice(-4), ...(exp ? { exp: `${exp.month}/${exp.year}` } : {}) };
   const secrets: CardSecrets = {
     number,
-    ...(name ? { name: name.slice(0, 120) } : {}),
+    ...(name ? { name: clip(name, 120) } : {}),
     ...(exp ? { expMonth: exp.month, expYear: exp.year } : {}),
     ...(cvc && /^\d{3,4}$/.test(cvc) ? { cvc } : {}),
     ...(zip ? { zip } : {}),

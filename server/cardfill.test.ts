@@ -595,3 +595,30 @@ test("Stripe's Payment Element and Address Element in two iframes: each field ge
     }
   }
 });
+
+test('1Password login and card titles, card holder and address fields cut at their limit keep whole characters', () => {
+  const title = `${'t'.repeat(119)}\u{1F600}tail`;
+  const long = (c: string) => `${c.repeat(199)}\u{1F600}tail`;
+  const login = op.parseList(JSON.stringify([{ id: 'l1', title, category: 'LOGIN', urls: [{ href: 'https://example.com' }] }]));
+  assert.equal(login[0].title, 't'.repeat(119));
+  const item = op.parseItem(JSON.stringify({ id: 'l1', title, urls: [{ href: 'https://example.com' }], fields: [] }));
+  assert.equal(item.meta?.title, 't'.repeat(119));
+  const cards = op.parseCardList(JSON.stringify([{ id: 'c1', title, category: 'CREDIT_CARD', additional_information: '4242' }]));
+  assert.equal(cards[0].title, 't'.repeat(119));
+  const card = op.parseCard(JSON.stringify({
+    id: 'c1',
+    title,
+    category: 'CREDIT_CARD',
+    fields: [
+      { id: 'ccnum', type: 'CREDIT_CARD_NUMBER', label: 'number', value: NUMBER },
+      { id: 'cardholder', type: 'STRING', label: 'cardholder name', value: title },
+      { id: 'addr', type: 'ADDRESS', label: 'address', value: { zip: long('z'), street: long('a'), city: long('c'), country: long('o') } },
+    ],
+  }));
+  assert.equal(card.meta?.title, 't'.repeat(119));
+  assert.equal(card.secrets?.name, 't'.repeat(119));
+  assert.equal(card.secrets?.zip, 'z'.repeat(199));
+  assert.equal(card.secrets?.address, 'a'.repeat(199));
+  assert.equal(card.secrets?.city, 'c'.repeat(199));
+  assert.equal(card.secrets?.country, 'o'.repeat(199));
+});
