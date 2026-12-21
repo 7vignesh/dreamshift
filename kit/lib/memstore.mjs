@@ -394,6 +394,10 @@ export class Store {
     }
     const stones = this.tombstones()
     if (stones[f]) {
+      // Saved again under a forgotten name: it is newer than the forget, dated as restore dates it (past the sync's
+      // clock tolerance), so the next sync copies it over instead of deleting it on both sides again (#6154).
+      const at = new Date(Math.max(now, stones[f] + RESTORE_MARGIN_MS))
+      fs.utimesSync(this.file(name), at, at)
       delete stones[f]
       writeAtomic(path.join(this.dir, '.tombstones.json'), JSON.stringify(stones, null, 2))
     }

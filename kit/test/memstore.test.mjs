@@ -12,7 +12,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tdmem-')))
 process.env.HOME = root
 process.env.TASKDESK_KIT_HOME = path.join(root, '.config', 'taskdesk')
 delete process.env.TASKDESK_MEMORY_DIR
-const { Store, parseNote, renderNote, secretIn, similarity, slugOf, importClaude, importOthers, importAll, codexItems, antigravityItems, adoptClaude, unadoptClaude, projectPath, claudeFolders, storeDir, runOp, LIMITS, pathGone, indexLine } = await import('../lib/memstore.mjs')
+const { Store, parseNote, renderNote, secretIn, similarity, slugOf, importClaude, importOthers, importAll, codexItems, antigravityItems, adoptClaude, unadoptClaude, projectPath, claudeFolders, storeDir, runOp, LIMITS, pathGone, indexLine, RESTORE_MARGIN_MS } = await import('../lib/memstore.mjs')
 const { syncSides, localSide } = await import('../lib/memsync.mjs')
 
 let n = 0
@@ -215,6 +215,18 @@ test('forget moves to the trash with a tombstone; restore brings it back', () =>
   assert.ok(store.get(name))
   assert.deepEqual(store.tombstones(), {})
   assert.match(store.indexText(), new RegExp(`${name}\\.md`))
+})
+
+test('save: a note saved again after a forget is dated past the tombstone, so the next sync keeps it (#6154)', () => {
+  const { store } = fresh()
+  const { name } = store.save(fb)
+  const t0 = Date.now()
+  store.forget(name, { now: t0 + 3000 })
+  store.save({ ...fb, body: 'Merge and deploy after CI is green (again).' }, { now: t0 + 4000 })
+  const mtime = fs.statSync(store.file(`${name}.md`)).mtimeMs
+  // The file system keeps the time with sub-millisecond rounding: compare it to the nearest millisecond.
+  assert.ok(mtime >= t0 + 3000 + RESTORE_MARGIN_MS - 1, `mtime is ${Math.round(mtime - t0)} ms after t0`)
+  assert.deepEqual(store.tombstones(), {})
 })
 
 test('search ranks title words over body words; brief puts this folder first and cuts at the budget', () => {
