@@ -217,6 +217,7 @@ test('decodeEntities: a capital letter stays capital, an all-caps name still rea
   assert.equal(s.decodeEntities('&eacute;t&eacute;'), 'été')
   assert.equal(s.decodeEntities('&AMP; &LT;b&GT;'), '& <b>')
   assert.equal(s.decodeEntities('&EUml;'), '&EUml;', 'a mixed-case name it does not know stays as it is')
+  assert.equal(s.decodeEntities('&constructor;&CONSTRUCTOR;&toString;&valueOf;'), '&constructor;&CONSTRUCTOR;&toString;&valueOf;')
 })
 
 test('tidyText: a ZWJ/ZWNJ between characters is text, at the edges it is filler (#2315)', () => {

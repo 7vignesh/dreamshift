@@ -156,7 +156,8 @@ export function decodeEntities(t) {
       const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
       return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : m
     }
-    return NAMED[e] ?? (e === e.toUpperCase() ? NAMED[e.toLowerCase()] : undefined) ?? m
+    const lower = e.toLowerCase()
+    return Object.hasOwn(NAMED, e) ? NAMED[e] : e === e.toUpperCase() && Object.hasOwn(NAMED, lower) ? NAMED[lower] : m
   })
 }
 

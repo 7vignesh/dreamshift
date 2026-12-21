@@ -614,3 +614,8 @@ test('CSV: a comma inside an address stays, a comma before a new address splits'
   assert.deepEqual(urls('https://example.com/a?scope=openid,profile&ids=1,2'), ['https://example.com/a?scope=openid,profile&ids=1,2']);
   assert.deepEqual(urls('https://example.com,example.org/login'), ['https://example.com', 'example.org/login']);
 });
+
+test('KeePass XML: NUL and lone surrogate numeric entities stay intact', () => {
+  const xml = Buffer.from('<KeePassFile><Root><Group><Name>G</Name><Entry><String><Key>Title</Key><Value>A&#0;&#xD800;&#55296;B</Value></String><String><Key>Password</Key><Value>pw</Value></String></Entry></Group></Root></KeePassFile>');
+  assert.equal(parseImport('k.xml', xml, 'keepass-xml').items[0].title, 'A&#0;&#xD800;&#55296;B');
+});

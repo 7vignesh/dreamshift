@@ -55,6 +55,7 @@ test('Zip: ignores embedded EOCD signature inside archive comment by verifying c
 test('decodeEntities: uses Object.hasOwn so Object.prototype properties are not expanded', () => {
   assert.equal(decodeEntities('&lt;&amp;&gt;&quot;&apos;'), '<&>"\'');
   assert.equal(decodeEntities('&toString;&constructor;&valueOf;&__proto__;'), '&toString;&constructor;&valueOf;&__proto__;');
+  assert.equal(decodeEntities('&#0;&#xD800;&#55296;'), '&#0;&#xD800;&#55296;');
 });
 
 test('parseXml: a crafted part takes time in step with its size', () => {
