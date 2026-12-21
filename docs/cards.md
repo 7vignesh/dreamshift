@@ -117,7 +117,7 @@ up as one **decision stack** instead (the `decisions` tool, `server/tools.ts`; r
   language: a "?" asks; else the task's small model says QUESTION or DECISION (no reading within 8 s, an error or an
   unclear word: the server's word rule, `stackTextAsks` in `server/cardqaflow.ts`). A decision or an instruction ("Ja,
   folg deiner Empfehlung") decides the card like Skip with the text as its note (`decided: true` in the reply; the
-  clients go on like after a pick, with Undo); a question goes to the agent: the next card shows, this one comes back
+  clients go on like after a pick, with Undo, and never wait for this reading: the next card shows at once); a question goes to the agent: the next card shows, this one comes back
   with the agent's answer. A question on an option ("?") always stays a question. An option or Skip picked while text
   waits takes it along as the note. Once every
   card is decided, "Question on the stack" does the same for the stack. Older cards with `explain` and `risks` show them
