@@ -139,7 +139,7 @@ export function joinKind(url: string): JoinKind | null {
 /** Web addresses in a text (location, description), https only, trailing punctuation cut. */
 export function urlsIn(text: string | undefined): string[] {
   const out: string[] = [];
-  for (const m of String(text ?? "").matchAll(/https:\/\/[^\s<>"'()]+/g)) out.push(m[0].replace(/[.,;:!?)\]>]+$/, ""));
+  for (const m of String(text ?? "").matchAll(/https:\/\/[^\s<>"'()（），。；！？、]+/g)) out.push(m[0].replace(/[.,;:!?)\]>]+$/, ""));
   return out;
 }
 

@@ -74,6 +74,15 @@ test('joinLink: Meet, a conference add-on, then a Zoom, Teams or Webex link in t
   assert.equal(joinKind('https://example.com'), null);
 });
 
+test('joinLink: Chinese punctuation and the text after it stay outside the meeting link', () => {
+  const meet = 'https://meet.google.com/abc-defg-hij';
+  const zoom = 'https://us02web.zoom.us/j/123456?pwd=a%2Bb&lang=zh';
+  assert.equal(joinLink({ location: `线上会议（${meet}）` })?.url, meet);
+  assert.equal(joinLink({ urls: [`${meet}。`] })?.url, meet);
+  assert.equal(joinLink({ location: `请加入：${zoom}，稍后开始` })?.url, zoom);
+  assert.equal(joinLink({ urls: [`${meet}（备用）`] })?.url, meet);
+});
+
 test('joinLink: a link in the description that ends a sentence opens without the full stop or comma after it', () => {
   // The kit passes the description's links on as they stand in the text (kit/lib/inboxsync.mjs urlsOf).
   assert.deepEqual(joinLink({ urls: ['https://meet.google.com/abc-defg-hij,'] }), { url: 'https://meet.google.com/abc-defg-hij', kind: 'meet' });
