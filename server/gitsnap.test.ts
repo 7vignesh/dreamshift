@@ -11,8 +11,12 @@ const sh = (script: string, cwd = os.tmpdir()) => execFileSync('bash', ['-c', sc
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' } }).trim();
 
 function repo() {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'td-snap-')));
+  // .native: the long name git reports, not a Windows 8.3 short name of the tmp folder (C:\Users\ALEXAN~1\...).
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'td-snap-')));
   git(dir, 'init', '-q', '-b', 'main');
+  // The machine's own git config must not change the files: Git for Windows sets core.autocrlf=true system-wide,
+  // which writes LF files back as CRLF.
+  git(dir, 'config', 'core.autocrlf', 'false');
   fs.writeFileSync(path.join(dir, '.gitignore'), 'secret.env\nbuild/\n');
   fs.writeFileSync(path.join(dir, 'a.txt'), 'one\ntwo\n');
   fs.mkdirSync(path.join(dir, 'src'));
@@ -32,7 +36,7 @@ test('a snapshot keeps tracked and untracked files, never touches HEAD, the inde
   const statusBefore = git(dir, 'status', '--porcelain');
   const snap = parseSnapshot(sh(snapshotScript(path.join(dir, 'src'), 'task1', 1000)));
   assert.ok(snap);
-  assert.equal(snap.top, dir);
+  assert.equal(path.resolve(snap.top), dir); // git prints C:/x/y on Windows
   assert.equal(git(dir, 'rev-parse', 'HEAD'), headBefore);
   assert.equal(git(dir, 'status', '--porcelain'), statusBefore, 'index and files as they were');
   assert.equal(git(dir, 'rev-parse', `${snapshotRefs('task1')}/1000`), snap.commit);
