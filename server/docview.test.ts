@@ -195,6 +195,19 @@ test('number formats keep quoted and escaped semicolons in the same section', ()
   assert.equal(formatNumber(-3.5, '0.0\\;'), '-3.5;');
 });
 
+test('number formats: a + in the format shows, as in Excel ("+0.0%" of 0.052 is +5.2%)', () => {
+  assert.equal(formatNumber(0.052, '+0.0%;-0.0%;0.0%'), '+5.2%');
+  assert.equal(formatNumber(-0.031, '+0.0%;-0.0%;0.0%'), '-3.1%');
+  assert.equal(formatNumber(0, '+0.0%;-0.0%;0.0%'), '0.0%');
+  assert.equal(formatNumber(0.012, '\\+0.0%;\\-0.0%;0.0%'), '+1.2%', 'as Excel writes it');
+  assert.equal(formatNumber(1500, '+#,##0;-#,##0;0'), '+1,500');
+  // The currency sign keeps its place after the +.
+  assert.equal(formatNumber(1234, '+$#,##0;-$#,##0'), '+$1,234');
+  assert.equal(formatNumber(1234, '+"$"#,##0'), '+$1,234');
+  assert.equal(formatNumber(5, '+[$€-407]#,##0.00'), '+€5.00');
+  assert.equal(formatNumber(12345, '0.00E+00'), '1.23E+04', 'the + of an exponent is not text');
+});
+
 test('number formats: a section without digits shows its own text (Accounting zero is "$ -", not "0 $")', () => {
   const usd = '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)';
   assert.equal(formatNumber(1234.5, usd), '$1,234.50');

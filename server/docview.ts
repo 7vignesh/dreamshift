@@ -401,34 +401,42 @@ function roundShown(n: number, dec: number): number {
  *  characters and plain ones such as a space. Not what formatNumber writes itself (a currency sign standing alone, the
  *  minus and brackets of a negative section, %, the commas that scale), nor padding (`_x`), fill (`*x`), colours or
  *  locales. Nothing for a section without digits. */
-function textAround(section: string, cur: string | undefined): [string, string] {
+function textAround(section: string, cur: string | undefined): [string, string, string] {
   const parts: { text: string; digit?: boolean }[] = [];
+  // Where the currency sign stands among the parts (`lead`: the text before it, "+" in "+$#,##0").
+  let curAt = -1;
   for (let i = 0; i < section.length; i++) {
     const ch = section[i]!;
     if (ch === '"') {
       const end = section.indexOf('"', i + 1);
-      if (end < 0) return ['', ''];
-      parts.push({ text: section.slice(i + 1, end) });
+      if (end < 0) return ['', '', ''];
+      const text = section.slice(i + 1, end);
+      if (curAt < 0 && text === cur) curAt = parts.length;
+      parts.push({ text });
       i = end;
     } else if (ch === '[') {
       const end = section.indexOf(']', i);
-      if (end < 0) return ['', ''];
+      if (end < 0) return ['', '', ''];
+      if (curAt < 0 && cur && section.startsWith(`[$${cur}`, i)) curAt = parts.length;
       i = end;
     } else if (ch === '_' || ch === '*') i++;
     else if (ch === '0' || ch === '#' || ch === '?') parts.push({ text: '', digit: true });
     else {
       const c = ch === '\\' ? (section[++i] ?? '') : ch;
-      if (!/[-+()%,.Ee]/.test(c)) parts.push({ text: c });
+      if (curAt < 0 && c === cur) curAt = parts.length;
+      // A + shows as it is ("+0.0%" is +5.2%); the minus and brackets of a negative section, %, the point, the
+      // thousands comma and E are written by formatNumber itself.
+      if (!/[-()%,.Ee]/.test(c)) parts.push({ text: c });
     }
   }
   const first = parts.findIndex((x) => x.digit);
-  if (first < 0) return ['', ''];
+  if (first < 0) return ['', '', ''];
   const last = parts.findLastIndex((x) => x.digit);
   const join = (xs: typeof parts) => {
     const t = xs.filter((x) => x.text !== cur).map((x) => x.text).join('');
     return t.trim() ? t : '';
   };
-  return [join(parts.slice(0, first)), join(parts.slice(last + 1))];
+  return [join(parts.slice(0, first)), join(parts.slice(last + 1)), curAt < 0 || curAt > first ? '' : join(parts.slice(0, curAt))];
 }
 
 /** The text a format section shows without its number: quoted and escaped text, plain characters, the currency of
@@ -631,9 +639,10 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const cur = /\[\$([^\]-]+)/.exec(pick)?.[1] ?? /["]?([€$£¥₹])["]?/.exec(pick.replace(BRACKETS, ''))?.[1];
   // Text around the number stays: `0.0,"K"` is 1.2K, `0 "items"` 3 items, `"USD "#,##0` USD 1,234.
   if (pct) s += '%';
-  const [before, after] = textAround(pick, cur);
+  const [before, after, lead] = textAround(pick, cur);
   s = before + s + after;
-  if (cur && !(before + after).includes(cur)) s = pick.indexOf(cur) < pick.search(/[#0]/) ? `${cur}${s}` : `${s} ${cur}`;
+  // The sign goes where the format puts it: "+$#,##0" is +$1,234.
+  if (cur && !(before + after).includes(cur)) s = pick.indexOf(cur) < pick.search(/[#0]/) ? `${lead}${cur}${s.slice(lead.length)}` : `${s} ${cur}`;
   const neg = v < 0 && !negativeSection;
   const paren = v < 0 && negativeSection && /\(/.test(negativeSection);
   return paren ? `(${s})` : neg || (v < 0 && negativeSection && !paren && /-/.test(negativeSection)) ? `-${s}` : s;
