@@ -654,3 +654,9 @@ test('a description YAML would read as something else is quoted', () => {
   assert.equal(line('plain words'), 'plain words')
   assert.equal(line('github.com/owner/repo'), 'github.com/owner/repo')
 })
+
+test('an empty quoted frontmatter value stays the empty string, a key with nothing after it still starts a block', () => {
+  // renderNote (and Claude Code) write `description: ""` for a note without one; read as a block, it saved back as [object Object].
+  const { meta } = parseNote('---\nname: x\ndescription: ""\nmetadata:\n  type: user\n---\nB')
+  assert.deepEqual([meta.description, meta.type], ['', 'user'])
+})

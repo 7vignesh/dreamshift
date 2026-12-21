@@ -110,9 +110,11 @@ export function parseNote(text) {
       continue
     }
     if (top) {
+      const raw = top[2].trim()
       const v = unquote(top[2])
-      last = v === '' || /^["']/.test(top[2].trim()) ? null : top[1]
-      if (v === '') {
+      last = v === '' || /^["']/.test(raw) ? null : top[1]
+      // Only a key with nothing after it starts a block. `description: ""` is a value that happens to be empty.
+      if (raw === '') {
         block = top[1]
         meta[block] = meta[block] ?? {}
       } else {
