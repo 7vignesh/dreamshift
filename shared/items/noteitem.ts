@@ -125,6 +125,10 @@ const SYSTEM: Def[] = [
   ['{to} is connected now. Dreamshift moved this task to {to}. Continue where you stopped.', 'info', 'retry', 'Moved to {to}.'],
   ['{to} is ready. Continue where you stopped and check which actions already completed.', 'info', 'retry', '{to} ready.'],
   ['{name} has room again, so this task is back on it. Continue where you stopped.', 'info', 'retry', 'Back on {name}.'],
+  // A chat that goes on by itself on a provider (runner.ts moveUp: it has room again; resumeAfterSignIn, resumeOnFallback: its sign-in works again)
+  ['{to} has room again, so this chat is on it now. Continue where you stopped.', 'info', 'retry', 'Moved to {to}.'],
+  ['{name} is signed in again. Continue where you stopped.', 'info', 'retry', 'Signed in again.'],
+  ['The account is signed in again. Continue where you stopped.', 'info', 'retry', 'Signed in again.'],
   ['Your computer went offline, so this task moved to {place}. Files that were not committed and pushed there are not here. Check where you stopped and continue.', 'info', 'computer', 'Moved to {place} (computer offline).'],
   ['Your computer was not connected for a moment (a restart, sleep or a network drop), so the session there stopped. Check where you stopped and continue.', 'retry', 'computer', 'Reconnected to your computer.'],
   ['You are now on {place}. Continue the task where you stopped.', 'info', 'computer', 'Now on {place}.'],

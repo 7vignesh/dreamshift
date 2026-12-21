@@ -284,6 +284,24 @@
    "de": "Dienst neu gestartet."
   },
   {
+   "name": "a chat moved up to a provider that has room again: Dreamshift's message shows its short form",
+   "ev": {
+    "kind": "user",
+    "text": "Ollama has room again, so this chat is on it now. Continue where you stopped.",
+    "by": "system"
+   },
+   "item": {
+    "labelKey": "Moved to {to}.",
+    "labelVars": {
+     "to": "Ollama"
+    },
+    "icon": "retry",
+    "tone": "info"
+   },
+   "en": "Moved to Ollama.",
+   "de": "Zu Ollama verschoben."
+  },
+  {
    "name": "a refused tool",
    "ev": {
     "kind": "status",

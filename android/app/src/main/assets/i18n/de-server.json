@@ -62,6 +62,8 @@
   "Automatic: moved up to {provider} · {model} · {reason}": "Automatisch: hochgestuft auf {provider} · {model} · {reason}",
   "Automatic: {provider} · {model} · {reason}": "Automatisch: {provider} · {model} · {reason}",
   "Back on {provider}: it has room again": "Wieder auf {provider}: dort ist wieder Platz",
+  "Moved up to {provider}: it has room again": "Hochgestuft auf {provider}: dort ist wieder Platz",
+  "{provider} is signed in again": "{provider} ist wieder angemeldet",
   "{provider}: the usage limit is over": "{provider}: das Nutzungslimit ist vorbei",
   "The usage limit of {provider} is over. Continue where you stopped.": "Das Nutzungslimit von {provider} ist vorbei. Mach dort weiter, wo du aufgehört hast.",
   "Back to Workflows: nothing left to decide": "Zurück zu Geplant: nichts mehr zu entscheiden",
