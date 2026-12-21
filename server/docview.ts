@@ -598,6 +598,11 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   // a comma between digits only separates thousands.
   const scale = [...bare.matchAll(/[0#?](,+)(?![0#?,])/g)].reduce((k, m) => k + m[1]!.length, 0);
   const n = (Math.abs(v) * (pct ? 100 : 1)) / 1000 ** scale;
+  const digits = (value: number) => {
+    let s = value.toFixed(maxDec);
+    if (maxDec > dec) s = s.replace(new RegExp(`(\\.\\d{${dec}}\\d*?)0+$`), '$1').replace(/\.$/, '');
+    return s;
+  };
   let s: string;
   if (sci) {
     // The exponent has as many digits as the format's 0s after E (1.23E+04 for "0.00E+00"); a + shows only with "E+".
@@ -605,16 +610,15 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     const group = Math.max(1, (/^[^.E]*/i.exec(bare)?.[0].match(/[0#?]/g) ?? []).length);
     const [m, e] = n.toExponential(14).split('e');
     let exp = Math.floor(Number(e) / group) * group;
-    let mant = roundShown(Number(`${m}e${Number(e) - exp}`), Math.max(0, dec));
+    let mant = roundShown(Number(`${m}e${Number(e) - exp}`), maxDec);
     if (mant >= 10 ** group) {
       exp += group;
-      mant = roundShown(Number(`${m}e${Number(e) - exp}`), Math.max(0, dec));
+      mant = roundShown(Number(`${m}e${Number(e) - exp}`), maxDec);
     }
     const expDigits = /E[+-](0+)/i.exec(bare)?.[1]?.length ?? 1;
-    s = `${mant.toFixed(Math.max(0, dec))}E${exp < 0 ? '-' : /E\+/i.test(bare) ? '+' : ''}${pad(Math.abs(exp), expDigits)}`;
+    s = `${digits(mant)}E${exp < 0 ? '-' : /E\+/i.test(bare) ? '+' : ''}${pad(Math.abs(exp), expDigits)}`;
   } else {
-    s = roundShown(n, maxDec).toFixed(maxDec);
-    if (maxDec > dec) s = s.replace(new RegExp(`(\\.\\d{${dec}}\\d*?)0+$`), '$1').replace(/\.$/, '');
+    s = digits(roundShown(n, maxDec));
     if (minInt > 1) {
       const [i, f] = s.split('.');
       s = i!.padStart(minInt, '0') + (f ? `.${f}` : '');

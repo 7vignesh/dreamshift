@@ -102,6 +102,12 @@ test('number formats: dates, times, decimals, thousands, percent, currency', () 
   assert.equal(formatNumber(0.285, '0%'), '29%');
   assert.equal(formatNumber(1.25, '0.0#'), '1.25');
   assert.equal(formatNumber(1.5, '0.0#'), '1.5');
+  assert.equal(formatNumber(14900, '0.##E+00'), '1.49E+04');
+  assert.equal(formatNumber(15100, '0.##E+00'), '1.51E+04');
+  assert.equal(formatNumber(10000, '0.0#E+00'), '1.0E+04');
+  assert.equal(formatNumber(9.995, '0.##E+00'), '1E+01');
+  assert.equal(formatNumber(0.0125, '0.##E+00'), '1.25E-02');
+  assert.equal(formatNumber(12345, '##0.##E+0'), '12.35E+3');
   assert.equal(formatNumber(12345, '0.00E+00'), '1.23E+04');
   assert.equal(formatNumber(0.000123, '0.00E+00'), '1.23E-04');
   assert.equal(formatNumber(9.995, '0.00E+00'), '1.00E+01');
