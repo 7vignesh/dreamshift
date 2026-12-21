@@ -73,6 +73,16 @@ export async function startService(name: string, multiplayer: boolean, extraEnv:
   // No keep-awake (it would change this machine's sleep setting) and a fixed name.
   fs.writeFileSync(path.join(td, 'settings.json'), JSON.stringify({ name: 'Alex', keepAwake: false, onboardedAt: 1 }));
   prepare?.(td, peopleHome);
+  // Multiplayer reads each person's settings instead of the server's. Keep any settings seeded by prepare.
+  if (multiplayer) {
+    for (const { id } of PEOPLE.people) {
+      const dir = path.join(td, 'people', id);
+      const file = path.join(dir, 'settings.json');
+      const settings = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ ...settings, keepAwake: false }));
+    }
+  }
   // A fake sudo and run-as wrapper: each call is logged; git (mode git) answers like `git status --porcelain=v2 --branch`.
   const runasLog = path.join(dir, 'runas.log');
   fs.writeFileSync(path.join(dir, 'sudo'), `#!/bin/bash\n[ "$1" = -n ] || exit 1\nshift\nexec "$@"\n`, { mode: 0o755 });
