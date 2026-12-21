@@ -27,6 +27,7 @@ import { cleanName, nameFree, type PersonId } from './people.ts';
 import { DATA_DIR } from './store.ts';
 import { secretsDir } from './tokenstore.ts';
 import { canonicalLink } from '../web/deeplink.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export const PEOPLE_STATUS = process.env.TASKDESK_PEOPLE_STATUS ?? '/var/lib/taskdesk-people/status.json';
 export const PEOPLE_DIR = path.join(DATA_DIR, 'people');
@@ -235,7 +236,7 @@ export function soloToTeamCommands(o: { name: string; home: string; deployDir?: 
   const dir = o.deployDir ?? '/opt/taskdesk-deploy';
   // The name goes into a shell line: letters (with their vowel signs, \p{M}: "अमित", not "अमत"), digits, spaces, dots
   // and dashes only, in single quotes.
-  const clean = o.name.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+  const clean = clip(o.name.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .-]/gu, '').replace(/\s+/g, ' ').trim(), 40).trim();
   const user = `td-${SOLO_USER}`;
   return [
     `sudo TASKDESK_OWNER_ID=${SOLO_USER}${clean ? ` TASKDESK_OWNER_NAME='${clean}'` : ''} WITH_HARDEN=0 ${dir}/scripts/server/mesh-first.sh`,
