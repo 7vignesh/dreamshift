@@ -272,6 +272,15 @@ test('CSV import: closed rows are not added, the same file again adds nothing, a
   assert.throws(() => importCsv(null, 'a,b\n1,2\n', 'x.csv'), /title column/);
 });
 
+test('CSV import: only ISO timestamps with an explicit zone change calendar days', () => {
+  assert.equal(csvDate('2026-12-20T18:30:00Z', false, 'Asia/Shanghai'), '2026-12-21');
+  assert.equal(csvDate('2026-12-21T00:30:00.000+08:00', false, 'America/Los_Angeles'), '2026-12-20');
+  assert.equal(csvDate('2026-12-20 18:30-0500', false, 'Asia/Shanghai'), '2026-12-21');
+  assert.equal(csvDate('2026-12-20T18:30:00', false, 'Asia/Shanghai'), '2026-12-20');
+  assert.equal(csvDate('2026-12-20', false, 'America/Los_Angeles'), '2026-12-20');
+  assert.equal(csvDate('2026-02-30T12:00:00Z', false, 'Asia/Shanghai'), null);
+});
+
 test('CSV import: a ClickUp date is the day the person set, also on a server in another time zone', () => {
   // ClickUp keeps a due date without a time at 4:00 where the person set it: 16 Dec in India is 22:30 UTC on the 15th.
   const due = Date.parse('2026-12-15T22:30:00Z');

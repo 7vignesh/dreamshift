@@ -452,6 +452,12 @@ export function dayFirstDates(cells: string[]): boolean {
   return dayFirst;
 }
 
+function dayInZone(ms: number, tz?: string | null): string | null {
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(wallOf(ms, tz ?? undefined));
+  return ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
 /** A date in the exports' forms as YYYY-MM-DD: ISO, Jira's 16/Dec/26, US 12/16/2026 (16/12/2026 with `dayFirst`, see
  *  dayFirstDates), German 16.12.2026, "Dec 16, 2026",
  *  and Unix time in milliseconds or seconds (ClickUp's Due Date and Date Created; the text is in its "… Text" columns),
@@ -461,8 +467,13 @@ export function csvDate(s: string, dayFirst = false, tz?: string | null): string
   if (/^\d{10}(?:\d{3})?$/.test(v)) {
     // ClickUp keeps a day without a time at 4:00 where the person set it: in UTC that is still the day before for
     // anyone more than 4 hours east, so a server reads the day in the person's zone (#4696).
-    const d = new Date(wallOf(v.length === 10 ? +v * 1000 : +v, tz ?? undefined));
-    return ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    return dayInZone(v.length === 10 ? +v * 1000 : +v, tz);
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.exec(v);
+  if (iso) {
+    // Date.parse can roll an impossible date such as February 30 into March.
+    if (!ymd(+iso[1], +iso[2], +iso[3])) return null;
+    return dayInZone(Date.parse(v), tz);
   }
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
   if (m) return ymd(+m[1], +m[2], +m[3]);
@@ -477,8 +488,9 @@ export function csvDate(s: string, dayFirst = false, tz?: string | null): string
     // Text timestamps that carry a time and zone (RFC 2822, "Dec 16, 2026 11:30 PM UTC") read as the day in `tz`;
     // date-only text ("Dec 16, 2026") keeps its written day.
     const zoned = /\d:\d/.test(v) && /(?:[+-]\d{2}:?\d{2}\b|\b(?:utc|gmt|z)\b)/i.test(v);
-    const d = new Date(zoned ? wallOf(t, tz ?? undefined) : t);
-    return zoned ? ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) : ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    if (zoned) return dayInZone(t, tz);
+    const d = new Date(t);
+    return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
   }
   return null;
 }
