@@ -248,6 +248,11 @@ test('POST /api/chat/send: a message the messenger refused is an error, not { ok
 test('toPlainText: code keeps its tags and its # lines', () => {
   assert.equal(ch.toPlainText('```bash\n# install deps\necho "<b>hi</b>"\n```'), '# install deps\necho "<b>hi</b>"\n');
   assert.equal(ch.toPlainText('Use `List<String>` and **bold** here'), 'Use List<String> and bold here');
+  assert.equal(ch.toPlainText('```c++\nint x = 1;\n```'), 'int x = 1;\n');
+  assert.equal(ch.toPlainText('```TypeScript\nconst _x_ = 1;\n```'), 'const _x_ = 1;\n');
+  assert.equal(ch.toPlainText('```\n_hello_\n```'), '_hello_\n');
+  assert.equal(ch.toPlainText('Run `_private_` and _italic_'), 'Run _private_ and italic');
+  assert.equal(ch.toPlainText('Use *one* and `*glob*`'), 'Use one and *glob*');
 });
 
 test('toChatText: no mark rule runs inside an address, a link\'s or a bare one', () => {

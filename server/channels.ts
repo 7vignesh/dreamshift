@@ -334,11 +334,14 @@ export function toChatText(md: string): string {
 
 /** Markdown without any marks, for messengers that show none (iMessage, an email's plain part). */
 export function toPlainText(md: string): string {
+  const code: string[] = [];
+  const aside = (m: string) => `\u0000${code.push(m) - 1}\u0000`;
   return toChatText(md)
+    .replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, body: string) => aside(body))
+    .replace(/`([^`\n]+)`/g, (_m, body: string) => aside(body))
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,:;!?]|$)/g, '$1$2')
     .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,:;!?]|$)/g, '$1$2')
-    .replace(/```[a-z]*\n?/g, '')
-    .replace(/`([^`\n]+)`/g, '$1');
+    .replace(/\u0000(\d+)\u0000/g, (m, i: string) => code[Number(i)] ?? m);
 }
 
 /** The language of a code block still open at the end of the text ('' for a plain ```), or null when none is. A fence
