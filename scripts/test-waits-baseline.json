@@ -11,7 +11,7 @@
   "server/botdir.test.ts": 2,
   "server/browser.test.ts": 11,
   "server/browserproxy.test.ts": 1,
-  "server/browsertabs.test.ts": 4,
+  "server/browsertabs.test.ts": 2,
   "server/cardfill.test.ts": 7,
   "server/careful.test.ts": 2,
   "server/chromebridge.test.ts": 4,
