@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenLine } from './botdir.ts';
+import { chosenLine, slugOf } from './botdir.ts';
 
 test('chosenLine omits settings when none were chosen', () => {
   assert.equal(chosenLine(), '');
@@ -30,4 +30,13 @@ test('chosenLine trims text and joins chosen settings in a stable order', () => 
     chosenLine({ unit: ' Support ', budget: 0, level: 1, name: ' Inbox Bot ', face: '📬', wake: 'daily', company: ' Acme ' }),
     'I already set: name "Inbox Bot", face 📬, wakes up daily, level 1 (draft & ask), $0 a month for company spend, company "Acme", team "Support". Use these exactly; draft only the rest.',
   );
+});
+
+test('slugOf spells Latin letters NFKD does not split, matching folderpick', () => {
+  assert.equal(slugOf('Müller Bot'), 'muller-bot');
+  assert.equal(slugOf('Straße'), 'strasse');
+  assert.equal(slugOf('Søren'), 'soren');
+  assert.equal(slugOf('Łukasz'), 'lukasz');
+  assert.equal(slugOf('Akıncı'), 'akinci');
+  assert.equal(slugOf('Əliyev'), 'aliyev');
 });
