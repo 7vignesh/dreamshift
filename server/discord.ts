@@ -128,12 +128,21 @@ export function discordStatus(person: string | null): DiscordStatus {
   };
 }
 
+/** Discord's locales for the app's other languages (Spanish has two: Spain and Latin America). */
+const LOCALES = { de: 'de', 'es-ES': 'es', 'es-419': 'es', fr: 'fr' } as const;
+
 /** The slash commands, for direct messages with the bot (context 1) of a bot added to a server (integration type 0). */
 const COMMANDS = [
   { name: 'new', description: 'Start a fresh chat' },
   { name: 'stop', description: 'Stop what the agent is doing' },
   { name: 'help', description: 'What you can write here' },
-].map((c) => ({ ...c, description_localizations: { de: serverTextIn('de', c.description) }, type: 1, contexts: [1], integration_types: [0] }));
+].map((c) => ({
+  ...c,
+  description_localizations: Object.fromEntries(Object.entries(LOCALES).map(([locale, lang]) => [locale, serverTextIn(lang, c.description)])),
+  type: 1,
+  contexts: [1],
+  integration_types: [0],
+}));
 
 /** Saves the bot token after Discord accepted it, registers the commands and connects. */
 export async function setToken(person: string | null, token: unknown): Promise<DiscordStatus> {

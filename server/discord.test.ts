@@ -106,13 +106,13 @@ test('connect, register commands, link with a code, then only the linked user is
   assert.match(st.invite ?? '', /client_id=500000000000000001&scope=bot\+applications\.commands/);
   const identify = frames.find((f) => f.op === 2) as { d: { intents: number } };
   assert.equal(identify.d.intents, (1 << 12) | (1 << 9) | (1 << 0), 'direct messages, servers and their messages without content');
-  const cmds = calls.find((c) => c.method === 'PUT')!.body as { name: string; contexts: number[]; description_localizations: { de: string } }[];
+  const cmds = calls.find((c) => c.method === 'PUT')!.body as { name: string; contexts: number[]; description_localizations: Record<string, string> }[];
   assert.deepEqual(
-    cmds.map((c) => [c.name, c.contexts, c.description_localizations.de]),
+    cmds.map((c) => [c.name, c.contexts, c.description_localizations]),
     [
-      ['new', [1], 'Einen neuen Chat starten'],
-      ['stop', [1], 'Stoppen, was der Agent gerade tut'],
-      ['help', [1], 'Was du hier schreiben kannst'],
+      ['new', [1], { de: 'Einen neuen Chat starten', 'es-ES': 'Iniciar un chat nuevo', 'es-419': 'Iniciar un chat nuevo', fr: 'Démarrer une nouvelle discussion' }],
+      ['stop', [1], { de: 'Stoppen, was der Agent gerade tut', 'es-ES': 'Detener lo que está haciendo el agente', 'es-419': 'Detener lo que está haciendo el agente', fr: 'Arrêter ce que l’agent est en train de faire' }],
+      ['help', [1], { de: 'Was du hier schreiben kannst', 'es-ES': 'Qué puedes escribir aquí', 'es-419': 'Qué puedes escribir aquí', fr: 'Ce que vous pouvez écrire ici' }],
     ],
   );
   assert.equal(dc.discordChannel.live(null), false, 'not live without a linked user');

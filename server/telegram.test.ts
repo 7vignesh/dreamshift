@@ -64,11 +64,13 @@ test('connect, link with a code, then only the linked account is let in', async 
   assert.equal(st.state, 'connected');
   assert.equal(st.bot, 'test_bot');
   assert.equal(st.linked, false, 'a bot nobody may write to is not linked yet');
-  // The command menu: once for everyone, once with the German texts for a German Telegram app.
+  // The command menu: once for everyone, then once in each of the app's other languages for a Telegram app in it.
   const menus = calls.filter((c) => c.method === 'setMyCommands').map((c) => [c.body.language_code ?? '', (c.body.commands as { description: string }[]).map((m) => m.description)]);
   assert.deepEqual(menus, [
     ['', ['Start a fresh chat', 'Stop what the agent does', 'What I can do']],
     ['de', ['Einen neuen Chat starten', 'Stoppen, was der Agent tut', 'Was ich kann']],
+    ['es', ['Iniciar un chat nuevo', 'Detener lo que hace el agente', 'Lo que puedo hacer']],
+    ['fr', ['Démarrer une nouvelle discussion', 'Arrêter ce que fait l’agent', 'Ce que je sais faire']],
   ]);
 
   // A stranger, and a stranger with a wrong code: ignored, nothing sent.
