@@ -800,9 +800,11 @@ internal fun LazyListScope.sharedLinksBlock(api: Api) {
         val uri = androidx.compose.ui.platform.LocalUriHandler.current
         var shares by remember { mutableStateOf<List<SharesPage.Share>?>(null) }
         suspend fun load() { shares = runCatching { json.decodeFromString(SharesPage.serializer(), api.call("/api/mesh/shares")).shares }.getOrNull() ?: shares ?: emptyList() }
+        var error by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(Unit) { load() }
         val list = shares
         Panel {
+            error?.let { Text(it, color = p.danger, style = MaterialTheme.typography.bodySmall) }
             when {
                 list == null -> SkeletonRows(2)
                 list.isEmpty() -> Text(tr("No shared links open."), color = p.inkFaint)
@@ -815,7 +817,7 @@ internal fun LazyListScope.sharedLinksBlock(api: Api) {
                             // Open, Copy link and Stop, as on the web (web/Network.tsx) and the iPhone.
                             TextButton(onClick = { runCatching { uri.openUri(s.link) } }) { Text(tr("Open")) }
                             TextButton(onClick = { clipboard.setText(AnnotatedString(s.link)) }) { Text(tr("Copy link")) }
-                            TextButton(onClick = { scope.launch { runCatching { api.call("/api/mesh/shares/${java.net.URLEncoder.encode(s.id, "UTF-8")}", "DELETE") }; load() } }) { Text(tr("Stop"), color = p.danger) }
+                            TextButton(onClick = { scope.launch { error = null; runCatching { api.call("/api/mesh/shares/${java.net.URLEncoder.encode(s.id, "UTF-8")}", "DELETE") }.onFailure { error = it.message ?: tr("Failed.") }; load() } }) { Text(tr("Stop"), color = p.danger) }
                         }
                     }
                 }
