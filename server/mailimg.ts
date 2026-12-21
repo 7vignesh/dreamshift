@@ -116,7 +116,7 @@ export function imageLinks(person: string | null, html: string): Record<string, 
   html = html.replace(/<!--[\s\S]*?-->/g, ''); // never what a comment holds
   for (const m of html.matchAll(/\b(?:src|background|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) add(m[1] ?? m[2] ?? m[3] ?? '');
   for (const m of html.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) for (const u of srcsetUrls(m[1] ?? m[2] ?? '')) add(u);
-  for (const m of html.matchAll(/url\(\s*(?:&quot;|["'])?\s*(https?:[^)"'\s]+?)\s*(?:&quot;|["'])?\s*\)/gi)) add(m[1]);
+  for (const m of html.matchAll(/url\(\s*(?:&quot;|&#34;|&apos;|&#39;|["'])?\s*(https?:[^)"'\s]+?)\s*(?:&quot;|&#34;|&apos;|&#39;|["'])?\s*\)/gi)) add(m[1]);
   const out: Record<string, string> = {};
   for (const a of [...found].slice(0, MAX_LINKS)) out[a] = imagePath(person, a);
   return out;

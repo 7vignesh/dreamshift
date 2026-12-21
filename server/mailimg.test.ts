@@ -32,6 +32,17 @@ test('imageLinks: srcset keeps commas inside CDN image URLs', () => {
   ]);
 });
 
+test('imageLinks: decodes HTML-encoded single and numeric double quotes inside CSS url()', () => {
+  const html = `<div style="background:url(&#39;https://example.com/a.png&#39;)"></div>
+    <div style="background:url(&apos;https://example.com/b.png?x=1&amp;y=2&apos;)"></div>
+    <div style="background:url(&#34;https://example.com/c.png&#34;)"></div>`;
+  assert.deepEqual(Object.keys(imageLinks('alice', html)).sort(), [
+    'https://example.com/a.png',
+    'https://example.com/b.png?x=1&y=2',
+    'https://example.com/c.png',
+  ]);
+});
+
 test('fetchable / blocked: only public http(s) addresses on usual ports', () => {
   assert.ok(fetchable('https://example.com/a.png'));
   assert.ok(fetchable('http://example.com:8080/a.png'));
