@@ -1003,11 +1003,16 @@ export function forwardBlock(m) {
  * the newest from someone else). "Re: " subject, In-Reply-To and References keep it in the same thread for everyone.
  * `to` / `cc` (recipients the person typed) replace the ones worked out. Pure, tested.
  */
-/** The message a reply or forward is about: `msg` when it is in the thread, else the newest from someone else. Pure. */
-export function pickMessage(th, me, msg) {
+/** A forward copies the selected mail and its files. Never substitute another mail when that one is gone. */
+export function pickMessage(th, me, msg, mode) {
   const msgs = sentOf(th)
+  if (msg) {
+    const picked = msgs.find(m => m.id === msg)
+    if (picked) return picked
+    if (mode === 'forward') throw new Error('The message you chose to forward is no longer in this conversation.')
+  }
   const mine = m => (m.labelIds ?? []).includes('SENT') || parseAddress(header(m.payload, 'From')).email === me
-  return (msg && msgs.find(m => m.id === msg)) || [...msgs].reverse().find(m => !mine(m)) || msgs.at(-1)
+  return [...msgs].reverse().find(m => !mine(m)) || msgs.at(-1)
 }
 
 /** One attachment as a MIME part (base64 in lines of 76). The name as an RFC 2231 parameter when it is not plain ASCII. */
@@ -1026,7 +1031,7 @@ export function gmailReply(th, me, text, to, opts = {}) {
   const msgs = th?.messages ?? []
   if (!msgs.length) throw new Error('the mail thread is empty or gone')
   const mode = opts.mode === 'reply' || opts.mode === 'forward' ? opts.mode : 'all'
-  const last = pickMessage(th, me, opts.msg)
+  const last = pickMessage(th, me, opts.msg, mode)
   const h = n => noBreaks(header(last.payload, n))
   // Address headers split while still encoded: a name like =?UTF-8?Q?M=C3=BCller=2C_Anna?= holds a comma once decoded.
   const addrs = n => splitAddresses(noBreaks(rawHeader(last.payload, n)))
@@ -1102,7 +1107,7 @@ async function sendGmail(s, c, { fetcher, dir }) {
   const skipped = []
   if (s.mode === 'forward') {
     const keep = Array.isArray(s.files) ? new Set(s.files) : null
-    const m = pickMessage(th, me, s.msg)
+    const m = pickMessage(th, me, s.msg, s.mode)
     let total = 0
     for (const [i, f] of mailParts(m?.payload).files.entries()) {
       if (keep && !keep.has(i)) continue

@@ -501,6 +501,7 @@ test('gmailReply modes: Reply only to the sender, Forward with its block, typed 
   const typed = s.gmailReply(th, 'me@example.com', 'ok', 'boss@example.com', { cc: 'x@example.com, me@example.com' })
   assert.deepEqual([typed.to, typed.cc], [['boss@example.com'], ['x@example.com']])
   assert.throws(() => s.gmailReply(th, 'me@example.com', 'fyi', undefined, { mode: 'forward' }), /forward it to/)
+  assert.throws(() => s.gmailReply(th, 'me@example.com', 'FYI', 'boss@example.com', { mode: 'forward', msg: 'gone' }), /message.*forward/i)
   const fwd = s.gmailReply(th, 'me@example.com', 'FYI', 'boss@example.com', { mode: 'forward', msg: 'a' })
   assert.match(dec(fwd), /^Subject: Fwd: Pilot$/m)
   assert.deepEqual(fwd.cc, [])
@@ -583,6 +584,12 @@ test('sendReply forward: the original attachments go along (the kept ones), thro
     if (u.pathname.endsWith('/messages/send')) { sent.push([u.pathname, u.search, init.headers['content-type'], String(init.body)]); return ok({ id: 's1', threadId: 't1' }) }
     return new Response('{}', { status: 404 })
   }
+  // File 0 belonged to the selected mail. Never fetch or forward file 0 of the mail left in the thread.
+  const missing = await s.sendReply({ channel: 'email', connector: 'google-work', ext: 't1', text: 'FYI', mode: 'forward', msg: 'gone', files: [0], to: 'boss@example.com' }, { fetcher, dir })
+  assert.deepEqual(fetched, [])
+  assert.deepEqual(sent, [])
+  assert.equal(missing.ok, false)
+  assert.match(missing.error, /message.*forward/i)
   const r = await s.sendReply({ channel: 'email', connector: 'google-work', ext: 't1', text: 'FYI', mode: 'forward', to: 'boss@example.com' }, { fetcher, dir })
   assert.deepEqual([r.ok, r.files, r.skipped], [true, 2, ['huge.mp4']])
   assert.deepEqual(fetched, ['A1', 'A2'])
@@ -598,7 +605,7 @@ test('sendReply forward: the original attachments go along (the kept ones), thro
   // Only the kept ones: the person took the PDF out.
   fetched.length = 0
   sent.length = 0
-  const kept = await s.sendReply({ channel: 'email', connector: 'google-work', ext: 't1', text: '', mode: 'forward', to: 'boss@example.com', files: [1] }, { fetcher, dir })
+  const kept = await s.sendReply({ channel: 'email', connector: 'google-work', ext: 't1', text: '', mode: 'forward', msg: 'm1', to: 'boss@example.com', files: [1] }, { fetcher, dir })
   assert.deepEqual([kept.files, kept.skipped, fetched], [1, undefined, ['A2']])
   // None kept: a plain message again, no upload.
   sent.length = 0

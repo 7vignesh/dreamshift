@@ -370,6 +370,21 @@ test('a forward reports its own delivery even when the reply draft failed', asyn
   assert.deepEqual(inbox.findThread(null, id)!.draft, draft);
 });
 
+test('Send later never forwards a different mail when the chosen message is gone', async () => {
+  const id = await thread('tmissing');
+  const before = sent.length;
+  // The selected mail has fallen out of the local history. Gmail also has only tmissing-a left.
+  const body = { mode: 'forward', msg: 'tmissing-old', to: 'team@example.com', text: 'For review' };
+  const { item } = await out.createSend(null, { key: 'forward-missing', kind: 'reply', thread: id, body, sendAt: now + 60_000 });
+  now = item.sendAt;
+  await out.tickOut(null, now);
+  assert.equal(sent.length, before);
+  const result = out.readOut(null).items.find((i) => i.id === item.id)!;
+  assert.equal(result.state, 'failed');
+  assert.match(result.error!, /message.*forward/i);
+  assert.equal(inbox.findThread(null, id)!.messages.length, 1);
+});
+
 test('after a restart, two due replies to one thread go out in order on successive ticks', async () => {
   const id = await thread('catchup');
   const other = await thread('unrelated');
