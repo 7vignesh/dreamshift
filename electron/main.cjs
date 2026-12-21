@@ -676,14 +676,18 @@ function onAllowEvent(ev, { name, cua }) {
 
 // The first-start screen "Allow Dreamshift on this Mac": the state of Dreamshift's own permissions, and a way to ask for one
 // (the macOS prompt where there is one, else the right pane of System Settings).
+// Windows answers its microphone switch only (`statusFor`), so a "blocked" line clears once it is on again (#1348).
 ipcMain.handle('permissions:status', (e) => {
   if (!fromOurPage(e)) throw new Error('not allowed');
-  if (process.platform !== 'darwin') return null;
-  return perms.describe({
-    accessibility: systemPreferences.isTrustedAccessibilityClient(false),
-    microphone: systemPreferences.getMediaAccessStatus('microphone'),
-    helper: dict ? dict.status().helper : 'missing',
-  });
+  return perms.statusFor(process.platform, () =>
+    process.platform === 'darwin'
+      ? {
+          accessibility: systemPreferences.isTrustedAccessibilityClient(false),
+          microphone: systemPreferences.getMediaAccessStatus('microphone'),
+          helper: dict ? dict.status().helper : 'missing',
+        }
+      : { microphone: systemPreferences.getMediaAccessStatus('microphone') },
+  );
 });
 ipcMain.handle('permissions:ask', async (e, kind) => {
   if (!fromOurPage(e)) throw new Error('not allowed');

@@ -40,7 +40,7 @@ const PLATFORMS = ['darwin', 'win32', 'linux'];
 // Calls allowed to differ, and where they exist. Keep it in step with ONLY_ON in preload.cjs: adding a line here is
 // a decision (is there really no way to have it everywhere?), not a way to make the test pass.
 const EXPECTED_ONLY_ON = {
-  permissions: ['darwin'],
+  permissions: ['darwin', 'win32'],
   askPermission: ['darwin', 'win32'],
   chromeProfiles: ['darwin'],
   useChromeSignIn: ['darwin'],

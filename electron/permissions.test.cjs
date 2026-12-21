@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { describe, paneUrl, KINDS, wantsFnHelper } = require('./permissions.cjs');
+const { describe, paneUrl, KINDS, statusFor, wantsFnHelper } = require('./permissions.cjs');
 
 test('each permission has its own System Settings pane', () => {
   for (const k of KINDS) assert.match(paneUrl(k), /^x-apple\.systempreferences:com\.apple\.preference\.security\?Privacy_/);
@@ -14,6 +14,15 @@ test('the state: a plain yes or no, Input Monitoring unknown until the fn helper
   assert.deepEqual(describe({ accessibility: false, microphone: 'not-determined', helper: 'noperm' }), { accessibility: false, microphone: false, inputMonitoring: false });
   assert.equal(describe({ accessibility: true, microphone: 'denied', helper: 'starting' }).inputMonitoring, null);
   assert.equal(describe({ accessibility: true, microphone: 'denied', helper: 'missing' }).inputMonitoring, null);
+});
+
+test('Windows answers its microphone switch, so a "blocked" line can clear once it is on again (#1348)', () => {
+  assert.deepEqual(statusFor('win32', () => ({ microphone: 'granted' })), { microphone: true });
+  assert.deepEqual(statusFor('win32', () => ({ microphone: 'denied' })), { microphone: false });
+  assert.deepEqual(statusFor('darwin', () => ({ accessibility: true, microphone: 'granted', helper: 'ready' })), { accessibility: true, microphone: true, inputMonitoring: true });
+  let read = false;
+  assert.equal(statusFor('linux', () => { read = true; return { microphone: 'granted' }; }), null);
+  assert.equal(read, false, 'Linux reads nothing: it has no such switch');
 });
 
 test('the fn helper runs only on a Mac while voice input is on (#1426)', () => {
