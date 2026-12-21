@@ -1495,6 +1495,8 @@ export function useAccountFirst(ctx: Ctx, key: string): { ok: boolean; message: 
   if (!mayUse(a, p.id)) throw new Forbidden(`You may not use ${accountName(a)}.`);
   const rest = orderFor(registry(), p.id, accountOrderOf(p.id)).map((x) => x.id).filter((id) => id !== a.id);
   writePersonOrder(p.id, [a.id, ...rest]);
+  const pref = getSettings(p.id).preferredAccount;
+  if (pref?.agent === 'claude' && pref.account !== a.id) saveSettings({ preferredAccount: { agent: 'claude', account: a.id } }, p.id);
   const note =
     (a.limited ?? 0) > Date.now() ? ` It is limited until ${fmtTime(a.limited!)}.` : a.rejected ? ' Claude rejected its token: sign it in again.' : a.problem ? ` It is skipped: ${a.problem.reason}` : '';
   return { ok: true, message: `Your new chats use ${a.email}.${note}` };
