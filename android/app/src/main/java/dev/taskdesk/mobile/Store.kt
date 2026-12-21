@@ -633,11 +633,13 @@ class Store(app: Application) : AndroidViewModel(app) {
 
     /** The last server goes: nothing of it stays on the phone. */
     private fun disconnectAll(p: Pairing?, tellServer: Boolean = true) {
-        if (tellServer && p != null && !p.isDemo) viewModelScope.launch { Push.unregister(ctx, p) }
+        val stopInTask = p?.mesh != null
+        if (p != null) viewModelScope.launch {
+            cleanupLastPairing(p, tellServer, { Push.unregister(ctx, it) }, { MeshNode.forget(it) })
+        }
         runCatching { androidx.core.app.NotificationManagerCompat.from(ctx).cancelAll() }
-        p?.mesh?.let { m -> viewModelScope.launch { MeshNode.forget(m) } }
         vault.forgetAll()
-        moveTo(null, null, keepOld = false)
+        moveTo(null, null, keepOld = false, stopMesh = !stopInTask)
         servers.value.forEach { SavedServers.remove(ctx, it.id) }
         ServerFiles.dropAll(ctx)
         cache.clear()
@@ -649,7 +651,7 @@ class Store(app: Application) : AndroidViewModel(app) {
      * The app moves to another server (`id` saved already), the demo, or none (null). `keepOld`: the old server's state
      * on the phone is put aside for when it is current again (ServerFiles), else it goes.
      */
-    private fun moveTo(id: String?, next: Pairing?, keepOld: Boolean = true) {
+    private fun moveTo(id: String?, next: Pairing?, keepOld: Boolean = true, stopMesh: Boolean = true) {
         val oldId = currentServer.value
         val old = pairing.value
         if (oldId != id) {
@@ -664,7 +666,7 @@ class Store(app: Application) : AndroidViewModel(app) {
             keptChats.clear()
             vault.switched()
             // The node of another network stops when the next one starts (MeshNode.ensure); without one it stops here.
-            if (old?.mesh != null && next?.mesh == null) viewModelScope.launch { MeshNode.stop() }
+            if (stopMesh && old?.mesh != null && next?.mesh == null) viewModelScope.launch { MeshNode.stop() }
         }
         SavedServers.setCurrent(ctx, id)
         servers.value = SavedServers.list(ctx)
@@ -2498,6 +2500,20 @@ class Store(app: Application) : AndroidViewModel(app) {
         fun localDay(): String {
             val c = Calendar.getInstance()
             return String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+        }
+
+        /** Unregisters push before tearing down the mesh node so the unregister request can still traverse the mesh. */
+        internal suspend fun cleanupLastPairing(
+            p: Pairing,
+            tellServer: Boolean,
+            unregister: suspend (Pairing) -> Unit,
+            forgetMesh: suspend (MeshLink) -> Unit,
+        ) {
+            try {
+                if (tellServer && !p.isDemo) unregister(p)
+            } finally {
+                p.mesh?.let { forgetMesh(it) }
+            }
         }
     }
 }
