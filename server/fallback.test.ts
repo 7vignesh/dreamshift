@@ -23,6 +23,13 @@ test('resetsIn reads Antigravity, Codex and general API reset durations', () => 
   assert.equal(resetsIn('quota reached'), null);
 });
 
+test("resetsIn reads Codex's clock time in the zone Codex runs in", () => {
+  const now = Date.UTC(2026, 11, 21, 12, 0); // 12:00 UTC, 04:00 in Los Angeles
+  const text = "You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 3:04 PM.";
+  assert.equal(resetsIn(text, 'America/Los_Angeles', now), Date.UTC(2026, 11, 21, 23, 4) - now);
+  assert.equal(resetsIn("You've hit your usage limit. … or try again at Dec 22nd, 2026 1:57 AM.", 'America/Los_Angeles', now), Date.UTC(2026, 11, 22, 9, 57) - now);
+});
+
 test('resetsIn reads milliseconds and decimal seconds, as OpenAI-compatible APIs word a short rate limit', () => {
   // "820ms" is not 820 minutes: the task would wait for 13.7 hours instead of a second.
   assert.equal(resetsIn('Rate limit reached for gpt-4o-mini on requests per min (RPM): Limit 3, Used 3, Requested 1. Please try again in 820ms.'), 820);

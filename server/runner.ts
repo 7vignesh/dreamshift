@@ -3624,10 +3624,10 @@ export const codexSignedOutThere = (placeName: string) => `Codex is not signed i
 
 /** Codex reports provider failures in JSONL. Its process can then exit 1 with only its stdin banner on stderr. The
  *  app-server says the kind too (`codexErrorInfo`): it wins over the words, which exec gives alone. */
-export function codexStreamFailure(outcome: Pick<TurnOutcome, 'error' | 'limit' | 'failure' | 'codexSignedOut'>, text: string, info?: unknown) {
+export function codexStreamFailure(outcome: Pick<TurnOutcome, 'error' | 'limit' | 'failure' | 'codexSignedOut'>, text: string, info?: unknown, tz?: string) {
   const failure = info === undefined ? null : codexFailure(info, text);
   if (failure ? failure.kind === 'quota' : LIMIT_TEXT.test(text) || LIMIT_ERROR.test(text) || quotaText(text)) {
-    const ms = resetsIn(text);
+    const ms = resetsIn(text, tz);
     outcome.limit = { text: text.slice(0, 300), resetsAt: ms ? Date.now() + ms : null };
     outcome.error = null;
     delete outcome.failure;
@@ -4215,15 +4215,15 @@ async function runCodex(task: Task, run: Run, provider: Provider, message: strin
 
 /** An event the service before the restart already handled: only what it says about the turn's outcome counts again
  *  (the chat and tool events are there already). */
-function replayCodexOutcome(outcome: TurnOutcome, e: CodexTurnEvent) {
+function replayCodexOutcome(outcome: TurnOutcome, e: CodexTurnEvent, tz: string | undefined) {
   if (e.type === 'turn.started') outcome.codexStarted = true;
   if (e.type !== 'thread.started') outcome.read = true;
   if (e.type === 'turn.completed') {
     outcome.error = outcome.limit = null;
     delete outcome.failure;
   }
-  if (e.type === 'error') codexStreamFailure(outcome, e.message, e.codexErrorInfo);
-  if (e.type === 'turn.failed') codexStreamFailure(outcome, e.error.message, e.error.codexErrorInfo);
+  if (e.type === 'error') codexStreamFailure(outcome, e.message, e.codexErrorInfo, tz);
+  if (e.type === 'turn.failed') codexStreamFailure(outcome, e.error.message, e.error.codexErrorInfo, tz);
   if (e.type === 'item.completed' && e.item.type === 'error' && CODEX_SIGNED_OUT.test(e.item.message)) outcome.codexSignedOut = true;
 }
 
@@ -4293,7 +4293,7 @@ async function codexReattach(task: Task, run: Run, provider: Provider, snap: Rel
           if (reply) writeChild(reply);
           for (const e of mapper.feed(m)) {
             if (fresh) handleCodexEvent(task.id, provider, e, run.outcome, toolEvents, codexChangeCounts(task, run), live);
-            else replayCodexOutcome(run.outcome, e);
+            else replayCodexOutcome(run.outcome, e, sessionZoneEnv(task).TZ);
           }
           if (fresh && mapper.ended) child.stdin.end();
           continue;
@@ -4305,7 +4305,7 @@ async function codexReattach(task: Task, run: Run, provider: Provider, snap: Rel
           continue;
         }
         if (lines <= eng.lines) {
-          replayCodexOutcome(run.outcome, e);
+          replayCodexOutcome(run.outcome, e, sessionZoneEnv(task).TZ);
           continue;
         }
         handleCodexEvent(task.id, provider, e, run.outcome, toolEvents, codexChangeCounts(task, run));
@@ -4630,8 +4630,10 @@ export function handleCodexEvent(taskId: string, provider: Provider, e: CodexTur
   // A failed turn read nothing; any other turn event means Codex took the message.
   if (e.type !== 'turn.failed' && e.type !== 'error') outcome.read = true;
   if (e.type === 'turn.failed' || e.type === 'error') {
-    if (e.type === 'error') codexStreamFailure(outcome, e.message, e.codexErrorInfo);
-    else codexStreamFailure(outcome, e.error.message, e.error.codexErrorInfo);
+    // Codex words its reset in the zone it was started with.
+    const tz = sessionZoneEnv(getTask(taskId) ?? {}).TZ;
+    if (e.type === 'error') codexStreamFailure(outcome, e.message, e.codexErrorInfo, tz);
+    else codexStreamFailure(outcome, e.error.message, e.error.codexErrorInfo, tz);
     return;
   }
   // The agent's text as it is written (app-server): to the apps, like Claude Code's text pieces. The message itself
