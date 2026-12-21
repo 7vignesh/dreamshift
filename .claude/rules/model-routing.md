@@ -13,3 +13,5 @@ Automatic model and effort routing (`server/modelroute.ts`, pure and tested; `se
 Scheduled runs (`runModelOf`, `runModelFor` in `modelroute.ts`, `runModelOn` in `runner.ts`): a fresh run defaults to "sonnet"; on Claude a job's model is used as it is, on another provider "sonnet" and "haiku" become that provider's fast model, its own model ids stay, and any other Claude name runs on the task's model. Automatic picked with no ready subscription resumes limited tasks on `defaultProvider`, not Claude. `askSmall` on a shared server without a shared Claude account asks `opts.person`'s own other provider (`smallAskProvider`, `askProviderOnce`). Nightly care on a subscription without a saved list moves to its fast model once the catalog answers (`fastLater` in `retro.ts`).
 
 See also (notes that name the same files; read them before you change shared rules): `http-server-routes`, `providers-engines`, `merge-split-proposals`, `nightly-care-retro`, `github-star`, `settings`, `store-terminal-env`.
+
+Router calibration counts new requests. A resumption of a stopped turn does not count again toward the short-chat threshold.

@@ -475,7 +475,11 @@ export function register(router: Router) {
       const since = Date.parse(url.searchParams.get('since') ?? '') || Date.now() - 864e5;
       const until = Date.parse(url.searchParams.get('until') ?? '') || Date.now();
       const rows = readRoutes(since, until, ctx.person);
-      const outcomes = routeOutcomes(rows, (id) => (getTask(id) ? getEvents(id).filter((e) => e.kind === 'user').length : undefined));
+      const outcomes = routeOutcomes(rows, (id) => {
+        if (!getTask(id)) return undefined;
+        // Automatic retries continue the same request and do not count as extra turns for calibration.
+        return getEvents(id).filter((e) => e.kind === 'user' && !e.resume).length;
+      });
       const count = (v: string) => outcomes.filter((o) => o.verdict === v).length;
       const effort = {
         low: outcomes.filter((o) => o.startEffort === 'low').length,

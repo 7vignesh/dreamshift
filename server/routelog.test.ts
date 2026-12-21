@@ -30,3 +30,15 @@ test('routeOutcomes: under-picks, short Opus tasks to check, "you asked" is no u
   assert.equal(a.upEffort, 'medium');
   assert.equal(outcomes.find((o) => o.task === 'b')!.startEffort, 'high');
 });
+
+test('GET /api/retro/routes: an automatic resume is not a new turn', async () => {
+  const { callApi } = await import('./tools.ts');
+  const { LOCAL_CTX } = await import('./ctx.ts');
+  const { createTask, addEvent } = await import('./store.ts');
+  const task = createTask({ model: 'opus', cwd: os.tmpdir(), prompt: 'Hi' });
+  logRoute({ task: task.id, at: Date.now() - 1000, event: 'pick', model: 'opus', mode: 'balanced', reason: 'Complex.' });
+  addEvent(task.id, { kind: 'user', by: 'person', mode: 'continue', text: 'Hi' });
+  addEvent(task.id, { kind: 'user', by: 'system', mode: 'continue', text: 'Continue where you stopped.', resume: true });
+  const { outcomes } = (await callApi(LOCAL_CTX, 'GET', '/api/retro/routes')).body as { outcomes: { task: string; turns?: number }[] };
+  assert.equal(outcomes.find((o) => o.task === task.id)?.turns, 1);
+});
