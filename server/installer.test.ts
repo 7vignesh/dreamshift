@@ -186,3 +186,10 @@ test('the Mac app installs Cua Driver for the tour: request file, then its resul
   // No app picks it up: a clear error once the wait for its answer is over.
   await assert.rejects(inst.installCuaViaApp({ dir: d, now, sleep: async () => { t += 5000; }, ackMs: 30_000 }), /Open the Dreamshift app/);
 });
+
+test('the install log decodes a character split across two output chunks (#6397)', async () => {
+  let out = '';
+  const script = "const b=Buffer.from('✓');process.stdout.write(b.subarray(0,2));setTimeout(()=>process.stdout.write(b.subarray(2)),50);";
+  assert.equal(await inst.execArgv([process.execPath, '-e', script], { log: (s) => (out += s) }), 0);
+  assert.ok(out.endsWith('✓'), JSON.stringify(out));
+});

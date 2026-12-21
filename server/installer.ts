@@ -156,22 +156,23 @@ export const isReady = (items: Pick<InstallItem, 'state' | 'optional'>[]) => ite
 export type InstallStatus = ReturnType<typeof installStatus>;
 
 /** A program's run (argv, no shell): its output into the log, resolves with the exit code (null: it could not start). */
-function execArgv(argv: string[], opts: { env?: Record<string, string>; timeoutMs?: number; shown?: string } = {}): Promise<number | null> {
+export function execArgv(argv: string[], opts: { env?: Record<string, string>; timeoutMs?: number; shown?: string; log?: (s: string) => void } = {}): Promise<number | null> {
   const env = opts.env ?? cleanEnv();
   const timeoutMs = opts.timeoutMs ?? 15 * 60_000;
+  const write = opts.log ?? log;
   return new Promise((resolve) => {
-    log(`${opts.shown ?? `$ ${argv.join(' ')}`}\n`);
+    write(`${opts.shown ?? `$ ${argv.join(' ')}`}\n`);
     let child;
     try {
       child = spawn(argv[0], argv.slice(1), { cwd: home(), env, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
-      log(`${(e as Error).message}\n`);
+      write(`${(e as Error).message}\n`);
       return resolve(null);
     }
     const t = setTimeout(() => child.kill('SIGTERM'), timeoutMs);
-    child.stdout.on('data', (d) => log(String(d)));
-    child.stderr.on('data', (d) => log(String(d)));
-    child.on('error', (e) => log(`${e.message}\n`));
+    child.stdout.setEncoding('utf8').on('data', (d: string) => write(d));
+    child.stderr.setEncoding('utf8').on('data', (d: string) => write(d));
+    child.on('error', (e) => write(`${e.message}\n`));
     child.on('close', (code) => {
       clearTimeout(t);
       resolve(code);
