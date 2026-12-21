@@ -8604,6 +8604,10 @@ export function resumeAfterSignIn(p: Provider, person: string | null, usage?: { 
   }
 }
 
+/** The chat of a person who is no longer on this server (removeperson.ts): it stays, but nothing goes on in it by itself,
+ *  and reading that person's settings throws. The loops over all chats pass over it. */
+const ownerGone = (t: Task) => isMultiplayer() && !!t.owner && !getPerson(t.owner);
+
 /**
  * After a switch: tasks stopped by a usage limit go on. A Claude account switch only resumes the tasks on Claude;
  * a provider the person picks in ⇧A (move: true) also takes over the limited tasks of other providers.
@@ -8614,7 +8618,7 @@ export function resumeLimited(to: { provider: string; model: string }, move = fa
   // Multiplayer: a switch by a person (or their agent) only moves their own tasks.
   const person = currentPerson();
   for (const t of listTasks()) {
-    if (t.pending !== 'limit' || t.status === 'archived' || running.has(t.id)) continue;
+    if (t.pending !== 'limit' || t.status === 'archived' || running.has(t.id) || ownerGone(t)) continue;
     if (person && t.owner !== person) continue;
     if (blocksReloginProvider(t, p)) continue;
     // Server multiplayer: only tasks whose owner has a usable account now (else the turn would stop again at once).
@@ -8656,7 +8660,7 @@ export function resumeOnServerAccount(): number {
  * knows without asking the provider (moveUp does): null when it stays. `out`: providers a live check ruled out. */
 function wayUp(t: Task, out: ReadonlySet<string>): Provider | null {
   // A failed-turn wait moves on only through resumeOnFallback, with its own rules for the provider that failed.
-  if (!t.limitFrom || t.status === 'archived' || running.has(t.id) || t.limitFailed) return null;
+  if (!t.limitFrom || t.status === 'archived' || running.has(t.id) || t.limitFailed || ownerGone(t)) return null;
   const owner = t.owner ?? null;
   const back = getProvider(t.limitFrom.provider);
   if (back.id !== t.limitFrom.provider || blocksReloginProvider(t, back) || !autoSwitchOf(back, owner)) {
@@ -8774,7 +8778,7 @@ const fallbackChecking = new Set<string>();
 export async function resumeOnFallback(): Promise<number> {
   let n = 0;
   for (const t of listTasks()) {
-    if (!t.limitFailed && isServer() && !autoSwitchOn()) continue;
+    if (ownerGone(t) || (!t.limitFailed && isServer() && !autoSwitchOn())) continue;
     if (t.pending !== 'limit' || t.status === 'archived' || t.incognito || t.limitLogin || running.has(t.id) || triesOf(t.wakeups, 'credits') || fallbackChecking.has(t.id)) continue;
     // A task whose provider was removed moves to the closest replacement; with none close it waits for the person's pick (#1369).
     if (t.provider && getProvider(t.provider).id !== t.provider) {
@@ -8935,7 +8939,7 @@ export function tick() {
   for (const t of listTasks()) {
     const jobs = t.workflow?.jobs;
     // Archived tasks run too: Archive only puts a done card away; "End this workflow" (unschedule) stops it.
-    if (!jobs?.length) continue;
+    if (!jobs?.length || ownerGone(t)) continue;
     const due = jobs.filter((j) => j.nextRunAt <= now && !j.paused);
     if (!due.length) continue;
     // Busy, or stopped on something only the person can fix (limit, error, stop, a reminder): skip this run, plan the
