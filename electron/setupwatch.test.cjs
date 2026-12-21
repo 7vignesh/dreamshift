@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
 const claim = require('./setupclaim.cjs');
-const { createWatcher, stunCheck, healthCheck, joinsAtOnce } = require('./setupwatch.cjs');
+const { createWatcher, stunCheck, healthCheck, joinsAtOnce, joinIsSetups } = require('./setupwatch.cjs');
 const { until } = require('../server/testuntil.ts');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -170,4 +170,12 @@ test('a server Dreamshift created joins at once; a linked or hand-made setup ask
   // A report from another address than the provider named, or no invite link yet.
   assert.equal(joinsAtOnce({ provider: 'hetzner', ip: '203.0.113.10' }, view), false);
   assert.equal(joinsAtOnce({ provider: 'hetzner', ip: '203.0.113.9' }, { server: { ip: '203.0.113.9' } }), false);
+});
+
+test("a join is the setup's own only for the server its watcher pinned", () => {
+  const view = { server: { meshHost: '203-0-113-7.sslip.io' } };
+  const link = (control) => `taskdesk://join?control=${encodeURIComponent(control)}&target=t&key=k`;
+  assert.equal(joinIsSetups(view, link('https://203-0-113-7.sslip.io')), true);
+  // A teammate's invite link while the created server still installs: that server stays in the setup.
+  assert.equal(joinIsSetups(view, link('https://team.example.com')), false);
 });

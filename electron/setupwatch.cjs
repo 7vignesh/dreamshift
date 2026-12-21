@@ -155,4 +155,10 @@ function joinsAtOnce(made, view) {
   return Boolean(ip && view && view.server && view.server.ip === ip && view.join && view.join.code);
 }
 
-module.exports = { healthCheck, stunCheck, createWatcher, joinsAtOnce };
+/** A join is the setup's own only when its invite link is for the network host the watcher pinned for that server. */
+function joinIsSetups(view, code) {
+  const host = view && view.server && view.server.meshHost;
+  return Boolean(host && claim.joinHost(code) === String(host).toLowerCase());
+}
+
+module.exports = { healthCheck, stunCheck, createWatcher, joinsAtOnce, joinIsSetups };
