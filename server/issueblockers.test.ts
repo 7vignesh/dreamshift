@@ -71,3 +71,11 @@ test('the chat\'s first message names the finished to-dos with what their chat d
   const p = todoTaskPrompt('Alice', { text: w.text, key: w.key, after: [{ ...after[0], task: 'feed0001', summary: 'Built 1.4 and\nuploaded it.' }] }, { path: '', body: '' });
   assert.match(p, /What it did: Built 1\.4 and uploaded it\./);
 });
+
+test('a to-do whose only blocker is deleted starts, as one whose other blocker is done', async () => {
+  const a = issues.addIssue(me, { text: 'Book the venue' });
+  const w = issues.addIssue(me, { text: 'Send the invites', blockedBy: [a.key], agentWhenReady: true });
+  issues.removeIssue('ann', a.key);
+  await settle();
+  assert.ok(started.includes(w.key));
+});

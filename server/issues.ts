@@ -1194,7 +1194,8 @@ export const startsWhenReady = (i: Issue) => !!i.blockedBy?.length && !closed(i.
 export function checkWaiting(): Issue[] {
   const f = load();
   const by = byIdOf(f.issues);
-  const ready = f.issues.filter((i) => startsWhenReady(i) && !starting.has(i.id) && blockState(i, by) === 'ready');
+  // A deleted blocker no longer counts: one whose blockers are all deleted is free, and starts like a ready one.
+  const ready = f.issues.filter((i) => startsWhenReady(i) && !starting.has(i.id) && ['ready', 'free'].includes(blockState(i, by)));
   for (const i of ready) {
     if (!hooks) break;
     starting.add(i.id);
