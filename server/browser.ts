@@ -30,7 +30,7 @@ import { ChallengeWatcher, isCloudflareCookie } from './cfsolve.ts';
 import { pinBox, pinValue } from '../web/pin.ts';
 import { blankTab, tabForUrl } from '../web/tabpick.ts';
 import { numberLike } from '../web/omnibox.ts';
-import { keepTabs, maxTabs, openerTask, TabActivity, TAB_SWEEP_MS, type TabTaskKind, taskKindOf, watchTabs } from './browsertabs.ts';
+import { keepTabs, maxTabs, openerTask, savedWhole, TabActivity, TAB_SWEEP_MS, type TabTaskKind, taskKindOf, watchTabs } from './browsertabs.ts';
 import { getTask, onChange, openSignInCards } from './store.ts';
 import { openApprovalTaskIds } from './taskapprovals.ts';
 import { startDisplay, xvfbBin } from './xdisplay.ts';
@@ -2623,6 +2623,7 @@ const tabTasks: Map<string, Map<string, TabTask>> = (() => {
     return new Map();
   }
 })();
+const writeTabTasks = savedWhole(TAB_TASKS_FILE);
 let saveTimer: NodeJS.Timeout | null = null;
 function saveTabTasks() {
   if (saveTimer) return;
@@ -2630,7 +2631,7 @@ function saveTabTasks() {
     saveTimer = null;
     const o: Record<string, Record<string, TabTask>> = {};
     for (const [k, v] of tabTasks) o[k] = Object.fromEntries(v);
-    fs.promises.writeFile(TAB_TASKS_FILE, JSON.stringify(o), { mode: 0o600 }).catch(() => {});
+    writeTabTasks(JSON.stringify(o));
   }, 2_000);
   saveTimer.unref();
 }

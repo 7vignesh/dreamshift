@@ -38,6 +38,23 @@ export function readKept(file: string): KeptTab[] {
   }
 }
 
+/**
+ * Saves one of the files the server browser keeps over a restart (the kept tabs, each tab's task, when each was last
+ * used): the text is written beside the file and moved over it, one save after the other. Written in place the file is
+ * empty between its opening and its text: a service that stops then starts again with nothing in it, and a fresh
+ * Chrome that reads the kept tabs then (readKept) brings none back.
+ */
+export function savedWhole(file: string): (text: string) => void {
+  const tmp = `${file}.tmp`;
+  let written: Promise<void> = Promise.resolve();
+  return (text) => {
+    written = written
+      .then(() => fs.promises.writeFile(tmp, text, { mode: 0o600 }))
+      .then(() => fs.promises.rename(tmp, file))
+      .catch(() => {});
+  };
+}
+
 type Page = { targetId: string; type: string; url: string };
 
 /**
@@ -58,21 +75,14 @@ export async function keepTabs(opts: {
   const pages = new Map<string, string>();
   let timer: NodeJS.Timeout | null = null;
   let restoring = true;
-  // The list is written beside the file and moved over it, one write after the other: written in place the file is
-  // empty between its opening and its text, and a fresh Chrome that reads it then (readKept), or a service that
-  // stops then, has no tabs to bring back.
-  const tmp = `${file}.tmp`;
-  let written: Promise<void> = Promise.resolve();
+  const write = savedWhole(file);
   const save = () => {
     if (restoring || opts.frozen() || timer) return;
     timer = setTimeout(() => {
       timer = null;
       if (opts.frozen()) return;
       const list = tabsToKeep([...pages].filter(([, url]) => !opts.ignore?.(url)).map(([id, url]) => ({ url, ...opts.taskOf(id) })));
-      written = written
-        .then(() => fs.promises.writeFile(tmp, JSON.stringify(list), { mode: 0o600 }))
-        .then(() => fs.promises.rename(tmp, file))
-        .catch(() => {});
+      write(JSON.stringify(list));
     }, 1_000);
     timer.unref();
   };
@@ -198,9 +208,9 @@ export function tabsToBlank(tabs: SweepTab[], o: { taskDone: (task: string) => b
 export class TabActivity {
   private m = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
-  private readonly file: string | null;
+  private readonly write: ((text: string) => void) | null;
   constructor(file: string | null) {
-    this.file = file;
+    this.write = file ? savedWhole(file) : null;
     if (!file) return;
     try {
       const o = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, number>;
@@ -231,11 +241,10 @@ export class TabActivity {
     if (changed) this.save();
   }
   private save() {
-    if (!this.file || this.timer) return;
+    if (!this.write || this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      const o = Object.fromEntries(this.m);
-      fs.promises.writeFile(this.file!, JSON.stringify(o), { mode: 0o600 }).catch(() => {});
+      this.write!(JSON.stringify(Object.fromEntries(this.m)));
     }, 2_000);
     this.timer.unref();
   }

@@ -100,6 +100,28 @@ test('a save puts the whole list in place in one step: a reader that holds the f
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 });
 
+test("the tabs' last-use times are saved the same way: a reader that holds the file from before still reads the whole old times", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-tabs-'));
+  const file = path.join(dir, 'tab-activity.json');
+  fs.writeFileSync(file, JSON.stringify({ old: 1_000 }));
+  const times = (from: fs.PathOrFileDescriptor): Record<string, number> => {
+    try {
+      return JSON.parse(fs.readFileSync(from, 'utf8'));
+    } catch {
+      return {};
+    }
+  };
+  // The next start of the service reads the times like this (the constructor) while this one may still save.
+  const held = fs.openSync(file, 'r');
+  new TabActivity(file).touch('fresh', 2_000);
+  await until('the save of the times', () => times(file).fresh === 2_000);
+  // Written in place, the held file would be the one the save emptied and filled; moved over it, it is the old times, whole.
+  assert.deepEqual(times(held), { old: 1_000 });
+  fs.closeSync(held);
+  assert.deepEqual(fs.readdirSync(dir), ['tab-activity.json'], 'nothing left beside it');
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});
+
 test("tabs of a done task close; a task's unused tabs close after a day, others sooner; a watched tab and the last tab stay", () => {
   const now = 10 * TAB_IDLE_MS;
   const done = (task: string) => task === 'old';
