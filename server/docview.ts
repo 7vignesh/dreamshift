@@ -1243,9 +1243,9 @@ export function guessSep(head: string, truncated = false): string {
   const count = (c: string) => line.split(c).length - 1;
   const separators = [',', ';', '\t'].sort((a, b) => count(b) - count(a));
   const best = separators[0]!;
-  // Decimal commas can outnumber the separators but be absent from the header.
+  // Punctuation inside an unquoted field can outnumber the separators, even in the header.
   // Only override the frequency guess if one separator gives every record the same width.
-  if (rows.length > 1 && !rows[0]!.includes(best)) {
+  if (rows.length > 1) {
     const consistent = separators.filter((sep) => {
       const width = rows[0]!.split(sep).length;
       return width > 1 && rows.every((row) => row.split(sep).length === width);

@@ -231,6 +231,17 @@ function populatedPreviewRows(page: string): string[][] {
   ).filter((row) => row.length > 0);
 }
 
+test('CSV preview uses consistent columns when field text contains more commas than separators', async () => {
+  const csv = 'Name;Address, city\nAda;Main St, Unit 2, Paris\nBob;Broadway, New York';
+  assert.equal(guessSep(csv), ';');
+  const page = await documentPage('csv', 'addresses.csv', Buffer.from(csv), '');
+  assert.deepEqual(populatedPreviewRows(page), [
+    ['Name', 'Address, city'],
+    ['Ada', 'Main St, Unit 2, Paris'],
+    ['Bob', 'Broadway, New York'],
+  ]);
+});
+
 test('the note over a cut table counts the rows of the file: no row after the last line break, none inside quotes', () => {
   const lines = Array.from({ length: 5000 }, (_, i) => `${i},"a\nb",c`);
   assert.match(delimitedPage('t.csv', lines.join('\n') + '\n', ',', ''), /of 5000 × 3\./);
