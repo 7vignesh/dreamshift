@@ -233,3 +233,8 @@ test('reminder titles have German for every step, also steps the editors do not 
   for (const s of rules.REMIND_STEPS) assert.ok(!/due/.test(de(s.min)), `${s.label}: ${de(s.min)}`);
   assert.equal(serverTextIn('en', todos.noteText('Pay rent', { key: 'k', at: 0, before: 2880 }).title), 'To-do due in 2 days');
 });
+
+test('cardTodoFields keeps a long card to-do text whole at 500 characters', () => {
+  const fields = todos.cardTodoFields(null, {}, { text: `${'x'.repeat(499)}\u{1F600}tail` });
+  assert.equal(fields.text, 'x'.repeat(499));
+});
