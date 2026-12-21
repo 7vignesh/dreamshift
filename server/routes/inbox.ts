@@ -214,6 +214,7 @@ export async function search(person: string | null, q: string): Promise<{ q: str
             if (s.channel === 'slack' && (parsed.in === 'inbox' || parsed.in === 'done')) {
               if (!thread || snoozed || (thread.state === 'done') !== (parsed.in === 'done')) continue;
             }
+            if (s.channel === 'slack' && thread && !snoozed && (thread.state === 'done' ? parsed.excludeDone : parsed.excludeInbox)) continue;
             hits.push({ ...h, source: s.id, ...(thread ? { known: thread.id } : {}) });
           }
           return hits;

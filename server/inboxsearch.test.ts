@@ -162,6 +162,7 @@ test('remote Slack matches respect the Inbox, Archive and Later scopes', async (
   for (const [scope, expected] of [
     ['in:inbox', [inbox]], ['in:archive', [archived]], ['in:later', [later]],
     ['-in:later', [null, archived, inbox]], ['', [null, later, archived, inbox]],
+    ['-in:inbox', [null, later, archived]], ['-in:archive', [null, later, inbox]],
   ] as const) {
     const { body } = await api('GET', '/api/inbox/search?q=' + encodeURIComponent(`scopecheck ${scope}`));
     assert.deepEqual(body.local, [], 'only Slack knows about the message matching scopecheck');

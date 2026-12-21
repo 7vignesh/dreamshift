@@ -134,6 +134,17 @@ test("searchThreads: -in:later preserves the selected view in either order", () 
   }
 });
 
+test("searchThreads: -in:inbox and -in:done leave out only that view, Later stays", () => {
+  const rows = [th("active"), th("done", { state: "done" }), th("later", { snoozeUntil: now + 60_000 })];
+  for (const [q, expected] of [
+    ["-in:inbox", ["done", "later"]],
+    ["-in:done", ["active", "later"]],
+    ["-in:inbox -in:done", ["later"]],
+  ] as const) {
+    assert.deepEqual(searchThreads(rows, q, now).map((t) => t.id).sort(), expected, q);
+  }
+});
+
 test("searchThreads: every view, newest first", () => {
   const list = [th("old", { lastAt: now - 5000 }), th("done", { state: "done", lastAt: now - 100 }), th("later", { snoozeUntil: now + 1, lastAt: now - 50 }), th("other", { subject: "Lunch", messages: [] , people: ["Bob"] })];
   assert.deepEqual(searchThreads(list, "price", now).map((t) => t.id), ["later", "done", "old"]);
