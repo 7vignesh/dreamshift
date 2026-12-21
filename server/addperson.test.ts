@@ -24,6 +24,7 @@ test('idFromName: letters that do not split into a base letter and a mark are sp
   assert.equal(idFromName('Đorđe Petrović'), 'dorde-petrovic');
   assert.equal(idFromName('Ærø Olsen'), 'aero-olsen');
   assert.equal(idFromName('Þóra Guðmundsdóttir'), 'thora-gudmundsdottir');
+  assert.equal(idFromName('Əli Məmmədov'), 'ali-mammadov');
 });
 
 test('freeId: numbers a taken or reserved id', () => {

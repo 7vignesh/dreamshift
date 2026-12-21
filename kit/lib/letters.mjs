@@ -4,6 +4,7 @@
 
 const SPELL = {
   ı: 'i', // Turkish, Azerbaijani dotless i (İ already splits into I and a dot)
+  ə: 'a', Ə: 'A', // Azerbaijani schwa, as its passports spell it (Əliyev is Aliyev)
   ø: 'o', Ø: 'O', // Danish, Norwegian, Faroese
   æ: 'ae', Æ: 'AE',
   œ: 'oe', Œ: 'OE',
