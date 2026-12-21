@@ -17,6 +17,7 @@ import { isMultiplayer, listPeople } from './people.ts';
 import { dueZone, personZone } from './cronzone.ts';
 import { cleanDue, cleanGroupName, nextColor, pastFires, type Zone } from '../web/todos.ts';
 import { blockState, byIdOf, cleanLabel, groupKeyFor, ISSUE_STATUSES, makesLoop, type IssueStatus } from '../web/issues.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export type { IssueStatus } from '../web/issues.ts';
 /** Who does it: a person's id ('me' on a single-person install), 'agent', or nobody. */
@@ -307,7 +308,7 @@ export const issuesOfTask = (taskId: string) => load().issues.filter((i) => i.ag
 
 // ---------- writing ----------
 
-const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\r/g, '').trim().slice(0, max) : '');
+const text = (v: unknown, max: number) => (typeof v === 'string' ? clip(v.replace(/\r/g, '').trim(), max) : '');
 const isTaskId = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v);
 
 /** The fields an issue can get from a request; only the ones given. `title` is the same as `text`. `was`: the issue it changes. */
@@ -724,7 +725,7 @@ export function issueForTask(person: string | null, task: Task): Issue | null {
   const f = load();
   const me = meOf(person);
   const now = Date.now();
-  const title = (task.title || task.prompt).replace(/\s+/g, ' ').trim().slice(0, 120) || 'New chat';
+  const title = clip((task.title || task.prompt).replace(/\s+/g, ' ').trim(), 120) || 'New chat';
   const i: Issue = { id: randomUUID().slice(0, 8), key: '', text: title, status: 'progress', priority: 0, labels: [], assignee: 'agent', creator: me, agentTask: task.id, auto: true, order: Math.min(0, ...f.issues.map((x) => x.order ?? 0)) - 1, at: now, updatedAt: now };
   const g = groupForFolder(f, me, task.cwd);
   if (g) i.group = g;
@@ -779,7 +780,7 @@ export function syncFromTask(task: Task) {
       break;
     }
     if (i.auto && task.title && task.title !== i.text && !task.title.startsWith('🎤')) {
-      i.text = task.title.slice(0, 500);
+      i.text = clip(task.title, 500);
       i.updatedAt = Date.now();
       changed = true;
     }
@@ -1120,10 +1121,10 @@ export function importIssues(person: string | null, list: ImportedIssue[]): { ad
     else f.seq[g.key] = Math.max(f.seq[g.key] ?? 0, num);
     ensureLabels(f, x.labels, x.labelColors);
     const from = x.key ? `${sourceName(x.ext)} (${x.key})` : sourceName(x.ext);
-    const i: Issue = { id: randomUUID().slice(0, 8), key, text: x.text.slice(0, 500), status: x.status, priority: x.priority, labels: x.labels, group: g.id, assignee: x.assignee, creator: me, order: 0, ext: { ...x.ext, state: x.status }, at: x.at, updatedAt: now, activity: [{ at: now, by: me, text: `imported it from ${from}` }] };
+    const i: Issue = { id: randomUUID().slice(0, 8), key, text: clip(x.text, 500), status: x.status, priority: x.priority, labels: x.labels, group: g.id, assignee: x.assignee, creator: me, order: 0, ext: { ...x.ext, state: x.status }, at: x.at, updatedAt: now, activity: [{ at: now, by: me, text: `imported it from ${from}` }] };
     // Its key there still finds it (LIN-12 in a group with another key); a GitHub "owner/repo#12" is no key.
     if (/^[A-Z][A-Z0-9]*-\d+$/.test(x.key) && x.key !== key) i.aliases = [x.key];
-    if (x.notes) i.notes = x.notes.slice(0, 20_000);
+    if (x.notes) i.notes = clip(x.notes, 20_000);
     if (x.due && cleanDue(x.due)) {
       i.due = x.due;
       // Already past: no late "due now" push for every imported issue.
