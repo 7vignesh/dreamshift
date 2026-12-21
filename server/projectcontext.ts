@@ -4,6 +4,7 @@
 // written by other agents and people: it reaches an agent only inside a fenced block that says it is reference material.
 import type { Sidebar } from '../web/api.ts';
 import type { ChatEvent, Task } from './store.ts';
+import { clip } from '../web/imagerefs.ts';
 
 type ProjectChat = Pick<Task, 'id' | 'owner' | 'incognito' | 'channel'> & { sideOf?: string | null };
 
@@ -46,7 +47,7 @@ export function fenced(label: string, body: string): string {
 export const PROJECT_LIST_LIMIT = 50;
 export function projectChatList(chats: Pick<Task, 'id' | 'title' | 'status' | 'brief' | 'now'>[]): string {
   if (!chats.length) return '';
-  const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 120);
+  const oneLine = (value: string) => clip(value.replace(/\s+/g, ' ').trim(), 120);
   const lines = chats.slice(0, PROJECT_LIST_LIMIT).map((t) => {
     const detail = t.now?.text || t.brief || '';
     return [t.id, t.status, oneLine(t.title), oneLine(detail)].filter(Boolean).join(' · ');
@@ -66,10 +67,10 @@ export function projectChatText(task: Pick<Task, 'id' | 'title' | 'brief'>, even
       : e.kind === 'assistant' ? e.text : e.kind === 'done' ? e.summary : '';
     if (!message || !words.every((word) => message.toLowerCase().includes(word))) continue;
     const who = e.kind === 'user' ? 'Person' : e.kind === 'done' ? 'Summary' : 'Agent';
-    const line = `${who}: ${message.slice(0, 2200)}`.slice(0, 10_000 - chars);
+    const line = clip(`${who}: ${clip(message, 2200)}`, 10_000 - chars);
     chars += line.length + 2;
     lines.push(line);
   }
-  const brief = !words.length && task.brief ? `\nSummary: ${task.brief.slice(0, 800)}` : '';
-  return fenced(`chat ${task.id}`, `${task.title.slice(0, 120)}${brief}\n\n${lines.reverse().join('\n\n') || 'No matching messages.'}`);
+  const brief = !words.length && task.brief ? `\nSummary: ${clip(task.brief, 800)}` : '';
+  return fenced(`chat ${task.id}`, `${clip(task.title, 120)}${brief}\n\n${lines.reverse().join('\n\n') || 'No matching messages.'}`);
 }

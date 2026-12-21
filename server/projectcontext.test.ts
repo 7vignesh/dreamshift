@@ -130,3 +130,15 @@ test('the old sidebar is kept once when settings are saved in the new shape', as
   assert.equal(legacySidebar({ sidebar: { sort: 'list', folders: [] } }), undefined);
   assert.equal(legacySidebar({}), undefined);
 });
+
+test('a project chat title, message or brief cut at its limit keeps whole characters', () => {
+  const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  const title = `${'a'.repeat(119)}\u{1F600}tail`;
+  const list = projectChatList([{ id: 't', title, status: 'working', brief: '' }]);
+  assert.ok(!lone.test(list), JSON.stringify(list));
+  const message = `${'a'.repeat(2199)}\u{1F600}tail`;
+  const text = projectChatText({ id: 't', title: 'Title', brief: `${'b'.repeat(799)}\u{1F600}tail` }, [{ id: '1', at: 1, kind: 'user', mode: 'wait', by: 'person', text: message }]);
+  assert.ok(!lone.test(text), JSON.stringify(text));
+  const briefOnly = projectChatText({ id: 't', title: 'Title', brief: `${'b'.repeat(799)}\u{1F600}tail` }, []);
+  assert.ok(!lone.test(briefOnly), JSON.stringify(briefOnly));
+});
