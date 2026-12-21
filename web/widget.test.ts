@@ -198,3 +198,10 @@ test('bridge: clicking another element while a draft note is empty reuses pin 1,
   assert.equal(pinsInDom().length, 2);
   assert.deepEqual(readWidgetMsg(posted.at(-1), 'w1'), { picked: { n: 2, label: 'button "First"', x: 30, y: 25 } });
 });
+
+test('messages: a long prompt and picked label keep whole emoji at their limits', () => {
+  const prompt = readWidgetMsg({ dreamshiftWidget: 'w1', prompt: `${'p'.repeat(3999)}\u{1F600}tail` }, 'w1');
+  assert.deepEqual(prompt, { prompt: 'p'.repeat(3999) });
+  const picked = readWidgetMsg({ dreamshiftWidget: 'w1', picked: { n: 1, label: `${'l'.repeat(79)}\u{1F600}tail`, x: 1, y: 2 } }, 'w1');
+  assert.deepEqual(picked, { picked: { n: 1, label: 'l'.repeat(79), x: 1, y: 2 } });
+});
