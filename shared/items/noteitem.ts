@@ -46,6 +46,10 @@ const STATUS: Def[] = [
   ['Waiting for room: {reason}. This task starts by itself as soon as the server or your computer has room (on the server after {n} min at the latest), or start it now on the server (Start now in the chat).', 'info', 'clock', 'Waiting for room: {reason}.'],
   ['Waiting for room: {reason}. This chat starts by itself as soon as the server or your computer has room (on the server after {n} min at the latest), or start it now on the server (Start now in the chat).', 'info', 'clock', 'Waiting for room: {reason}.'],
   ['Waiting for room: {reason}. This chat starts automatically when memory pressure drops. You can also choose Start now in the chat.', 'info', 'clock', 'Waiting for room: {reason}.'],
+  // A chat that waited for room starts on the server after all (runner.ts, the retry of waiting chats)
+  ['Starting on this server now that memory pressure has dropped.', 'info', 'computer'],
+  ['Starting on this server: the setting changed or no computer is paired any more.', 'info', 'computer'],
+  ['Starting on this server: {reason}.', 'info', 'computer'],
   ['Not run on your computer.', 'info', 'computer'],
   // Folders and places (places.ts prepareFolder, macplace.ts prepareMacFolder, routes/tasks.ts)
   ['Cloning {origin} into {dir} on {place}…', 'info', 'folder'],
@@ -133,6 +137,9 @@ export const NOTE_PARTS = ['the server is busy', 'the server is under high memor
 const PART_DEFS: Def[] = [
   ['restored {n} files (+{added} −{removed})', 'info', 'rewind'],
   ['restored 1 file (+{added} −{removed})', 'info', 'rewind'],
+  // Why a waiting chat starts on the server (placement.ts decide, runner.ts placeDecision): the reason of "Starting on this server: {reason}."
+  ['waited {n} min for room', 'info', 'clock'],
+  ['{name} could not get the folder', 'info', 'computer'],
   ['The {engine} session of this task is gone; Dreamshift starts a new one with the conversation so far.', 'retry', 'retry'],
 ];
 
