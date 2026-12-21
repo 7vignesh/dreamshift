@@ -188,6 +188,25 @@
    "de": "Der Anbieter „openrouter-1“ dieser Aufgabe wurde entfernt. Wähle ein anderes Modell: ⌘⇧M (⌘K → Modell…)."
   },
   {
+   "name": "the chat's agent is not signed in on its computer: an error, with the agent, the computer and the place to move to",
+   "ev": {
+    "kind": "error",
+    "text": "Kiro is not signed in on Box. Install it and sign in on that computer, then press Resume, or move this chat to This computer (⌘K → Run this chat on…)."
+   },
+   "item": {
+    "labelKey": "{name} is not signed in on {computer}. Install it and sign in on that computer, then press Resume, or move this chat to {place} (⌘K → Run this chat on…).",
+    "labelVars": {
+     "name": "Kiro",
+     "computer": "Box",
+     "place": "This computer"
+    },
+    "icon": "computer",
+    "tone": "danger"
+   },
+   "en": "Kiro is not signed in on Box. Install it and sign in on that computer, then press Resume, or move this chat to This computer (⌘K → Run this chat on…).",
+   "de": "Kiro ist auf Box nicht angemeldet. Installiere es auf diesem Computer und melde dich dort an, drück dann auf Fortsetzen oder verschieb diesen Chat nach This computer (⌘K → Chat ausführen auf…)."
+  },
+  {
    "name": "an engine error: danger, shown as it came",
    "ev": {
     "kind": "error",

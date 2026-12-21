@@ -100,6 +100,14 @@ const ERRORS: Def[] = [
   ['The folder {dir} does not exist any more, so the agent cannot start there. Start a new task in another folder, or make the folder again and reply.', 'danger', 'folder'],
   ['The provider "{provider}" of this task was removed. Pick another model: ⌘⇧M (⌘K → Model…).', 'danger', 'danger'],
   ['The place "{place}" of this task was removed. Pick another one: ⌘K → Run this task on….', 'danger', 'computer'],
+  // The chat's agent is missing or signed out on the computer it runs on (agentready.ts notReadyOn with runner.ts's
+  // "Then press Resume…", the engines' own words in runner.ts, codexSignedOutThere)
+  ['{name} is not installed on {computer}: install it and sign in there. Then press Resume, or move this chat to {place} (⌘K → Run this chat on…).', 'danger', 'computer'],
+  ['{name} is not installed on {computer}: install it there. Then press Resume, or move this chat to {place} (⌘K → Run this chat on…).', 'danger', 'computer'],
+  ['{name} is not signed in on {computer}: sign in there. Then press Resume, or move this chat to {place} (⌘K → Run this chat on…).', 'danger', 'computer'],
+  ['{name} is not installed on {computer}. Install it and sign in on that computer, then press Resume, or move this chat to {place} (⌘K → Run this chat on…).', 'danger', 'computer'],
+  ['{name} is not signed in on {computer}. Install it and sign in on that computer, then press Resume, or move this chat to {place} (⌘K → Run this chat on…).', 'danger', 'computer'],
+  ['Codex is not signed in on {computer}: run `codex login` there (or `codex login --device-auth`), then send the message again.', 'danger', 'computer'],
 ];
 
 /** Dreamshift's messages to the agent in the person's place (runner.ts, routes/tasks.ts: `send(…, 'system')`).
