@@ -175,6 +175,11 @@ test('Telegram HTML: no mark rule runs inside an address, a link\'s or a bare on
   assert.equal(tg.toTelegram('(see https://example.com/x_(y)_z)'), '(see https://example.com/x_(y)_z)');
 });
 
+test('Telegram HTML: a Markdown autolink (<https://…>, <ada@example.com>) is its address, not text in angle brackets', () => {
+  assert.equal(tg.toTelegram('Docs: <https://example.com/setup?a=1&b=2>, mail <ada@example.com>, Promise<void> stays'), 'Docs: https://example.com/setup?a=1&amp;b=2, mail ada@example.com, Promise&lt;void&gt; stays');
+  assert.equal(tg.toTelegram('<https://example.com/pkg/__init__.py>'), 'https://example.com/pkg/__init__.py');
+});
+
 test('Telegram HTML: a star with a space next to it stays a star (a glob, a product); *word* is still bold', () => {
   assert.equal(tg.toTelegram('Add *.log and *.tmp, wait 5 * 60 * 1000 ms, *done*'), 'Add *.log and *.tmp, wait 5 * 60 * 1000 ms, <b>done</b>');
   assert.equal(tg.toTelegram('Use _ a _ and _ b _ as blanks, _word_'), 'Use _ a _ and _ b _ as blanks, <i>word</i>');

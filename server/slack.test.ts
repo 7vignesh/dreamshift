@@ -230,6 +230,11 @@ test('mrkdwn: no mark rule runs inside an address, a link\'s or a bare one', () 
   assert.equal(sl.toSlack('**https://example.com/a_b_c**'), '*https://example.com/a_b_c*');
 });
 
+test('mrkdwn: a Markdown autolink (<https://…>, <ada@example.com>) is its address, not text in angle brackets', () => {
+  assert.equal(sl.toSlack('Docs: <https://example.com/setup?a=1&b=2>, mail <ada@example.com>, Promise<void> stays'), 'Docs: https://example.com/setup?a=1&amp;b=2, mail ada@example.com, Promise&lt;void&gt; stays');
+  assert.equal(sl.toSlack('<https://example.com/pkg/__init__.py>'), 'https://example.com/pkg/__init__.py');
+});
+
 test('mrkdwn: a star with a space next to it stays a star (a glob, a product); *word* is still italic', () => {
   assert.equal(sl.toSlack('Add *.log and *.tmp, wait 5 * 60 * 1000 ms, *done*'), 'Add *.log and *.tmp, wait 5 * 60 * 1000 ms, _done_');
 });

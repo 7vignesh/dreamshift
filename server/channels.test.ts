@@ -273,7 +273,8 @@ test('asideUrls: the address ends before the punctuation that ends a sentence', 
   assert.equal(set('HTTPS://example.com/pkg/__init__.py'), '[HTTPS://example.com/pkg/__init__.py]');
   assert.equal(set('Https://example.com/pkg/__init__.py'), '[Https://example.com/pkg/__init__.py]');
   assert.equal(set('**https://example.com/x**, then'), '**[https://example.com/x]**, then');
-  assert.equal(set('&lt;https://example.com/x&gt;'), '&lt;[https://example.com/x]&gt;');
+  assert.equal(set('&lt;ada@example.com&gt;'), '[ada@example.com]');
+  assert.equal(set('https://example.com/x&gt; and'), '[https://example.com/x]&gt; and');
   assert.equal(set('just https:// alone'), 'just https:// alone');
 });
 
