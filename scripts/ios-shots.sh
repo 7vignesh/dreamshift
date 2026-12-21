@@ -34,6 +34,7 @@ OUT="$ROOT/ios-shots"; DATA="$(mktemp -d)"; IP="${SHOTS_IP:-127.0.0.1}"; PORT="$
 # SHOTS_ONLY=projects for the list in projects and a project's page (on the in-app demo).
 # SHOTS_ONLY=environments for Settings › Environments as a map, and its Add computer code sheet (-demoJoinCode).
 # SHOTS_ONLY=settings for the Settings tab, its Sessions and Profile pages, and Settings in dark mode.
+# SHOTS_ONLY=outbox-live for OutboxLiveUITests: a reply sent during a real outage of the server goes out exactly once.
 # SHOTS_ONLY=chat-scenarios for ChatScenarioUITests (scripts/chat-canary.scenarios.json, Phase 3).
 mkdir -p "$OUT" "$DATA/events"
 # SHOTS_DEVICE=<udid>: another simulator (e.g. the iPhone Duo, which needs the iOS 27.1 runtime).
@@ -631,6 +632,43 @@ chat_scenario_tests() {
 if [ "${SHOTS_ONLY:-}" = chat-scenarios ]; then
   chat_scenario_tests
   rc=$?
+  kill %1 2>/dev/null || true; wait %1 2>/dev/null || true
+  exit "$rc"
+fi
+# SHOTS_ONLY=outbox-live: OutboxLiveUITests against this server with a real outage. A small control server on
+# 127.0.0.1:5299 freezes the Dreamshift server (SIGSTOP, its port still takes connections like a dead link) on /stop and
+# lets it go on /cont; the test sends a reply during the outage, closes and opens the app, then checks the server has it
+# exactly once after the reconnect. Screenshots and the timeline in $OUT/outbox-live.
+if [ "${SHOTS_ONLY:-}" = outbox-live ]; then
+  python3 -I - "$server_pid" <<'PY' &
+import http.server, os, signal, sys
+pid = int(sys.argv[1])
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        sig = {'/stop': signal.SIGSTOP, '/cont': signal.SIGCONT}.get(self.path)
+        if sig is None:
+            self.send_response(404); self.end_headers(); return
+        os.kill(pid, sig)
+        print('outbox-live control:', self.path, flush=True)
+        self.send_response(200); self.end_headers(); self.wfile.write(b'ok')
+    def log_message(self, *a): pass
+http.server.HTTPServer(('127.0.0.1', 5299), H).serve_forever()
+PY
+  ctl_pid=$!
+  sleep 1
+  result="$DATA/outbox-live.xcresult"
+  rm -rf "$result" "$OUT/outbox-live"
+  rc=0
+  (cd "$ROOT/ios" && TEST_RUNNER_PAIR="$PAIR" TEST_RUNNER_API="http://$IP:$PORT" TEST_RUNNER_TOKEN="$TOKEN" TEST_RUNNER_CTRL="http://127.0.0.1:5299" \
+    xcodebuild test-without-building -project Dreamshift.xcodeproj -scheme Dreamshift -destination "id=$DEV" \
+    -derivedDataPath build -only-testing:DreamshiftUITests/OutboxLiveUITests -testLanguage en -testRegion US \
+    -resultBundlePath "$result" -quiet) || rc=$?
+  kill -CONT "$server_pid" 2>/dev/null || true
+  kill "$ctl_pid" 2>/dev/null || true
+  xcrun xcresulttool export attachments --path "$result" --output-path "$OUT/outbox-live" 2>/dev/null || true
+  for f in "$OUT"/outbox-live/*.txt; do [ -f "$f" ] && { echo "== $f"; cat "$f"; }; done
+  grep -n 'reply\|Idempotency\|outbox' "$OUT/server.log" | tail -40 || true
+  [ "$rc" = 0 ] || node "$ROOT/scripts/ios-test-failures.mjs" "$result" "iOS outbox live test" || true
   kill %1 2>/dev/null || true; wait %1 2>/dev/null || true
   exit "$rc"
 fi
