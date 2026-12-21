@@ -270,3 +270,25 @@ test('a UTF-16 text file reads as text, as a UTF-16 CSV does (what Windows Power
   const { body } = await get(pv.localBrowserUrlFor(task, 'site/files.txt'));
   assert.match(body, /<pre>Grüße aus Köln\r?\n/);
 });
+
+test('unreadable parent folders or files report a permission error instead of "does not exist"', (t) => {
+  if (process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0)) {
+    t.skip('chmod 000 does not trigger EACCES on Windows or as root');
+    return;
+  }
+  const privDir = path.join(work, 'private-dir');
+  const nestedFile = path.join(privDir, 'preview.html');
+  fs.mkdirSync(privDir, { recursive: true });
+  fs.writeFileSync(nestedFile, '<p>secret</p>');
+  const unreadableFile = path.join(work, 'site/unreadable.html');
+  fs.writeFileSync(unreadableFile, '<p>locked</p>');
+  try {
+    fs.chmodSync(privDir, 0o000);
+    assert.throws(() => pv.localBrowserUrlFor(task, nestedFile), /not readable by the Dreamshift service.*0700/);
+    fs.chmodSync(unreadableFile, 0o000);
+    assert.throws(() => pv.localBrowserUrlFor(task, unreadableFile), /not readable by the Dreamshift service.*chmod/);
+  } finally {
+    fs.chmodSync(privDir, 0o700);
+    fs.chmodSync(unreadableFile, 0o644);
+  }
+});
