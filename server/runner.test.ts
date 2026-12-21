@@ -144,7 +144,7 @@ if [ -e "$L/busy-$unit" ]; then
   exit 1
 fi
 # What the session was told (a test that needs it): the SDK's stream on stdin, until it closes or a second passes.
-[ -e "$L/read-stdin" ] && timeout 1 cat >> "$L/$unit.stdin"
+[ -e "$L/read-stdin" ] && '${process.execPath}' -e 'setTimeout(() => process.stdin.destroy(), 1000).unref(); process.stdin.pipe(process.stdout)' >> "$L/$unit.stdin"
 if [ -f "$L/$unit.fail-text" ]; then cat "$L/$unit.fail-text" >&2; else echo "no claude here" >&2; fi
 exit 1
 `,
