@@ -50,6 +50,7 @@ import { INSTALL_IDS, demoStatus, installStatus, startInstall, type InstallId } 
 import { claudeBin } from '../runner.ts';
 import { isAdmin } from '../authz.ts';
 import { featuresOf } from '../../web/features.ts';
+import { clip } from '../../web/imagerefs.ts';
 import { picksReady } from '../connectorpicks.ts';
 import { setupAgentPrompt } from '../setupPrompt.ts';
 import { origin } from './tasks.ts';
@@ -297,7 +298,7 @@ async function stepEffect(ctx: Ctx, step: StepId, action: StepAction, value: unk
   switch (step) {
     case 'hello': {
       if (action !== 'done' || value === undefined) return value;
-      const name = typeof value === 'string' ? value.trim().slice(0, 40) : '';
+      const name = typeof value === 'string' ? clip(value.trim(), 40) : '';
       if (!name) throw new Refused('value: the first name, a non-empty string.', 400);
       // On a shared server a name is how people see each other: only the person gives their own, never an agent (it may
       // mark the step done without a value). A single computer has one person: an outside agent may set it there.
