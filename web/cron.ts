@@ -11,9 +11,9 @@ export function cronText(cron: string, brief = false) {
   const [mi, h, dom, mon, dow] = cron.trim().split(/\s+/).map((f, i) => (i > 0 && f === '*/1' ? '*' : f));
   if (!mi || dow === undefined) return cron;
   const list = (f: string) => {
-    if (!/^[\d,-]+$/.test(f)) return null;
     const out: number[] = [];
     for (const part of f.split(',')) {
+      if (!/^\d+(?:-\d+)?$/.test(part)) return null;
       const [from, to = from] = part.split('-').map(Number);
       if (!(from <= to)) return null;
       for (let i = from; i <= to; i++) out.push(i);
