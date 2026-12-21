@@ -78,6 +78,11 @@ test('sitesOf lists sites with counts; account and email logins are marked', () 
   assert.equal(blockedSite('stripe.com'), null);
 });
 
+test('blockedSite: Google, Gmail and YouTube are blocked under any country suffix', () => {
+  for (const site of ['google.de', 'accounts.google.co.uk', 'mail.google.com.br', 'youtube.com.br', 'gmail.de', 'youtube.co.uk']) assert.ok(blockedSite(site), site);
+  for (const site of ['notgoogle.com', 'google-analytics.com', 'googleapis.com', 'google.github.io', 'google.evil.example', 'stripe.de']) assert.equal(blockedSite(site), null, site);
+});
+
 test('storageForSite: https origins of the site only', () => {
   const out = storageForSite(
     [
