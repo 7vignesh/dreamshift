@@ -32,3 +32,23 @@ test('offline: the SDK\'s wrapped network errors (also inside "authentication er
   assert.ok(!offline('1Password: authentication error: invalid service account token'));
   assert.ok(!offline('Too many requests'));
 });
+
+test('long vault and connector errors keep whole characters at their limits', () => {
+  const fallback = `${'e'.repeat(299)}\u{1F600}tail`;
+  assert.equal(readableVaultError(fallback).text, 'e'.repeat(299));
+
+  const rate = 'Too many requests ';
+  const rateHead = rate + 'r'.repeat(159 - rate.length);
+  const limitedErr = readableVaultError(`${rateHead}\u{1F600}tail`);
+  assert.ok(limitedErr.text.includes(`(${rateHead})`), limitedErr.text);
+  assert.ok(limitedErr.text.isWellFormed());
+
+  const consent = 'more than read access ';
+  const consentHead = consent + 'c'.repeat(399 - consent.length);
+  const connector = readableConnectorError(`${consentHead}\u{1F600}tail`);
+  assert.equal(connector.text, consentHead);
+  assert.ok(connector.text.isWellFormed());
+
+  const connectorFallback = readableConnectorError(`${'x'.repeat(299)}\u{1F600}tail`);
+  assert.equal(connectorFallback.text, 'x'.repeat(299));
+});
