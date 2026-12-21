@@ -230,6 +230,11 @@ test('leftOutOfCard: links and codes the chat above names but the card leaves ou
   assert.deepEqual(leftOutOfCard(events, { question: 'Approve it', context: 'https://dashboard.stripe.com/confirm?t=abc\n\n`TNRK-RPHG`' }), []);
   assert.deepEqual(leftOutOfCard(events, { question: 'Approve it', links: [{ url: 'https://dashboard.stripe.com/confirm?t=abc' }], context: 'Code: `TNRK-RPHG`' }), []);
   assert.match(leftOutText(['TNRK-RPHG'], 'Tim'), /"TNRK-RPHG".*call ask_user again unchanged/s);
+
+  const wiki = 'https://en.wikipedia.org/wiki/Mercury_(planet)';
+  const wikiEvents = [ev('user', 'find it', 'person'), ev('assistant', `See ${wiki}. Also check HTTPS://example.com/docs.`)];
+  assert.deepEqual(leftOutOfCard(wikiEvents, { question: 'Read it' }), [wiki, 'HTTPS://example.com/docs']);
+  assert.deepEqual(leftOutOfCard(wikiEvents, { question: 'Read it', links: [{ url: wiki }, { url: 'HTTPS://example.com/docs' }] }), []);
 });
 
 test('cardWithoutText: a card in a turn where no agent text reached the person (the 2026-12-13 lost table)', () => {

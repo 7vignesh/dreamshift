@@ -280,7 +280,7 @@ export function commandNotShown(events: ChatEvent[], card: { question: string; c
   return `No card was shown. It asks ${who} to run a command, but shows none: ${who} sees no tool calls or their output, so a command "above" is invisible to them. Put each command ${who} must run into \`commands\` (it gets Copy and Run buttons), or write it in a \`\`\`bash block in your chat text first. Then call ask_user again. When the card runs no command, word it so it does not sound like one.`;
 }
 
-const URLS = /https?:\/\/[^\s<>`()[\]"']+[^\s<>`()[\]"'.,;:!?]/g;
+const URLS = /https?:\/\/(?:\([^\s<>`()[\]"']*\)|[^\s<>`()[\]"'])+/gi;
 // An inline code span that looks like a value to copy or check (a pairing code, an ID, a key): no spaces, slashes or
 // dots (not a file path or a command), and a digit or a dash between capitals.
 const CODES = /`([A-Za-z0-9][A-Za-z0-9_-]{3,79})`/g;
@@ -299,7 +299,10 @@ export function leftOutOfCard(events: ChatEvent[], card: { question: string; con
     if (e.hidden) continue;
     if (e.kind === 'user' && e.by !== 'system' && e.by !== 'orchestrator') break;
     if (e.kind !== 'assistant') continue;
-    for (const m of e.text.matchAll(URLS)) said.push(m[0]);
+    for (const m of e.text.matchAll(URLS)) {
+      const url = m[0].replace(/[.,;:!?]+$/, '');
+      if (/^https?:\/\/./i.test(url)) said.push(url);
+    }
     for (const m of e.text.matchAll(CODES)) if (looksLikeCode(m[1])) said.push(m[1]);
   }
   return [...new Set(said)].filter((x) => !inCard.includes(x)).slice(0, 6);
