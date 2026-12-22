@@ -97,8 +97,8 @@ export function parseBriefTitle(text: string): { title: string; brief: string } 
   const titleLine = lines.find((l) => titleRe.test(l));
   const briefLine = lines.find((l) => briefRe.test(l));
   const title = titleLine ? cleanTitle(titleLine) : '';
-  const brief = (briefLine ? briefLine.replace(briefRe, '') : titleLine ? '' : text)
-    .trim();
+  const rawBrief = (briefLine ? briefLine.replace(briefRe, '') : titleLine ? '' : text).trim();
+  const brief = briefLine && /^\s*(?:[-*•]|\d+[.)])?\s*\*\*/.test(briefLine) && (rawBrief.match(/\*\*/g)?.length ?? 0) % 2 === 1 ? rawBrief.replace(/\*\*$/, '').trim() : rawBrief;
   return { title, brief: clip(unwrapQuotes(brief), 300) };
 }
 

@@ -97,4 +97,6 @@ test('cleanTitle: a quoted word at the end keeps both quotes; quotes around the 
   assert.equal(parseBriefTitle('Title: X\nSummary: Asks what the setting "Smart order" does').brief, 'Asks what the setting "Smart order" does');
   assert.equal(parseBriefTitle('Title: X\nSummary: Asks what the setting "Smart order"').brief, 'Asks what the setting "Smart order"');
   assert.equal(parseBriefTitle('Title: X\nSummary: "Fix the login."').brief, 'Fix the login.');
+  assert.equal(parseBriefTitle('Title: Fix login\n**Summary:** Fix the login bug**').brief, 'Fix the login bug');
+  assert.equal(parseBriefTitle('Title: Fix login\n**Summary:** Fix **auth**').brief, 'Fix **auth**');
 });
