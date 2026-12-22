@@ -40,6 +40,14 @@ test('a row model finds its list entry: Claude Code ids, dated ids, OpenRouter i
   assert.equal(priceIn(l, 'abliterated-model'), null);
 });
 
+test('an OpenRouter :free model costs nothing, also when the paid model of the same name is listed', () => {
+  const l = parseOpenRouter(sample);
+  for (const list of [l, null]) assert.deepEqual(priceIn(list, 'moonshotai/kimi-k3.1-pro:free'), { i: 0, o: 0, cr: 0, cw: 0, c1: 0 });
+  assert.equal(priceIn(l, 'kimi-k3.1-pro:free')!.o, 0, 'under the model name alone too');
+  close(priceIn(l, 'moonshotai/kimi-k3.1-pro:nitro')!.i, 0.253);
+  close(priceIn(l, 'moonshotai/kimi-k3.1-pro')!.i, 0.253);
+});
+
 test('long prompts: the override price from its threshold on', () => {
   const h = priceIn(parseOpenRouter(sample), 'claude-haiku-5-5')!;
   close(priceFor(h, 99_999).i, 0.1);

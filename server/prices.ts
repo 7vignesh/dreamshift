@@ -76,6 +76,11 @@ export function candidates(model: string): string[] {
   return out;
 }
 
+/** OpenRouter's `:free` ids are models of their own that cost nothing. The other variants (`:nitro`, `:floor`) only
+ *  choose where the same model runs, so those take the plain id's price. */
+const FREE: ModelPrice = p(0, 0, 0, 0, 0);
+const isFree = (model: string) => /:free$/i.test(model.trim());
+
 /** The price of a model: from the list, else (Claude only) the built-in table; null when nobody lists it. */
 export function priceIn(list: PriceList | null, model: string): ModelPrice | null {
   if (!model) return null;
@@ -92,6 +97,7 @@ const NO_LIST = {};
 const lookups = new WeakMap<object, Map<string, ModelPrice | null>>();
 
 function lookup(list: PriceList | null, model: string): ModelPrice | null {
+  if (isFree(model)) return FREE;
   for (const c of candidates(model)) {
     const hit = list?.models[c];
     if (hit) return hit;
