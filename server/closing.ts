@@ -63,11 +63,12 @@ function wipFunction(taskId: string, message: string): string {
     `note=""; [ "$untracked" -gt 0 ] 2>/dev/null && note=" $untracked untracked"`,
     `t=$(mktemp) || { echo "failed mktemp"; exit 0; }`,
     `if [ "$3" = 1 ]; then`,
-    // Shared: HEAD plus this task's own files that git tracks (a path git does not know would fail the whole add).
+    // Shared: HEAD plus this task's own files that git tracks. update-index also takes a new file that is only staged so
+    // far (HEAD does not have it, so `add -u` left it out), and one staged and then deleted does not fail the rest.
     `  rm -f "$t"; GIT_INDEX_FILE="$t" git read-tree HEAD >/dev/null 2>&1`,
     `  mine=$(mktemp) || { rm -f "$t"; echo "failed mktemp"; exit 0; }`,
     `  [ -s "$4" ] && tr '\\n' '\\000' < "$4" | xargs -0 git ls-files -z -- > "$mine" 2>/dev/null`,
-    `  ok=1; [ -s "$mine" ] && { GIT_INDEX_FILE="$t" git add -u --pathspec-from-file="$mine" --pathspec-file-nul >/dev/null 2>&1 || ok=0; }`,
+    `  ok=1; [ -s "$mine" ] && { GIT_INDEX_FILE="$t" git update-index -z --add --remove --stdin < "$mine" >/dev/null 2>&1 || ok=0; }`,
     `  rm -f "$mine"`,
     `else`,
     // No index yet (a fresh clone of an empty repository): git makes a new one, never from an empty file. `-p` keeps
