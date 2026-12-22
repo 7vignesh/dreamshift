@@ -21,6 +21,13 @@ process.env.HOME = dir;
 process.env.TASKDESK_MODE = 'server';
 process.env.TASKDESK_MOBILE = '0';
 process.env.SHELL = '/bin/sh';
+// The Mac's end asks keep awake after every hello and command (`awakeHere` in macagent.ts): on Linux a synchronous
+// `systemd-inhibit` with a 5 s timeout, then `systemd-run`. Where systemd is only half there (WSL) each ask can hang
+// that long and the file ran past the 120 s limit (#7122): stand-ins that answer at once, so the host's systemd plays no part.
+const hostBin = path.join(dir, 'hostbin');
+fs.mkdirSync(hostBin);
+for (const cmd of ['systemd-inhibit', 'systemd-run']) fs.writeFileSync(path.join(hostBin, cmd), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+process.env.PATH = `${hostBin}${path.delimiter}${process.env.PATH}`;
 fs.writeFileSync(
   path.join(data, 'people.json'),
   JSON.stringify({
