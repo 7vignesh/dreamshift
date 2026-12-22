@@ -29,17 +29,20 @@ export const isEmail = (e: string) => EMAIL.test(e);
 export function contactsOf(threads: Pick<InboxThread, "messages">[], mine: string[], max = 500, skip: (email: string) => boolean = () => false): Contact[] {
   const me = new Set(mine.map((x) => x.toLowerCase()));
   const by = new Map<string, Contact>();
+  // The most recent mail may only have the address. Track the name separately.
+  const namedAt = new Map<string, number>();
   const add = (name: string, email: string, w: number, at: number) => {
     const e = email.trim().toLowerCase();
     if (!isEmail(e) || me.has(e) || skip(e)) return;
     const n = name.trim().replace(/^"|"$/g, "");
-    const c = by.get(e);
-    if (!c) return void by.set(e, { name: n && n.toLowerCase() !== e ? n : "", email: e, n: w, at });
+    const c = by.get(e) ?? { name: "", email: e, n: 0, at };
     c.n += w;
-    if (at >= c.at) {
-      c.at = at;
-      if (n && n.toLowerCase() !== e) c.name = n;
-    } else if (!c.name && n && n.toLowerCase() !== e) c.name = n;
+    c.at = Math.max(c.at, at);
+    if (n && n.toLowerCase() !== e && at >= (namedAt.get(e) ?? -Infinity)) {
+      c.name = n;
+      namedAt.set(e, at);
+    }
+    by.set(e, c);
   };
   for (const t of threads)
     for (const m of t.messages) {
