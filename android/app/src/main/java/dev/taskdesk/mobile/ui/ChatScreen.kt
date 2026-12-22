@@ -274,6 +274,10 @@ fun ChatScreen(
     loadError: String? = null,
     /** Tapped "Try again" after a failed first load (#1417). */
     onRetryLoad: () -> Unit = {},
+    /** How many events are before the loaded page (ChatPage; 0: the whole chat is here). */
+    olderEvents: Int = 0,
+    /** The person scrolled up to the top of the loaded page or searches the chat: the whole chat loads (Store.loadWholeChat). */
+    onLoadEarlier: () -> Unit = {},
     /** The setup session's checklist (setup/SetupChecklist.kt): its top bar action, shown only in that task's chat. */
     setupAction: (@Composable () -> Unit)? = null,
     /** The open task's id, also before its row is loaded: the reply box's recording belongs to it (Recordings). */
@@ -348,6 +352,9 @@ fun ChatScreen(
     var changesDialogFiles by remember(taskId) { mutableStateOf<List<String>?>(null) }
     // One scroll state per chat, never kept from another task or an earlier visit: a chat always opens at its bottom.
     val list = remember(taskId) { LazyListState() }
+    // Only the chat's end is loaded (ChatPage): scrolled up to its top by the person (not the first layout, which scrolls
+    // down), or Find in chat, loads the part before it, like the iPhone's ChatModel.loadWhole.
+    val upAtTop by remember(list) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex <= 1 && list.lastScrolledBackward } }
     // The draft and its quote are kept per task on this phone (Drafts.kt): leaving the task or the app keeps them.
     // A fork's draft lists the message's files (Store `branch`): they show as tiles.
     val opened = remember(taskId) { Attachments.restore(if (taskId != null) Drafts.get(ctx, taskId) else "") }
@@ -536,6 +543,7 @@ fun ChatScreen(
         if (i >= 0) scope.launch { list.animateScrollToItem(i) }
     }
     var finding by remember(boxId) { mutableStateOf(false) }
+    LaunchedEffect(upAtTop, finding, olderEvents) { if (olderEvents > 0 && (upAtTop || finding)) onLoadEarlier() }
     var findQuery by remember(boxId) { mutableStateOf("") }
     var findIndex by remember(boxId) { mutableStateOf(-1) }
     val findMatches = remember(finding, findQuery, shown, toolRuns) {

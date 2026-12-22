@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import android.net.Uri
 import dev.taskdesk.mobile.api.AccountUsage
 import dev.taskdesk.mobile.api.Api
+import dev.taskdesk.mobile.api.ChatPage
 import dev.taskdesk.mobile.api.ApiException
 import dev.taskdesk.mobile.api.SendKeys
 import dev.taskdesk.mobile.api.loginsBroken
@@ -80,6 +81,10 @@ class Store(app: Application) : AndroidViewModel(app) {
     val events = MutableStateFlow<List<ChatEvent>>(emptyList())
     /** The open chat has been read from the server at least once (#1417). */
     val chatLoaded = MutableStateFlow(false)
+    /** How many events of the open chat are before its loaded page (0: the whole chat is here; ChatPage). */
+    val chatOlder = MutableStateFlow(0)
+    /** The open chat loads whole (the person scrolled to the top of its page or searches it), until another opens. */
+    private var chatWhole: String? = null
     /** The open chat's first load failed with nothing cached: shown in place of placeholders with Try again (#1417). */
     val chatLoadError = MutableStateFlow<String?>(null)
     private var chatLoggedError: String? = null
@@ -711,6 +716,8 @@ class Store(app: Application) : AndroidViewModel(app) {
         openTask.value = id
         chatLoadGen++
         chatLoaded.value = false
+        chatOlder.value = 0
+        chatWhole = null
         chatLoadError.value = null
         chatLoggedError = null
         // A task this phone is still starting is not on the server yet: its "seen" would be a 404 (#1106); it is
@@ -758,6 +765,14 @@ class Store(app: Application) : AndroidViewModel(app) {
         if (seq != eventsSaveSeq || pairing.value != p) return
         cache.saveEventsText(id, text)
         savedEvents = id to ev
+    }
+
+    /** The part of the open chat before its loaded page (ChatPage), once the person wants it: scrolled to the top, Find. */
+    fun loadWholeChat() {
+        val id = openTask.value ?: return
+        if (chatOlder.value == 0 || chatWhole == id) return
+        chatWhole = id
+        refresh()
     }
 
     /** Try again after a chat's first load failed (#1417): clears the error so placeholders show while it loads. */
@@ -916,11 +931,12 @@ class Store(app: Application) : AndroidViewModel(app) {
                 // A task this phone just started may not be on the server yet: its 404 waits for the next poll (#1106).
                 val wantFolded = wantFolded()
                 // The ETag only once the chat shows the server's events in this fold mode (a cached copy has none).
-                val etagKey = "$id|$wantFolded"
+                val whole = chatWhole == id
+                val etagKey = "$id|$wantFolded|$whole"
                 val sentEtag = chatEtag?.takeIf { it.first == etagKey && chatLoaded.value }?.second
                 val startedLocal = localGen
                 val chatAt = System.currentTimeMillis()
-                val got = try { api.events(id, wantFolded, sentEtag) } catch (e: ApiException) { if (NewTaskRules.notYet(e.code, id, startedAt, System.currentTimeMillis())) null else throw e }
+                val got = try { api.events(id, wantFolded, sentEtag, if (whole) null else ChatPage.SIZE) } catch (e: ApiException) { if (NewTaskRules.notYet(e.code, id, startedAt, System.currentTimeMillis())) null else throw e }
                 // 304: the chat did not change; nothing to decode or set (chatLoaded is already true with an ETag).
                 val ev = got?.first
                 if (got != null && pairing.value == p) {
@@ -938,6 +954,7 @@ class Store(app: Application) : AndroidViewModel(app) {
                             }
                         }
                         events.value = applyingStackLocal(id, ev)
+                        chatOlder.value = got?.third ?: 0
                         chatEtag = got?.second?.takeIf { startedLocal == localGen }?.let { etagKey to it }
                         chatLoaded.value = true
                         chatLoadError.value = null
@@ -1155,7 +1172,7 @@ class Store(app: Application) : AndroidViewModel(app) {
             .distinct().filter { (chatReadAt[it] ?: -1L) < backAt }
         for (taskId in unread) {
             val at = System.currentTimeMillis()
-            val ev = try { api.events(taskId, folded, null).first } catch (e: Exception) {
+            val ev = try { api.events(taskId, folded, etag = null).first } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // The task is gone: no copy can come, so its messages go once and come back refused (TextOutbox.chatGone).
                 // A voice message of a new task still on its way is not gone (its task is not there yet).
@@ -1248,7 +1265,8 @@ class Store(app: Application) : AndroidViewModel(app) {
     /** The latest unanswered, unclosed question card of a priority task, for Quick answer on the heads-up banner. */
     suspend fun openAskOf(taskId: String): Pair<String, String?>? {
         val p = pairing.value ?: return null
-        val evs = runCatching { Api(p).events(taskId) }.getOrNull() ?: return null
+        // The chat's end is enough (the server brings the newest question along); a Bot's whole chat was 100 MB.
+        val evs = runCatching { Api(p).events(taskId, limit = ChatPage.TAIL) }.getOrNull() ?: return null
         for (i in evs.lastIndex downTo 0) {
             val e = evs[i]
             if (e.kind == "ask" && e.answered != true && e.closed == null) return e.id to e.question

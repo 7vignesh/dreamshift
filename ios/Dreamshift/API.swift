@@ -1890,8 +1890,8 @@ struct API {
         }
         return try JSONDecoder().decode(ArchivePage.self, from: await send(path, timeout: 15))
     }
-    func events(_ id: String, folded: Bool = false) async throws -> [ChatEvent] {
-        try JSONDecoder().decode([ChatEvent].self, from: await send("/api/tasks/\(id)/events\(folded ? "?folded=1" : "")"))
+    func events(_ id: String, folded: Bool = false, limit: Int? = nil) async throws -> [ChatEvent] {
+        try Self.chatPage(await send(Self.eventsPath(id, folded: folded, limit: limit))).events
     }
     /// One tool step's raw JSON input for "Copy the input as JSON" (mobile.ts slimEvents omits large inputs).
     func toolInput(_ taskId: String, eventId: String) async throws -> String {
@@ -1902,10 +1902,26 @@ struct API {
     }
     /// The chat's poll: `etag` is the chat the view has; nil `events` means it did not change (a 304 without a body, the
     /// usual answer while nothing happens), so the phone neither downloads nor decodes the whole chat every 2.5 s.
-    func events(_ id: String, etag: String?, folded: Bool = false) async throws -> (events: [ChatEvent]?, etag: String?) {
-        let r = try await exchange("/api/tasks/\(id)/events\(folded ? "?folded=1" : "")", ifNoneMatch: etag)
-        if r.notModified { return (nil, r.etag ?? etag) }
-        return (try Perf.interval("chat decode") { try JSONDecoder().decode([ChatEvent].self, from: r.data) }, r.etag)
+    /// `limit`: only the chat's end, that many events (the server brings its open cards and decision stacks along);
+    /// `older` says how many events are before it (0: the whole chat). A Bot's whole chat was 20 MB at every change.
+    func events(_ id: String, etag: String?, folded: Bool = false, limit: Int? = nil) async throws -> (events: [ChatEvent]?, etag: String?, older: Int) {
+        let r = try await exchange(Self.eventsPath(id, folded: folded, limit: limit), ifNoneMatch: etag)
+        if r.notModified { return (nil, r.etag ?? etag, 0) }
+        let page = try Perf.interval("chat decode") { try Self.chatPage(r.data) }
+        return (page.events, r.etag, page.older)
+    }
+    static func eventsPath(_ id: String, folded: Bool, limit: Int?) -> String {
+        let q = [folded ? "folded=1" : nil, limit.map { "limit=\($0)" }].compactMap { $0 }
+        return "/api/tasks/\(id)/events" + (q.isEmpty ? "" : "?" + q.joined(separator: "&"))
+    }
+    /// A page (`{events, older}`) or the whole chat as a plain list (no `limit`, or a server from before pages).
+    static func chatPage(_ data: Data) throws -> (events: [ChatEvent], older: Int) {
+        struct Page: Decodable { var events: [ChatEvent]; var older: Int? }
+        if data.first == UInt8(ascii: "{") {
+            let p = try JSONDecoder().decode(Page.self, from: data)
+            return (p.events, p.older ?? 0)
+        }
+        return (try JSONDecoder().decode([ChatEvent].self, from: data), 0)
     }
     /// The hidden events of one server-folded finished turn (loaded on demand when the user expands the fold).
     func foldEvents(_ id: String, fold: String) async throws -> [ChatEvent] {

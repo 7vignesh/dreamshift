@@ -2064,7 +2064,8 @@ struct PriorityHeadsUp: View {
         .accessibilityLabel(tr("Priority: {title}. {line}", ["title": task.title, "line": line]))
         .task(id: "\(task.id):\(task.viewAt ?? task.updatedAt)") {
             askId = nil; cardQuestion = nil; answer = ""; sendError = nil
-            guard let api, let evs = try? await api.events(task.id), !Task.isCancelled else { return }
+            // The chat's end is enough (the server brings the newest question along); the whole chat of a Bot was 100 MB.
+            guard let api, let evs = try? await api.events(task.id, limit: ChatModel.tail), !Task.isCancelled else { return }
             for e in evs.reversed() {
                 if e.kind == "ask", e.answered != true, e.closed == nil {
                     askId = e.id

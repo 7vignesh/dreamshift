@@ -1040,6 +1040,7 @@ class MainActivity : ComponentActivity() {
         val sending by store.sending.collectAsStateWithLifecycle()
         val error by store.error.collectAsStateWithLifecycle()
         val chatLoaded by store.chatLoaded.collectAsStateWithLifecycle()
+        val chatOlder by store.chatOlder.collectAsStateWithLifecycle()
         val chatLoadError by store.chatLoadError.collectAsStateWithLifecycle()
         val sharedIn by store.sharedInto.collectPicked { it?.takeIf { s -> s.first == id }?.second }
         val task by store.tasks.collectPicked { l -> l.firstOrNull { it.id == id } }
@@ -1124,6 +1125,8 @@ class MainActivity : ComponentActivity() {
             chatSteps = me?.chatSteps,
             loadError = chatLoadError,
             onRetryLoad = store::reloadChat,
+            olderEvents = chatOlder,
+            onLoadEarlier = store::loadWholeChat,
             sharedIn = sharedIn,
             onSharedTaken = { store.sharedInto.value = null },
             // Made once per chat: a new CardActions on every refresh of the task list (each step of a
@@ -1241,7 +1244,8 @@ class MainActivity : ComponentActivity() {
             // closes or the person leaves the page. A lost connection never counts as approval.
             while (store.pairing.value == paired) {
                 delay(3000)
-                val updated = runCatching { api.events(taskId) }.getOrNull()
+                // The chat's end, where the card waits (a Bot's whole chat, every 3 s, was 100 MB).
+                val updated = runCatching { api.events(taskId, limit = dev.taskdesk.mobile.api.ChatPage.SIZE) }.getOrNull()
                     ?.firstOrNull { it.id == card.id && it.approval?.url == approval.url }
                 if (approval.gone() || updated?.answered == true || updated?.closed != null ||
                     updated?.approval?.done != null || updated?.approval?.gone() == true) {

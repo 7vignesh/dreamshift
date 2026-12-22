@@ -16,7 +16,7 @@ import { shellBlocks } from './phoneterminal.ts';
 import { isPlanTool } from '../web/plan.ts';
 import { THINK_PHONE_MAX } from './thinking.ts';
 import { cut, isThinking, QUIET_TOOLS, toolArgs, toolItem } from '../web/toolitem.ts';
-import { DATA_DIR, eventsVersion, getEvents, getTask, isHiddenTask, listTasks, ownerOnlyTask, shownTasks, tasksVersion, type ChatEvent, type Task } from './store.ts';
+import { DATA_DIR, eventsPage, eventsVersion, getEvents, getTask, isHiddenTask, listTasks, ownerOnlyTask, shownTasks, tasksVersion, type ChatEvent, type Task } from './store.ts';
 import { fixedBotShown } from './fixedbots.ts';
 import { archiveCounts, archivePage, archiveQuery, forPhone, listOf, PHONE_RECENT_ARCHIVE, phoneTask, slimTask, withoutArchive } from './tasklist.ts';
 import { can, isAdmin } from './authz.ts';
@@ -56,7 +56,8 @@ import { approveOnPhone, forgetOnMac } from './itemsonmac.ts';
 import { computerPlatform, macGuardShown, macHasCap, macStatus, resolveMac } from './macchannel.ts';
 import { approveMacGrant, denyMacGrant, endMacGrant, macGrantsOf, pairBegin, pairMac, unpairMac, unpairQueued } from './macguard.ts';
 import { foldEventsForWire, itemOptsOf, withItems, type WithItemsOptions } from '../shared/items/chatitem.ts';
-import { foldSteps } from './foldedchat.ts';
+import { foldedPage, foldSteps } from './foldedchat.ts';
+import { tailParam } from '../web/chattail.ts';
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, url: URL, ctx: Ctx) => unknown;
 type ApiHandler = (ctx: Ctx, req: http.IncomingMessage, res: http.ServerResponse, url: URL) => unknown;
@@ -1011,11 +1012,20 @@ export function mobileHandler(api: ApiHandler, media: Handler, localCtx = mobile
           const opts = itemOptsOf(task);
           const fold = url.searchParams.get('fold');
           const folded = url.searchParams.get('folded') === '1';
+          // `?limit=N`: the chat's end ({events, older, from, version}; store.ts eventsPage brings the open cards and
+          // every unfinished decision stack along), the whole chat only once the person scrolls to its top. A Bot's
+          // chat of 37k events was 20 MB for the phone to download and decode at every change, the server ~2.3 s.
+          const limit = tailParam(url.searchParams.get('limit'));
           const stateTag = `${task.busy ? 1 : 0}.${task.status}`;
-          const tag = `mev.${eventsVersion(task.id)}.${task.owner ?? ''}.${stateTag}.${folded ? 'f' : ''}.${fold ?? ''}`;
+          const tag = `mev.${eventsVersion(task.id)}.${task.owner ?? ''}.${stateTag}.${folded ? 'f' : ''}.${fold ?? ''}.${limit ?? ''}`;
           // gzipped with an ETag of the chat's version: the open chat polls every 2.5 s and mostly gets a 304, which
           // costs nothing (the body is built only when the chat changed).
           if (fold) return void jsonVersioned(req, res, tag, () => foldSteps(task, fold, slimEvents));
+          if (limit) return void jsonVersioned(req, res, tag, () => {
+            if (folded) return foldedPage(task, { limit }, slimEvents);
+            const page = eventsPage(task.id, { limit });
+            return { ...page, events: slimEvents(page.events, opts) };
+          });
           return void jsonVersioned(req, res, tag, () => {
             const slim = slimEvents(getEvents(task.id), opts);
             return folded ? foldEventsForWire(slim, opts) : slim;

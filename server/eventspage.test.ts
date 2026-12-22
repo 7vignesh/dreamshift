@@ -15,7 +15,7 @@ process.env.TASKDESK_MOBILE = '0';
 const store = await import('./store.ts');
 const { callApi } = await import('./tools.ts');
 const { LOCAL_CTX } = await import('./ctx.ts');
-const { foldSteps } = await import('./foldedchat.ts');
+const { foldedPage, foldSteps } = await import('./foldedchat.ts');
 const { slimEvents } = await import('./mobile.ts');
 type ChatEvent = ReturnType<typeof store.getEvents>[number];
 
@@ -66,6 +66,20 @@ test('the end also brings the newest older decision stack along, in chat order',
   const p = store.eventsPage(t.id, { limit: 2 });
   assert.deepEqual(texts(p.events), ['stack', 'm2', 'm3']);
   assert.equal(p.older, 2);
+});
+
+test('the end brings every older stack that still has work, not only the newest (a Bot with several rounds open)', () => {
+  const t = store.createTask({ prompt: 'p', cwd: dir, model: 'm' });
+  const open = (title: string) => ({ ...stack, title, cards: [{ ...stack.cards[0], state: 'open' as const }] });
+  store.addEvent(t.id, open('Round 1'));
+  store.addEvent(t.id, { ...stack, title: 'Finished' });
+  store.addEvent(t.id, open('Round 2'));
+  store.addEvent(t.id, { ...open('Closed'), closed: 'Closed by the person.' });
+  store.addEvent(t.id, open('Round 3'));
+  for (let i = 0; i < 4; i++) say(t.id, `m${i}`);
+  const p = store.eventsPage(t.id, { limit: 2 });
+  assert.deepEqual(p.events.map((e) => (e.kind === 'stack' ? e.title : texts([e])[0])), ['Round 1', 'Round 2', 'Round 3', 'm2', 'm3']);
+  assert.equal(p.older, 4);
 });
 
 test('the end also brings a suggestion that still waits, before a newer question', () => {
@@ -121,6 +135,21 @@ test('folded pages hold whole turns, and a short one reads on until it has enoug
   const fold = before.events[1].id;
   assert.deepEqual(rows(await get(id, `limit=2&before=${fold}`)), ['a1', 'q2']);
   assert.deepEqual([await get(id, `fold=${fold}`), foldSteps(store.getTask(id)!, fold, slimEvents)].map((l) => (l as ChatEvent[]).length), [2, 2]);
+});
+
+test("the phones' page: the chat's end in the phone's shape (a step without its input), folded like the web's", () => {
+  const id = chat(0);
+  store.updateTask(id, { status: 'input' });
+  for (const n of [1, 2]) {
+    ask(id, `q${n}`);
+    store.addEvent(id, step);
+    store.addEvent(id, step);
+    say(id, `a${n}`);
+  }
+  const p = foldedPage(store.getTask(id)!, { limit: 3 }, slimEvents);
+  assert.deepEqual([rows(p as { events: ChatEvent[] }), p.older], [['q2', 'fold', 'a2'], 4]);
+  const whole = foldedPage({ ...store.getTask(id)!, busy: true, status: 'working' } as never, { limit: 2 }, slimEvents);
+  assert.ok((whole.events as ChatEvent[]).some((e) => e.kind === 'tool' && !('input' in e)), 'a step of the running turn goes out slim');
 });
 
 test('a chat opened inside a running turn: a short page, and the older rows once that turn has ended and folded', async () => {

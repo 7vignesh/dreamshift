@@ -2,7 +2,7 @@
 import type { CardQuestion } from './cardqa.ts';
 import type { Stack } from './stack.ts';
 import type { WakeRecord } from './wakeups.ts';
-import { stackWaits } from './stack.ts';
+import { stackWaits, unfinished } from './stack.ts';
 import type { Traits } from '../web/modeloptions.ts';
 import { unpublishTask } from './publish.ts';
 import { promptTitle } from './firsttitle.ts';
@@ -1378,6 +1378,14 @@ export function eventsPage(taskId: string, o: { limit: number; before?: string }
         older--;
         break;
       }
+    }
+    // Every older decision stack that still has work (open cards, picks not sent, cards running): a Bot can keep
+    // several rounds open for days, and a page that carried only the newest lost the others' cards on the phones.
+    for (let j = i; j >= 0; j--) {
+      const e = list[j];
+      if (e.hidden || e.kind !== 'stack' || at.includes(j) || !unfinished(e).length) continue;
+      at.push(j);
+      older--;
     }
     // A suggestion that still waits ("Split this chat?") can be older than the newest question.
     const open = list.findLastIndex((e, k) => k <= i && e.kind === 'ask' && !!e.proposal && !e.hidden && !e.answered && !e.closed && !e.deciding);

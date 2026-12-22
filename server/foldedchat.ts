@@ -3,6 +3,7 @@
 import { CHAT_PAGE } from '../web/chattail.ts';
 import { startsTurn, type FoldRow } from '../shared/feed/turnfold.ts';
 import { foldEventsForWire, foldSliceForWire, itemOptsOf, withItems, type WithItemsOptions } from '../shared/items/chatitem.ts';
+import type { ChatItem } from '../shared/contracts/chatitem.gen.ts';
 import { hiddenRow } from '../shared/items/hiddenrows.ts';
 import { eventsPage, normalizeEvent, rawEvents, type ChatEvent, type Task } from './store.ts';
 
@@ -18,9 +19,9 @@ function turnStart(list: readonly ChatEvent[], k: number): boolean {
  * A page like `eventsPage`: `limit` counts events, not rows. It starts where a turn starts, so no turn folds in two
  * parts, and one with fewer rows than `limit` reads on, up to CHAT_PAGE events. A turn that runs does not fold, nor does
  * the last one of an older page when it goes on below it (the web has those rows and folds it whole): such a turn can be
- * long, so a page may start anywhere inside it.
+ * long, so a page may start anywhere inside it. `shape`: what a client gets of each event (the phones less, slimEvents).
  */
-export function foldedPage(task: Task, { limit, before }: { limit: number; before?: string }) {
+export function foldedPage<E extends { id: string; item?: ChatItem } = ChatEvent & { item?: ChatItem }>(task: Task, { limit, before }: { limit: number; before?: string }, shape: (list: ChatEvent[], o: WithItemsOptions) => E[] = withItems as (list: ChatEvent[], o: WithItemsOptions) => E[]) {
   const list = rawEvents(task.id);
   const opts = itemOptsOf(task);
   const end = before ? list.findIndex((e) => e.id === before) : list.length;
@@ -41,7 +42,7 @@ export function foldedPage(task: Task, { limit, before }: { limit: number; befor
     while (!inside && start > 0 && !turnStart(list, start)) back();
     const page = eventsPage(task.id, { limit: count, before });
     const o = { ...opts, live };
-    const events = foldEventsForWire(withItems(page.events, o), o);
+    const events = foldEventsForWire(shape(page.events, o), o);
     if (!inside && events.length < limit && page.older && count < CHAT_PAGE) {
       n = Math.min(CHAT_PAGE, count * 4);
       continue;

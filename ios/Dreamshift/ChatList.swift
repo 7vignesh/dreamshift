@@ -21,6 +21,8 @@ struct ChatListInput {
     var onCardInSightChanged: (Bool) -> Void
     var onReadingCardChanged: (Bool) -> Void
     var onConsumedScroll: (UUID) -> Void
+    /// The person scrolled to within a screen of the top (the chat's older part may load, ChatModel.loadWhole).
+    var onNearTop: () -> Void = {}
 }
 
 /// SwiftUI bridge hosting `ChatListController`. `sizeThatFits` takes the full proposed area so SwiftUI never shrinks
@@ -755,6 +757,7 @@ final class ChatListController: UIViewController, UICollectionViewDelegate {
             setAtEndIfNeeded(flipped)
         }
         if isAt { bottomRefY = newY }
+        if byPerson, newY + scrollView.adjustedContentInset.top < scrollView.bounds.height { notifySwiftUI { $0.onNearTop() } }
         lastOffsetY = newY
         updateGeometryCallbacks()
         updateAnchorFromScroll()

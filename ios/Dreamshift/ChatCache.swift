@@ -91,7 +91,8 @@ enum ChatCache {
 
     /// Loads the chats of the newest tasks in the background, one after the other, so opening them needs no wait.
     /// Not a task at work (its chat changes with every step: the open chat's own poll loads it), each chat at most every
-    /// `prefetchEvery`, and with its ETag, so an unchanged chat is a 304 without a body.
+    /// `prefetchEvery`, and with its ETag, so an unchanged chat is a 304 without a body. Only each chat's end
+    /// (`ChatModel.tail`): a Bot's whole chat was 100 MB of JSON.
     static func prefetch(_ tasks: [TaskItem], api: API) {
         guard !prefetching else { return }
         let now = Date()
@@ -111,7 +112,7 @@ enum ChatCache {
                 askedAt[t.id] = Date()
                 // A chat the app has neither in memory nor on disk asks without an ETag.
                 let have = memory[t.id] != nil || FileManager.default.fileExists(atPath: file(t.id).path)
-                guard let r = try? await api.events(t.id, etag: have ? etags[t.id] : nil) else { return } // offline: stop, the next poll tries again
+                guard let r = try? await api.events(t.id, etag: have ? etags[t.id] : nil, limit: ChatModel.tail) else { return } // offline: stop, the next poll tries again
                 guard current(r0) else { return }
                 if let e = r.etag { etags[t.id] = e }
                 if let list = r.events { set(t.id, list, updatedAt: t.updatedAt) } else { loadedAt[t.id] = t.updatedAt }
