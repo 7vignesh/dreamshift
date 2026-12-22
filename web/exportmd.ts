@@ -86,8 +86,8 @@ function closeFence(text: string): string {
 
 function formatAskCard(ev: Ev<'ask'>, answer: CardAnswer | undefined): string[] {
   const parts: string[] = [];
-  if (ev.question.trim()) parts.push(ev.question.trim());
-  if (ev.context?.trim()) parts.push(ev.context.trim());
+  if (ev.question.trim()) parts.push(closeFence(ev.question.trim()));
+  if (ev.context?.trim()) parts.push(closeFence(ev.context.trim()));
   const optLines: string[] = [];
   ev.options.forEach((o, i) => {
     if (o.kind === 'remind') return;
