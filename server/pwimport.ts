@@ -576,10 +576,14 @@ function parseProtonJson(json: unknown, out: Out) {
       const content = obj(data.content);
       const type = str(data.type);
       if (it.state === 2) { out.skip('in the Proton Pass trash'); continue; }
-      const hidden = arr(data.extraFields).map(obj).filter((f) => f.type === 'hidden').map((f) => ({ name: str(f.fieldName), value: str(obj(f.data).content) }));
+      const extra = (kind: string, key: string) => arr(data.extraFields).map(obj).filter((f) => f.type === kind).map((f) => ({ name: str(f.fieldName), value: str(obj(f.data)[key]) }));
+      const codes = extra('totp', 'totpUri').filter((c) => c.value.trim());
+      // A login without a 2FA code of its own takes the first extra one; the others go to the notes.
+      const totp = type === 'login' ? str(content.totpUri) || codes.shift()?.value : undefined;
+      const hidden = [...extra('hidden', 'content'), ...codes];
       const base = { title: str(meta.name), notes: str(meta.note), folder: str(vault.name), sourceId: str(it.itemId), hidden };
       if (type === 'login') {
-        out.add({ ...base, urls: arr(content.urls).map(str), username: str(content.itemUsername) || str(content.username) || str(content.itemEmail), password: str(content.password), totp: str(content.totpUri) });
+        out.add({ ...base, urls: arr(content.urls).map(str), username: str(content.itemUsername) || str(content.username) || str(content.itemEmail), password: str(content.password), totp });
       } else if (type === 'note') out.add({ ...base, kind: 'note', urls: [] });
       else if (type === 'creditCard') {
         out.add({ ...base, kind: 'card', urls: [], card: { name: str(content.cardholderName), number: str(content.number), cvc: str(content.verificationNumber), expiry: str(content.expirationDate) }, hidden: [...hidden, { name: 'PIN', value: str(content.pin) }] });

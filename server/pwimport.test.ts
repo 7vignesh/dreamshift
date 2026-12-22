@@ -527,6 +527,22 @@ test('Bitwarden JSON, KeePass XML, Proton Pass JSON, NordPass CSV, Enpass JSON: 
   assert.deepEqual(notes(read('enpass.json', buf(JSON.stringify(enpass)), 'enpass-json')), ['n\nSecurity answer: SECURITY_ANSWER', 'PIN: 9874']);
 });
 
+test('Proton Pass JSON: a 2FA code stored as an extra field is kept', () => {
+  const code = (fieldName: string, secret: string) => ({ fieldName, type: 'totp', data: { totpUri: `otpauth://totp/x?secret=${secret}` } });
+  const item = (type: string, content: object, extraFields: object[]) => ({ state: 1, data: { type, metadata: { name: 'x', note: '' }, extraFields, content } });
+  const login = (totpUri: string) => ({ itemUsername: 'u', password: 'p', urls: [], totpUri });
+  const r = read('data.json', buf(JSON.stringify({ encrypted: false, vaults: { v: { name: 'Personal', items: [
+    item('login', login(''), [code('2FA', 'AAAA'), code('Backup', 'BBBB')]),
+    item('login', login('otpauth://totp/x?secret=MAIN'), [code('2FA', 'AAAA')]),
+    item('note', {}, [code('2FA', 'AAAA')]),
+  ] } } })), 'protonpass-json');
+  assert.deepEqual(r.items.map((i) => [i.kind, i.totp, i.notes]), [
+    ['login', 'otpauth://totp/x?secret=AAAA', 'Backup: otpauth://totp/x?secret=BBBB'],
+    ['login', 'otpauth://totp/x?secret=MAIN', '2FA: otpauth://totp/x?secret=AAAA'],
+    ['note', undefined, '2FA: otpauth://totp/x?secret=AAAA'],
+  ]);
+});
+
 test('detectFormat: by content, whatever the file is called; unknown files give null', () => {
   assert.equal(detectFormat('whatever.txt', lines('name,url,username,password', 'a,https://a.example,b,c')), 'chrome-csv');
   assert.equal(detectFormat('x', buf('﻿Title,URL,Username,Password,Notes,OTPAuth\n')), 'apple-csv');
