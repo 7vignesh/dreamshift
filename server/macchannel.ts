@@ -35,7 +35,7 @@ import { mcpDispatch } from './mcpdispatch.ts';
 import { afterCardCommand } from './asks.ts';
 import { type MacAction, OUTPUT_MAX, actionLabel, outputMaxOf } from './macactions.ts';
 import type { RelayRequest } from './passkey.ts';
-import { type GuardScope, scopeOf } from './macguardsig.ts';
+import { type GuardScope, jobReason, scopeOf } from './macguardsig.ts';
 import { type CuaConnector, cuaConnector, spawnAllowed } from './computercua.ts';
 import { type ClaudeThere, claudeThereOf } from './claudethere.ts';
 import { type AgentsThere, agentsThereOf, computerBins } from './agentready.ts';
@@ -1468,11 +1468,14 @@ export async function runOnMac(person: string | null, taskId: string, cmd: MacCo
     const context = jobContext(person, taskId);
     // Mac guard: the grant of this task for this Mac (asked on the Mac / iPhone when there is none).
     const scope = scopeOf(base);
+    // What the person approves: the whole job (its folder, a fingerprint where the text cannot show all of it); the
+    // computer checks a one-job grant against the same text (macguardsig.ts jobReason).
+    const reason = jobReason(base);
     let grant: string | null = null;
     let refused: string | null = null;
     if (scope) {
       try {
-        grant = await grantProvider(person, taskId, scope, `run_on_mac: ${shown}`.slice(0, 1200), macId);
+        grant = await grantProvider(person, taskId, scope, reason, macId);
       } catch (e) {
         refused = (e as Error).message;
       }
@@ -1498,7 +1501,7 @@ export async function runOnMac(person: string | null, taskId: string, cmd: MacCo
     if (grant && scope && !refused && r.exitCode === null && /needs an approval for/.test(r.error ?? '')) {
       grantRefused(person, grant, macId);
       try {
-        const again = await grantProvider(person, taskId, scope, `run_on_mac: ${shown}`.slice(0, 1200), macId);
+        const again = await grantProvider(person, taskId, scope, reason, macId);
         jobsOf(key, macId).delete(id);
         r = await send(again, randomUUID());
       } catch (e) {

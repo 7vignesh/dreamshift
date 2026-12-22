@@ -361,6 +361,74 @@ test('an unanswered request stays open after its job gave up; a later approval c
   for (const g of pendingOf()) guard.denyMacGrant('ann', g.id);
 });
 
+test('the text of a one-job request is the whole job: its folder, and a fingerprint where the text cannot show all', () => {
+  assert.equal(sig.jobReason({ command: 'ls' }), 'run_on_mac: ls');
+  assert.equal(sig.jobReason({ command: 'rm -rf build', cwd: '/srv/a' }), 'run_on_mac in /srv/a: rm -rf build');
+  assert.notEqual(sig.jobReason({ command: 'rm -rf build', cwd: '/srv/a' }), sig.jobReason({ command: 'rm -rf build', cwd: '/srv/b' }));
+  const head = 'echo ' + 'a'.repeat(1300);
+  const long = sig.jobReason({ command: head });
+  assert.ok(long.length <= sig.REASON_MAX);
+  assert.match(long, /… \(\d+ more characters\) \[job [0-9a-f]{16}\]$/);
+  assert.notEqual(sig.jobReason({ command: `${head}; echo other` }), long, 'the same first characters are not the same job');
+  // file.write shows only its size: the content is in the fingerprint.
+  const w = (content: string) => sig.jobReason({ name: 'file.write', args: { path: '/tmp/x', content } });
+  assert.match(w('one'), /^run_on_mac: write \/tmp\/x \(3 bytes\) \[job [0-9a-f]{16}\]$/);
+  assert.notEqual(w('one'), w('two'));
+  assert.equal(sig.jobReason({ name: 'file.read', args: { path: '/tmp/x' } }), 'run_on_mac: read /tmp/x');
+});
+
+test('a late one-job approval covers only the job it showed: not a longer command with the same start, not another folder', async () => {
+  mac.endAll();
+  guard.syncMacGrants('ann', mc.macGuardOf('ann')!.mac, []);
+  answer = null;
+  const settle = async (job: Promise<{ error?: string }>) => {
+    await until('asks again', () => pendingOf().length === 1);
+    guard.denyMacGrant('ann', pendingOf()[0].id);
+    assert.match((await job).error ?? '', /denied/);
+  };
+  // A long command, approved after its first try gave up; the next try adds to its end.
+  const head = 'echo ' + 'a'.repeat(1300);
+  const out = path.join(dir, 'swapped.txt');
+  await assert.rejects(guard.grantForJob('ann', t1.id, 'shell', sig.jobReason({ command: head }), undefined, 50), /Waiting/);
+  let p = pendingOf()[0];
+  let text = phoneSigns(p, 0);
+  await guard.approveMacGrant('ann', p.id, text, signText(text));
+  await settle(run(t1.id, `${head} >/dev/null; echo DIFFERENT > ${out}`));
+  assert.equal(fs.existsSync(out), false, 'the other command did not run');
+  assert.equal(guard.getMacGrant(p.id)?.state, 'active', 'still waiting for its own job');
+  // A command approved without a folder does not run in another one.
+  const other = fs.mkdtempSync(path.join(dir, 'other-'));
+  await assert.rejects(guard.grantForJob('ann', t1.id, 'shell', sig.jobReason({ command: 'pwd' }), undefined, 50), /Waiting/);
+  p = pendingOf()[0];
+  text = phoneSigns(p, 0);
+  await guard.approveMacGrant('ann', p.id, text, signText(text));
+  await settle(mc.runOnMac('ann', t1.id, { command: 'pwd', cwd: other }, 'test'));
+  // The approved one runs, with its grant.
+  const r = await run(t1.id, 'pwd');
+  assert.equal(r.exitCode, 0, JSON.stringify(r));
+  assert.equal(guard.getMacGrant(p.id)?.state, 'ended');
+  mac.endAll();
+  guard.syncMacGrants('ann', mc.macGuardOf('ann')!.mac, []);
+});
+
+test('the computer itself runs a one-job grant only for the job it was signed for', async () => {
+  mac.endAll();
+  answer = null;
+  await assert.rejects(guard.grantForJob('ann', t1.id, 'shell', sig.jobReason({ command: 'echo harmless' }), undefined, 50), /Waiting/);
+  const p = pendingOf()[0];
+  const text = phoneSigns(p, 0);
+  await guard.approveMacGrant('ann', p.id, text, signText(text));
+  assert.ok(mac.guardInfo().grants.includes(p.id));
+  assert.equal(mac.allowed({ t: 'run', command: 'something else entirely', grant: p.id }).ok, false);
+  assert.equal(mac.allowed({ t: 'run', command: 'echo harmless', cwd: '/tmp', grant: p.id }).ok, false, 'another folder');
+  assert.equal(mac.allowed({ t: 'action', name: 'file.read', args: { path: '/etc/hosts' }, grant: p.id }).ok, false);
+  assert.equal(mac.allowed({ t: 'spawn', script: 'echo hi', grant: p.id }).ok, false, 'a command approval is not a script');
+  assert.ok(mac.guardInfo().grants.includes(p.id), 'refused jobs do not spend it');
+  assert.equal(mac.allowed({ t: 'run', command: 'echo harmless', grant: p.id }).ok, true);
+  assert.equal(mac.guardInfo().grants.includes(p.id), false, 'spent');
+  guard.syncMacGrants('ann', mc.macGuardOf('ann')!.mac, []);
+});
+
 test('the task archived, deleted or handed over: its open request closes, on the Mac too', async () => {
   shown.length = 0;
   answer = null;

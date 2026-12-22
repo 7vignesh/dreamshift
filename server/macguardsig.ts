@@ -7,6 +7,7 @@
 // server cannot stretch it. The phone signs exactly that text (CryptoKit ECDSA P-256 with SHA-256, DER signature); the Mac checks it with the trusted key and its own clock. The
 // server only carries text and signature: it can neither make nor change a grant.
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
+import { type MacAction, actionLabel } from './macactions.ts';
 
 export type GuardScope = 'shell' | 'session' | 'tools';
 export const GUARD_SCOPES: GuardScope[] = ['shell', 'session', 'tools'];
@@ -17,6 +18,33 @@ export const GRANT_MAX_MS = 24 * 3600_000 + 2 * 60_000;
 /** A grant for every task. */
 export const ALL_TASKS = '*';
 export type RevokePayload = { v: 1; kind: 'revoke'; id: string; mac: string };
+
+/** The longest text of one request (what the phone and the computer show and sign). */
+export const REASON_MAX = 1200;
+/** A one-job approval made with Touch ID on the computer itself for a request without a text of its own. */
+export const HERE_REASON = 'approved on this computer';
+
+/**
+ * The text a person approves for one command or named action on the computer (run_on_mac), built the same on the
+ * server (the request it asks for) and on the computer (what a one-job grant must cover, macguardmac.ts allowed()):
+ * the command with its folder. Where the text does not show the whole job (a long command cut to fit, file.write
+ * shows only its size) it says how much is hidden and ends with a fingerprint of the whole job, so two different jobs
+ * never share a text: a one-job approval runs only the job the person saw.
+ */
+export function jobReason(job: { command?: unknown; cwd?: unknown; name?: unknown; args?: unknown }): string {
+  const cwd = typeof job.cwd === 'string' && job.cwd ? job.cwd : '';
+  const action = typeof job.name === 'string' ? ({ name: job.name, args: (job.args && typeof job.args === 'object' ? job.args : {}) as Record<string, string> } satisfies MacAction) : null;
+  const shown = action ? actionLabel(action) : String(job.command ?? '');
+  const full = `run_on_mac${cwd ? ` in ${cwd}` : ''}: ${shown}`;
+  const hidden = action?.name === 'file.write';
+  if (full.length <= REASON_MAX && !hidden) return full;
+  const whole = JSON.stringify(action ? { action: action.name, args: action.args, cwd } : { command: shown, cwd });
+  const print = createHash('sha256').update(whole, 'utf8').digest('hex').slice(0, 16);
+  if (full.length <= REASON_MAX - 30) return `${full} [job ${print}]`;
+  const tail = (n: number) => `… (${n} more characters) [job ${print}]`;
+  const keep = REASON_MAX - tail(full.length).length;
+  return full.slice(0, keep) + tail(full.length - keep);
+}
 
 /** The phone's public key (x9.63: 0x04 + X + Y, 65 bytes, base64) as a Node key. */
 export function publicKeyOf(x963b64: string): KeyObject {
