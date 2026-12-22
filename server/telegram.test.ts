@@ -185,6 +185,13 @@ test('Telegram HTML: a star with a space next to it stays a star (a glob, a prod
   assert.equal(tg.toTelegram('Use _ a _ and _ b _ as blanks, _word_'), 'Use _ a _ and _ b _ as blanks, <i>word</i>');
 });
 
+test('Telegram HTML: ***bold italic*** is both, with its tags in order', () => {
+  assert.equal(tg.toTelegram('***Important:*** back up first'), '<b><i>Important:</i></b> back up first');
+  assert.equal(tg.toTelegram('a ***b c*** and **d**'), 'a <b><i>b c</i></b> and <b>d</b>');
+  assert.equal(tg.toTelegram('## ***Summary***'), '<b>Summary</b>');
+  assert.equal(tg.toTelegram('one\n\n***\n\ntwo'), 'one\n\n***\n\ntwo');
+});
+
 test('Telegram HTML: a command keeps its first word, on a card and in a one-line ``` span', () => {
   for (const command of ['sudo systemctl restart nginx', 'reboot', 'cd app\nnpm test']) {
     const card = ch.cardAsk({ id: 'a', at: 1, kind: 'ask', question: 'Run it?', options: [], links: [], commands: [{ label: 'Run', command }] } as never);

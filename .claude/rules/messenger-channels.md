@@ -22,6 +22,8 @@ Markdown autolinks on Telegram and Slack (`asideUrls` in `server/channels.ts`, w
 
 A bare address in Chinese or Japanese text (`asideUrls`) ends at that text's punctuation (`，。；！？、【】（）`, as mail's links in `web/mailview.ts`), which has no space after it: the rest of the sentence is not taken into the address, so its marks (`**明天**`) still turn bold on WhatsApp, Telegram and Slack. Test in `server/channels.test.ts`.
 
+Bold and italic at once (`***word***`, `BOLD_ITALIC` in `server/channels.ts`) is read before `**` on WhatsApp, Telegram and Slack and in a heading (`unbold`), so no star stays as text; Discord reads it itself. Tests in `server/channels.test.ts`, `server/telegram.test.ts` and `server/slack.test.ts`.
+
 Single underscores on Telegram (`toTelegram`): an `_…_` pair follows the same no-space rule, so `_ a _ and _ b _` keep their underscores while `_word_` stays italic; test in `server/telegram.test.ts`.
 
 A done report whose summary starts with a heading puts the ✅ after the heading's marks (`## ✅ Shipped …`, `cardDone`): every messenger reads a heading only at a line start, so the line shows as a heading there, not as `✅ ## …`; test in `server/channels.test.ts`.

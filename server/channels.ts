@@ -280,8 +280,12 @@ export function claimCode(id: ChannelId, owner: string | null, text: string, now
 
 // ---------- text ----------
 
+/** Markdown's bold and italic at once (`***word***`), read before `**`: that rule would take two of the three stars and
+ *  leave one on each side as text (on Telegram also a tag closed around half of it). */
+export const BOLD_ITALIC = /\*\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*\*/g;
+
 /** A heading's own bold marks (`## **Summary**`): the heading is bold already, and a bold inside it would close it. */
-export const unbold = (h: string) => h.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
+export const unbold = (h: string) => h.replace(BOLD_ITALIC, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
 
 /** Bare web addresses in the text, each replaced by `aside(url)`, so no mark rule (`__init__`, `*`, `~~`) runs inside
  *  one: `…/pkg/__init__.py` stays a working address. As GitHub's autolinks: the address ends before a space or `<`,
@@ -327,6 +331,7 @@ export function toChatText(md: string): string {
     .replace(/<([^\s<>@]+@[^\s<>@]+\.[a-z]{2,})>/gi, (_m, mail: string) => aside(mail));
   return asideUrls(s, aside)
     .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `*${unbold(h)}*`)
+    .replace(BOLD_ITALIC, '*_$1_*')
     .replace(/\*\*(.+?)\*\*/g, '*$1*')
     .replace(/__(.+?)__/g, '*$1*')
     .replace(/~~(.+?)~~/g, '~$1~')

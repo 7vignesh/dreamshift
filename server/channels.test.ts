@@ -291,6 +291,13 @@ test('asideUrls: the address ends before the punctuation that ends a sentence', 
   assert.equal(ch.toChatText('请看 https://example.org/report，**明天**确认。'), '请看 https://example.org/report，*明天*确认。');
 });
 
+test('toChatText and toPlainText: ***bold italic*** leaves no stray stars', () => {
+  assert.equal(ch.toChatText('***Important:*** back up first, **now**'), '*_Important:_* back up first, *now*');
+  assert.equal(ch.toChatText('## ***Summary***'), '*Summary*');
+  assert.equal(ch.toPlainText('***Important:*** back up first'), 'Important: back up first');
+  assert.equal(ch.toChatText('Run `a ***b*** c`'), 'Run `a ***b*** c`');
+});
+
 test('toChatText: an autolink keeps its address, a type in angle brackets stays, HTML tags go', () => {
   assert.equal(ch.toChatText('Docs: <https://example.com/setup>'), 'Docs: https://example.com/setup');
   assert.equal(ch.toChatText('Write to Ada <ada@example.com>'), 'Write to Ada ada@example.com');

@@ -239,6 +239,11 @@ test('mrkdwn: a star with a space next to it stays a star (a glob, a product); *
   assert.equal(sl.toSlack('Add *.log and *.tmp, wait 5 * 60 * 1000 ms, *done*'), 'Add *.log and *.tmp, wait 5 * 60 * 1000 ms, _done_');
 });
 
+test('mrkdwn: ***bold italic*** is both, no stray stars', () => {
+  assert.equal(sl.toSlack('***Important:*** back up first, **now**'), '*_Important:_* back up first, *now*');
+  assert.equal(sl.toSlack('## ***Summary***'), '*Summary*');
+});
+
 test('mrkdwn: a command keeps its first word, on a card and in a one-line ``` span', async () => {
   const ch = await import('./channels.ts');
   for (const command of ['sudo systemctl restart nginx', 'reboot', 'cd app\nnpm test']) {
