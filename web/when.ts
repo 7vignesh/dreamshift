@@ -121,7 +121,7 @@ export function suggestWhen(text: string, nowMs = Date.now(), max = 8): Suggesti
         const hour = Number(m[2]);
         const shown = candidate.part && candidate.time?.[0];
         const half = (shown === 24 && hour === 12) || shown === hour + 24 ? 'am' : shown === hour + 12 ? 'pm' : null;
-        add(half ? `${name} ${hourLabel(hour, half)}` : label, resolveReminder(candidate, nowMs));
+        add(half ? `${name} ${hourLabel(hour === 0 ? 12 : hour, half)}` : label, resolveReminder(candidate, nowMs));
       }
     }
     if (intent?.kind === 'wall' && intent.ambiguousHour) addClockReadings(cap(m[1]), intent);

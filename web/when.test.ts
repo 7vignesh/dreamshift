@@ -347,6 +347,15 @@ test('every suggestion label names the time it sets', () => {
   }
 });
 
+test('midnight written as 0 after a part of the day is 12 AM and reads back', () => {
+  for (const q of ['tonight 0', 'tonight 00', 'tomorrow evening 0', 'friday evening 0']) {
+    const row = suggestWhen(q, NOW)[0];
+    assert.ok(row, q);
+    assert.match(row.label, /12 AM$/, q);
+    assert.equal(parseWhen(row.label, NOW), row.at, row.label);
+  }
+});
+
 test("an am hour from 1 to 5 after an evening is that night's small hours, as its row says", () => {
   // NOW is Friday 12:08. "tonight 1am" was the 1:00 already behind, so nothing; the row "Friday evening 1 AM" set
   // Saturday 1:00 but typed in it gave Friday 1:00.
