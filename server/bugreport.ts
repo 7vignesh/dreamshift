@@ -546,7 +546,7 @@ export function startReportTimers() {
 /** Errors that are not Dreamshift's bugs: limits, the person's own stop, a computer that went away, sign-ins, a model
  *  the provider cannot run (#1600), a removed provider (#1369). */
 export function notABug(text: string): boolean {
-  return /usage limit|rate.?limit|quota|out of (?:credits|quota)|stopped by|you stopped|not logged in|not signed in|please run \/login|invalid api key|refused the key|overloaded|credit balance|went offline|is offline|not connected|is not installed|Claude Code (?:\d[\d.]* )?is too old|runs only on |cannot reach\. Move this task to |cannot run the model|Pick another model/i.test(text);
+  return /usage limit|rate.?limit|quota|out of (?:credits|quota)|stopped by|you stopped|not logged in|not signed in|please run \/login|invalid api key|refused the key|spending limit is used up|overloaded|credit balance|went offline|is offline|not connected|is not installed|Claude Code (?:\d[\d.]* )?is too old|runs only on |cannot reach\. Move this task to |cannot run the model|Pick another model/i.test(text);
 }
 
 const offered = new Map<string, number>();

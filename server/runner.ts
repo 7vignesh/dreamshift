@@ -635,13 +635,24 @@ function wakeAtReset(t: Task, w: Wake) {
  *  counts, so an agent that writes about a 401 is not taken for one. */
 const KEY_ERROR_START = /^(API Error|Failed to authenticate|Invalid API key|Invalid bearer token|Authentication|Unauthori[sz]ed|Forbidden|Error)\b/i;
 const KEY_REFUSED =
-  /\b(401|403)\b.*\b(api[ _-]?key|x-api-key|key|token|unauthori[sz]ed|forbidden|authenticat\w*|credentials?)\b|\bAPI key is (invalid|expired|revoked)|invalid (api key|x-api-key|bearer token|authentication)|authentication_error|permission_error|Failed to authenticate/i;
+  /\b(401|403)\b.*\b(api[ _-]?key|x-api-key|key|token|unauthori[sz]ed|forbidden|authenticat\w*|credentials?|budget limit exceeded)\b|\bAPI key is (invalid|expired|revoked)|invalid (api key|x-api-key|bearer token|authentication)|authentication_error|permission_error|Failed to authenticate/i;
 export function keyRefused(texts: (string | null | undefined)[]): string | null {
   for (const t of texts) {
     const line = t?.trim().split('\n')[0]?.trim();
     if (line && KEY_ERROR_START.test(line) && KEY_REFUSED.test(line)) return line.slice(0, 200);
   }
   return null;
+}
+
+/** OpenRouter's 403 for a good key whose spending limit is used up: the key's own limit ("Key limit exceeded (weekly
+ *  limit)") or a budget an admin set ("Org member budget limit exceeded (weekly limit)"). */
+const SPENDING_LIMIT = /\b(?:key|budget) limit exceeded\b/i;
+/** The error of a chat whose provider refused its key, in `words`, and what to do: a used-up spending limit is no bad key. */
+export function keyRefusedText(name: string, words: string): string {
+  const said = words.replace(/\.$/, '');
+  return SPENDING_LIMIT.test(words)
+    ? `${name}: a spending limit is used up (${said}). Raise the limit or wait until it resets, then press Resume.`
+    : `${name} refused the key (${said}). Check the key in Settings › AI providers.`;
 }
 
 /** The model takes fewer images per request than the session holds (screenshots of browser tools add up): "API Error:
@@ -4560,7 +4571,7 @@ async function runLoopTurn(task: Task, run: Run, provider: Provider, message: st
       const onLocal = provider.kind === 'ollama' || provider.kind === 'lmstudio';
       const local = e instanceof LoopHttpError && e.status >= 500 && onLocal;
       if (local) failure = { ...failure, kind: 'request' };
-      run.outcome.error = failure.kind === 'auth' && e instanceof LoopHttpError ? `${provider.name} refused the key (${text.slice(0, 200)}). Check the key in Settings › AI providers.`
+      run.outcome.error = failure.kind === 'auth' && e instanceof LoopHttpError ? keyRefusedText(provider.name, `HTTP ${e.status}: ${apiMessage(e.body)}`.slice(0, 200))
         : e instanceof LoopHttpError && onLocal ? loopHttpText(provider, e.status, apiMessage(e.body), local)
         : text.startsWith(provider.name) ? text : `${provider.name}: ${text}`;
       run.outcome.failure = failure;
@@ -6320,7 +6331,7 @@ async function settleTurn(taskId: string, run: Run) {
     const refused = providerKeyRefused(getProvider(task.provider), outcome);
     if (refused) {
       setTries(taskId, 'crash', null);
-      outcome.error = `${getProvider(task.provider).name} refused the key (${refused.replace(/\.$/, '')}). Check the key in Settings › AI providers.`;
+      outcome.error = keyRefusedText(getProvider(task.provider).name, refused);
       outcome.failure = { kind: 'auth', text: outcome.error, source: 'text' };
     }
   }
