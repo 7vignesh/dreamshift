@@ -1319,6 +1319,22 @@ test('parseUtcExpiry and googleToken: naive UTC expiry from google-auth refreshe
   }
 })
 
+test('readMail: blank HTML falls back to plain text and an image-only body stays HTML', async () => {
+  fs.writeFileSync(path.join(dir, 'connectors.json'), JSON.stringify({ connectors: { 'google-work': { recipe: 'google', type: 'stdio', email: 'me@example.com', env: { USER_GOOGLE_EMAIL: 'me@example.com', WORKSPACE_MCP_CREDENTIALS_DIR: '${TASKDESK_KIT_HOME}/google' } } } }))
+  fs.mkdirSync(path.join(dir, 'google'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'google', 'me@example.com.json'), JSON.stringify({ token: 'ya29.ok', expiry: '2999-01-01T00:00:00Z', refresh_token: 'r', client_id: 'c', token_uri: 'https://oauth2.googleapis.com/token' }))
+  const mail = (id, html) => ({ id, payload: { mimeType: 'multipart/alternative', parts: [
+    { mimeType: 'text/plain', body: { data: enc('Invoice due Friday') } },
+    { mimeType: 'text/html', body: { data: enc(html) } },
+  ] } })
+  const image = '<img src="https://example.org/invoice.png">'
+  const fetcher = async () => Response.json({ messages: [mail('m1', '  \r\n\t'), mail('m2', image)] })
+  const r = await s.readMail({ channel: 'email', connector: 'google-work', account: 'me@example.com', ext: 't1' }, { fetcher, dir })
+  assert.equal(r.messages[0].html, undefined)
+  assert.equal(r.messages[0].text, 'Invoice due Friday')
+  assert.equal(r.messages[1].html, image)
+})
+
 test('readMail: a message gives its Reply-To, where a reply goes (the compose shows it in To)', async () => {
   fs.writeFileSync(path.join(dir, 'connectors.json'), JSON.stringify({ connectors: { 'google-work': { recipe: 'google', type: 'stdio', email: 'me@example.com', env: { USER_GOOGLE_EMAIL: 'me@example.com', WORKSPACE_MCP_CREDENTIALS_DIR: '${TASKDESK_KIT_HOME}/google' } } } }))
   fs.mkdirSync(path.join(dir, 'google'), { recursive: true })

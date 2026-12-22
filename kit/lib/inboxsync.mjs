@@ -1396,7 +1396,7 @@ export async function readMail(a, { fetcher = fetch, dir = CONFIG_DIR } = {}) {
     const messages = []
     for (const m of th.messages ?? []) {
       const parts = mailParts(m.payload)
-      let html = parts.html && parts.html.length <= MAX_HTML ? parts.html : null
+      let html = parts.html && parts.html.length <= MAX_HTML && parts.html.trim() ? parts.html : null
       if (html) {
         for (const img of parts.inline) {
           const chunks = splitCid(html, `cid:${img.cid}`)
