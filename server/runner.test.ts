@@ -167,6 +167,12 @@ const { unitForTask } = await import('./runas.ts');
 const settings = await import('./settings.ts');
 const places = await import('./places.ts');
 const { agentCtx, callApi, ownerName, dreamshiftTools } = await import('./tools.ts');
+const { getPerson: personOf, listPeople: everyone } = await import('./people.ts');
+/** A person's provider account starts private; the admin (sam) shares it with everyone, as in Models › Sharing. */
+const shareWithEveryone = (shares: typeof import('./providersharing.ts').providerShares, provider: string, source: string) => {
+  const grant = shares.list(provider, personOf('sam')!, everyone()).find((g) => g.source === source)!;
+  shares.change(provider, grant.id, personOf('sam')!, everyone(), { owner: 'company', sharedWith: ['*'] });
+};
 
 // Removed at exit: the store may still write its files after the last test. A turn's fake CLI can still be writing then
 // (seen on a Mac), and a temp folder left behind must not fail the file.
@@ -1046,6 +1052,7 @@ for (const scenario of ['primary', 'second', 'switch', 'restart', 'fresh', 'comp
   }
   if (shared) {
     providerShares.observe(id, 'kim');
+    shareWithEveryone(providerShares, id, 'kim');
     assert.equal(sharedSourceUser(provider, 'sam'), 'td-kim');
     t.after(() => providerShares.forget(id));
     fs.writeFileSync(path.join(log, 'expected-account'), 'shared-td-kim-codex-2');
@@ -2275,6 +2282,7 @@ test('shared limit: admin Check again clears a colleague\x27s limit; non-admin g
   const { Readable } = await import('node:stream');
   codexFallback(t);
   providerShares.observe('codex-fb', 'kim', 'kim@example.com');
+  shareWithEveryone(providerShares, 'codex-fb', 'kim');
   const grant = providerShares.list('codex-fb', getPerson('sam')!, listPeople()).find((g) => g.source === 'kim')!;
   saveSettings({ providerAccountOrder: { 'codex-fb': [grant.id] } }, 'sam');
   invalidateProviderStatus('codex-fb');
@@ -2304,6 +2312,7 @@ test('shared limit: admin Check again clears a colleague\x27s limit; non-admin g
   assert.equal(ok.status, 200);
   assert.equal(providerLimitedUntil('kim', 'codex-fb'), null);
   providerShares.observe('codex-fb', 'sam', 'sam@example.com');
+  shareWithEveryone(providerShares, 'codex-fb', 'sam');
   const samGrant = providerShares.list('codex-fb', getPerson('kim')!, listPeople()).find((g) => g.source === 'sam')!;
   saveSettings({ providerAccountOrder: { 'codex-fb': [samGrant.id] } }, 'kim');
   invalidateProviderStatus('codex-fb');

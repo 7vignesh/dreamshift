@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { ProviderAccountSharing, pickCredential } from './providersharing.ts';
 
 const admin = { id: 'alice', admin: true };
@@ -15,27 +16,80 @@ const fixture = (t: { after(f: () => void): void }) => {
   return path.join(dir, 'accounts.json');
 };
 
-test('shared by default, named recipient, revocation, company owner auto-sharing, and explicit everyone grant', (t) => {
+test('private by default, named recipient, revocation, company owner auto-sharing, and explicit everyone grant', (t) => {
   const file = fixture(t);
   const registry = new ProviderAccountSharing(file);
   registry.observe('codex', admin.id, 'alice@example.com');
   registry.observe('codex', bob.id, 'bob@example.com');
   const account = registry.list('codex', admin, people).find((a) => a.source === admin.id)!;
-  assert.equal(account.owner, 'company');
-  assert.deepEqual(account.sharedWith, ['*']);
-  assert.deepEqual(registry.list('codex', bob, people).map((a) => a.source), ['alice', 'bob']);
+  // A new account is its person's own: nobody else sees or uses it until an admin shares it.
+  assert.equal(account.owner, admin.id);
+  assert.deepEqual(account.sharedWith, []);
+  assert.deepEqual(registry.list('codex', bob, people).map((a) => a.source), ['bob']);
+  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), []);
   assert.deepEqual(registry.list('codex', { id: 'outsider', admin: true }, people), []);
-  assert.throws(() => registry.change('codex', account.id, bob, people, { sharedWith: [] }), /admin/);
+  assert.throws(() => registry.change('codex', account.id, bob, people, { sharedWith: ['*'] }), /admin/);
   registry.change('codex', account.id, admin, people, { owner: 'company', sharedWith: [bob.id] });
   assert.equal(new ProviderAccountSharing(file).list('codex', bob, people).find((a) => a.source === admin.id)?.email, 'alice@example.com');
-  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), ['bob']);
+  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), []);
   registry.change('codex', account.id, admin, people, { owner: admin.id, sharedWith: [] });
   assert.deepEqual(registry.list('codex', bob, people).map((a) => a.source), ['bob']);
   // Switching owner back to company when sharedWith is empty shares with everyone automatically.
   registry.change('codex', account.id, admin, people, { owner: 'company' });
-  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), ['alice', 'bob']);
+  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), ['alice']);
+  // An admin's company-wide sharing stays: it is a choice, not the old default.
+  assert.deepEqual(new ProviderAccountSharing(file).list('codex', carol, people).map((a) => a.source), ['alice']);
   registry.change('codex', account.id, admin, people, { sharedWith: [] });
-  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), ['bob']);
+  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), []);
+});
+
+test('accounts that were shared with everyone by the old default become private to their person', (t) => {
+  const file = fixture(t);
+  const raw = (owner: string, sharedWith: string[], extra: Record<string, unknown> = {}) => ({ id: randomUUID(), provider: 'codex', owner, sharedWith, ...extra });
+  const old = [
+    { ...raw('company', ['*']), source: 'bob', email: 'bob@example.com' }, // the old default
+    { ...raw('company', ['*']), provider: 'openrouter', source: 'carol' }, // the old default of a key provider
+    { ...raw('company', [bob.id]), source: 'alice' }, // an admin named a person: kept
+    { ...raw(carol.id, ['*']), provider: 'antigravity', source: 'carol' }, // owner and everyone set by an admin: kept
+    { ...raw('company', ['*'], { chosen: true }), provider: 'antigravity', source: 'alice' }, // shared by an admin since this rule: kept
+  ];
+  fs.writeFileSync(file, JSON.stringify(old));
+  const registry = new ProviderAccountSharing(file);
+  const bobs = registry.list('codex', admin, people).find((a) => a.source === bob.id)!;
+  assert.equal(bobs.owner, bob.id);
+  assert.deepEqual(bobs.sharedWith, []);
+  assert.equal(bobs.email, 'bob@example.com');
+  assert.equal(bobs.id, old[0].id, 'the account keeps its id, so the person\'s order and pin still find it');
+  assert.deepEqual(registry.list('codex', carol, people).map((a) => a.source), []);
+  assert.deepEqual(registry.list('codex', bob, people).map((a) => a.source).sort(), ['alice', 'bob']);
+  const carols = registry.list('openrouter', admin, people)[0];
+  assert.equal(carols.owner, carol.id);
+  assert.deepEqual(carols.sharedWith, []);
+  assert.deepEqual(registry.list('openrouter', bob, people), []);
+  assert.deepEqual(registry.list('antigravity', bob, people).map((a) => [a.source, a.owner, a.sharedWith]).sort(), [['alice', 'company', ['*']], ['carol', 'carol', ['*']]]);
+  // Written once, and the marker never reaches a client.
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as { source: string; provider: string; owner: string; sharedWith: string[] }[];
+  assert.deepEqual(saved.filter((e) => e.provider !== 'antigravity').map((e) => [e.provider, e.source, e.owner, e.sharedWith]),
+    [['codex', 'bob', 'bob', []], ['openrouter', 'carol', 'carol', []], ['codex', 'alice', 'company', ['bob']]]);
+  assert.ok(registry.list('antigravity', admin, people).every((a) => !('chosen' in a)));
+  // The person signing in again with another email keeps the now private account private.
+  registry.observe('codex', bob.id, 'bob2@example.com');
+  const again = registry.list('codex', admin, people).find((a) => a.source === bob.id)!;
+  assert.equal(again.owner, bob.id);
+  assert.deepEqual(again.sharedWith, []);
+});
+
+test('company-wide sharing an admin chooses survives a restart and a new sign-in of its person', (t) => {
+  const file = fixture(t);
+  const registry = new ProviderAccountSharing(file);
+  registry.observe('codex', bob.id, 'bob@example.com');
+  const id = registry.list('codex', admin, people)[0].id;
+  registry.change('codex', id, admin, people, { owner: 'company', sharedWith: ['*'] });
+  registry.observe('codex', bob.id, 'bob2@example.com');
+  const after = new ProviderAccountSharing(file).list('codex', carol, people);
+  assert.equal(after.length, 1);
+  assert.equal(after[0].owner, 'company');
+  assert.deepEqual(after[0].sharedWith, ['*']);
 });
 
 test('grants stay bound to the exact provider and preserve sharing when email is learned later', (t) => {

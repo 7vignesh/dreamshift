@@ -738,7 +738,7 @@ describe('service: server mode refuses requests from this machine', () => {
     assert.equal(me.hub, "Ann's server");
   });
 
-  test('provider sharing: shared by default, admins can restrict, members can order and select only granted accounts', async (t) => {
+  test('provider sharing: private by default, admins can share and restrict, members can order and select only granted accounts', async (t) => {
     const as = (login: string, method: string, url: string, body?: unknown) => req({ socketPath: svc.sock }, method, url, serve(REMOTE, { 'Tailscale-User-Login': login }), body);
     t.after(() => fs.writeFileSync(path.join(svc.td, 'providers.json'), '[]'));
     fs.writeFileSync(path.join(svc.td, 'providers.json'), JSON.stringify([{ id: 'vendor-test', kind: 'ollama', name: 'Local test', models: [] }]));
@@ -752,12 +752,19 @@ describe('service: server mode refuses requests from this machine', () => {
     const [company] = await list('ann');
     const bobGrants = await list('bob');
     const own = bobGrants.find((g) => g.source === 'bob')!;
+    // Each person's account starts as their own: ann's is not offered to bob, bob's not to ann's tasks.
     assert.equal(company.source, 'ann');
-    assert.equal(company.owner, 'company');
-    assert.deepEqual(company.sharedWith, ['*']);
-    assert.equal(bobGrants.length, 2);
-    // Restricting ann's grant hides it from bob and blocks ordering/selection.
-    assert.equal((await action('bob', 'sharing', { accountId: company.id, sharedWith: [] })).status, 403);
+    assert.equal(company.owner, 'ann');
+    assert.deepEqual(company.sharedWith, []);
+    assert.deepEqual(bobGrants.map((g) => g.source), ['bob']);
+    assert.equal(own.owner, 'bob');
+    assert.deepEqual(own.sharedWith, []);
+    assert.equal((await action('bob', 'account-order', { order: [company.id] })).status, 400);
+    assert.equal((await action('bob', 'select-account', { pin: company.id })).json().account.id, own.id);
+    // Only an admin shares it; then restricting it hides it from bob again and blocks ordering/selection.
+    assert.equal((await action('bob', 'sharing', { accountId: company.id, sharedWith: ['*'] })).status, 403);
+    assert.equal((await action('ann', 'sharing', { accountId: company.id, owner: 'company', sharedWith: ['*'] })).status, 200);
+    assert.equal((await list('bob')).length, 2);
     assert.equal((await action('ann', 'sharing', { accountId: company.id, owner: 'ann', sharedWith: [] })).status, 200);
     assert.equal((await action('bob', 'account-order', { order: [company.id] })).status, 400);
     assert.equal((await action('bob', 'select-account', { pin: company.id })).json().account.id, own.id);
@@ -785,6 +792,8 @@ describe('service: server mode refuses requests from this machine', () => {
     assert.equal((await action('bob', 'key', { value: 'key-1' })).status, 200);
     const bobs = (await grants('ann')).find((g) => g.source === 'bob');
     assert.ok(bobs, "bob's key shows as an account");
+    assert.equal(bobs.owner, 'bob', "bob's key starts as his own");
+    assert.deepEqual(bobs.sharedWith, []);
     assert.equal((await action('ann', 'sharing', { accountId: bobs.id, owner: 'bob', sharedWith: [] })).status, 200);
     assert.equal((await grants('ann')).find((g) => g.source === 'bob')?.owner, 'bob');
     // A new key and a sign-in started again keep the admin's choice.
