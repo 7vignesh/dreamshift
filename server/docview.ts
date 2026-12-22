@@ -1039,6 +1039,23 @@ export function withMods(hex: string, n: XmlNode): string {
 type Pics = Map<string, { cls: string; css: string }> & { bytes: number };
 const MAX_PIC_BYTES = 40 * 1024 * 1024;
 
+/** The number of a numbered list's paragraph as PowerPoint writes it (`a:buAutoNum`'s type): "3.", "c)", "(iii)", "C.".
+ *  The East Asian and circled kinds read as plain "3.". Pure. */
+export function autoNumber(n: number, type = 'arabicPeriod'): string {
+  const [, kind, end] = /^(arabic|alphaLc|alphaUc|romanLc|romanUc)(Period|ParenR|ParenBoth|Plain)$/.exec(type) ?? ['', 'arabic', 'Period'];
+  let s = String(n);
+  if (kind!.startsWith('alpha')) {
+    s = '';
+    for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(97 + ((x - 1) % 26)) + s;
+  } else if (kind!.startsWith('roman')) {
+    s = '';
+    let x = n;
+    for (const [v, r] of [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']] as const) for (; x >= v; x -= v) s += r;
+  }
+  if (kind!.endsWith('Uc')) s = s.toUpperCase();
+  return end === 'ParenBoth' ? `(${s})` : end === 'ParenR' ? `${s})` : end === 'Plain' ? s : `${s}.`;
+}
+
 function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode; rels: Rels }, cx: number, cy: number, pics: Pics): string {
   const slide = load(part);
   const layoutPart = [...slide.rels.values()].find((r) => r.type.endsWith('/slideLayout'))?.target;
@@ -1111,9 +1128,11 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
     if (!body) return '';
     let h = '';
     const listSize = find(child(body, 'lstStyle'), 'defRPr')?.attrs.sz;
+    // Numbered lists: the running number of each level, and the kind of list it counts.
+    const counts = new Map<number, { n: number; list: string }>();
     for (const p of kids(body, 'p')) {
       const pPr = child(p, 'pPr');
-      const lvl = Number(pPr?.attrs.lvl ?? 0);
+      const lvl = Math.min(8, Math.max(0, Math.floor(Number(pPr?.attrs.lvl)) || 0)); // PowerPoint has nine levels
       const algn = pPr?.attrs.algn ?? find(child(body, 'lstStyle'), `lvl${lvl + 1}pPr`)?.attrs.algn ?? phAlgn ?? (kind === 'other' ? undefined : defAlgn(kind, lvl));
       const base = Number(listSize ?? phSize ?? defSize(kind, lvl) ?? 1800);
       let inner = '';
@@ -1137,8 +1156,22 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         const text = esc(child(r, 't')?.text ?? '');
         inner += css.length ? `<span style="${esc(css.join(';'))}">${text}</span>` : text;
       }
-      const hasBullet = bullets && inner.trim() && !child(pPr, 'buNone') && kind !== 'title';
-      const bu = child(pPr, 'buChar')?.attrs.char;
+      const auto = child(pPr, 'buAutoNum');
+      let bu = child(pPr, 'buChar')?.attrs.char;
+      // A number is always the author's own, so it shows in a plain text box too. A level counts on past the levels
+      // under it and starts again after another kind of paragraph; an empty paragraph has no number and changes nothing.
+      if (inner.trim()) {
+        for (const l of counts.keys()) if (l > lvl || (l === lvl && !auto)) counts.delete(l);
+        if (auto) {
+          const start = Math.min(32767, Math.max(1, Math.floor(Number(auto.attrs.startAt)) || 1));
+          const list = `${auto.attrs.type} ${start}`;
+          const last = counts.get(lvl);
+          const n = last?.list === list ? last.n + 1 : start;
+          counts.set(lvl, { n, list });
+          bu = autoNumber(n, auto.attrs.type);
+        }
+      }
+      const hasBullet = inner.trim() && (auto || (bullets && !child(pPr, 'buNone') && kind !== 'title'));
       const end = child(p, 'endParaRPr')?.attrs.sz;
       const style = [`font-size:${fs(first ?? (end ? Number(end) : base))}`, algn === 'ctr' ? 'text-align:center' : algn === 'r' ? 'text-align:right' : algn === 'just' ? 'text-align:justify' : '', lvl || hasBullet ? `padding-left:${lvl * 3 + (hasBullet ? 2 : 0)}cqw;text-indent:${hasBullet ? -1.6 : 0}cqw` : ''].filter(Boolean).join(';');
       h += `<p style="${esc(style)}">${hasBullet ? `${esc(bu ?? '•')} ` : ''}${inner || '&#8203;'}</p>`;
