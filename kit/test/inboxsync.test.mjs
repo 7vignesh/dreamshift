@@ -103,6 +103,15 @@ test('bodyOf: text/plain first, html as text', () => {
   assert.equal(s.bodyOf(mixed).trim(), 'Real')
 })
 
+test('bodyOf and forwardBlock keep numbers on opposite sides of a horizontal rule separate', () => {
+  for (const rule of ['<hr>', '<HR/>', '<hr class="divider" />']) {
+    const payload = { mimeType: 'text/html', body: { data: enc('Balance: $120' + rule + '30 days left') } }
+    const expected = 'Balance: $120\n30 days left'
+    assert.equal(s.bodyOf(payload), expected)
+    assert.ok(s.forwardBlock({ payload }).endsWith('\n\n' + expected))
+  }
+})
+
 test('bodyOf and mailParts: an iPhone mail with photos between its paragraphs reads whole', () => {
   // iPhone Mail sends text, photo, text, photo, text: the question after the photos is the point of the mail.
   const text = (t) => ({ mimeType: 'text/plain', body: { data: enc(t) } })

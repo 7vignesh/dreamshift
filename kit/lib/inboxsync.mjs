@@ -277,7 +277,7 @@ const MAX_HTML_READ = 2_000_000
 function htmlToText(h) {
   // Hidden preheaders and tracking text (display:none) are not part of what the person sees.
   const t = upToLast(dropBlocks(dropBlocks(String(h).slice(0, MAX_HTML_READ), blockAt), hiddenTags(), true), '-->', /<!--[\s\S]*?-->/g, '')
-    .replace(/<br(?:[\t\n\f\r ][^<>]*)?\/?>/gi, '\n')
+    .replace(/<(?:br|hr)(?:[\t\n\f\r ][^<>]*)?\/?>/gi, '\n')
     .replace(/<\/(p|div|li|tr|table|h\d|blockquote)>/gi, '\n')
     .replace(/<\/t[dh]>/gi, ' ')
   return decodeEntities(upToLast(t, '>', /<[^>]+>/g, ''))
