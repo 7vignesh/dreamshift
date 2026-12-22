@@ -174,6 +174,15 @@ export function re2SafePattern(pattern: string): boolean {
       // ECMAScript/Perl letter escapes Go's RE2 has no meaning for (\u, \c, \e, \g, \o, ...) are refused.
       if (/[A-Za-z]/.test(next) && !'abdfnrstvwzABDQSWpPEx'.includes(next)) return false;
       i++;
+      // A braced class or hex escape (`\p{L}`, `\x{1F600}`) ends in `}`, not a repetition: skip its braces so a
+      // quantifier right after (`\p{L}+`) is not taken for a possessive one.
+      if (!inClass && 'pPx'.includes(next) && pattern[i + 1] === '{') {
+        const close = pattern.indexOf('}', i + 2);
+        if (close < 0) return false;
+        const body = pattern.slice(i + 2, close);
+        if (!(next === 'x' ? /^[0-9A-Fa-f]{1,6}$/ : /^\^?\w+$/).test(body)) return false;
+        i = close;
+      }
       prev = '';
       classStart = false;
       continue;
