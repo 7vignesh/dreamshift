@@ -37,7 +37,7 @@ export function check(p: Probe, now: number): 'ok' | 'ping' | 'dead' {
   if (p.pingAt !== null) {
     if (p.pongs && now - p.pingAt > PONG_DEADLINE_MS) return 'dead';
   } else if (now - p.lastMsg >= IDLE_PING_MS) return 'ping';
-  if (p.heartbeats && now - p.lastMsg > SILENCE_MS) return 'dead';
+  if (!p.pongs && p.heartbeats && now - p.lastMsg > SILENCE_MS) return 'dead';
   return 'ok';
 }
 

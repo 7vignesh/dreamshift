@@ -44,6 +44,17 @@ test('a probe asks at once with the same deadline, and never puts off a verdict'
   assert.equal(check(later, 20_001), 'dead');
 });
 
+test('a probe on a connection that has answered a ping still waits its deadline after a long quiet', () => {
+  // The old silence rule is only for a service that has not answered a ping: the probe after a sleep asks at once
+  // and gets the same deadline.
+  let p = received(fresh(0), 0, 'pong');
+  p = received(p, 0, 'hb');
+  const probing = pinged(p, 60_000);
+  assert.equal(check(probing, 60_500), 'ok');
+  assert.equal(check(probing, 70_000), 'ok');
+  assert.equal(check(probing, 70_001), 'dead');
+});
+
 test('the dead connection is found within about 20 s of going quiet (was 50 s)', () => {
   let p = known(0);
   let t = 0;
