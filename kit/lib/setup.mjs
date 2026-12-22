@@ -257,6 +257,16 @@ function launchAgent() {
   console.log(err ? `  ! limit watcher: ${err}` : `  + limit watcher (asks before switching), log: ~/Library/Logs/${path.basename(WATCH_LOG)}`)
 }
 
+/**
+ * The file that gets the PATH line: the one the person's login shell reads. bash reads only the first of its three, so
+ * a new ~/.bash_profile would switch off a ~/.profile that is there (Debian and Ubuntu load ~/.bashrc from it).
+ */
+export function shellFile({ home = HOME, shell = process.env.SHELL } = {}) {
+  if (!shell?.endsWith('bash')) return path.join(home, '.zshrc')
+  const files = ['.bash_profile', '.bash_login', '.profile'].map(f => path.join(home, f))
+  return files.find(f => fs.existsSync(f)) ?? files[0]
+}
+
 function pathLine() {
   // ~/.local/bin is where Claude Code's own installer puts `claude`, so it is on the PATH already.
   const local = path.join(HOME, '.local', 'bin')
@@ -274,7 +284,7 @@ function pathLine() {
     console.log(`  + ~/.local/bin/${name}`)
   }
   if ((process.env.PATH ?? '').split(':').includes(local)) return
-  const rc = path.join(HOME, process.env.SHELL?.endsWith('bash') ? '.bash_profile' : '.zshrc')
+  const rc = shellFile()
   const line = 'export PATH="$HOME/.local/bin:$PATH"'
   const text = fs.existsSync(rc) ? fs.readFileSync(rc, 'utf8') : ''
   if (text.includes(line)) return
