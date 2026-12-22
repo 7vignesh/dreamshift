@@ -1055,9 +1055,20 @@ if full; then shot 4d-in-app-link 14 -demoOpen demo-done -demoInAppLink https://
 # sends them together itself and the server must have got one combined reply and the indices of both next steps.
 if full; then shot 5-multi-ask 10 -demoOpen demo-multi -demoPick 0,2; fi
 if full; then shot 6-multi-done 10 -demoOpen demo-done -demoPick 0,2; fi
-shot 7-multi-ask-sent 12 -demoOpen demo-multi -demoPick 0,2 -demoSendPicks 1
-shot 8-multi-done-sent 12 -demoOpen demo-done -demoPick 0,2 -demoSendPicks 1
 ev() { curl -sf -H "authorization: Bearer $TOKEN" "http://$IP:$PORT/api/tasks/$1/events"; }
+# The app sends a while after the card shows; on a slow runner that can be after the shot, and the next launch ends
+# the app. So before it goes on, wait (at most 60 s) until the server has the person's new message; the checks below
+# then say what is wrong when it never came.
+sent_wait() { # task, number of the person's messages before the send
+  for _ in $(seq 1 60); do
+    ev "$1" | node -e 'const ev = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(ev.filter((e) => e.kind === "user").length > Number(process.argv[1]) ? 0 : 1)' "$2" 2>/dev/null && return 0
+    sleep 1
+  done
+}
+shot 7-multi-ask-sent 12 -demoOpen demo-multi -demoPick 0,2 -demoSendPicks 1
+sent_wait demo-multi 1
+shot 8-multi-done-sent 12 -demoOpen demo-done -demoPick 0,2 -demoSendPicks 1
+sent_wait demo-done 2
 ev demo-multi | node -e '
 const ev = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const want = "I pick several of the options:\n- Post it on the blog\n- Post the short version on social";

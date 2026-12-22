@@ -160,12 +160,21 @@ enum Picks {
     }
 
     /// Simulator check: `-demoSendPicks 1` sends the ticked picks 4 s after an open card appears, once per launch (the
-    /// task that opens next must not get them too; debug builds only).
+    /// task that opens next must not get them too; debug builds only). On a slow simulator the card can show from the
+    /// saved chat long before the list is in; a send then would be dropped (view-only) and never tried again, so it
+    /// also waits until the app is connected (at most 60 s more).
     static func demoSend(_ send: @escaping () -> Void) {
         #if DEBUG
         guard UserDefaults.standard.bool(forKey: "demoSendPicks"), !demoSent else { return }
         demoSent = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: send)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            for _ in 0..<120 {
+                if let s = Store.live, s.fetched, !s.offline, s.api != nil { break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            send()
+        }
         #endif
     }
 
