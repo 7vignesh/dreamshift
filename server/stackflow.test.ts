@@ -147,6 +147,26 @@ test('a failed send keeps the picks waiting and retries, instead of marking them
   assert.equal(flow.currentStack(task.id)!.cards[0].decision?.sent, true);
 });
 
+test('a failed Send now keeps the picks waiting and retries, instead of marking them sent for good', async (t) => {
+  sent.length = 0;
+  const task = store.createTask({ prompt: 'p', cwd: '/tmp', model: 'm' });
+  flow.changeStack(task.id, { title: 'Retry now', add: cards });
+  const ev = flow.currentStack(task.id)!;
+  const now = Date.now();
+  assert.ok(flow.pickCard(task.id, ev.id, { card: 'pr-1', option: 0, rev: 1 }, now).ok);
+  t.after(() => flow.setStackSender(toSent));
+  flow.setStackSender(() => Promise.reject(new Error('the turn did not start')));
+  const r = flow.flushStackNow(task.id, ev.id, now + 500);
+  assert.ok(r.ok && r.flushed === 1);
+  await until('the failed send is marked unsent again', () => flow.currentStack(task.id)!.cards[0].decision?.sent === undefined, 2000);
+  assert.equal(flow.currentStack(task.id)!.cards[0].state, 'decided', 'the person\'s pick stays');
+  assert.ok(store.getTask(task.id)!.stackDue, 'a retry is scheduled');
+  flow.setStackSender(toSent);
+  await flow.flushStacks(task.id, now + 61_000);
+  assert.equal(sent.filter((s) => s.taskId === task.id).length, 1, 'the retry delivers it');
+  assert.equal(flow.currentStack(task.id)!.cards[0].decision?.sent, true);
+});
+
 test('picks waiting when a task is archived go out after it is unarchived', async () => {
   sent.length = 0;
   const t = store.createTask({ prompt: 'p', cwd: '/tmp', model: 'm' });

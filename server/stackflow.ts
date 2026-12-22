@@ -144,11 +144,16 @@ export async function flushStacks(taskId: string, now = Date.now()) {
   // take the agent's whole turn, and a pick made in it sets its own timer, which a call after it would push back (#2817).
   scheduleFlush(taskId, now);
   if (!parts.length) return;
+  await sendStack(taskId, parts.join('\n\n'), marked, now);
+}
+
+/** Hands a bundle to the agent. When that fails the agent never got it: the picks it had marked sent are marked unsent
+ *  again (they stay decided, Undo still works) and tried again `SEND_RETRY_MS` later, instead of losing the person's
+ *  answers as "sent". */
+async function sendStack(taskId: string, text: string, marked: Map<string, Set<string>>, now: number) {
   try {
-    await sender?.(taskId, parts.join('\n\n'));
+    await sender?.(taskId, text);
   } catch (e) {
-    // The agent never got them: mark them unsent again (they stay decided, Undo still works) and try again later,
-    // instead of losing the person's answers as "sent".
     for (const ev of stacksOf(taskId)) {
       const ids = marked.get(ev.id);
       if (!ids?.size) continue;
@@ -178,7 +183,7 @@ export function flushStackNow(taskId: string, stackId: string, now = Date.now())
   scheduleFlush(taskId, now);
   const updated = stackById(taskId, ev.id) ?? ev;
   const text = bundleText(task, s, cards);
-  void Promise.resolve(sender?.(taskId, text)).catch((e) => console.error('stack flush send failed:', e));
+  void sendStack(taskId, text, new Map([[ev.id, sent]]), now);
   return { ok: true, flushed: cards.length, stack: snapshot(updated) };
 }
 
