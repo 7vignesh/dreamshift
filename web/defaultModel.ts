@@ -7,7 +7,7 @@ export type ModelPick = { provider: string; model: string };
 
 /** "Automatic" (server/modelroute.ts): Dreamshift picks a subscription and its strong or fast model per task. */
 export const AUTO_PICK: ModelPick = { provider: 'auto', model: 'auto' };
-export const isAutoPick = (p: ModelPick | null | undefined): boolean => !!p && (p.provider === 'auto' || p.model === 'auto');
+export const isAutoPick = (p: ModelPick | null | undefined): boolean => !!p && (p.provider === 'auto' || (p.model === 'auto' && (!p.provider || p.provider === 'claude')));
 
 /** Tiny localStorage snapshot of the person's last known default model, so cold loads never flash "Automatic". */
 export type SavedDefault = {

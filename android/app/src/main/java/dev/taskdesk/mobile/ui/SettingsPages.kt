@@ -1120,7 +1120,7 @@ private fun AiModelsTop(actions: SettingsActions, accounts: List<AccountUsage>, 
         runCatching { block() }.onSuccess { error = null }.onFailure { error = it.message }
         load()
     }
-    val auto = use?.let { it.first == "auto" || it.second == "auto" } ?: true
+    val auto = use?.let { it.first == "auto" || (it.second == "auto" && (it.first.isEmpty() || it.first == "claude")) } ?: true
     val usableClaude = accounts.filter { it.mayUse != false }.sortedBy { it.rank ?: Int.MAX_VALUE }
     // Flat hybrid priority order (web/flatorder.ts): every Claude account, Codex/Antigravity account, and single provider.
     val claudeKey = { a: AccountUsage -> a.id ?: a.email }

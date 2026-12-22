@@ -374,7 +374,7 @@ struct AIModelsView: View {
     /// Automatic's modes (server/modelroute.ts RouteMode), as web/ModelsPage.tsx `ROUTE_MODE_INFO`.
     private static let routeModes: [(id: String, label: String)] = [("economy", "Economy"), ("balanced", "Balanced"), ("quality", "Quality")] // i18n-ignore: translated where shown
 
-    private var isAuto: Bool { use == nil || use?.provider == "auto" || use?.model == "auto" }
+    private var isAuto: Bool { use == nil || use?.provider == "auto" || (use?.model == "auto" && ((use?.provider ?? "").isEmpty || use?.provider == "claude")) }
 
     /// Flat hybrid priority order (web/flatorder.ts): every usable Claude account (`claude:<id>`), every account of
     /// multi-account providers (Codex, Antigravity), and every single provider in one flat list.

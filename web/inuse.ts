@@ -120,6 +120,6 @@ export function inUseFromStatuses(
 ): InUse | null {
   const room = (a: Status) => ({ id: a.id, ready: a.ready, limited: a.canTakeNew === false || !!providerLimit(a, now) || !!capHit(a, now), room: a.id === 'claude' ? claudeRoom : roomOf(a.usage, now) });
   const agents = providers.map((p) => (p.id === 'claude' ? { id: p.id, claude: true, accounts: [room(p)] } : { id: p.id, accounts: (p.accounts?.length ? p.accounts : [p]).map(room) }));
-  const fixed = use && use.provider !== 'auto' && use.model !== 'auto' ? { provider: agentIdOf(use.provider, providers) } : null;
+  const fixed = use && use.provider !== 'auto' && !(use.model === 'auto' && (!use.provider || use.provider === 'claude')) ? { provider: agentIdOf(use.provider, providers) } : null;
   return inUseOf(agents, fixed, subscriptions, by, preferred, modes);
 }
