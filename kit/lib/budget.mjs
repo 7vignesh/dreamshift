@@ -120,7 +120,10 @@ export function budgetLines({ home = HOME, cwd = process.cwd(), transcripts } = 
     const settings = readJson(path.join(home, '.claude', 'settings.json'), {})
     const config = readJson(path.join(CONFIG_DIR, 'config.json'), {})
     const since = Date.parse(ac.ours.at ?? '') || 0
-    const files = (transcripts ?? recentTranscripts(home)).filter(f => fs.statSync(f).mtimeMs > since)
+    const files = (transcripts ?? recentTranscripts(home)).filter(f => {
+      const st = fs.statSync(f, { throwIfNoEntry: false })
+      return st ? st.mtimeMs > since : false
+    })
     const missed = missedCompactions(files, { pct: ac.pct, settings, config })
     for (const x of missed) lines.push(`  ! ${path.basename(x.file, '.jsonl').slice(0, 8)} reached ${x.pct}% of ${Math.round(x.window / 1000)}k without compacting (expected by ${x.limit}%): the override seems ignored there (docs/token-budget.md, "Known limits")`)
     if (!missed.length) lines.push(`  ${files.length} recent session(s) checked: none went past ${Number(ac.pct) + 10}% without compacting`)

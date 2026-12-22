@@ -410,3 +410,17 @@ test('doctor budget skips directory imports without losing later files', (t) => 
   fs.writeFileSync(path.join(config, 'guide.md'), '# Project guide\n')
   assert.deepEqual(claudeMdFiles(home).map(f => path.basename(f.file)), ['CLAUDE.md', 'guide.md'])
 })
+
+test('doctor budgetLines ignores a transcript that vanishes before stat', (t) => {
+  const home = tmp()
+  const kitHome = path.join(home, 'kit')
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
+  fs.mkdirSync(kitHome)
+  fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '55' } }))
+  const missing = path.join(home, 'vanished.jsonl')
+  const code = `import('${path.join(KIT, 'lib', 'budget.mjs')}').then(m => console.log(m.budgetLines({ cwd: '/w', transcripts: [${JSON.stringify(missing)}] }).join('\\n')))`
+  const r = spawnSync(process.execPath, ['-e', code], { env: { ...process.env, HOME: home, TASKDESK_KIT_HOME: kitHome }, encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /0 recent session\(s\) checked/)
+})
