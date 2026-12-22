@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Task } from './api.ts';
-import { archivedBots, botsBehind } from './botlist.ts';
+import { archivedBots, botsBehind, isGoalTrackingActive } from './botlist.ts';
 
 const bot = { name: 'Testbot', face: '🤖', job: 'keep it green', budget: 0, level: 1 as const, dir: '/tmp/b', since: 1 };
 const task = (id: string, extra: Partial<Task>) => ({ id, title: id, status: 'archived', updatedAt: 1, ...extra }) as Task;
@@ -40,4 +40,12 @@ test('in a team only the person\'s own Bots count, as GET /api/bots lists only t
   const mine = (t: Task) => t.owner === 'td-alice';
   assert.equal(botsBehind(tasks, [{ id: 'mine' }], mine), false);
   assert.equal(botsBehind(tasks, [], mine), true);
+});
+
+test('isGoalTrackingActive requires an unpaused check job', () => {
+  const goal = { id: 'g1', tracking: true };
+  assert.equal(isGoalTrackingActive({ workflow: null }, goal), false);
+  assert.equal(isGoalTrackingActive({ workflow: { jobs: [{ id: 'g1', paused: true } as never] } }, goal), false);
+  assert.equal(isGoalTrackingActive({ workflow: { jobs: [{ id: 'g1' } as never] } }, goal), true);
+  assert.equal(isGoalTrackingActive({ workflow: { jobs: [{ id: 'g1' } as never] } }, { id: 'g1', tracking: false }), false);
 });

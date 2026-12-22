@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEventHandler } from "react";
 import { api, type Bot, type Task } from "./api.ts";
+import { isGoalTrackingActive } from "./botlist.ts";
 import { charts, metrics, type Chart } from "../server/goaltypes.ts";
 import { I } from "./icons.tsx";
 import { Badge, Button, Dialog, IconButton, Select } from "./ui.tsx";
@@ -280,11 +281,7 @@ export function useChatGraph(task: Task) {
   return { available, goal, hidden, choose, toggle, setVisible, showGoal };
 }
 
-export function isGoalTrackingActive(task: Task, goal: Goal): boolean {
-  if (!goal.tracking) return false;
-  const job = task.workflow?.jobs.find((j) => j.id === goal.id);
-  return job ? !job.paused : !goal.paused;
-}
+export { isGoalTrackingActive };
 
 export function GoalTile({ task, goal, onOpen, expanded, controls }: {
   task: Task;

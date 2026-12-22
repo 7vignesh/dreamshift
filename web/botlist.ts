@@ -1,7 +1,7 @@
 // All Bots' Archived section (#1351): GET /api/bots leaves out an archived Bot without wake-ups (it is fired, and the
 // sidebar and the phone apps list only Bots at work), so All Bots lists those from the task list instead, to open
 // one again or bring it back (Unarchive in its chat).
-import type { Task } from './api.ts';
+import type { Bot, Task } from './api.ts';
 
 /** The archived Bots that GET /api/bots left out (`live`), newest archived first. `mine` keeps the person's own in a team. */
 export function archivedBots(tasks: readonly Task[], live: readonly { id: string }[], mine: (t: Task) => boolean = () => true): Task[] {
@@ -17,4 +17,11 @@ export function archivedBots(tasks: readonly Task[], live: readonly { id: string
 export function botsBehind(tasks: readonly Task[], live: readonly { id: string }[], mine: (t: Task) => boolean = () => true): boolean {
   const listed = new Set(live.map((b) => b.id));
   return tasks.some((t) => !!t.bot && !t.channel && mine(t) && (t.status !== 'archived' || !!t.workflow?.jobs?.length) !== listed.has(t.id));
+}
+
+/** Whether a tracked Bot goal has a live, unpaused check job (a missing job is inactive, never active). */
+export function isGoalTrackingActive(task: Pick<Task, 'workflow'>, goal: Pick<NonNullable<Bot['goal']>, 'id' | 'tracking'>): boolean {
+  if (!goal.tracking) return false;
+  const job = task.workflow?.jobs.find((j) => j.id === goal.id);
+  return !!job && !job.paused;
 }
