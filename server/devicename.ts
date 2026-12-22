@@ -34,12 +34,13 @@ const MACS: [RegExp, string][] = [
   [/(^|-)imac(-|$)/, 'iMac'],
 ];
 
-/** "pixel-7-pro" → "Pixel 7 Pro", "sm-s918b" → "SM S918B": words with digits and short ones in capitals. */
+/** "pixel-7-pro" → "Pixel 7 Pro", "sm-s918b" → "SM S918B": words with digits and short ones in capitals, but the
+ *  small a of Google's a-series stays: "pixel-8a" → "Pixel 8a". */
 const prettyModel = (slug: string) =>
   slug
     .split('-')
     .filter(Boolean)
-    .map((w) => (/\d/.test(w) || w.length <= 2 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)))
+    .map((w, i, all) => (all[i - 1] === 'pixel' && /^\d+a$/.test(w) ? w : /\d/.test(w) || w.length <= 2 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)))
     .join(' ');
 
 export type DeviceHint = { name: string; kind?: 'phone' | 'computer' | 'server'; platform?: string | null };

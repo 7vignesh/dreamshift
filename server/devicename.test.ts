@@ -19,6 +19,8 @@ test('the model comes from the name the device gave itself', () => {
   assert.equal(deviceModel({ name: 'android-pixel-7-pro-k2x9a1bq' }), 'Pixel 7 Pro');
   assert.equal(deviceModel({ name: 'ipad' }), 'iPad');
   assert.equal(deviceModel({ name: 'android-pixel-7-pro' }), 'Pixel 7 Pro');
+  assert.equal(deviceModel({ name: 'android-pixel-8a' }), 'Pixel 8a');
+  assert.equal(deviceModel({ name: 'android-pixel-8a-k2x9a1bq' }), 'Pixel 8a');
   assert.equal(deviceModel({ name: 'android-sm-s918b' }), 'SM S918B');
   assert.equal(deviceModel({ name: 'android' }), 'Android phone');
   assert.equal(deviceModel({ name: 'DESKTOP-4F2K9QZ' }), 'Windows PC');
