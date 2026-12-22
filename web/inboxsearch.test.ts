@@ -169,6 +169,9 @@ test("highlight and snippetOf: the found words marked, accents too", () => {
 test("snippetOf: the found word shows in the snippet after a long URL", () => {
   const t = th("a", { messages: [{ id: "1", from: "J", at: 1, text: `Hi, see https://links.example.com/track?u=${"8f3a".repeat(50)} and the invoice is attached` }] });
   assert.match(snippetOf(t, ["invoice"])!, /invoice/);
+  // When the match is attached to a long unbroken token after an earlier space, start at the match itself.
+  const t2 = th("b", { messages: [{ id: "2", from: "J", at: 2, text: `see https://example.com/${"a".repeat(20)} ${"b".repeat(160)}invoice` }] });
+  assert.match(snippetOf(t2, ["invoice"], 160)!, /invoice/);
 });
 
 test("gmailQuery and slackQuery: what the channels' own search gets", () => {
