@@ -1,6 +1,7 @@
 // The WhatsApp chat log: writing, reading by date, search, the new-day rule, the context of a new session, backfill.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -132,6 +133,18 @@ test('threads.md is read only from inside the home on a shared server', () => {
   fs.rmSync(path.join(wa, 'threads.md'));
   fs.writeFileSync(path.join(wa, 'threads.md'), '- own thread');
   assert.equal(log.readThreads(wa, home), '- own thread');
+});
+
+test('threads.md: a FIFO in its place is not read and never blocks the service', { skip: process.platform === 'win32' }, () => {
+  const home = path.join(dir, 'home-eve');
+  const wa = path.join(home, '.claude', 'wa');
+  fs.mkdirSync(wa, { recursive: true });
+  assert.equal(spawnSync('mkfifo', [path.join(wa, 'threads.md')]).status, 0);
+  // In a child: a read that blocks would hang this process for good.
+  const code = `const log = await import(${JSON.stringify(path.resolve('server/chatlog.ts'))}); console.log(JSON.stringify([log.readThreads(process.argv[1], process.argv[2]), log.readThreads(process.argv[1])]));`;
+  const r = spawnSync(process.execPath, ['--import', './server/testenv.ts', '--input-type=module', '-e', code, wa, home], { encoding: 'utf8', timeout: 10_000, env: process.env });
+  assert.equal(r.signal, null, 'readThreads came back');
+  assert.equal(r.stdout.trim(), '["",""]');
 });
 
 test('backfill: the chat tasks\' events once, before what the live log has', () => {

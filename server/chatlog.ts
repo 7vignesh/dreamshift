@@ -12,7 +12,7 @@
 // chat day and the dates of chat_read / chat_search. Only the file months stay on the server's clock.
 import fs from 'node:fs';
 import path from 'node:path';
-import { insideReal } from './authz.ts';
+import { readTextSafe } from './safefile.ts';
 import { DATA_DIR, getEvents, listTasks, type ChatEvent } from './store.ts';
 import { clip } from '../web/imagerefs.ts';
 import { instantOf } from '../web/wallclock.ts';
@@ -188,9 +188,10 @@ export const THREADS_MAX = 3000;
  *  service another person's file or its own data. */
 export function readThreads(notes: string, home?: string): string {
   try {
-    const file = path.join(notes, 'threads.md');
-    if (home && !insideReal(home, file)) return '';
-    const t = fs.readFileSync(file, 'utf8').trim();
+    // Opened once, never blocking and never through a link at its end, and the place checked is the file that was
+    // opened (safefile.ts): the person controls this folder, so the name can change between a check and a read.
+    const roots = home ? [fs.realpathSync(home)] : undefined;
+    const t = (readTextSafe(path.join(notes, 'threads.md'), roots ? { roots } : {}) ?? '').trim();
     // clip, not slice: the agent never reads half an emoji.
     return t.length > THREADS_MAX ? `${clip(t, THREADS_MAX)}\n[… cut: keep threads.md under ${THREADS_MAX} characters]` : t;
   } catch {
