@@ -190,6 +190,8 @@ test('Telegram HTML: ***bold italic*** is both, with its tags in order', () => {
   assert.equal(tg.toTelegram('a ***b c*** and **d**'), 'a <b><i>b c</i></b> and <b>d</b>');
   assert.equal(tg.toTelegram('## ***Summary***'), '<b>Summary</b>');
   assert.equal(tg.toTelegram('one\n\n***\n\ntwo'), 'one\n\n***\n\ntwo');
+  assert.equal(tg.toTelegram('___Important:___ back up first'), '<b><i>Important:</i></b> back up first');
+  assert.equal(tg.toTelegram('## ___Summary___'), '<b>Summary</b>');
 });
 
 test('Telegram HTML: _word_ is italic inside a heading, a bold and a link label too, never across a tag', () => {

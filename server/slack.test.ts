@@ -242,6 +242,7 @@ test('mrkdwn: a star with a space next to it stays a star (a glob, a product); *
 test('mrkdwn: ***bold italic*** is both, no stray stars', () => {
   assert.equal(sl.toSlack('***Important:*** back up first, **now**'), '*_Important:_* back up first, *now*');
   assert.equal(sl.toSlack('## ***Summary***'), '*Summary*');
+  assert.equal(sl.toSlack('___Important:___ back up first, __now__'), '*_Important:_* back up first, *now*');
 });
 
 test('mrkdwn: a command keeps its first word, on a card and in a one-line ``` span', async () => {
