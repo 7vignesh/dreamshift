@@ -644,6 +644,22 @@ test('a side chat at work counts for its main task: its collision gets a card wh
   for (const t of [main, side, other]) store.updateTask(t.id, { status: 'archived', busy: false });
 });
 
+test('a side chat idle with edits counts while its main task works: its collision gets a card', () => {
+  s.resetStreams();
+  for (const t of store.listTasks()) if (t.status !== 'archived') store.updateTask(t.id, { status: 'archived', busy: false });
+  const main = work('Working main', wt);
+  const side = store.createTask({ prompt: 'Do: side edits', cwd: wt, model: 'opus', title: 'Side edits', owner: 'ann', sideOf: main.id });
+  const other = work('Other branch work', wt);
+  store.updateTask(other.id, { createdAt: main.createdAt - 60_000, status: 'input', busy: false });
+  store.updateTask(main.id, { status: 'working', busy: true });
+  store.updateTask(side.id, { status: 'input', busy: false });
+  edit(side.id, path.join(wt, 'src/side-stream.ts'));
+  edit(other.id, path.join(wt, 'src/side-stream.ts'));
+  assert.equal(s.checkCollisions(Date.now() + 60 * 86_400_000), 1);
+  assert.deepEqual(cards(main.id).map((c) => c.proposal), [{ kind: 'merge', other: other.id }]);
+  for (const t of [main, side, other]) store.updateTask(t.id, { status: 'archived', busy: false });
+});
+
 test('Split that cannot start (no model for the provider): the card stays open, no chat starts', async () => {
   fs.writeFileSync(path.join(data, 'providers.json'), JSON.stringify([{ id: 'ollama', kind: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:1', models: [] }]));
   const t = store.createTask({ prompt: 'Website and billing', cwd: repo, model: '', provider: 'ollama', title: 'Split without a model', owner: 'ann' });
