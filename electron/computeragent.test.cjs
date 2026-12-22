@@ -157,6 +157,33 @@ async function channel() {
   return { url: `http://127.0.0.1:${wss.address().port}`, send: (m) => sock.send(JSON.stringify(m)), next, got, headers: () => headers, close: () => wss.close(), sock: () => sock };
 }
 
+test('refused folders: also under a name the paths do not show (same volume and file id), at any depth', () => {
+  // A fake stat: the app's folder under its own name and through a share of this computer give the same ids.
+  const ids = { 'c:\\users\\ann\\appdata\\roaming\\taskdesk': [7n, 42n], '\\\\localhost\\c$\\users\\ann\\appdata\\roaming\\taskdesk': [7n, 42n], 'c:\\users\\ann\\notes': [7n, 43n], 'z:\\nofileids': [0n, 0n] };
+  const stat = (p) => {
+    const id = ids[String(p).toLowerCase().replace(/\\$/, '')];
+    if (!id) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    return { dev: id[0], ino: id[1] };
+  };
+  const refused = ['C:\\Users\\ann\\AppData\\Roaming\\Taskdesk'];
+  assert.equal(a.insideAny('\\\\localhost\\C$\\Users\\ann\\AppData\\Roaming\\Taskdesk\\device-key.json', refused, 'windows', stat), true);
+  assert.equal(a.insideAny('\\\\localhost\\C$\\Users\\ann\\AppData\\Roaming\\Taskdesk\\mesh\\new\\x.json', refused, 'windows', stat), true);
+  assert.equal(a.insideAny('\\\\localhost\\C$\\Users\\ann\\AppData\\Roaming\\Taskdesk', refused, 'windows', stat), true);
+  assert.equal(a.insideAny('C:\\Users\\ann\\Notes\\todo.txt', refused, 'windows', stat), false);
+  // File systems without ids (0) never match each other.
+  assert.equal(a.insideAny('Z:\\NoFileIds\\a.txt', ['Z:\\NoFileIds2'], 'windows', (p) => (/nofileids/i.test(p) ? { dev: 0n, ino: 0n } : stat(p))), false);
+});
+
+test('Windows: the app\'s folder through a share of this computer is refused too', { skip: !WIN }, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-unc-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'device-key.json'), '{}');
+  const m = /^([A-Za-z]):\\(.*)$/.exec(dir);
+  const unc = m && `\\\\localhost\\${m[1]}$\\${m[2]}\\device-key.json`;
+  if (!unc || !fs.existsSync(unc)) return t.skip('the admin share is not reachable here');
+  assert.equal(a.insideAny(unc, [dir]), true);
+});
+
 test('round trip: pending, ready, one local OK per task, auto, file actions, refused files', async () => {
   const ch = await channel();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'td-computer-'));

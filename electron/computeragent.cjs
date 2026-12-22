@@ -126,17 +126,40 @@ function samePath(a, b, platform = platformName()) {
   return platform === 'linux' ? x === y : x.toLowerCase() === y.toLowerCase();
 }
 
-/** Inside one of these folders (or the file itself)? */
-function insideAny(file, dirs, platform = platformName()) {
+/** A file's or folder's identity (volume and file id), or null: not there, or a file system without ids (0). */
+function fileId(p, stat = fs.statSync) {
+  try {
+    const s = stat(p, { bigint: true });
+    return s.dev && s.ino ? `${s.dev}:${s.ino}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Inside one of these folders (or the file itself)? By path (links resolved), and by file identity: the same folder
+ *  can have a name the paths never show (Windows: a share of this computer, \\localhost\C$\…, or a mapped drive
+ *  pointing back at the same disk), so the target or any folder above it that is a refused folder counts too.
+ *  `stat` only for tests. */
+function insideAny(file, dirs, platform = platformName(), stat = fs.statSync) {
   const lib = platform === 'windows' ? path.win32 : path.posix;
   const norm = (p) => (platform === 'linux' ? p : p.toLowerCase());
   const resolvedFile = realPath(file, platform);
-  return dirs.some((d) => {
+  const byPath = dirs.some((d) => {
     const resolvedDir = realPath(d, platform);
     if ((platform === 'linux' ? resolvedFile === resolvedDir : resolvedFile.toLowerCase() === resolvedDir.toLowerCase())) return true;
     const rel = lib.relative(norm(resolvedDir), norm(resolvedFile));
     return !!rel && rel !== '..' && !rel.startsWith(`..${lib.sep}`) && !lib.isAbsolute(rel);
   });
+  if (byPath) return true;
+  const ids = new Set(dirs.map((d) => fileId(d, stat)).filter(Boolean));
+  if (!ids.size) return false;
+  for (let cur = resolvedFile; ; ) {
+    const id = fileId(cur, stat);
+    if (id && ids.has(id)) return true;
+    const parent = lib.dirname(cur);
+    if (parent === cur) return false;
+    cur = parent;
+  }
 }
 
 /** Memory, CPU and disk for the server's sidebar line (the same fields as the Mac's). */
