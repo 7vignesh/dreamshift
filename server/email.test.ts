@@ -118,6 +118,16 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
   // Outlook's original message in another language: its separator by shape (a phrase between dashes), its fields by
   // shape (a short label and ":"), so the agent's own mail below them is left out as in English.
   assert.deepEqual(splitMail('Sí, resérvala.\n\n-----Mensaje original-----\nDe: Dreamshift <agent@example.com>\nEnviado: lunes, 7 de diciembre de 2026 22:01\nPara: Ada\nAsunto: Sala\n\nFrage', ['Frage']), { text: 'Sí, resérvala.', own: 'Sí, resérvala.', rest: '' });
+  // Apple Mail's forward in another language: its intro line and the forwarded header fields by their shape.
+  for (const [intro, from, subject, date, to] of [['Début du message réexpédié :', 'De:', 'Objet:', 'Date:', 'À:'], ['Inicio del mensaje reenviado:', 'De:', 'Asunto:', 'Fecha:', 'Para:']]) {
+    const mail = `Peux-tu régler ça ?\n\n${intro}\n\n${from} Jane Weber <jane@example.com>\n${subject} Facture\n${date} 14 décembre 2026 à 10:15:00 UTC+1\n${to} Ada <ada@example.com>\n\nMerci de payer vendredi.`;
+    const r = splitMail(mail);
+    assert.equal(r.text, 'Peux-tu régler ça ?', intro);
+    assert.match(r.rest, /^.+:\n\n.+\n[\s\S]*Merci de payer vendredi\.$/, intro);
+  }
+  // Fields the person typed (no address, or no date with a time) stay their own words.
+  assert.equal(splitMail('Mon plan :\n\nÉtape: un\nBut: deux\nQuand: vendredi').text, 'Mon plan :\n\nÉtape: un\nBut: deux\nQuand: vendredi');
+  assert.equal(splitMail('Contact :\n\nNom: Jane <jane@example.com>\nTél: 0151 2345 6789\nSociété: ACME').text, 'Contact :\n\nNom: Jane <jane@example.com>\nTél: 0151 2345 6789\nSociété: ACME');
   assert.equal(commandOf('stop\nPlease look at the invoice from Bob'), null);
   assert.equal(commandOf('Please stop'), null);
   assert.equal(commandOf(''), null);

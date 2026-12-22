@@ -12,7 +12,7 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import { getDomain, getPublicSuffix } from 'tldts';
 import { internalAddress } from './netaddr.ts';
-import { quoteHeadAt } from '../kit/lib/quotehead.mjs';
+import { quoteHeadAt, WHEN } from '../kit/lib/quotehead.mjs';
 import { clip } from '../web/imagerefs.ts';
 import { ImapFlow } from 'imapflow';
 import { simpleParser, type ParsedMail } from 'mailparser';
@@ -142,6 +142,19 @@ const isQuote = (l: string) => /^>/.test(l);
 const SENT_FROM = /^(sent from (my )?|von meinem |gesendet von |get outlook for )/i;
 /** Outlook's header fields of a quoted or forwarded mail, in any language by their shape: a short label and ":" ("From:", "Asunto:", "De :"). */
 const FIELD = /^\p{L}[\p{L} ]{0,20}\s?:\s/u;
+/**
+ * Apple Mail's forward in any language by its shape: a short line ending with ":" ("Begin forwarded message:", and the
+ * same in French or Spanish), then the forwarded mail's header fields, at least three, the first naming an <address>
+ * and one with a date and a time (`WHEN`). Its words are only known in English and German (`SEPARATOR`).
+ */
+function forwardAt(lines: string[], i: number): boolean {
+  if (!/^\p{L}[\p{L}\p{M}' ]{2,60}\s?:\s*$/u.test(lines[i] ?? '')) return false;
+  let k = i + 1;
+  if (k < lines.length && !lines[k].trim()) k++;
+  const fields: string[] = [];
+  while (k < lines.length && fields.length < 8 && FIELD.test(lines[k])) fields.push(lines[k++]);
+  return fields.length >= 3 && /<[^\s<>@]+@[^\s<>]+>/.test(fields[0]) && fields.some((f) => WHEN.test(f.slice(0, 200)));
+}
 /** Whitespace and line wrapping do not count, nor the <…> a mail app puts around links. */
 const norm = (s: string) => s.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
 const tidy = (lines: string[]) => lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -200,7 +213,7 @@ function dropOwnQuote(rest: string[], sent: string[]): string[] {
  */
 export function splitMail(mail: string, sent: string[] = []): { text: string; own: string; rest: string } {
   const lines = mail.replace(/\r/g, '').split('\n');
-  const hard = lines.findIndex((l) => SIG.test(l) || SEPARATOR.test(l));
+  const hard = lines.findIndex((l, i) => SIG.test(l) || SEPARATOR.test(l) || forwardAt(lines, i));
   const head = hard < 0 ? lines : lines.slice(0, hard);
   const tail = hard < 0 ? [] : lines.slice(hard);
   // The person's text ends with its last typed line: quotes and attributions below it belong to the rest, the ones

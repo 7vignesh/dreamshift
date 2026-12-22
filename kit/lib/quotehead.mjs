@@ -31,7 +31,7 @@ export function quoteHeadAt(lines, i) {
 /** A field by its shape: a short label and ":" ("De :", "Enviado el:", "件名："). */
 const FIELD = /^\s*\p{L}[\p{L}\p{M}'’. -]{0,30}[:：]/u
 /** A year and then a time: "lundi 14 décembre 2026 10:15", "2026年12月14日 10:15", "14. joulukuuta 2026 10.15". */
-const WHEN = /\d{4}.*\d{1,2}[:.h]\d{2}/
+export const WHEN = /\d{4}.*\d{1,2}[:.h]\d{2}/
 
 /**
  * Whether Outlook's header of the earlier mail starts at `lines[i]`, in any language: the sender's <address>, a date with
