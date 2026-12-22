@@ -42,18 +42,37 @@ test('render: who, number, voice; long chats keep the newest', () => {
   assert.match(out, /Müller\?$/);
 });
 
-test('search: all words, either word, accents, sender and dates, context, regex', () => {
-  assert.equal(log.searchChat('ann', { query: 'lissabon flug' }, 'Ann').hits, 1);
-  assert.equal(log.searchChat('ann', { query: 'flight|flug' }, 'Ann').hits, 1);
-  assert.equal(log.searchChat('ann', { query: 'MULLER hotel' }, 'Ann').hits, 1);
-  assert.equal(log.searchChat('ann', { query: 'tap', from: 'person' }, 'Ann').hits, 0);
-  assert.equal(log.searchChat('ann', { query: 'tap', from: 'agent' }, 'Ann').hits, 1);
-  assert.equal(log.searchChat('ann', { query: 'flug', since: at('2026-12-01T00:00') }, 'Ann').hits, 0);
-  const r = log.searchChat('ann', { query: 'TAP', context: 1 }, 'Ann');
+test('search: all words, either word, accents, sender and dates, context, regex', async () => {
+  assert.equal((await log.searchChat('ann', { query: 'lissabon flug' }, 'Ann')).hits, 1);
+  assert.equal((await log.searchChat('ann', { query: 'flight|flug' }, 'Ann')).hits, 1);
+  assert.equal((await log.searchChat('ann', { query: 'MULLER hotel' }, 'Ann')).hits, 1);
+  assert.equal((await log.searchChat('ann', { query: 'tap', from: 'person' }, 'Ann')).hits, 0);
+  assert.equal((await log.searchChat('ann', { query: 'tap', from: 'agent' }, 'Ann')).hits, 1);
+  assert.equal((await log.searchChat('ann', { query: 'flug', since: at('2026-12-01T00:00') }, 'Ann')).hits, 0);
+  const r = await log.searchChat('ann', { query: 'TAP', context: 1 }, 'Ann');
   assert.match(r.text, /  2026-11-30 10:00 · Ann #1/);
   assert.match(r.text, /> 2026-12-01 09:00 · You/);
-  assert.equal(log.searchChat('ann', { query: 'seat \\d+C', regex: true }, 'Ann').hits, 1);
-  assert.equal(log.searchChat('ann', { query: 'zebra' }, 'Ann').text, 'No message matches.');
+  assert.equal((await log.searchChat('ann', { query: 'seat \\d+C', regex: true }, 'Ann')).hits, 1);
+  assert.equal((await log.searchChat('ann', { query: 'zebra' }, 'Ann')).text, 'No message matches.');
+});
+
+test('search: a regex runs off the main thread with a time limit, a broken one fails at once', async () => {
+  // Nested quantifiers on one long run of a letter: exponential backtracking (seconds to hours). Built at run time,
+  // so code scanning does not take the test's own pattern for a slow regex in the product.
+  const slow = ['(a+', ')+b'].join('');
+  log.appendChat('eve', { at: at('2026-12-05T10:00'), from: 'person', text: 'a'.repeat(40) });
+  log.appendChat('eve', { at: at('2026-12-05T10:01'), from: 'person', text: 'aab' });
+  let ticks = 0;
+  const tick = setInterval(() => ticks++, 20);
+  const started = Date.now();
+  await assert.rejects(log.searchChat('eve', { query: slow, regex: true }, 'Eve'), /longer than 2 s and was stopped/);
+  clearInterval(tick);
+  assert.ok(Date.now() - started < 5000, 'stopped near the limit');
+  assert.ok(ticks >= 40, `the event loop kept running (${ticks} ticks)`);
+  await assert.rejects(log.regexMatches(slow, ['a'.repeat(40)], 200), /longer than 0.2 s/);
+  assert.deepEqual(await log.regexMatches(slow, ['aab', 'x'], 200), [true, false]);
+  assert.equal((await log.searchChat('eve', { query: 'a{2}b$', regex: true }, 'Eve')).hits, 1);
+  await assert.rejects(log.searchChat('eve', { query: '(', regex: true }, 'Eve'), /Invalid regular expression/);
 });
 
 test('dates for the tools: a day, a time, the end of a day, junk refused', () => {

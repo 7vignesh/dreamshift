@@ -1303,7 +1303,7 @@ function chatTools(taskId: string, n: string): ToolDef[] {
       async (a) => {
         try {
           const tz = personZone(person);
-          return text(searchChat(person, { query: a.query, regex: a.regex, from: a.from, since: parseWhen(a.since, false, tz), until: parseWhen(a.until, true, tz), context: a.context, limit: a.limit, tz }, n).text);
+          return text((await searchChat(person, { query: a.query, regex: a.regex, from: a.from, since: parseWhen(a.since, false, tz), until: parseWhen(a.until, true, tz), context: a.context, limit: a.limit, tz }, n)).text);
         } catch (e) {
           return fail(e);
         }

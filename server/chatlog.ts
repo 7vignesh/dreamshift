@@ -12,6 +12,7 @@
 // chat day and the dates of chat_read / chat_search. Only the file months stay on the server's clock.
 import fs from 'node:fs';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { readTextSafe } from './safefile.ts';
 import { DATA_DIR, getEvents, listTasks, type ChatEvent } from './store.ts';
 import { clip } from '../web/imagerefs.ts';
@@ -138,13 +139,46 @@ export type SearchOpts = {
   tz?: string | null;
 };
 
+/** How long a `regex` search may run. The pattern comes from the agent, and one with nested quantifiers can take
+ *  exponential time on a single long message, so it runs in a worker thread that is stopped after this (ms). */
+export const REGEX_LIMIT_MS = 2000;
+const REGEX_WORKER = `
+const { parentPort, workerData } = require('node:worker_threads');
+const re = new RegExp(workerData.query, 'iu');
+parentPort.postMessage(workerData.texts.map((t) => re.test(t)));
+`;
+
+/** Which of `texts` match the regular expression `query` (case-insensitive), tested off the main thread so a slow
+ *  pattern never blocks the service; rejects when it takes longer than `limit` ms. A broken pattern throws at once. */
+export function regexMatches(query: string, texts: string[], limit = REGEX_LIMIT_MS): Promise<boolean[]> {
+  new RegExp(query, 'iu');
+  if (!texts.length) return Promise.resolve([]);
+  return new Promise((resolve, reject) => {
+    const w = new Worker(REGEX_WORKER, { eval: true, execArgv: [], workerData: { query, texts }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+    let done = false;
+    const finish = (err: Error | null, v?: boolean[]) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      void w.terminate();
+      if (err) reject(err);
+      else resolve(v!);
+    };
+    const timer = setTimeout(() => finish(new Error(`The pattern took longer than ${limit / 1000} s and was stopped. Use a simpler pattern (no nested repeats like (a+)+) or a word search.`)), limit);
+    w.once('message', (v: boolean[]) => finish(null, v));
+    w.once('error', (e: Error) => finish(e));
+    w.once('exit', () => finish(new Error('The search stopped before it finished.')));
+  });
+}
+
 /** Search over the whole log: newest hits first, each with the messages around it. */
-export function searchChat(person: string | null, o: SearchOpts, name: string): { hits: number; text: string } {
+export async function searchChat(person: string | null, o: SearchOpts, name: string): Promise<{ hits: number; text: string }> {
   const all = readChat(person, o.since ?? 0, o.until ?? Infinity);
-  let test: (t: string) => boolean;
+  const mine = (e: ChatEntry) => !o.from || e.from === o.from;
+  let test: (t: string, i: number) => boolean;
   if (o.regex) {
-    const re = new RegExp(o.query, 'iu');
-    test = (t) => re.test(t);
+    const hit = await regexMatches(o.query, all.map((e) => (mine(e) ? e.text : '')));
+    test = (_t, i) => hit[i];
   } else {
     // Each word, or one of its "a|b" alternatives, must be in the message.
     const words = o.query.split(/\s+/).filter(Boolean).map((w) => w.split('|').map(fold).filter(Boolean));
@@ -154,7 +188,7 @@ export function searchChat(person: string | null, o: SearchOpts, name: string): 
     };
   }
   const idx: number[] = [];
-  for (let i = all.length - 1; i >= 0; i--) if ((!o.from || all[i].from === o.from) && test(all[i].text)) idx.push(i);
+  for (let i = all.length - 1; i >= 0; i--) if (mine(all[i]) && test(all[i].text, i)) idx.push(i);
   const limit = Math.max(1, Math.min(o.limit ?? 20, 100));
   const ctx = Math.max(0, Math.min(o.context ?? 2, 20));
   const shown = idx.slice(0, limit);
