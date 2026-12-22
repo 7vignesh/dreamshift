@@ -86,6 +86,16 @@ test('writeJson: makes the folders, writes mode 600 and leaves no temp file behi
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ['data.json'])
 })
 
+test('writeJson: a linked file (dotfiles) stays a link', () => {
+  const real = path.join(root, 'dotfiles.json')
+  const link = path.join(root, 'linked.json')
+  fs.writeFileSync(real, '{}')
+  fs.symlinkSync(real, link)
+  writeJson(link, { a: 1 })
+  assert.ok(fs.lstatSync(link).isSymbolicLink())
+  assert.deepEqual(readJson(real), { a: 1 })
+})
+
 test('writeJson: removes its temp file if the rename fails', () => {
   const dir = fs.mkdtempSync(path.join(root, 'write-err-'))
   const targetDir = path.join(dir, 'occupied.json')

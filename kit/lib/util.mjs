@@ -56,6 +56,10 @@ export function readJson(file, fallback) {
 
 /** Writes atomically (temp file + rename), mode 600 unless told otherwise. */
 export function writeJson(file, data, { indent = 2, mode = 0o600 } = {}) {
+  // A link (a settings file kept in a dotfiles repo) stays a link: the new text goes to the file it points at.
+  try {
+    file = fs.realpathSync(file)
+  } catch {}
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`
   try {
