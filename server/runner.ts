@@ -9161,6 +9161,12 @@ export function startRepairs(now = Date.now()) {
         setRepair(person, f.id, 'dropped', 'the chat is gone');
         continue;
       }
+      // Taken over since (handover.ts): the old owner's failure, job and gate never start a turn as the new owner, who
+      // resumes the paused jobs after a look.
+      if ((t.owner ?? null) !== person) {
+        setRepair(person, f.id, 'dropped', 'the chat has a new owner');
+        continue;
+      }
       if (!getSettings(t.owner ?? null).careRepair || process.env.TASKDESK_CARE_REPAIR === 'off') {
         setRepair(person, f.id, 'dropped', 'repairs are off');
         continue;
