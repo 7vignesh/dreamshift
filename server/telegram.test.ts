@@ -201,6 +201,12 @@ test('Telegram HTML: _word_ is italic inside a heading, a bold and a link label 
   assert.equal(tg.toTelegram('**_a ~~b_ c~~**'), '<b>_a <s>b_ c</s></b>');
 });
 
+test('Telegram HTML: ** with a space inside or between slashes stays; **word** is still bold', () => {
+  assert.equal(tg.toTelegram('a ** 2 + b ** 2, src/**/*.ts and test/**/*.ts, **done**'), 'a ** 2 + b ** 2, src/**/*.ts and test/**/*.ts, <b>done</b>');
+  assert.equal(tg.toTelegram('**/*.md and **bold**, **yes**/**no**'), '**/*.md and <b>bold</b>, <b>yes</b>/<b>no</b>');
+  assert.equal(tg.toTelegram('**/*.ts and src/**/*.ts, see **docs/**/*.md** now'), '**/*.ts and src/**/*.ts, see <b>docs/**/*.md</b> now');
+});
+
 test('Telegram HTML: a command keeps its first word, on a card and in a one-line ``` span', () => {
   for (const command of ['sudo systemctl restart nginx', 'reboot', 'cd app\nnpm test']) {
     const card = ch.cardAsk({ id: 'a', at: 1, kind: 'ask', question: 'Run it?', options: [], links: [], commands: [{ label: 'Run', command }] } as never);

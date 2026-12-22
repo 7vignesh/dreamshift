@@ -18,6 +18,8 @@ paths:
 
 Single stars on Telegram and Slack (`toTelegram`, `toSlack`): a `*…*` pair is emphasis only when no space is next to a star on its inside, as in Markdown and the app's own chat, so a glob (`*.log and *.tmp`) or a product (`5 * 60 * 1000`) keeps its stars; tests in `server/telegram.test.ts` and `server/slack.test.ts`.
 
+Double stars on every messenger (`BOLD` in `server/channels.ts`, used by `toTelegram`, `toSlack`, `toChatText` and `unbold`): a `**…**` pair is bold only when no space is next to the marks on their inside, and the `**` between two slashes is never a mark, so `a ** 2 + b ** 2` and `src/**/*.ts` keep their stars; tests in `server/telegram.test.ts`, `server/slack.test.ts` and `server/channels.test.ts`.
+
 Markdown autolinks on Telegram and Slack (`asideUrls` in `server/channels.ts`, which `toTelegram` and `toSlack` run on their escaped text): `<https://…>`, `<mailto:…>` and `<ada@example.com>` arrive as the address alone, as on WhatsApp (`toChatText`, #4918), not with the angle brackets as text; set aside like a bare address, so no mark rule runs inside one. `Promise<void>` stays text. Tests in `server/telegram.test.ts` and `server/slack.test.ts`.
 
 A bare address in Chinese or Japanese text (`asideUrls`) ends at that text's punctuation (`，。；！？、【】（）`, as mail's links in `web/mailview.ts`), which has no space after it: the rest of the sentence is not taken into the address, so its marks (`**明天**`) still turn bold on WhatsApp, Telegram and Slack. Test in `server/channels.test.ts`.

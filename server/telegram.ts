@@ -13,7 +13,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { asideUrls, BOLD_ITALIC, botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, type Channel } from './channels.ts';
+import { asideUrls, BOLD, BOLD_ITALIC, botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, type Channel } from './channels.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -74,7 +74,7 @@ export function toTelegram(md: string): string {
     .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/gi, (_m, label: string, url: string) => `<a href="${aside(url.replace(/"/g, '&quot;'))}">${label}</a>`);
   s = asideUrls(s, aside)
     .replace(BOLD_ITALIC, '<b><i>$1$2</i></b>')
-    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(BOLD, '<b>$1</b>')
     .replace(/__(.+?)__/g, '<b>$1</b>')
     .replace(/~~(.+?)~~/g, '<s>$1</s>')
     // A single star or underscore marks emphasis only with no space inside next to it, as in Markdown: `*.log and *.tmp`, `5 * 60 * 1000` and `_ a _ and _ b _` keep their marks.

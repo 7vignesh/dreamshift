@@ -264,6 +264,12 @@ test('toPlainText: code keeps its tags and its # lines', () => {
   assert.equal(ch.toPlainText('Use *one* and `*glob*`'), 'Use one and *glob*');
 });
 
+test('toChatText: ** with a space inside or between slashes stays, in a heading too; **word** is still bold', () => {
+  assert.equal(ch.toChatText('a ** 2 + b ** 2, src/**/*.ts and test/**/*.ts, **done**'), 'a ** 2 + b ** 2, src/**/*.ts and test/**/*.ts, *done*');
+  assert.equal(ch.toChatText('## a ** 2 + b ** 2 is **fast**'), '*a ** 2 + b ** 2 is fast*');
+  assert.equal(ch.toPlainText('a ** 2 + b ** 2 is **fast**'), 'a ** 2 + b ** 2 is fast');
+});
+
 test('toChatText: no mark rule runs inside an address, a link\'s or a bare one', () => {
   assert.equal(ch.toChatText('Fixed in [__init__.py](https://example.com/pkg/__init__.py), **done**'), 'Fixed in *init*.py (https://example.com/pkg/__init__.py), *done*');
   assert.equal(ch.toChatText('Open https://example.com/pkg/__init__.py now'), 'Open https://example.com/pkg/__init__.py now');

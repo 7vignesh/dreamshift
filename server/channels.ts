@@ -285,8 +285,11 @@ export function claimCode(id: ChannelId, owner: string | null, text: string, now
  *  tag closed around half of it). The text is `$1` for stars and `$2` for underscores, so a replacement uses `$1$2`. */
 export const BOLD_ITALIC = /\*\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*\*|(?<!\w)___(?=[^\s_])(.+?)(?<=[^\s_])___(?!\w)/g;
 
+// Markdown's **bold**. Marks with a space on their inside (`a ** 2 + b ** 2`) or between two slashes (`src/**/*.ts`) are text.
+export const BOLD = /(?<!\/(?=\*\*\/))\*\*(?!\s)((?:(?!\*\*).|(?<=\/)\*\*(?=\/))+)(?<!\s|\/(?=\*\*\/))\*\*/g;
+
 /** A heading's own bold marks (`## **Summary**`): the heading is bold already, and a bold inside it would close it. */
-export const unbold = (h: string) => h.replace(BOLD_ITALIC, '$1$2').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
+export const unbold = (h: string) => h.replace(BOLD_ITALIC, '$1$2').replace(BOLD, '$1').replace(/__(.+?)__/g, '$1');
 
 /** Bare web addresses in the text, each replaced by `aside(url)`, so no mark rule (`__init__`, `*`, `~~`) runs inside
  *  one: `…/pkg/__init__.py` stays a working address. As GitHub's autolinks: the address ends before a space or `<`,
@@ -333,7 +336,7 @@ export function toChatText(md: string): string {
   return asideUrls(s, aside)
     .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `*${unbold(h)}*`)
     .replace(BOLD_ITALIC, '*_$1$2_*')
-    .replace(/\*\*(.+?)\*\*/g, '*$1*')
+    .replace(BOLD, '*$1*')
     .replace(/__(.+?)__/g, '*$1*')
     .replace(/~~(.+?)~~/g, '~$1~')
     // Only HTML's own tags go (`<b>`, `<details>`; `<br>` is a new line): `Promise<void>` or `Map<string, number>` is text.

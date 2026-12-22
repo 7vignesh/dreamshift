@@ -245,6 +245,10 @@ test('mrkdwn: ***bold italic*** is both, no stray stars', () => {
   assert.equal(sl.toSlack('___Important:___ back up first, __now__'), '*_Important:_* back up first, *now*');
 });
 
+test('mrkdwn: ** with a space inside or between slashes stays; **word** is still bold', () => {
+  assert.equal(sl.toSlack('a ** 2 + b ** 2, src/**/*.ts and test/**/*.ts, **done**'), 'a ** 2 + b ** 2, src/**/*.ts and test/**/*.ts, *done*');
+});
+
 test('mrkdwn: a command keeps its first word, on a card and in a one-line ``` span', async () => {
   const ch = await import('./channels.ts');
   for (const command of ['sudo systemctl restart nginx', 'reboot', 'cd app\nnpm test']) {
