@@ -193,6 +193,11 @@ function dropBlocks(s, opener, nested = false) {
   let out = ''
   let cur = 0
   for (let from = 0, o; (o = opener(s, from)); ) {
+    if (o.self) {
+      out += s.slice(cur, o.index)
+      cur = from = o.end
+      continue
+    }
     const name = o.name.toLowerCase()
     from = o.index + 1
     if (!closes) {
@@ -207,9 +212,13 @@ function dropBlocks(s, opener, nested = false) {
       // Each close matches the last open tag of its name still open: one stack per name, one pass.
       match = new Map()
       const open = new Map()
+      let gt = -1
       for (const t of s.matchAll(/<(\/?)(\w+)(>?)/g)) {
         const k = t[2].toLowerCase()
         if (!t[1]) {
+          const e = t.index + t[0].length
+          if (!t[3] && gt < e && (gt = s.indexOf('>', e)) < 0) break
+          if (!t[3] && s[gt - 1] === '/') continue
           if (!open.has(k)) open.set(k, [])
           open.get(k).push(t.index)
         } else if (t[3] && open.get(k)?.length) match.set(open.get(k).pop(), t.index)
@@ -258,7 +267,7 @@ function hiddenTags() {
         last = -1
         for (const d of s.slice(e, gt).matchAll(/display\s*:\s*none/gi)) last = e + d.index
       }
-      if (last >= e) return { index: m.index, end: gt + 1, name: m[1] }
+      if (last >= e) return { index: m.index, end: gt + 1, name: m[1], self: s[gt - 1] === '/' }
     }
     return null
   }
@@ -276,7 +285,8 @@ const MAX_HTML_READ = 2_000_000
 
 function htmlToText(h) {
   // Hidden preheaders and tracking text (display:none) are not part of what the person sees.
-  const t = upToLast(dropBlocks(dropBlocks(String(h).slice(0, MAX_HTML_READ), blockAt), hiddenTags(), true), '-->', /<!--[\s\S]*?-->/g, '')
+  const noComments = upToLast(dropBlocks(String(h).slice(0, MAX_HTML_READ), blockAt), '-->', /<!--[\s\S]*?-->/g, '')
+  const t = dropBlocks(noComments, hiddenTags(), true)
     .replace(/<(?:br|hr)(?:[\t\n\f\r ][^<>]*)?\/?>/gi, '\n')
     .replace(/<\/(p|div|li|tr|table|h\d|blockquote)>/gi, '\n')
     .replace(/<\/t[dh]>/gi, ' ')

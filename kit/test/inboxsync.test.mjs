@@ -680,6 +680,11 @@ test('bodyOf: a hidden tag ends at its own close; unclosed blocks and any case a
   assert.equal(body('<div title="a<b" style="display:none">pre</div><p>Body</p>'), 'Body')
   assert.equal(body('<TITLE>T</title><DIV style="DISPLAY: none">x</Div><p>Body</p>'), 'Body')
   assert.equal(body('<title>T<p>Body</p>'), 'TBody')
+  // Comments (such as Outlook MSO conditionals) and self-closing tags inside or before a hidden preheader must not shift its close onto the outer wrapper.
+  assert.equal(body('<div><div style="display:none"><!--[if mso]><div><![endif]-->Hidden preheader</div><div>Important visible body</div></div>'), 'Important visible body')
+  assert.equal(body('<!-- <div style="display:none"> --><div>Important visible body</div>'), 'Important visible body')
+  assert.equal(body('<div><div style="display:none"><div/>Hidden preheader</div><div>Important visible body</div></div>'), 'Important visible body')
+  assert.equal(body('<div style="display:none" /><div>Important visible body</div>'), 'Important visible body')
 })
 
 test('bodyOf: visible header and custom elements survive a stray closing tag', () => {
