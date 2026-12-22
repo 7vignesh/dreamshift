@@ -199,7 +199,7 @@ export async function sendUploadsToMac(person: string | null, taskId: string, me
 /** One file from the server to a path on the Mac (its folder made, only the person can read it). */
 function copyToMac(person: string | null, taskId: string, from: string, to: string): Promise<boolean> {
   return new Promise((resolve) => {
-    const p = spawnOnMac(person, { argv: [], script: `umask 077; mkdir -p ${sq(path.posix.dirname(to))} && cat > ${sq(to)}`, cwd: '~', taskId, label: `copy ${path.posix.basename(to)} to the Mac` });
+    const p = spawnOnMac(person, { argv: [], script: `umask 077; mkdir -p ${sq(path.posix.dirname(to))} && : > ${sq(to)} && chmod 600 ${sq(to)} && cat > ${sq(to)}`, cwd: '~', taskId, label: `copy ${path.posix.basename(to)} to the Mac` });
     p.stdout.resume();
     p.stderr.resume();
     p.on('error', () => {});
