@@ -192,6 +192,13 @@ test('Telegram HTML: ***bold italic*** is both, with its tags in order', () => {
   assert.equal(tg.toTelegram('one\n\n***\n\ntwo'), 'one\n\n***\n\ntwo');
 });
 
+test('Telegram HTML: _word_ is italic inside a heading, a bold and a link label too, never across a tag', () => {
+  assert.equal(tg.toTelegram('## _word_'), '<b><i>word</i></b>');
+  assert.equal(tg.toTelegram('**bold _word_**'), '<b>bold <i>word</i></b>');
+  assert.equal(tg.toTelegram('[_word_](https://example.com)'), '<a href="https://example.com"><i>word</i></a>');
+  assert.equal(tg.toTelegram('**_a ~~b_ c~~**'), '<b>_a <s>b_ c</s></b>');
+});
+
 test('Telegram HTML: a command keeps its first word, on a card and in a one-line ``` span', () => {
   for (const command of ['sudo systemctl restart nginx', 'reboot', 'cd app\nnpm test']) {
     const card = ch.cardAsk({ id: 'a', at: 1, kind: 'ask', question: 'Run it?', options: [], links: [], commands: [{ label: 'Run', command }] } as never);

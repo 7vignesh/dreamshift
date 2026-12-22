@@ -79,6 +79,9 @@ export function toTelegram(md: string): string {
     .replace(/~~(.+?)~~/g, '<s>$1</s>')
     // A single star or underscore marks emphasis only with no space inside next to it, as in Markdown: `*.log and *.tmp`, `5 * 60 * 1000` and `_ a _ and _ b _` keep their marks.
     .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,:;!?]|$)/g, '$1<b>$2</b>')
+    // Next to a mark made above (`## _word_`, `**bold _word_**`, `[_word_](…)`) the underscore touches a tag, not a space.
+    // Only text may stand between the two underscores there, so the italic never crosses a tag.
+    .replace(/(^|[\s(>])_([^\s_<>](?:[^_\n<>]*[^\s_<>])?)_(?=[\s).,:;!?<]|$)/g, '$1<i>$2</i>')
     .replace(/(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=[\s).,:;!?]|$)/g, '$1<i>$2</i>')
     .replace(/\n{3,}/g, '\n\n');
   return s.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m).trim();
