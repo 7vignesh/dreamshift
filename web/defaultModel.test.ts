@@ -71,6 +71,11 @@ test('formatModelName uses saved metadata before lists arrive', () => {
     ),
     'Gemini 4 Neon (High) · Antigravity',
   );
+  // Secondary account id (e.g. codex-3) still matches its saved label when providers load before models.
+  const codexAcct = { provider: 'codex-3', model: 'gpt-5.5' };
+  const codexProviders = [{ id: 'codex', name: 'OpenAI Codex', kind: 'codex' as const, accountIds: ['codex', 'codex-3'] }];
+  const codexSaved = serializeSavedDefault(codexAcct, [{ provider: 'codex', id: 'gpt-5.5', label: 'GPT-5.5' }], codexProviders);
+  assert.equal(formatModelName([], codexProviders, codexAcct, codexSaved), 'GPT-5.5 · OpenAI Codex');
 });
 
 test('resolveSessionModel and createModelFields never fall back to Automatic while unknown', () => {

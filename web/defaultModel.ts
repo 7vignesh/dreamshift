@@ -72,8 +72,9 @@ export function formatModelName(
   const prov = providerOf(p.provider, providers);
   const pid = prov?.id ?? (p.provider || 'claude');
   const m = models.find((x) => x.provider === pid && x.id === p.model);
-  const savedLabel = !m && saved && saved.use.provider === pid && saved.use.model === p.model ? saved.modelLabel : undefined;
-  const savedProv = !prov && saved && saved.use.provider === pid ? saved.providerName : undefined;
+  const sameSaved = saved && (saved.use.provider === p.provider || saved.use.provider === pid);
+  const savedLabel = !m && sameSaved && saved.use.model === p.model ? saved.modelLabel : undefined;
+  const savedProv = !prov && sameSaved ? saved.providerName : undefined;
   const raw = m?.label ?? savedLabel ?? (p.model || t('Default model'));
   const name = raw.includes('/') ? raw.split('/').slice(1).join('/') : raw;
   return pid === 'claude' ? name : `${name} · ${prov?.name ?? savedProv ?? p.provider}`;
