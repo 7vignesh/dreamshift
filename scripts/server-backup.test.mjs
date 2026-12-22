@@ -163,7 +163,7 @@ case " $* " in *" --no-lock "*) exit 0 ;; esac
 // restic restores files with the old server's numeric ids. A restore to / gives each restored tree the ids its owner
 // has on this server (scripts/server/taskdesk-backup, owners_here). Stubs: `id` knows this server's users, `stat`
 // tells the restored folders' owners (the old server's ids), `chown` only records.
-function runRestore(target, { here, old, links = {} }) {
+function runRestore(target, { here, old, links = {}, stubs = {} }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-restore-test-'));
   try {
     const bin = path.join(tmp, 'bin');
@@ -179,6 +179,7 @@ function runRestore(target, { here, old, links = {} }) {
     stub('stat', `case "\${!#}" in\n${owners}\n*) echo 0 ;;\nesac`);
     stub('chown', `printf '%s\\n' "$*" >> ${JSON.stringify(log)}`);
     stub('restic', 'exit 0');
+    for (const [name, body] of Object.entries(stubs)) stub(name, body.replaceAll('$LOG', JSON.stringify(log)).replaceAll('$ROOT', root));
     const envFile = path.join(tmp, 'backup.env');
     fs.writeFileSync(envFile, 'RESTIC_REPOSITORY=/tmp/fake-repo\n');
     const where = target === '/' ? '/' : path.join(tmp, target);
@@ -243,6 +244,43 @@ test('taskdesk-backup: a restore to / gives each home and the service folders th
   assert.equal(modes['var/lib/taskdesk-accounts/td-carol'], 0o700);
   assert.equal(modes['var/lib/taskdesk-accounts/td-dave'], 0o700);
   assert.match(stderr, /no user td-carol here/);
+});
+
+// add-person.sh's access list names taskdesk by its old id, which here is alice's: after the restore it names this
+// server's taskdesk, and the files the service wrote in a home are taskdesk's here, not alice's. Stubs: getfacl prints
+// the old access lists, find the service's files, setfacl records what it would write back.
+test('taskdesk-backup: a restore to / gives the service access in each home under its id here, not a person\'s', () => {
+  // Old server: ubuntu 1000, taskdesk 1001, alice 1002, bob 1003. Here: taskdesk 1000, alice 1001, bob 1002.
+  const here = { 'td-alice': [1001, 1001], 'td-bob': [1002, 1002], taskdesk: [1000, 1000] };
+  const old = { 'home/td-alice': [1002, 1002], 'home/td-bob': [1003, 1003], 'srv/taskdesk': [1001, 1001], 'srv/taskdesk/data': [1001, 1001] };
+  const acl = (home) => [
+    `# file: $ROOT/home/${home}`, `# owner: 1003`, `# group: 1003`, 'user::rwx', 'user:1001:rwx', 'group::r-x', 'mask::rwx', 'other::r-x',
+    'default:user::rwx', 'default:user:1001:rwx', 'default:group::r-x', 'default:mask::rwx', 'default:other::r-x', '',
+  ].join('\n');
+  const stubs = {
+    getfacl: `case "\${!#}" in *td-bob) cat <<'X'\n${acl('td-bob')}\nX\n;; *) exit 0 ;; esac`,
+    setfacl: `printf 'setfacl %s\\n' "$*" >> $LOG; cat >> $LOG`,
+    find: `case "$1" in *td-bob) [ "$3" = -uid ] && printf '%s\\0' "$1/.cache/x" ;; esac; exit 0`,
+  };
+  const { calls, stderr } = runRestore('/', { here, old, stubs });
+  assert.deepEqual(calls, [
+    '-R -h -P --from=1002 1001 /home/td-alice',
+    '-R -h -P --from=:1002 :1001 /home/td-alice',
+    '-R -h -P --from=1003 1002 /home/td-bob',
+    '-R -h -P --from=:1003 :1002 /home/td-bob',
+    // After bob's own files moved: the service's files, then the access lists with taskdesk's id here, owners left alone.
+    '-h 1000 -- /home/td-bob/.cache/x',
+    'setfacl --restore=-',
+    '# file: /home/td-bob',
+    'user::rwx', 'user:1000:rwx', 'group::r-x', 'mask::rwx', 'other::r-x',
+    'default:user::rwx', 'default:user:1000:rwx', 'default:group::r-x', 'default:mask::rwx', 'default:other::r-x',
+    '',
+    '-h -P --from=1001 1000 /srv/taskdesk',
+    '-h -P --from=:1001 :1000 /srv/taskdesk',
+    '-R -h -P --from=1001 1000 /srv/taskdesk/data',
+    '-R -h -P --from=:1001 :1000 /srv/taskdesk/data',
+  ]);
+  assert.doesNotMatch(stderr, /getfacl\/setfacl are missing/);
 });
 
 test('taskdesk-backup: a restore elsewhere changes no owners and the new target folder is root only', () => {

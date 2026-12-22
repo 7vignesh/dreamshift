@@ -71,13 +71,68 @@ give_back() {  # give_back USER PATH [-R]
     echo "taskdesk-backup: $path: group id $old_gid of the old server is $u's group ($gid) here"
   fi
 }
+# add-person.sh gives the service user access to each home with an access list (u:taskdesk and d:u:taskdesk). Such an
+# entry holds the old server's user id of taskdesk, which here can be a person's: they would read and write that home.
+# Before a home is given back, service_before notes the files of the old service ids (find, as a list) and the home's
+# access lists (getfacl); after it, service_after gives those files to this server's taskdesk and writes the access
+# lists back with the old id replaced (setfacl --restore keeps each file's mask; the owner lines are dropped, so the
+# owners give_back set stay). The old ids: the restored service data folder's owner (OLD_SVC_UID/GID, read before it
+# is given back), else the home's one named default entry. Nothing is ever given to root.
+OLD_SVC_UID="" OLD_SVC_GID="" SVC_TMP=""
+service_before() {  # service_before HOME
+  local home="$1" new old oldg defaults
+  SVC_TMP=""
+  id -u taskdesk >/dev/null 2>&1 || return 0
+  if ! command -v getfacl >/dev/null 2>&1 || ! command -v setfacl >/dev/null 2>&1; then
+    echo "taskdesk-backup: getfacl/setfacl are missing (apt-get install acl), so the access lists in $home still name the old server's id of taskdesk: check them with getfacl" >&2
+    return 0
+  fi
+  new="$(id -u taskdesk)"
+  old="$OLD_SVC_UID" oldg="$OLD_SVC_GID"
+  if [ -z "$old" ] || [ "$old" = 0 ] || [ "$old" = "$new" ]; then
+    defaults="$(getfacl -n -p --skip-base "$home" 2>/dev/null | sed -n 's/^default:user:\([0-9][0-9]*\):.*/\1/p')"
+    [ -n "$defaults" ] && [ "$(printf '%s\n' "$defaults" | wc -l)" = 1 ] || return 0
+    old="$defaults" oldg=""
+  fi
+  [ "$old" != 0 ] && [ "$old" != "$new" ] || return 0
+  SVC_TMP="$(mktemp -d)"
+  getfacl -R -P -n -p --skip-base "$home" 2>/dev/null | sed '/^# owner: /d; /^# group: /d' >"$SVC_TMP/acl" || true
+  # Only a home whose access lists name the old service id: else the id is no sign of the service.
+  if ! grep -Eq "^(default:)?user:$old:" "$SVC_TMP/acl"; then
+    rm -rf "$SVC_TMP"
+    SVC_TMP=""
+    return 0
+  fi
+  printf '%s\n' "$old" >"$SVC_TMP/old"
+  find "$home" -xdev -uid "$old" -print0 >"$SVC_TMP/uid"
+  [ -z "$oldg" ] || [ "$oldg" = 0 ] || [ "$oldg" = "$(id -g taskdesk)" ] || find "$home" -xdev -gid "$oldg" -print0 >"$SVC_TMP/gid"
+}
+service_after() {  # service_after HOME
+  local home="$1" new newg old
+  [ -n "$SVC_TMP" ] || return 0
+  new="$(id -u taskdesk)" newg="$(id -g taskdesk)" old="$(cat "$SVC_TMP/old")"
+  [ -s "$SVC_TMP/uid" ] && xargs -0 -r chown -h "$new" -- <"$SVC_TMP/uid"
+  [ -s "$SVC_TMP/gid" ] 2>/dev/null && xargs -0 -r chown -h ":$newg" -- <"$SVC_TMP/gid"
+  sed -E "s/^(default:)?user:$old:/\1user:$new:/" "$SVC_TMP/acl" | setfacl --restore=-
+  echo "taskdesk-backup: $home: the access lists for user id $old of the old server are for taskdesk ($new) here"
+  rm -rf "$SVC_TMP"
+  SVC_TMP=""
+}
+
 owners_here() {
-  local root="${TASKDESK_STATE_ROOT:-}" home u acc a
+  local root="${TASKDESK_STATE_ROOT:-}" home u acc a data
+  data="$(named "$root/srv/taskdesk/data" "$root")"
+  if [ -d "$data" ] && [ ! -L "$data" ]; then
+    OLD_SVC_UID="$(stat -c %u "$data")"
+    OLD_SVC_GID="$(stat -c %g "$data")"
+  fi
   for home in "$root"/home/*; do
     [ -d "$home" ] && [ ! -L "$home" ] || continue
     u="${home##*/}"
     if id -u "$u" >/dev/null 2>&1; then
+      service_before "$home"
       give_back "$u" "$home" -R
+      service_after "$home"
     elif [ "$(stat -c %u "$home")" != 0 ]; then
       chown -h root:root "$home"
       chmod 0700 "$home"
