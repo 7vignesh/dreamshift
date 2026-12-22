@@ -101,7 +101,7 @@ optional contact address, versions (Dreamshift version and commit, mode, Claude 
 the chat's engine, model, place kind, state, the last error and its technical steps (tool names, failed steps with
 their message, errors, statuses, the orchestrator's reasons; never what the person or the agent wrote), the client's
 and the service's last error lines about the chat (with stacks), and the screenshot. Every text is masked before it is
-stored or sent: keys and tokens, `key=value` secrets (also `secret_key`, `private_key`, `passphrase`), the credential after any `Authorization:` scheme (`Bearer`, `Basic`, `Token`, `Digest`, `ApiKey`, `Negotiate`, `NTLM`), secret flags in commands (`--password x`, `--passphrase x`, `--token x`, `curl -u name:password`), email addresses, phone numbers, IP addresses, home folders, the
+stored or sent: keys and tokens, `key=value` secrets (also `secret_key`, `secret_access_key`, `private_key`, `passphrase`), the credential after any `Authorization:` scheme (`Bearer`, `Basic`, `Token`, `Digest`, `ApiKey`, `Negotiate`, `NTLM`), secret flags in commands (`--password x`, `--passphrase x`, `--token x`, `curl -u name:password`, the MySQL tools' `-pPASSWORD`, `sshpass -p`, `docker login -p`, `redis-cli -a`), email addresses, phone numbers, IP addresses, home folders, the
 people's names, logins and Linux users, this machine's host name and tailnet names. An offered report keeps the
 versions, steps and service lines of its error, however late it goes. The contact address never goes to GitHub.
 

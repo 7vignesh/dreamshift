@@ -91,6 +91,23 @@ test('mask: prefixed secret flags, keytool, gh secret set, .netrc and *_PWD (rep
   for (const keep of ['--max-tokens 5', '--token-count 5', '--tokens 5', '--admin-password --verbose', 'PWD=/srv/app OLDPWD=/srv']) assert.equal(br.mask(keep, []), keep, keep);
 });
 
+test('mask: secret_access_key names and the password flags of mysql, sshpass, docker login and redis-cli', () => {
+  // private-scan: allow fake test values for the masking
+  const v = ['hu', 'nter', '2!@#'].join(''); // made at run time: a literal trips the secret scan
+  assert.equal(br.mask(`AWS_SECRET_ACCESS_KEY=${v}`, []), 'AWS_SECRET_ACCESS_KEY=[secret]');
+  assert.equal(br.mask(`export JWT_SECRET_KEY="${v}"`, []), 'export JWT_SECRET_KEY="[secret]"');
+  assert.equal(br.mask(`mysql -u app -p${v} -e "select 1"`, []), 'mysql -u app -p[secret] -e "select 1"');
+  assert.equal(br.mask(`mysqldump -uroot -p${v} db`, []), 'mysqldump -uroot -p[secret] db');
+  assert.equal(br.mask(`mariadb -u app -p'${v} x' db`, []), "mariadb -u app -p'[secret]' db");
+  assert.equal(br.mask(`sshpass -p ${v} ssh -p 22 host`, []), 'sshpass -p [secret] ssh -p 22 host');
+  assert.equal(br.mask(`docker login -u bob -p ${v} registry.example.com`, []), 'docker login -u bob -p [secret] registry.example.com');
+  assert.equal(br.mask(`podman login -p ${v} registry.example.com`, []), 'podman login -p [secret] registry.example.com');
+  assert.equal(br.mask(`redis-cli -h cache -a ${v} ping`, []), 'redis-cli -h cache -a [secret] ping');
+  for (const keep of ['mysql -u root -p app', 'mysql -h db -P 3306 app', 'redis-cli -p 6379 ping', 'docker run -p 8080:80 img', 'docker login registry.example.com && docker run -p 8080:80 img', 'sshpass -e ssh -p 22 host', 'mkdir -p /tmp/x', 'ssh -p 22 host', 'max_tokens=4096']) {
+    assert.equal(br.mask(keep, []), keep, keep);
+  }
+});
+
 test('mask: the credential after any Authorization scheme, secret_key / private_key / passphrase names and flags', () => {
   // private-scan: allow fake test values for the masking
   const v = ['hu', 'nter', '2xyz'].join(''); // made at run time: a literal trips the secret scan

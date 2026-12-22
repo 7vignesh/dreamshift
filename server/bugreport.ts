@@ -101,7 +101,7 @@ const AUTH_SCHEME = /\b((?:[Bb]earer|Basic)\s+)(?!\[secret\])([^\s"',;]{8,})/g;
 // A quoted value, here and below, ends at the quote it began with, backslashes included: \"…\" is JSON in JSON. A line
 // that was cut may have none. A name that ends in _PWD / -PWD (MYSQL_PWD) is a password; a plain PWD or OLDPWD is the
 // shell's folder.
-const KEY_VALUE = /\b([A-Za-z0-9_-]*?(?:api[_-]?key|secret[_-]?key|private[_-]?key|passphrase|token|secret|password|passwd|pass|[_-]pwd|authorization|cookie|session)(?:\\*["'])?\s*[:=]\s*(?:[^\s\w"',;]*(?:Bearer|Basic|Token|Digest|ApiKey|Api-Key|Negotiate|NTLM)\s+)?)(?:(\\*["'])(?!\2).+?(?:(?<!\\)\2|$)|(?!\\+["'])[^\s"',;]{6,})/gim;
+const KEY_VALUE = /\b([A-Za-z0-9_-]*?(?:api[_-]?key|secret[_-]?(?:access[_-]?)?key|private[_-]?key|passphrase|token|secret|password|passwd|pass|[_-]pwd|authorization|cookie|session)(?:\\*["'])?\s*[:=]\s*(?:[^\s\w"',;]*(?:Bearer|Basic|Token|Digest|ApiKey|Api-Key|Negotiate|NTLM)\s+)?)(?:(\\*["'])(?!\2).+?(?:(?<!\\)\2|$)|(?!\\+["'])[^\s"',;]{6,})/gim;
 // A secret flag with a space before its value, as command lines write it ("--password hunter2"; the `=` form is
 // KEY_VALUE's). The flag's name ends in the secret word ("--admin-password", "--github-token"), so "--max-tokens 4096"
 // and "--token-count 5" stay; a next flag is no value. keytool writes one dash ("-storepass", "-srckeypass").
@@ -112,6 +112,17 @@ const GH_SECRET = /(\bgh\s+secret\s+set\b[^\r\n]*?\s(?:--body|-b)(?:\s+|=))(?:(\
 const NETRC = /(\b(?:machine\s+\S+|default)(?:\s+(?:login|account|port)\s+\S+)*\s+password\s+)(?!\[secret\])(\S+)/g;
 // curl's "-u name:password" / "--user name:password": the password part. Only after curl: "docker run -u 1000:1000" is ids.
 const CURL_USER = /(\bcurl\b[^\r\n]*?\s(?:-u\s*|--user[\s=]+)(?:\\*["'])?[^\s:"']*:)(?!\[secret\])([^\s"']+)/g;
+// A password flag of a command line that has no long name with the secret word, only inside that command (up to ; & |
+// or the line's end): the MySQL tools' -p written onto the flag ("mysql -u app -pX"; "-p" alone asks for it, "-P 3306"
+// is the port), sshpass -p, docker/podman login -p and redis-cli -a / --pass. "ssh -p 22", "mkdir -p" and
+// "docker run -p 8080:80" stay.
+const CLI_PASS_BEFORE = [
+  String.raw`\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mysqlshow|mysqlcheck|mysqlpump|mariadb(?:-dump|-admin|-import|-show|-check)?)(?![\w-])[^\r\n;&|]*?\s-p(?=\S)`,
+  String.raw`\bsshpass(?:\s+-(?:[fdP]\s*\S+|[ehvV]))*\s+-p\s*`,
+  String.raw`\b(?:docker|podman|nerdctl)\s+login\b[^\r\n;&|]*?\s-p\s*`,
+  String.raw`\bredis-cli\b[^\r\n;&|]*?\s(?:-a|--pass)\s+`,
+].join('|');
+const CLI_PASS = new RegExp(String.raw`((?:${CLI_PASS_BEFORE}))(?:(\\*["'])(?!\2).+?(?:(?<!\\)\2|$)|(?!\[secret\]|-)[^\s"';&|]+)`, 'g');
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The words this install knows that would name someone or something: people, Linux users, homes, hosts. */
@@ -160,6 +171,7 @@ export function mask(text: string, known: string[] = knownWords()): string {
     .replace(GH_SECRET, quoted)
     .replace(NETRC, '$1[secret]')
     .replace(CURL_USER, '$1[secret]')
+    .replace(CLI_PASS, quoted)
     .replace(KEY_VALUE, quoted)
     .replace(AUTH_SCHEME, '$1[secret]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
