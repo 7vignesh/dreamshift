@@ -69,6 +69,8 @@ Gmail body selection skips attached message parts and their descendants, even wh
 
 Calendar (`web/inboxcalendar.ts`): when two accounts contain the same provider event and occurrence, the agenda prefers a copy the person has not declined. The row opens that copy in its own account, and a Join link either copy has is kept. Test `web/inboxcalendar.test.ts`.
 
+A sign-off with the name on the same line (`SIGNOFF_WORD` in `web/mailview.ts`) also folds for "Warm regards, Jane", "Best wishes, Jane", "All the best, Jane" and "Sincerely, Jane" (these four only with their comma), for "Mit freundlichen Grüßen, Jakob" and the other "Mit … Grüßen" forms, and for "Schöne Grüße, Jakob" and "Sonnige Grüße, Jakob": the words `SIGNOFF` already knows on a line of their own. Test in `web/mailview.test.ts`.
+
 A German sign-off written with "ue" for "ü", as a keyboard or system without umlauts writes it ("Viele Gruesse", "Mit freundlichen Gruessen"), folds the same way (`SIGNOFF` and `SIGNOFF_WORD` in `web/mailview.ts`), as the Email channel's `SIGNOFF` reads it. Test in `web/mailview.test.ts`.
 
 A plain-text mail folds its tail after a sign-off (`trimText` and `SIGNOFF` in `web/mailview.ts`); a German one is also known in Swiss spelling, "ss" for "ß" ("Freundliche Grüsse", "Mit freundlichen Grüssen", "Gruss"), as the Email channel's `SIGNOFF` in `server/email.ts` reads it. The "Mit … Grüßen" forms it knows ("Mit lieben Grüßen", "Mit vielen Grüßen", "Mit sonnigen Grüßen") fold too. Test in `web/mailview.test.ts`.

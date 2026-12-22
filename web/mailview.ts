@@ -86,7 +86,9 @@ const SIGNOFF =
 
 /** Whether one line is a sign-off ("Viele Grüße", "Best,", "Cheers"). */
 // "Gruß Reiner", "Viele Grüße, Jakob", "Best, Jane Doe": a sign-off with the name on the same line.
-const SIGNOFF_WORD = /^((viele|beste|liebe|herzliche|freundliche) )?(gruß|grüße|grüsse|gruesse|gruss|vg|lg|bg|mfg|best|cheers|thanks|regards|best regards|kind regards)[,!]?$/i;
+// The longer English ones need their comma: "All the best Christmas Markets" is a sentence.
+const SIGNOFF_WORD =
+  /^((viele|beste|liebe|herzliche|freundliche|schöne|sonnige) )?(gruß|grüße|grüsse|gruesse|gruss|vg|lg|bg|mfg|best|cheers|thanks|regards|best regards|kind regards)[,!]?$|^mit (freundlichen|besten|herzlichen|lieben|vielen|sonnigen) gr(ü|ue)(ß|ss)en[,!]?$|^(warm regards|best wishes|all the best|sincerely),$/i;
 const NAME = /^\p{Lu}[\p{L}.'-]*( \p{Lu}[\p{L}.'-]*)?$/u;
 const signoffWithName = (l: string) => {
   const words = l.split(" ");

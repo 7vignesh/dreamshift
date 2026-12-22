@@ -84,6 +84,17 @@ test("plain-text mail folds sign-offs written with ue for ü", () => {
   assert.equal(trimText("Hallo Max,\n\nsiehe unten.\n\nGruesse an alle im Team\nJane Muster").rest, "");
 });
 
+test("plain-text mail folds more sign-offs with the name on the same line", () => {
+  for (const signoff of ["Warm regards, Jane", "Best wishes, Jane Doe", "All the best, Jane", "Sincerely, Jane Doe", "Mit freundlichen Grüßen, Jakob", "Mit freundlichen Gruessen Jakob Muster", "Schöne Grüße, Jakob"]) {
+    const t = `Hi Max,\n\nsee below.\n\n${signoff}\nHead of Sales\nAcme Inc`;
+    assert.equal(trimText(t).rest, "Head of Sales\nAcme Inc", signoff);
+  }
+  // A sentence that starts like one is no sign-off.
+  for (const line of ["All the best Christmas Markets", "Warm regards to Jane", "Mit freundlichen Grüßen an alle"]) {
+    assert.equal(trimText(`Hi Max,\n\nsee below.\n\n${line}\nHead of Sales`).rest, "", line);
+  }
+});
+
 test("trimText keeps a message that goes on after its thanks", () => {
   for (const next of ["Could you send me the signed contract by Friday?", "Kannst du mir den Vertrag bis Freitag schicken?", "One more thing: the meeting moved to\n3pm.\n\nSam", "See attached.", "Can you call me"]) {
     const t = `Hi Max,\n\nThanks!\n\n${next}`;
