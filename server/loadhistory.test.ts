@@ -82,6 +82,13 @@ test('a suggestion is always above what the machine has', () => {
   assert.equal(advise(statsOf(mem), mem).suggest.memGb, 8);
 });
 
+test('a suggestion on a small machine is still at most double', () => {
+  const oneCore = day(1440, 2, { cpu: 100, load: 1 }, { cores: 1 });
+  assert.equal(advise(statsOf(oneCore), oneCore).suggest.cores, 2);
+  const twoGb = day(1440, 2, { mem: 96 }, { memGb: 2 });
+  assert.equal(advise(statsOf(twoGb), twoGb).suggest.memGb, 4);
+});
+
 test('buckets: the size grows with the days, each bucket averages CPU and keeps the peaks', () => {
   assert.deepEqual([bucketMinutes(1), bucketMinutes(7), bucketMinutes(30)], [15, 60, 240]);
   const b = bucketsOf([sample(0, { cpu: 10, tasks: 1 }), sample(1, { cpu: 100, mem: 70, tasks: 5 }), sample(60, { cpu: 40 })], 60);

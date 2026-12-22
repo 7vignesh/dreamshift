@@ -94,11 +94,11 @@ export function advise(st: LoadStats, samples: LoadSample[]): LoadAdvice {
     // Demand in cores: the busy share of the cores, or the run queue when it is longer (the CPU was the limit).
     const demand = percentile(samples.map((s) => Math.max((s.cpu / 100) * s.cores, s.cpuOnly ? 0 : s.load)), 95);
     const want = Math.ceil(demand / 0.7);
-    suggest.cores = Math.max(st.cores + 2, Math.min(st.cores * 2, want + (want % 2)));
+    suggest.cores = Math.min(st.cores * 2, Math.max(st.cores + 2, want + (want % 2)));
   }
   if (memLevel === 'upgrade' && st.memGb) {
     const usedGb = percentile(samples.map((s) => (s.mem / 100) * s.memGb), 95);
-    suggest.memGb = Math.max(st.memGb + 4, Math.min(st.memGb * 2, Math.ceil(usedGb / 0.75 / 4) * 4));
+    suggest.memGb = Math.min(st.memGb * 2, Math.max(st.memGb + 4, Math.ceil(usedGb / 0.75 / 4) * 4));
   }
   if (diskLevel === 'upgrade') suggest.disk = true;
   return { verdict, reasons, suggest };
