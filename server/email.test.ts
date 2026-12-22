@@ -125,6 +125,12 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
     assert.equal(r.text, 'Peux-tu régler ça ?', intro);
     assert.match(r.rest, /^.+:\n\n.+\n[\s\S]*Merci de payer vendredi\.$/, intro);
   }
+  // Outlook's header of the earlier mail without a separator above it (`outlookHeadAt`, as the Inbox reads it), in any
+  // language: the earlier mail starts there, and the agent's own mail in it is left out.
+  for (const head of ['From: Dreamshift <agent@example.com>\nSent: Monday, December 7, 2026 10:15 PM\nTo: Ada <ada@example.com>\nSubject: Room', 'De : Dreamshift <agent@example.com>\nEnvoyé : lundi 7 décembre 2026 22:01\nÀ : Ada <ada@example.com>\nObjet : Salle'])
+    assert.deepEqual(splitMail(`stop\n\n${head}\n\nFrage`, ['Frage']), { text: 'stop', own: 'stop', rest: '' }, head);
+  // Labelled lines the person typed, without the sender's date and time, stay their own words.
+  assert.equal(splitMail('Here is who to ask:\n\nFrom: Ada <ada@example.com>\nTo: Bob <bob@example.com>\nTopic: the room').own, 'Here is who to ask:\n\nFrom: Ada <ada@example.com>\nTo: Bob <bob@example.com>\nTopic: the room');
   // Fields the person typed (no address, or no date with a time) stay their own words.
   assert.equal(splitMail('Mon plan :\n\nÉtape: un\nBut: deux\nQuand: vendredi').text, 'Mon plan :\n\nÉtape: un\nBut: deux\nQuand: vendredi');
   assert.equal(splitMail('Contact :\n\nNom: Jane <jane@example.com>\nTél: 0151 2345 6789\nSociété: ACME').text, 'Contact :\n\nNom: Jane <jane@example.com>\nTél: 0151 2345 6789\nSociété: ACME');

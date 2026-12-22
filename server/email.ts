@@ -12,7 +12,7 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import { getDomain, getPublicSuffix } from 'tldts';
 import { internalAddress } from './netaddr.ts';
-import { quoteHeadAt, WHEN } from '../kit/lib/quotehead.mjs';
+import { outlookHeadAt, quoteHeadAt, WHEN } from '../kit/lib/quotehead.mjs';
 import { clip } from '../web/imagerefs.ts';
 import { ImapFlow } from 'imapflow';
 import { simpleParser, type ParsedMail } from 'mailparser';
@@ -166,7 +166,7 @@ const tidy = (lines: string[]) => lines.join('\n').replace(/\n{3,}/g, '\n\n').tr
  */
 function dropOwnQuote(rest: string[], sent: string[]): string[] {
   if (!sent.length) return rest;
-  const q = rest.findIndex((l, i) => SEPARATOR.test(l) || attribAt(rest, i) > 0 || isQuote(l));
+  const q = rest.findIndex((l, i) => SEPARATOR.test(l) || attribAt(rest, i) > 0 || isQuote(l) || outlookHeadAt(rest, i));
   if (q < 0) return rest;
   let i = q;
   while (i < rest.length) {
@@ -213,7 +213,9 @@ function dropOwnQuote(rest: string[], sent: string[]): string[] {
  */
 export function splitMail(mail: string, sent: string[] = []): { text: string; own: string; rest: string } {
   const lines = mail.replace(/\r/g, '').split('\n');
-  const hard = lines.findIndex((l, i) => SIG.test(l) || SEPARATOR.test(l) || forwardAt(lines, i));
+  // Outlook's header of the earlier mail without a separator above it (`outlookHeadAt`, as the Inbox reads it): the
+  // earlier mail starts there.
+  const hard = lines.findIndex((l, i) => SIG.test(l) || SEPARATOR.test(l) || forwardAt(lines, i) || outlookHeadAt(lines, i));
   const head = hard < 0 ? lines : lines.slice(0, hard);
   const tail = hard < 0 ? [] : lines.slice(hard);
   // The person's text ends with its last typed line: quotes and attributions below it belong to the rest, the ones
