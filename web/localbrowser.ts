@@ -63,8 +63,13 @@ export function localBrowserMoved(shownUrl: string, where: string | undefined, o
   if (!where) return '';
   const cur = where.split('#')[0];
   if (cur === shownUrl.split('#')[0]) return '';
-  const resolved = previewUrlHere(shownUrl, origin).split('#')[0];
-  return cur === resolved ? '' : where;
+  let resolved = previewUrlHere(shownUrl, origin);
+  try {
+    resolved = new URL(resolved, origin).href;
+  } catch {
+    // keep as it is
+  }
+  return cur === resolved.split('#')[0] ? '' : where;
 }
 
 /** How long ago, short: now, 5 min, 2 h, 3 d. */

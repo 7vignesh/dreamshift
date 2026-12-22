@@ -55,3 +55,9 @@ test('localBrowserMoved treats a share deep link and its client share origin as 
   assert.equal(localBrowserMoved('taskdesk://netshare/0123456789abcdef', 'http://0123456789abcdef.share.localhost:38649/#details', origin), '');
   assert.equal(localBrowserMoved('taskdesk://netshare/0123456789abcdef', 'http://0123456789abcdef.share.localhost:38649/settings', origin), 'http://0123456789abcdef.share.localhost:38649/settings');
 });
+
+test('localBrowserMoved treats a task file at its own origin as the same page', () => {
+  const origin = 'http://127.0.0.1:5270';
+  assert.equal(localBrowserMoved('/local-browser/abc/report.html', `${origin}/local-browser/abc/report.html`, origin), '');
+  assert.equal(localBrowserMoved('/local-browser/abc/report.html', `${origin}/local-browser/abc/other.html`, origin), `${origin}/local-browser/abc/other.html`);
+});
