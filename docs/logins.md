@@ -64,7 +64,8 @@ Everything outside these vaults cannot be reached (service accounts cannot read 
    (`location.ancestorOrigins`) is still https on the exact host the server checked. Such a frame also has to fit the
    item by the same host rule a top page passes (`hostMatch`; on a provider's sign-in tab its own sign-in frames, such as
    idmsa.apple.com, count too), and every frame between it and the top page must be
-   https on the tab's registrable domain (the server computes it), like `card_fill`.
+   https on the tab's registrable domain (the server computes it), like `card_fill`. A child frame on the tab's own
+   host takes the same checks: only the tab's page itself fills by the checked host alone.
    When no frame fills but a refused frame has login fields, the agent hears which host that frame is on instead of
    "open the sign-in form".
 5. Each fill is logged (site, item title, tier, chat; never a value): an activity row in the chat, the grant's list

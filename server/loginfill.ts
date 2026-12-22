@@ -55,7 +55,9 @@ export const FILL_FN = `function (req) {
     try { const u = new URL(a); const h = u.hostname.toLowerCase().replace(/\\.$/, ''); return u.protocol === 'https:' && (h === site || h.endsWith('.' + site)); } catch (e) { return false; }
   });
   const frameOk = child && !!tabRaw && !!req.frameHost && String(req.frameHost).toLowerCase() === raw && topOk && allOnSite;
-  const okHost = !local && (frameOk || (tabRaw ? raw === tabRaw : itemHost(raw)));
+  // The checked host itself counts only for the tab's page: a child frame on tabHost passes the frame checks above like
+  // any other frame of the site (never under a third-party frame, never under another top page).
+  const okHost = !local && (frameOk || (!child && (tabRaw ? raw === tabRaw : itemHost(raw))));
   const okProto = location.protocol === 'https:';
   const out = { ok: false, host, filled: [], fields: { username: false, password: false, otp: false }, submitted: false };
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.disabled && !e.readOnly; };

@@ -332,6 +332,16 @@ test('a child frame on the same registrable domain as the tab may get the login,
   assert.equal(run({ ancestors: ['http://www.apple.com', 'https://appstoreconnect.apple.com'] }).r.error, 'host', 'a frame in between that is not https');
   assert.equal(run({ ancestors: ['https://www.apple.com', 'https://appstoreconnect.apple.com'] }).r.ok, true, 'frames in between on the same site');
   assert.equal(run({ tabSite: undefined }).r.error, 'host', 'without the site the server computed: refused');
+  // A frame on the tab host itself follows the same rules as a frame of the site: never under a third-party frame.
+  const tabHostFrame = (ancestors: string[]) => run({ hostname: 'appstoreconnect.apple.com', ancestors, frameHost: 'appstoreconnect.apple.com' });
+  const nested = tabHostFrame(['https://widgets.other-site.com', 'https://appstoreconnect.apple.com']);
+  assert.equal(nested.r.error, 'host', 'a frame on the tab host nested in a third-party frame');
+  assert.deepEqual(nested.typed, ['', ''], 'nothing typed into it');
+  assert.equal(tabHostFrame(['https://evil.example']).r.error, 'host', 'a frame on the tab host whose top page is another host');
+  assert.equal(tabHostFrame(['http://appstoreconnect.apple.com']).r.error, 'host', 'a frame on the tab host under a top page that is not https');
+  assert.equal(tabHostFrame(['https://appstoreconnect.apple.com']).r.ok, true, 'a frame on the tab host right under its own page');
+  assert.equal(tabHostFrame(['https://www.apple.com', 'https://appstoreconnect.apple.com']).r.ok, true, 'a frame on the tab host with frames of the site in between');
+  assert.equal(run({ top: true, hostname: 'appstoreconnect.apple.com' }).r.ok, true, 'the tab page itself');
 });
 
 test('the page function sends the form only to https on the same site, else fills and leaves it', () => {
