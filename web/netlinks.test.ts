@@ -35,7 +35,9 @@ test("previewUrlHere: share links of any form become this page's address, other 
 test("SHARE_HREF: the chat keeps share links only", () => {
   assert.ok(SHARE_HREF.test("taskdesk://netshare/0123456789abcdef"));
   assert.ok(SHARE_HREF.test("taskdesk://netshare/0123456789abcdef/app?x=1"));
+  assert.ok(SHARE_HREF.test("taskdesk://share/0123456789abcdef/app?x=1"));
   assert.ok(SHARE_HREF.test("dreamshift://netshare/0123456789abcdef"));
+  assert.ok(SHARE_HREF.test("dreamshift://share/0123456789abcdef"));
   assert.ok(!SHARE_HREF.test("taskdesk://join?control=https://example.com"));
   assert.ok(!SHARE_HREF.test("taskdesk://setup?c=x"));
   assert.ok(!SHARE_HREF.test("javascript:alert(1)"));
