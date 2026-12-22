@@ -81,7 +81,7 @@ export function recipientsLine(to: string | undefined, cc: string | undefined, m
 // also "ss", as Swiss German writes it ("Freundliche Grüsse", "Mit freundlichen Grüssen"), and "ü" also "ue", as a
 // keyboard or system without umlauts writes it ("Viele Gruesse"), as the Email channel's `SIGNOFF` reads both.
 const SIGNOFF =
-  /^(viele|beste|liebe|herzliche|freundliche|schöne|sonnige) gr(ü|ue)(ß|ss)e[,.!]?$|^(mit (freundlichen|besten|herzlichen) gr(ü|ue)(ß|ss)en|mfg|vg|lg|bg|gru(ß|ss)|gr(ü|ue)(ß|ss)e|danke( dir| euch| ihnen)?|vielen dank|besten dank)[,.!]?$|^(best|kind|warm|many thanks and best)( regards| wishes)?[,.!]?$|^(regards|best regards|kind regards|warm regards|cheers|thanks|thank you|many thanks|all the best|best wishes|sincerely|yours|talk soon|speak soon)[,.!]?$/i;
+  /^(viele|beste|liebe|herzliche|freundliche|schöne|sonnige) gr(ü|ue)(ß|ss)e[,.!]?$|^(mit (freundlichen|besten|herzlichen|lieben|vielen|sonnigen) gr(ü|ue)(ß|ss)en|mfg|vg|lg|bg|gru(ß|ss)|gr(ü|ue)(ß|ss)e|danke( dir| euch| ihnen)?|vielen dank|besten dank)[,.!]?$|^(best|kind|warm|many thanks and best)( regards| wishes)?[,.!]?$|^(regards|best regards|kind regards|warm regards|cheers|thanks|thank you|many thanks|all the best|best wishes|sincerely|yours|talk soon|speak soon)[,.!]?$/i;
 
 /** Whether one line is a sign-off ("Viele Grüße", "Best,", "Cheers"). */
 // "Gruß Reiner", "Viele Grüße, Jakob", "Best, Jane Doe": a sign-off with the name on the same line.

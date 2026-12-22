@@ -68,6 +68,13 @@ test("plain-text mail folds Swiss sign-offs, written with ss for ß", () => {
   }
 });
 
+test("plain-text mail folds the other 'Mit ... Grüßen' sign-offs the Email channel's SIGNOFF knows", () => {
+  for (const signoff of ["Mit lieben Grüßen", "Mit vielen Grüßen", "Mit sonnigen Grüßen"]) {
+    const t = `Hi Max,\n\nsiehe unten.\n\n${signoff}\nJane Doe\nAcme Inc`;
+    assert.equal(trimText(t).rest, "Jane Doe\nAcme Inc", signoff);
+  }
+});
+
 test("plain-text mail folds sign-offs written with ue for ü", () => {
   for (const signoff of ["Viele Gruesse", "Mit freundlichen Gruessen", "Freundliche Gruesse", "Gruesse", "Viele Gruesse, Jakob"]) {
     const t = `Hallo Max,\n\nsiehe unten.\n\n${signoff}\nJane Muster\nMuster GmbH`;
