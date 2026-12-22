@@ -315,6 +315,14 @@ test('CSV import: only ISO timestamps with an explicit zone change calendar days
   assert.equal(csvDate('2026-02-30T12:00:00Z', false, 'Asia/Shanghai'), null);
 });
 
+test('CSV import treats an hour-only offset like the same offset with zero minutes', () => {
+  const rows = parseCsv('Title,Due Date\nCall,2026-12-16 23:30:00+00');
+  assert.equal(fromCsv(rows, 'tasks.csv', () => null, 'Asia/Shanghai').items[0].due, '2026-12-17');
+  assert.equal(csvDate('2026-12-16 20:30-05', false, 'UTC'), '2026-12-17');
+  assert.equal(csvDate('2026-12-16 01:30 +08', false, 'UTC'), '2026-12-15');
+  assert.equal(csvDate('2026-12-16 01:30+25', false, 'UTC'), null);
+});
+
 test('CSV import: a space before the time zone does not change the due date', () => {
   for (const zone of [' +0000', ' +00:00', ' UTC', ' GMT', 'Z']) {
     const rows = parseCsv(`Title,Due Date\nCall,2026-12-16 23:30:00${zone}`);
