@@ -14,7 +14,7 @@ const local = (text: string, state: PendingMsg['state'], at: number, seen: strin
 test('the service copy of a message ends the local one, also with spaces around it or files attached', () => {
   const m = local('hello ', 'sending', 0, ['a']);
   assert.ok(isEcho(user('b', 'hello'), m));
-  assert.ok(isEcho(user('b', 'hello\n\nAttached files:\n/tmp/x.png'), m));
+  assert.ok(isEcho(user('b', 'hello\n\nAttached files (open them with the Read tool):\n- /tmp/x.png'), m));
   assert.ok(!isEcho(user('a', 'hello'), m), 'an event that was there before the send is not its copy');
   assert.ok(!isEcho(user('b', 'hello', { by: 'system' }), m));
   assert.ok(!isEcho(user('b', 'hello there'), m));

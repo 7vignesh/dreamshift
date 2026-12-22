@@ -2,6 +2,9 @@
   "about": "The outbox rule of every app (docs/mesh.md \"The outbox\"): when a kept \"Not sent\" message counts as arrived (echo, settle) and when it goes out again by itself (resend). web/outbox.ts, iPhone OutboxRules (ios/Dreamshift/Outbox.swift), Android OutboxRules.kt run every case: change them together.",
   "autoResendMs": 86400000,
   "echo": [
+    { "name": "the service added local browser picker metadata", "msg": { "text": "Review this", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Review this\n\nElements picked in the local browser (each one's screenshot is the image named):\n- [image #1]: button", "at": 1500 }, "want": true },
+    { "name": "ordinary text starting with Attached files is not an echo", "msg": { "text": "Review this", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Review this\n\nAttached files are optional.", "at": 1500 }, "want": false },
+    { "name": "ordinary text mentioning elements picked in the local browser is not an echo", "msg": { "text": "Review this", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Review this\n\nElements picked in the local browser are missing.", "at": 1500 }, "want": false },
     { "name": "my newer message with the same text", "msg": { "text": "Deploy it", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Deploy it", "at": 1500 }, "want": true },
     { "name": "spaces around the text do not matter", "msg": { "text": "  Deploy it\n", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Deploy it", "at": 1500 }, "want": true },
     { "name": "an earlier message with the same text is not the copy", "msg": { "text": "ok", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "ok", "at": 900 }, "want": false },
@@ -11,7 +14,7 @@
     { "name": "a message the agent wrote as the person (by agent) is no copy", "msg": { "text": "Deploy it", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "agent", "text": "Deploy it", "at": 1500 }, "want": false },
     { "name": "team task: another person's same text is not mine", "msg": { "text": "yes", "person": "ann", "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "yes", "at": 1500, "person": "bob" }, "want": false },
     { "name": "team task: my own copy", "msg": { "text": "yes", "person": "ann", "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "yes", "at": 1500, "person": "ann" }, "want": true },
-    { "name": "the service added the attached files' list", "msg": { "text": "Look at this", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Look at this\n\nAttached files:\n- /tmp/a.png", "at": 1500 }, "want": true },
+    { "name": "the service added the attached files' list", "msg": { "text": "Look at this", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "Look at this\n\nAttached files (open them with the Read tool):\n- /tmp/a.png", "at": 1500 }, "want": true },
     { "name": "an empty message never settles", "msg": { "text": "  ", "person": null, "after": 1000 }, "event": { "kind": "user", "by": "person", "text": "", "at": 1500 }, "want": false },
     { "name": "a chat that had no events (after -1)", "msg": { "text": "Hi", "person": null, "after": -1 }, "event": { "kind": "user", "by": "person", "text": "Hi", "at": 0 }, "want": true }
   ],

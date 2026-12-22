@@ -62,7 +62,8 @@ enum OutboxRules {
         guard !t.isEmpty else { return false }
         let text = e.text ?? ""
         if text.trimmingCharacters(in: .whitespacesAndNewlines) == t { return true }
-        return ["\(t)\n\nAttached files", "\(t)\n\nElements picked in the local browser", "\(t)\n\nElements picked in the preview"].contains { text.hasPrefix($0) }
+        // Only a whole head counts: a sentence that starts with the same words is a new message.
+        return [Attachments.marker, PickedBlock.head, PickedBlock.oldHead].contains { text.hasPrefix("\(t)\n\n\($0)\n") }
     }
 
     /// The kept messages the chat does not show yet (their indexes, in order): each copy settles one, oldest first.

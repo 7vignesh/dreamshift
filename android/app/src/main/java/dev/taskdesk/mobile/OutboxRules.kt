@@ -33,7 +33,8 @@ object OutboxRules {
      *  became "Not sent" on this connection). */
     data class Ctx(val now: Long, val online: Boolean, val loadedSince: Boolean, val triedSince: Boolean)
 
-    private val ADDED = listOf("\n\nAttached files", "\n\nElements picked in the local browser", "\n\nElements picked in the preview")
+    // Only a whole head counts: a sentence that starts with the same words is a new message.
+    private val ADDED = listOf(Attachments.MARKER, Picks.HEAD, Picks.OLD_HEAD).map { "\n\n$it\n" }
 
     /** The service's copy of a kept message. */
     fun isEcho(m: Msg, e: Event): Boolean {

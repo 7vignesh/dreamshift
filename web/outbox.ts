@@ -12,6 +12,8 @@
 //   no loop),
 //   and it is at most a day old (an older one waits for the person's Retry). It goes with its own Idempotency-Key.
 // - A refusal of the service (its own error answer) never goes in: that text goes back into the reply box as before.
+import { ATTACHED } from "./imagerefs.ts";
+import { PICKED_HEADS } from "./picker.ts";
 
 /** A message older than this goes out again only by the person's Retry. */
 export const AUTO_RESEND_MS = 24 * 60 * 60 * 1000;
@@ -29,6 +31,13 @@ export type OutboxMsg = {
 /** The part of a chat event the rule reads. */
 export type OutboxEvent = { kind: string; by?: string; text?: string; at: number; person?: string };
 
+/** The text of a kept message's copy: the same text, or the text plus a block the composer adds (the file list, the
+ *  picked elements). Only a whole head counts: a sentence that starts with the same words is a new message. */
+export function matchesEchoText(text: string, t: string): boolean {
+  if (text.trim() === t) return true;
+  return [ATTACHED, ...PICKED_HEADS].some((head) => text.startsWith(`${t}\n\n${head}\n`));
+}
+
 /** The service's copy of a kept message. */
 export function isOutboxEcho(m: OutboxMsg, e: OutboxEvent): boolean {
   if (e.kind !== "user" || e.by !== "person" || e.at <= m.after) return false;
@@ -36,7 +45,7 @@ export function isOutboxEcho(m: OutboxMsg, e: OutboxEvent): boolean {
   const t = m.text.trim();
   const text = e.text ?? "";
   if (!t) return false;
-  return text.trim() === t || [`${t}\n\nAttached files`, `${t}\n\nElements picked in the local browser`, `${t}\n\nElements picked in the preview`].some((p) => text.startsWith(p));
+  return matchesEchoText(text, t);
 }
 
 /** The kept messages the chat does not show yet (their indexes, in order): each copy settles one, oldest first. */

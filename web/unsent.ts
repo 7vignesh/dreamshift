@@ -3,7 +3,7 @@
 // whose answer was lost while the service got the message shows as sent; a send that really did not get through shows
 // "Not sent" with Retry. Pure, tested in unsent.test.ts.
 import type { ChatEvent } from "./api.ts";
-import { isOutboxEcho } from "./outbox.ts";
+import { isOutboxEcho, matchesEchoText } from "./outbox.ts";
 
 /** `sending`: the call runs. `sent`: the service answered OK, its copy of the event is not here yet. `failed`: the call
  *  did not get through (network, timeout, the service restarting): the bubble shows Retry. */
@@ -29,7 +29,6 @@ export const SENT_KEEP_MS = 15_000;
 export const SYNC_GRACE_MS = 2_000;
 
 
-const same = (a: string, b: string) => a.trim() === b.trim();
 
 /** The service's copy of a local message: a new event (not there when it was sent) from the person with the same text. */
 export function isEcho(e: ChatEvent, l: Pick<PendingMsg, "ev" | "seen"> & { state?: SendState }): boolean {
@@ -46,7 +45,7 @@ export function isEcho(e: ChatEvent, l: Pick<PendingMsg, "ev" | "seen"> & { stat
     return !!e.voice || !!l.ev.voice.asText;
   }
   const t = l.ev.text.trim();
-  return same(e.text, t) || e.text.startsWith(`${t}\n\nAttached files`) || e.text.startsWith(`${t}\n\nElements picked in the local browser`) || e.text.startsWith(`${t}\n\nElements picked in the preview`);
+  return matchesEchoText(e.text, t);
 }
 
 /**
