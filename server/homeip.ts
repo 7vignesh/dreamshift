@@ -23,11 +23,14 @@ const validPort = (p: string) => {
   return n >= 1 && n <= 65535;
 };
 
+/** URL-encoded login part, also escaping ! ' ( ) * (encodeURIComponent leaves them, the proxy check does not take them). */
+const encodeLogin = (part: string) => encodeURIComponent(part).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
 /** Cleans what was pasted: IPRoyal's "host:port:user:pass" form becomes a URL too. Null when it is no proxy. */
 export function parseUpstream(input: string): string | null {
   const s = String(input ?? '').trim();
   const four = /^([A-Za-z0-9.-]+):(\d{1,5}):([^:@\s]+):(\S+)$/.exec(s);
-  if (four) return validPort(four[2]) ? `http://${encodeURIComponent(four[3])}:${encodeURIComponent(four[4])}@${four[1]}:${Number(four[2])}` : null;
+  if (four) return validPort(four[2]) ? `http://${encodeLogin(four[3])}:${encodeLogin(four[4])}@${four[1]}:${Number(four[2])}` : null;
   const url = /^[a-z0-9]+:\/\//i.test(s) ? s : `http://${s}`;
   const m = UPSTREAM.exec(url);
   if (!m || !validPort(m[3])) return null;

@@ -35,6 +35,16 @@ test('a pasted proxy: a URL with a login, or IPRoyal\'s host:port:user:pass; any
   assert.equal(parseUpstream('not a proxy'), null);
 });
 
+test('a pasted proxy with ! in its login keeps working after it is saved', () => {
+  const env = envOf();
+  const up = parseUpstream('isp.example.com:12323:ann:p!ss');
+  assert.ok(up);
+  assert.equal(decodeURIComponent(new URL(up).password), 'p!ss');
+  saveUpstream(up, 'ann', env);
+  assert.equal(homeIpStatus(true, env).set, true);
+  assert.equal(browserExits(env).careful, up);
+});
+
 test('set up in the app: the careful exit with its login, the whole list on it once, never shown with the login', () => {
   const env = envOf();
   assert.equal(homeIpSet(env), false);
