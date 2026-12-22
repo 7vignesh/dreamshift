@@ -68,6 +68,15 @@ test("plain-text mail folds Swiss sign-offs, written with ss for ß", () => {
   }
 });
 
+test("plain-text mail folds sign-offs written with ue for ü", () => {
+  for (const signoff of ["Viele Gruesse", "Mit freundlichen Gruessen", "Freundliche Gruesse", "Gruesse", "Viele Gruesse, Jakob"]) {
+    const t = `Hallo Max,\n\nsiehe unten.\n\n${signoff}\nJane Muster\nMuster GmbH`;
+    assert.equal(trimText(t).rest, "Jane Muster\nMuster GmbH", signoff);
+  }
+  // A sentence that greets is no sign-off.
+  assert.equal(trimText("Hallo Max,\n\nsiehe unten.\n\nGruesse an alle im Team\nJane Muster").rest, "");
+});
+
 test("trimText keeps a message that goes on after its thanks", () => {
   for (const next of ["Could you send me the signed contract by Friday?", "Kannst du mir den Vertrag bis Freitag schicken?", "One more thing: the meeting moved to\n3pm.\n\nSam", "See attached.", "Can you call me"]) {
     const t = `Hi Max,\n\nThanks!\n\n${next}`;
