@@ -112,6 +112,7 @@ async function post(url, params, fetchImpl = fetch) {
 
 async function api(token, route, fetchImpl = fetch) {
   const res = await fetchImpl(`https://api.github.com${route}`, {
+    signal: AbortSignal.timeout(REQUEST_MS),
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'User-Agent': 'taskdesk', 'X-GitHub-Api-Version': '2022-11-28' },
   })
   if (!res.ok) throw new Error(`GitHub ${route}: ${res.status}`)

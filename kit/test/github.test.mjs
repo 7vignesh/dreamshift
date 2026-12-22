@@ -380,3 +380,13 @@ test('reachableRepos reads every page: an app on all of an organization\'s 230 r
   assert.equal(r.repos.length, 230)
   assert.equal(r.repos.at(-1), 'acme/r229')
 })
+
+test('GitHub API requests set a timeout signal so a stalled response cannot hang', async () => {
+  let signal
+  const fetchImpl = async (_url, init = {}) => {
+    signal = init.signal
+    return json({ total_count: 0, installations: [] })
+  }
+  await reachableRepos('ghu_x', fetchImpl)
+  assert.ok(signal instanceof AbortSignal)
+})
