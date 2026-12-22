@@ -464,11 +464,12 @@ export function csvDate(s: string, dayFirst = false, tz?: string | null): string
     // anyone more than 4 hours east, so a server reads the day in the person's zone (#4696).
     return dayInZone(v.length === 10 ? +v * 1000 : +v, tz);
   }
-  const iso = /^(\d{4})-(\d{2})-(\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.exec(v);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|UTC|GMT|[+-]\d{2}:?\d{2})$/i.exec(v);
   if (iso) {
     // Date.parse can roll an impossible date such as February 30 into March.
     if (!ymd(+iso[1], +iso[2], +iso[3])) return null;
-    return dayInZone(Date.parse(v), tz);
+    const zone = /^[+-]/.test(iso[5]) ? iso[5] : 'Z';
+    return dayInZone(Date.parse(`${v.slice(0, 10)}T${iso[4]}${zone}`), tz);
   }
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
   if (m) return ymd(+m[1], +m[2], +m[3]);
