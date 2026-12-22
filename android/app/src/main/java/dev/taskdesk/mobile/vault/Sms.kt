@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** The likeliest code in an SMS (ios SMSCode.extract, tested in SmsCodeTest with the same cases). */
 object SmsCode {
     private const val NUM = """(\d{3,4}[ -]\d{3,4}|\d{4,8})"""
-    private val key = Regex("""(?i)(code|tan|pin|passcode|kennwort|bestätigung\w*|best\.-?code|verification|sicherheitscode|einmal\w*)\D{0,40}?$NUM""")
+    private val key = Regex("""(?i)(?<!\p{L})(\p{L}*code|(?:sms|m|push|i|chip|photo)?tan|(?:e|m)?pin|passcode|kennwort|bestätigung\p{L}*|best\.-?code|verification|sicherheitscode|einmal\p{L}*)(?!\p{L})\D{0,40}?$NUM""")
     private val alone = Regex("""(?<![\d.,:/+€$])(?<!\d[ -])$NUM(?![\d.,:/€$%])(?![ -]\d)""")
 
     /** Digits (4–8, also "123 456" / "123-456") right after a word like Code, TAN or Bestätigung; else the first such

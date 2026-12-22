@@ -21,7 +21,7 @@ enum SMSCode {
     static func extract(_ text: String) -> String? {
         let t = text.replacingOccurrences(of: "\u{00A0}", with: " ")
         let num = #"(\d{3,4}[ -]\d{3,4}|\d{4,8})"#
-        let key = #"(?i)(code|tan|pin|passcode|kennwort|bestätigung\w*|best\.-?code|verification|sicherheitscode|einmal\w*)\D{0,40}?"#
+        let key = #"(?i)(?<!\p{L})(\p{L}*code|(?:sms|m|push|i|chip|photo)?tan|(?:e|m)?pin|passcode|kennwort|bestätigung\p{L}*|best\.-?code|verification|sicherheitscode|einmal\p{L}*)(?!\p{L})\D{0,40}?"#
         if let m = t.range(of: key + num, options: .regularExpression) {
             let s = String(t[m])
             if let n = s.range(of: num + "$", options: .regularExpression) { return clean(String(s[n])) }
