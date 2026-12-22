@@ -45,6 +45,8 @@ test('render: who, number, voice; long chats keep the newest', () => {
 test('search: all words, either word, accents, sender and dates, context, regex', async () => {
   assert.equal((await log.searchChat('ann', { query: 'lissabon flug' }, 'Ann')).hits, 1);
   assert.equal((await log.searchChat('ann', { query: 'flight|flug' }, 'Ann')).hits, 1);
+  assert.equal((await log.searchChat('ann', { query: 'lissabon | flug' }, 'Ann')).hits, 1);
+  assert.equal((await log.searchChat('ann', { query: '|' }, 'Ann')).hits, 0);
   assert.equal((await log.searchChat('ann', { query: 'MULLER hotel' }, 'Ann')).hits, 1);
   assert.equal((await log.searchChat('ann', { query: 'tap', from: 'person' }, 'Ann')).hits, 0);
   assert.equal((await log.searchChat('ann', { query: 'tap', from: 'agent' }, 'Ann')).hits, 1);

@@ -181,8 +181,13 @@ export async function searchChat(person: string | null, o: SearchOpts, name: str
     test = (_t, i) => hit[i];
   } else {
     // Each word, or one of its "a|b" alternatives, must be in the message.
-    const words = o.query.split(/\s+/).filter(Boolean).map((w) => w.split('|').map(fold).filter(Boolean));
+    const words = o.query
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.split('|').map(fold).filter(Boolean))
+      .filter((alts) => alts.length > 0);
     test = (t) => {
+      if (!words.length) return false;
       const f = fold(t);
       return words.every((alts) => alts.some((a) => f.includes(a)));
     };
