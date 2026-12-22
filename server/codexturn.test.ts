@@ -459,3 +459,12 @@ test('AppServerMapper replays consecutive turns on the same thread cleanly', () 
   assert.equal(done[0].type, 'turn.completed');
   assert.equal(m.ended, 'completed');
 });
+
+test('appServerThread: Stop while the next queued turn is taken sends no turn for it', async () => {
+  const f = fake('plain');
+  const ac = new AbortController();
+  const thread = appServerThread(f.spawnChild, { ...opts, nextTurn: async () => (ac.abort(), { input: 'queued' }) });
+  const { error } = await collect((await thread.runStreamed('hi', { signal: ac.signal })).events);
+  assert.match(String((error as Error)?.message), /aborted/);
+  assert.equal(f.sent().filter((m) => m.method === 'turn/start').length, 1);
+});

@@ -602,6 +602,11 @@ async function* run(spawnChild: AppServerSpawn, opts: AppServerTurnOptions, inpu
     };
 
     while (currentInput !== null) {
+      // A stop while the next queued turn was being taken: that turn does not start.
+      if (signal?.aborted) {
+        await stop(true);
+        throw new Error('aborted');
+      }
       if (!firstTurn) mapper.resetTurn();
       const turn = yield* answer(request('turn/start', { threadId: mapper.threadId, input: [{ type: 'text', text: currentInput, text_elements: [] }] }), 120_000, 'turn/start');
       if (turn.error) {
