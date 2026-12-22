@@ -34,6 +34,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
 const cfg = { command: process.execPath, args: ['-e', upstream] };
 
 const { proxyServer, closeProxies } = await import('./mcpproxy.ts');
+const { registerEngineServers, dropEngineServers, handleEngineMcp } = await import('./enginemcp.ts');
 
 after(() => {
   closeProxies();
@@ -89,4 +90,26 @@ test('the engine cancelling a hung browser call (Stop) frees the queue for other
   assert.ok(reply.result, JSON.stringify(reply));
   await until('the connector is told the hung call is cancelled', () => seen().filter((l) => l.startsWith('cancelled ')).length > cancelledBefore, 5_000);
   assert.ok(!a.sent.some((m) => m.id === 10), 'a cancelled request gets no answer');
+});
+
+test('the end of a Codex, Antigravity, ACP or own-loop turn (Stop) cancels its hung browser call and frees the queue', async () => {
+  const count = (what: string) => seen().filter((l) => l.startsWith(what)).length;
+  const browser = (task: string) => ({ browser: proxyServer('browser_three', cfg, os.tmpdir(), { tabs: { task, mark: () => {} } }) });
+  const [slowBefore, cancelledBefore] = [count('slow '), count('cancelled ')];
+  registerEngineServers('engine-a', browser('engine-a'));
+  const hung = handleEngineMcp('engine-a', 'browser', call(1, 'slow'));
+  await until('the slow call reached the connector', () => count('slow ') > slowBefore, 15_000);
+  dropEngineServers('engine-a');
+  assert.equal((await hung)?.error?.code, -32000);
+
+  registerEngineServers('engine-b', browser('engine-b'));
+  try {
+    let reply: Awaited<ReturnType<typeof handleEngineMcp>> | undefined;
+    void handleEngineMcp('engine-b', 'browser', call(2, 'fast')).then((r) => (reply = r));
+    await until('the other chat’s call is answered', () => reply, 8_000);
+    assert.ok(reply?.result, JSON.stringify(reply));
+    await until('the connector is told the hung call is cancelled', () => count('cancelled ') > cancelledBefore, 5_000);
+  } finally {
+    dropEngineServers('engine-b');
+  }
 });

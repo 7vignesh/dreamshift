@@ -276,3 +276,19 @@ test('re2SafePattern and engineSafeSchema drop Perl-only regexes (Canva lookahea
   assert.deepEqual(safe.properties.nullItems, { type: 'array', items: {} });
   assert.deepEqual(safe.patternProperties, { '^ok_': { type: 'array', items: {} } });
 });
+
+test('a connector hears once that its turn ended, also when a newer turn replaced it', async () => {
+  let closed = 0;
+  const heard = fake('heard');
+  const connect = heard.instance.connect;
+  heard.instance.connect = async (t) => {
+    t.onclose = () => closed++;
+    await connect(t);
+  };
+  registerEngineServers('closes', { browser: heard });
+  assert.equal(closed, 0);
+  registerEngineServers('closes', { browser: fake('newer') });
+  assert.equal(closed, 1);
+  dropEngineServers('closes');
+  assert.equal(closed, 1);
+});

@@ -31,10 +31,13 @@ class Link implements Transport {
   }
   async start() {}
   async close() {
+    if (this.closed) return;
     this.closed = true;
     this.finishConnecting();
     for (const [, done] of this.waiting) done({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Dreamshift: the connector closed.' } });
     this.waiting.clear();
+    // The server's side ends too: mcpproxy.ts cancels the calls still running and lets go of the link.
+    this.onclose?.();
   }
   /** Answers from the server. */
   async send(m: JSONRPCMessage) {
