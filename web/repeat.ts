@@ -103,7 +103,7 @@ export function cronWords(cron: string, t: Tr = plain): string {
   const r = fromCron(c);
   if (r.kind !== "cron") return repeatWords(r, t);
   const f = c.split(" ");
-  if (f.length === 5 && /^\d+$/.test(f[0]) && f.slice(1).every((x) => x === "*")) return t("Every hour at :{min}", { min: two(Number(f[0])) });
+  if (f.length === 5 && /^\d+$/.test(f[0]) && Number(f[0]) <= 59 && f.slice(1).every((x) => x === "*")) return t("Every hour at :{min}", { min: two(Number(f[0])) });
   return t("Custom: {cron}", { cron: c });
 }
 
