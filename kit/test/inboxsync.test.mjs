@@ -1204,12 +1204,15 @@ test('readAgenda: one day of the primary calendar, trimmed (no description, only
     'slack-acme': { recipe: 'slack', type: 'stdio', env: { SLACK_MCP_XOXP_TOKEN: 'xoxp-test' } },
   } }))
   fs.writeFileSync(path.join(dir, 'google', 'me@example.com.json'), JSON.stringify({ token: 'ya29.ok', expiry: '2999-01-01T00:00:00Z', refresh_token: 'r', client_id: 'c', token_uri: 'https://oauth2.googleapis.com/token' }))
+  const docs = [1, 2, 3, 4].map(n => `https://example.com/doc/${n}`)
+  const meeting = 'https://meet.google.com/abc-defg-hij'
+  const description = docs.map(url => `<a href="${url}">${url}</a>`).join(' ') + ' ' + meeting
   const calls = []
   const fetcher = async (url, init = {}) => {
     const u = new URL(url)
     calls.push({ method: init.method ?? 'GET', path: u.pathname, q: Object.fromEntries(u.searchParams), auth: init.headers?.Authorization })
     // Two pages: Google may return a nextPageToken on a short page.
-    if (u.searchParams.get('pageToken') === 'n2') return new Response(JSON.stringify({ items: [{ id: 'e2', summary: 'Second page', start: { dateTime: '2026-12-11T11:00:00+01:00' }, end: { dateTime: '2026-12-11T12:00:00+01:00' } }] }), { status: 200 })
+    if (u.searchParams.get('pageToken') === 'n2') return new Response(JSON.stringify({ items: [{ id: 'e2', summary: 'Second page', description, start: { dateTime: '2026-12-11T11:00:00+01:00' }, end: { dateTime: '2026-12-11T12:00:00+01:00' } }] }), { status: 200 })
     return new Response(JSON.stringify({ items: [
       { id: 'e1', iCalUID: 'invite-one', summary: 'Review', start: { dateTime: '2026-12-11T09:00:00+01:00' }, end: { dateTime: '2026-12-11T10:00:00+01:00' }, description: 'Agenda: https://example.com/doc\nJoin <a href="https://us02web.zoom.us/j/123?from=invite&amp;pwd=x">Zoom</a> HtTpS://meet.google.com/abc-defg-hij', attendees: [{ email: 'a@example.com' }, { email: 'me@example.com', self: true, responseStatus: 'declined' }], conferenceData: { entryPoints: [{ entryPointType: 'phone', uri: 'tel:+1' }, { entryPointType: 'video', uri: 'https://meet.google.com/abc' }] } },
       { summary: 'no id' },
@@ -1228,6 +1231,7 @@ test('readAgenda: one day of the primary calendar, trimmed (no description, only
   assert.equal(calls[0].q.timeMin, '2026-12-10T23:00:00.000Z')
   assert.match(calls[0].auth, /^Bearer ya29\./)
   assert.equal(r.events.length, 2, 'both pages')
+  assert.deepEqual(r.events[1].urls, [...docs, meeting], 'repeated links leave room for the meeting')
   const e = r.events[0]
   assert.match(calls[0].q.fields, /\biCalUID\b/)
   assert.equal(e.iCalUID, 'invite-one')

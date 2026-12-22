@@ -1438,7 +1438,15 @@ const CALENDAR = 'https://www.googleapis.com/calendar/v3/calendars/primary/event
 /** Events one read returns at most (a day rarely has more). */
 export const AGENDA_MAX = 100
 // An HTML description escapes the & between query parameters (href="…?a=1&amp;pwd=x"): read it as & or Join loses the passcode.
-const urlsOf = t => [...String(t ?? '').matchAll(/https:\/\/[^\s<>"'()]+/gi)].map(m => m[0].replace(/&(?:amp|#0*38|#x0*26);/gi, '&')).slice(0, 8)
+function urlsOf(t) {
+  // A link may appear in both the href and the visible text. Count it only once.
+  const urls = new Set()
+  for (const m of String(t ?? '').matchAll(/https:\/\/[^\s<>"'()]+/gi)) {
+    urls.add(m[0].replace(/&(?:amp|#0*38|#x0*26);/gi, '&'))
+    if (urls.size === 8) break
+  }
+  return [...urls]
+}
 
 /** The events of a Google account's primary calendar between two instants, trimmed to what the pane shows (no
  *  description, no attendees: only the web addresses of the description, for its meeting link). Read only.
