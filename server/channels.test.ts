@@ -271,6 +271,8 @@ test('toPlainText: code keeps its tags and its # lines', () => {
   assert.equal(ch.toPlainText('```\n_hello_\n```'), '_hello_\n');
   assert.equal(ch.toPlainText('Run `_private_` and _italic_'), 'Run _private_ and italic');
   assert.equal(ch.toPlainText('Use *one* and `*glob*`'), 'Use one and *glob*');
+  assert.equal(ch.toPlainText('Add *.log and *.tmp, wait 5 * 60 * 1000 ms'), 'Add *.log and *.tmp, wait 5 * 60 * 1000 ms');
+  assert.equal(ch.toPlainText('Keep _ a _ and _ b _ as text'), 'Keep _ a _ and _ b _ as text');
 });
 
 test('toChatText: ** with a space inside or between slashes stays, in a heading too; **word** is still bold', () => {
