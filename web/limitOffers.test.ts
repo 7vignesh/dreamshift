@@ -33,3 +33,20 @@ test('summarizeLimitOffers keeps provider order, credit flag, balance and remote
     { id: 'codex', name: 'OpenAI Codex', credit: false, balance: null },
   ]);
 });
+
+test('summarizeLimitOffers offers a provider while one usage group still has room', () => {
+  const now = 1_700_000_000_000;
+  const providers: FallbackProvider[] = [
+    prov({ id: 'claude', kind: 'claude', name: 'Claude' }),
+    prov({
+      id: 'codex', kind: 'codex', name: 'OpenAI Codex', status: 'Signed in with ChatGPT',
+      usage: [
+        { group: 'Codex', window: '5h', pct: 25, resetsAt: now + 3_600_000 },
+        { group: 'GPT-5.3 Spark', window: 'day', pct: 100, resetsAt: now + 86_400_000 },
+      ],
+    }),
+  ];
+  assert.deepEqual(summarizeLimitOffers(providers, 'claude', ['claude', 'codex'], now, false), [
+    { id: 'codex', name: 'OpenAI Codex', credit: false, balance: null },
+  ]);
+});

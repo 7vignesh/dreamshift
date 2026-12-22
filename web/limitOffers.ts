@@ -1,14 +1,14 @@
 // Shared by the web and the phone provider list. Keep this independent of window and browser storage.
 import type { ProviderKind, ProviderStatus } from './api.ts';
 import { agentIdOf } from './provideraccount.ts';
+import { providerLimit } from './vendors.ts';
 
 export type FallbackProvider = Pick<ProviderStatus, 'id' | 'kind' | 'name' | 'ready' | 'status' | 'baseUrl' | 'limitedUntil' | 'usage'> & {
   caps?: Pick<NonNullable<ProviderStatus['caps']>, 'elsewhere'>;
   accountIds?: string[];
 };
 
-const providerExhausted = (p: FallbackProvider, now: number) =>
-  (!!p.limitedUntil && p.limitedUntil > now) || !!p.usage?.some((u) => u.pct >= 100 && (!u.resetsAt || u.resetsAt > now));
+const providerExhausted = (p: FallbackProvider, now: number) => !!providerLimit(p, now);
 
 const isCreditProvider = (p: FallbackProvider) =>
   p.kind === 'openrouter' || p.kind === 'anthropic' || (p.kind === 'codex' && (!!p.baseUrl || /^OpenAI API key\b/i.test(p.status)));
