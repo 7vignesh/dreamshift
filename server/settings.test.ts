@@ -259,3 +259,17 @@ test('a saved name keeps a whole emoji at its 40-character limit', () => {
     settings.saveSettings({ name: was }, null);
   }
 });
+
+test('an admin renaming a person is read at once from their cached settings', async () => {
+  const { callApi } = await import('./tools.ts');
+  const as = (person: string) => ({ person, actor: { kind: 'person' as const, person } });
+  try {
+    assert.equal(settings.getSettings('bob').name, 'Bob');
+    const r = await callApi(as('ana'), 'POST', '/api/people/bob', { name: 'Robert' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(settings.getSettings('bob').name, 'Robert');
+    assert.equal(settings.userName('bob'), 'Robert');
+  } finally {
+    await callApi(as('ana'), 'POST', '/api/people/bob', { name: 'Bob' });
+  }
+});

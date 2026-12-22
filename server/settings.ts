@@ -200,7 +200,12 @@ const cache = new Map<string, Settings>();
 export function getSettings(person: string | null = currentPerson()): Settings {
   const key = person ?? '';
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    // On a shared server the name lives in people.json, also after an admin renamed the person (Settings › Team).
+    const fresh = person ? getPerson(person)?.name : undefined;
+    if (fresh && hit.name !== fresh) hit.name = fresh;
+    return hit;
+  }
   const file = fileOf(person);
   let saved: Partial<Settings> = {};
   try {
