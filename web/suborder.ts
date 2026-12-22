@@ -30,14 +30,16 @@ export function dropIndex(slots: { x: number; y: number; w: number; h: number }[
 /** Room left of a plan in percent (100 minus its fullest window that has not reset; with several model groups like
  *  Antigravity's Gemini vs Claude and GPT, the group with the most room left, matching vendors.ts providerLimit); null when unknown. */
 export function roomOf(windows: { group?: string; pct: number; resetsAt?: number | null }[] | null | undefined, now = Date.now()): number | null {
-  const live = (windows ?? []).filter((w) => typeof w.pct === 'number' && !(w.resetsAt && w.resetsAt <= now));
-  if (!live.length) return windows?.length ? 100 : null;
+  if (!windows?.length) return null;
   const byGroup = new Map<string, number>();
-  for (const w of live) {
+  for (const w of windows) {
+    if (typeof w.pct !== 'number') continue;
+    // A window that has reset counts as 0 %: a group whose windows all reset has its full room left.
     const g = w.group ?? '';
-    byGroup.set(g, Math.max(byGroup.get(g) ?? 0, w.pct));
+    const pct = w.resetsAt && w.resetsAt <= now ? 0 : w.pct;
+    byGroup.set(g, Math.max(byGroup.get(g) ?? 0, pct));
   }
-  return Math.max(0, 100 - Math.min(...byGroup.values()));
+  return byGroup.size ? Math.max(0, 100 - Math.min(...byGroup.values())) : 100;
 }
 
 /** Most room first; unknown room after the known ones; ties keep the given order. */

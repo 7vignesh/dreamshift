@@ -33,3 +33,8 @@ test('roomOf and byRoom follow server/fallback.ts', () => {
   assert.equal(roomOf(null, now), null);
   assert.deepEqual(byRoom(['a', 'b', 'c', 'd'], (id) => ({ a: 20, b: null, c: 80, d: 20 })[id] ?? null), ['c', 'a', 'd', 'b']);
 });
+
+test('roomOf: a model group whose windows all reset has its full room left, like providerLimit', () => {
+  const now = 1000;
+  assert.equal(roomOf([{ group: 'Gemini', pct: 100, resetsAt: now - 1 }, { group: 'Claude and GPT', pct: 100, resetsAt: now + 5000 }], now), 100);
+});
