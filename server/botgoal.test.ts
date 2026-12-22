@@ -52,6 +52,15 @@ test('reject invalid baselines, keep zero, bound history and preserve first samp
   assert.equal(reached(g), true);
 });
 
+test('a failed check after the target is met keeps the goal reached and allows no new attempts', () => {
+  const tracked = ok(changeGoal(undefined, [], { ...proposal, tracking: true }, true, 'UTC')).goal!;
+  const id = tracked.id;
+  const met = ok(changeGoal(tracked, [], { action: 'read', id, value: 5 }, false, 'UTC')).goal!;
+  const failed = ok(changeGoal(met, [], { action: 'read', id, value: null, note: 'source offline' }, false, 'UTC')).goal!;
+  assert.equal(reached(failed), true);
+  assert.ok('error' in changeGoal(failed, [], { action: 'approve', id }, true, 'UTC'));
+});
+
 test('the Bot can restyle a metric without touching measurements, schedules or permissions', () => {
   const g = { ...ok(changeGoal(undefined, [], proposal, false, 'UTC')).goal!, tracking: true, remaining: 2 };
   const id = g.id;

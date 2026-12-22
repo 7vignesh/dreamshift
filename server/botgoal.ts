@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { WorkflowJob } from './store.ts';
 import { nextCron } from './cronzone.ts';
 
-import { chartColors, charts, metrics, metricFields, type Goal, type Metrics } from './goaltypes.ts';
+import { chartColors, charts, goalOnTarget, metrics, metricFields, type Goal, type Metrics } from './goaltypes.ts';
 import { clip } from '../web/imagerefs.ts';
 export type { Goal } from './goaltypes.ts';
 
@@ -20,8 +20,7 @@ export function changeMetric(bot: Metrics, jobs: WorkflowJob[], input: unknown, 
 }
 
 export function reached(g: Goal) {
-  const v = g.readings.at(-1)?.value;
-  return v != null && (g.direction === 'down' ? v <= g.target : v >= g.target);
+  return goalOnTarget(g);
 }
 
 type Change = { goal?: Goal; jobs: WorkflowJob[] } | { error: string };

@@ -88,7 +88,7 @@ function Trend({ goal, compact = false }: { goal: Goal; compact?: boolean }) {
   const latest = data.at(-1)!.value;
   const baseline = data.find((r) => r.value != null)?.value ?? null;
   const distance = baseline == null ? 0 : goal.target - baseline;
-  const done = latest != null && (goal.direction === "down" ? latest <= goal.target : latest >= goal.target);
+  const done = goalOnTarget(goal);
   const fraction = done
     ? 1
     : latest == null || baseline == null || !distance || distance > 0 !== (goal.direction === "up")
@@ -535,7 +535,7 @@ function MetricCard({ task, goal, ask, onClose }: { task: Task; goal: Goal; ask:
     if (!busy) setTrackingPreview(null);
   };
   const pendingBaseline = goal.readings[0].value == null;
-  const met = last.value != null && (goal.direction === "down" ? last.value <= goal.target : last.value >= goal.target);
+  const met = goalOnTarget(goal);
   const hasTrend = hasGoalValue(goal);
   const job = task.workflow?.jobs.find((j) => j.id === goal.id);
   const status = pendingBaseline

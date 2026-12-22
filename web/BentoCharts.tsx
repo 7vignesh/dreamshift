@@ -1,20 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import type { Goal } from "../server/goaltypes.ts";
+import { goalLatest, goalOnTarget, type Goal } from "../server/goaltypes.ts";
 import { uiLocale, useT } from "./i18n.ts";
 
-export function goalLatest(goal: Goal): number | null {
-  for (let i = goal.readings.length - 1; i >= 0; i--) {
-    const v = goal.readings[i].value;
-    if (v != null) return v;
-  }
-  return null;
-}
-
-export function goalOnTarget(goal: Goal): boolean {
-  const latest = goalLatest(goal);
-  if (latest == null) return false;
-  return goal.direction === "down" ? latest <= goal.target : latest >= goal.target;
-}
+export { goalLatest, goalOnTarget };
 
 export function formatGoalValue(value: number, unit: string, short = false): string {
   const rounded = Math.abs(value) >= 10 || Number.isInteger(value)
