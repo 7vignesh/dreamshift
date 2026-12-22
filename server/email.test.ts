@@ -134,6 +134,15 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
   // Fields the person typed (no address, or no date with a time) stay their own words.
   assert.equal(splitMail('Mon plan :\n\nÉtape: un\nBut: deux\nQuand: vendredi').text, 'Mon plan :\n\nÉtape: un\nBut: deux\nQuand: vendredi');
   assert.equal(splitMail('Contact :\n\nNom: Jane <jane@example.com>\nTél: 0151 2345 6789\nSociété: ACME').text, 'Contact :\n\nNom: Jane <jane@example.com>\nTél: 0151 2345 6789\nSociété: ACME');
+  // The line a phone adds, and a sign-off with a name, in Spanish and French as in English and German.
+  for (const end of ['Sent from my iPhone', 'Von meinem iPhone gesendet', 'Enviado desde mi iPhone', 'Envoyé de mon iPhone', 'Envoyé depuis mon appareil Galaxy']) {
+    assert.deepEqual(splitMail(`stop\n\n${end}`), { text: 'stop', own: 'stop', rest: end }, end);
+    assert.equal(commandOf(splitMail(`stop\n\n${end}`).own), '/stop', end);
+  }
+  for (const end of ['Thanks', 'Danke', 'Gracias', 'Muchas gracias,', 'Un saludo', 'Merci', 'Merci beaucoup !', 'Cordialement,']) assert.equal(commandOf(`stop\n\n${end}\nAda`), '/stop', end);
+  // The same words with more after them are the person's own.
+  assert.equal(commandOf('stop\nMerci de payer la facture'), null);
+  assert.equal(splitMail('Hola\n\nEnviado el informe a Bob').own, 'Hola\n\nEnviado el informe a Bob');
   assert.equal(commandOf('stop\nPlease look at the invoice from Bob'), null);
   assert.equal(commandOf('Please stop'), null);
   assert.equal(commandOf(''), null);
