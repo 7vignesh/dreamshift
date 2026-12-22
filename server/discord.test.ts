@@ -234,6 +234,23 @@ test('direct messages sent while Dreamshift was away run on the next session, in
   assert.deepEqual(texts().slice(0, -1), ['Dreamshift was away. Your messages from more than 24 hours ago did not run: send them again if you still need them.', 'Stopped.', 'OK, the next message starts a fresh chat.']);
 });
 
+test('a user taken off the list gets nothing more, even when they wrote last', async () => {
+  const { say } = await import('./channels.ts');
+  const DM2 = '400000000000000002';
+  const to = (channel: string) => calls.filter((c) => c.method === 'POST' && c.route === `/channels/${channel}/messages`);
+  dc.setDiscordAllow(null, [ADA, ZED]);
+  calls.length = 0;
+  event('MESSAGE_CREATE', { id: '950000000000000001', channel_id: DM2, author: { id: ZED, username: 'zed' }, content: 'help', type: 0 });
+  await until('the second user got the help', () => to(DM2).length > 0, 3000);
+  dc.setDiscordAllow(null, [ADA]);
+  calls.length = 0;
+  await say(null, 'Morning briefing', []);
+  assert.equal(to(DM2).length, 0, 'nothing goes to the removed user');
+  // The person writes again: the chat answers there.
+  dm(ADA, 'help', { id: '950000000000000002' });
+  await until('the person got the help', () => to(DM).length > 0, 3000);
+});
+
 test('the allowlist takes user ids only', () => {
   assert.throws(() => dc.setDiscordAllow(null, ['@ada']), /17 to 20 digits/);
   assert.deepEqual(dc.setDiscordAllow(null, [ADA, ` ${ADA} `]).allow, [ADA]);

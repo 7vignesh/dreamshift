@@ -185,6 +185,22 @@ test('a file Slack refuses to take is not completed as sent, and the sender hear
   assert.ok(!calls.some((c) => c.method === 'files.completeUploadExternal'), 'a refused file is not completed');
 });
 
+test('a user taken off the list gets nothing more, even when they wrote last', async () => {
+  const { say } = await import('./channels.ts');
+  sl.setSlackAllow(null, ['UADA00001', 'UBEN00001']);
+  const dmFrom = (user: string, channel: string, text: string) => sock!.send(JSON.stringify({ type: 'events_api', envelope_id: `e${++n}`, payload: { event: { type: 'message', channel, channel_type: 'im', user, text, ts: `${Date.now() / 1000 + n}` } } }));
+  calls.length = 0;
+  dmFrom('UBEN00001', 'D0003', 'help');
+  await until('the second user got the help', () => posted().some((c) => c.body.channel === 'D0003'), 3000);
+  sl.setSlackAllow(null, ['UADA00001']);
+  calls.length = 0;
+  await say(null, 'Morning briefing', []);
+  assert.ok(!posted().some((c) => c.body.channel === 'D0003'), 'nothing goes to the removed user');
+  // The person writes again: the chat answers there.
+  dmFrom('UADA00001', 'D0001', 'help');
+  await until('the person got the help', () => posted().some((c) => c.body.channel === 'D0001'), 3000);
+});
+
 test('the allowlist takes member ids only', () => {
   assert.throws(() => sl.setSlackAllow(null, ['@ada']), /U012AB3CD/);
   assert.deepEqual(sl.setSlackAllow(null, ['uada00001', 'UADA00001']).allow, ['UADA00001']);

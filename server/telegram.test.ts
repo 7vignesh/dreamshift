@@ -115,6 +115,20 @@ test('a file over 20 MB is said so, and its caption still counts', async () => {
   await until('both replies sent', () => sent(/up to 20 MB/) && sent(/fresh chat/), 3000);
 });
 
+test('an account taken off the list gets nothing more, even when it wrote last', async () => {
+  tg.setTelegramAllow(null, ['1001', '3003']);
+  queue.push(msg(3003, '/help'));
+  const toSecond = () => calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '3003').length;
+  await until('the second account got the help', () => toSecond() > 0, 3000);
+  tg.setTelegramAllow(null, ['1001']);
+  const before = toSecond();
+  await ch.say(null, 'Morning briefing', []);
+  assert.equal(toSecond(), before, 'nothing goes to the removed account');
+  // The person writes again: the chat answers there.
+  queue.push(msg(1001, '/help'));
+  await until('the person got the help', () => calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '1001' && /new/i.test(String(c.body.text))), 3000);
+});
+
 test('the allowlist takes numeric ids only', () => {
   assert.throws(() => tg.setTelegramAllow(null, ['@ada']), /numbers/);
   assert.deepEqual(tg.setTelegramAllow(null, ['1001', '3003', '3003']).allow, ['1001', '3003']);

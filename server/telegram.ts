@@ -138,7 +138,10 @@ export function telegramLink(person: string | null): TelegramStatus {
 export function setTelegramAllow(person: string | null, ids: unknown): TelegramStatus {
   const list = (Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? '').trim());
   if (list.some((x) => !/^\d{3,15}$/.test(x))) throw new Error('Telegram user ids are numbers.');
-  files.write(person, { allow: [...new Set(list)] });
+  // The chat's reply address follows the list (a private chat's id is the user's id): an account taken off it gets
+  // nothing more, scheduled runs included, until an allowed account writes.
+  const { chatId } = files.read(person);
+  files.write(person, { allow: [...new Set(list)], ...(chatId && !list.includes(chatId) ? { chatId: null } : {}) });
   return telegramStatus(person);
 }
 

@@ -253,3 +253,17 @@ test('withRest keeps the rest of a long mail whole at its 8000-character limit',
   assert.ok(out.includes(`${'a'.repeat(7999)}\n… (5 more characters)`), JSON.stringify(out.slice(-60)));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(out));
 });
+
+test('an address taken off the list is no longer the reply address; one still on it stays', async () => {
+  const { DATA_DIR } = await import('./store.ts');
+  const { setEmailAllow } = await import('./email.ts');
+  const box = path.join(DATA_DIR, 'channels', 'email', 'local');
+  const cfg = () => JSON.parse(fs.readFileSync(path.join(box, 'config.json'), 'utf8')) as { to: string | null; allow: string[] };
+  fs.mkdirSync(box, { recursive: true });
+  fs.writeFileSync(path.join(box, 'config.json'), JSON.stringify({ address: 'agent@example.com', allow: ['ada@example.com', 'bob@example.com'], to: 'Bob@Example.com', thread: { id: '<b1@example.com>', refs: [], subject: 'Hi' }, uidValidity: null, lastUid: 0 }));
+  setEmailAllow(null, ['ada@example.com', 'BOB@example.com']);
+  assert.equal(cfg().to, 'Bob@Example.com', 'still on the list');
+  setEmailAllow(null, ['ada@example.com']);
+  assert.equal(cfg().to, null);
+  assert.deepEqual(cfg().allow, ['ada@example.com']);
+});

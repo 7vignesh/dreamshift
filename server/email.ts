@@ -427,7 +427,11 @@ export function emailLink(person: string | null): EmailStatus {
 export function setEmailAllow(person: string | null, ids: unknown): EmailStatus {
   const list = (Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? '').trim());
   if (list.some((x) => !isAddress(x))) throw new Error('Type email addresses, like you@example.com.');
-  files.write(person, { allow: [...new Set(list.map(lower))] });
+  const allow = [...new Set(list.map(lower))];
+  // The chat's reply address follows the list: an address taken off it gets nothing more (scheduled runs included)
+  // until an allowed address writes.
+  const { to } = files.read(person);
+  files.write(person, { allow, ...(to && !allow.includes(lower(to)) ? { to: null, thread: null } : {}) });
   return emailStatus(person);
 }
 

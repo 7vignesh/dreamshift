@@ -19,7 +19,7 @@ import { asideUrls, BOLD, BOLD_ITALIC, botTaken, claimCode, clip, dropCodes, unb
 
 /** `names`: how each allowed user is called ("Ada Lovelace"), shown next to their id in Settings. */
 type DmCursor = { channel: string; lastTs?: string };
-type Config = { allow: string[]; names?: Record<string, string>; dms?: Record<string, DmCursor>; chatId: string | null; bot: string | null; botUserId: string | null; team: string | null; teamName: string | null; appId: string | null };
+type Config = { allow: string[]; names?: Record<string, string>; dms?: Record<string, DmCursor>; chatId: string | null; chatUser?: string | null; bot: string | null; botUserId: string | null; team: string | null; teamName: string | null; appId: string | null };
 type Secret = { bot: string; app: string };
 const files = store<Config, Secret>('slack', () => ({ allow: [], dms: {}, chatId: null, bot: null, botUserId: null, team: null, teamName: null, appId: null }));
 
@@ -213,7 +213,12 @@ export function slackLink(person: string | null): SlackStatus {
 export function setSlackAllow(person: string | null, ids: unknown): SlackStatus {
   const list = (Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? '').trim().toUpperCase());
   if (list.some((x) => !/^[UW][A-Z0-9]{6,14}$/.test(x))) throw new Error('Slack user ids look like U012AB3CD (profile › ⋯ › Copy member ID).');
-  files.write(person, { allow: [...new Set(list)] });
+  // The chat's reply address follows the list: a user taken off it gets nothing more (scheduled runs included) until
+  // an allowed user writes. Whose DM it is: `chatUser`, else (written before it) the DM cursor of that channel.
+  const { chatId, chatUser, dms = {} } = files.read(person);
+  const owner = chatUser ?? Object.entries(dms).find(([, d]) => d.channel === chatId)?.[0];
+  const keep = !!chatId && !!owner && list.includes(owner);
+  files.write(person, { allow: [...new Set(list)], dms: Object.fromEntries(Object.entries(dms).filter(([user]) => list.includes(user))), ...(chatId && !keep ? { chatId: null, chatUser: null } : {}) });
   return slackStatus(person);
 }
 
@@ -222,7 +227,7 @@ export function slackUnlink(person: string | null): SlackStatus {
   stop(person);
   dropCodes(person, 'slack');
   files.setSecret(person, null);
-  files.write(person, { bot: null, botUserId: null, team: null, teamName: null, appId: null, allow: [], names: {}, dms: {}, chatId: null });
+  files.write(person, { bot: null, botUserId: null, team: null, teamName: null, appId: null, allow: [], names: {}, dms: {}, chatId: null, chatUser: null });
   seenByPerson.delete(keyOf(person));
   conns.delete(keyOf(person));
   return slackStatus(person);
@@ -465,7 +470,7 @@ async function handle(person: string | null, token: string, env: Envelope) {
     // answers go to the user's direct message with the app.
     const dm = await call<{ channel?: { id?: string } }>(token, 'conversations.open', { users: user }).catch(() => null);
     if (!dm?.channel?.id) return;
-    files.write(person, { chatId: dm.channel.id });
+    files.write(person, { chatId: dm.channel.id, chatUser: user });
     recordDmCursor(person, user, dm.channel.id);
     return inbound(person, 'slack', { text: asCommand(String(p.text ?? '').trim() || 'help') });
   }
@@ -495,7 +500,7 @@ async function handleMessageEvent(person: string | null, token: string, ev: MsgE
     return;
   }
   if (ev.ts && !isNewMessage(person, ev.channel, ev.ts)) return;
-  files.write(person, { chatId: ev.channel });
+  files.write(person, { chatId: ev.channel, chatUser: ev.user ?? null });
   if (ev.user) recordDmCursor(person, ev.user, ev.channel, ev.ts);
   if (who === 'joined') {
     void rememberName(person, token, ev.user!);
