@@ -75,8 +75,8 @@ const isScript = (u: string) => /\.(sh|ps1|py|rb)(?:[?#]|$)/i.test(u);
 /** A loopback callback is not a sign-in page. URL normalizes host case and IPv6 address spelling. */
 function isSignInLink(link: string): boolean {
   try {
-    const { hostname } = new URL(link);
-    return hostname !== 'localhost' && hostname !== 'localhost.' && hostname !== '[::1]' && !/^127(?:\.\d{1,3}){3}$/.test(hostname);
+    const host = new URL(link).hostname.replace(/\.$/, '');
+    return host !== 'localhost' && !host.endsWith('.localhost') && host !== '[::1]' && host !== '[::]' && host !== '0.0.0.0' && !/^127(?:\.\d{1,3}){3}$/.test(host);
   } catch {
     return false;
   }

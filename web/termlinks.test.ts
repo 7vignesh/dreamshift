@@ -27,6 +27,10 @@ test('loopback callbacks cannot replace an actual sign-in link', () => {
     'http://[::1]:1455/auth/callback',
     'http://[0:0:0:0:0:0:0:1]:1455/auth/callback',
     'http://LOCALHOST:1455/auth/callback',
+    'http://app.localhost:1455/auth/callback',
+    'http://app.localhost.:1455/auth/callback',
+    'http://0.0.0.0:1455/auth/callback',
+    'http://[::]:1455/auth/callback',
     'http://127.0.0.2:1455/auth/callback',
   ]) {
     assert.equal(signInFrom('Listening on ' + callback), null, callback);
