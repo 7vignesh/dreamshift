@@ -48,13 +48,15 @@ function freePath(dir, name, exists = fs.existsSync) {
   return p;
 }
 
+/** Paths of downloads still running in any session of the app: all sessions save into the one Downloads folder. */
+const running = new Set();
+
 /**
  * Handles every download of `ses`. `dir()` is the Downloads folder; `tell(contents, info)` reaches the page that
  * started it (or the main window for a download of a <webview>). Paths already taken by a download still running
  * count as taken too, so two quick downloads of the same name do not write into one file.
  */
 function attach(ses, { dir, tell, exists = fs.existsSync }) {
-  const running = new Set();
   ses.on('will-download', (_e, item, contents) => {
     const p = freePath(dir(), item.getFilename(), (x) => running.has(x) || exists(x));
     running.add(p);
