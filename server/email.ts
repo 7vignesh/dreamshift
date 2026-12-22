@@ -256,8 +256,6 @@ export function withRest(text: string, rest: string): string {
   return `${text ? `${text}\n\n` : ''}[The rest of the mail, below what they wrote: quoted or forwarded text, signature]\n${r}\n[End of the rest of the mail]`;
 }
 
-/** A sign-off line ("Best regards," "Mit freundlichen Grüßen", "LG"), in the app's languages, alone on its line. */
-const SIGNOFF = /^((with |many |warm |kind |best |warmest |kindest )?(regards|wishes)|best|cheers|thanks( again| a lot)?|thank you|many thanks|all the best|sincerely( yours)?|yours( sincerely| truly)?|take care|(mit )?(freundlichen|besten|herzlichen|lieben|vielen|sonnigen) gr(ü|ue)(ß|ss)en|(viele|beste|liebe|herzliche|schöne) gr(ü|ue)(ß|ss)e|gr(ü|ue)(ß|ss)e|gruß|lg|vg|mfg|bg|danke( dir| euch| schön)?|vielen dank|beste|bis (bald|dann|später)|(muchas |mil )?gracias|(un |cordiales )?saludos?( cordiales)?|atentamente|merci( beaucoup| bien)?|(bien )?cordialement)[\s,.!]*$/i;
 const COMMAND = /^\/?(new|neu|stop|help|start)$/i;
 
 /**
@@ -268,8 +266,8 @@ export function commandOf(own: string): string | null {
   const lines = own.split('\n').map((l) => l.trim()).filter(Boolean);
   if (!lines.length || !COMMAND.test(lines[0])) return null;
   const after = lines.slice(1);
-  // A sign-off is also one the Inbox folds (`isSignoff`, web/mailview.ts: "Freundliche Grüsse", "Gruss Anna").
-  const signoff = SIGNOFF.test(after[0] ?? '') || isSignoff(after[0] ?? '');
+  // The same sign-offs the Inbox folds (`isSignoff`, web/mailview.ts), one list for both.
+  const signoff = isSignoff(after[0] ?? '');
   if (after.length && !(after.length <= 3 && signoff && after.every((l) => l.length <= 40))) return null;
   return `/${lines[0].replace(/^\//, '').toLowerCase()}`;
 }

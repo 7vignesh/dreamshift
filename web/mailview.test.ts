@@ -84,6 +84,10 @@ test("plain-text mail folds sign-offs written with ue for ü", () => {
   assert.equal(trimText("Hallo Max,\n\nsiehe unten.\n\nGruesse an alle im Team\nJane Muster").rest, "");
 });
 
+test("plain-text mail folds Spanish and French sign-offs", () => {
+  for (const signoff of ["Saludos,", "Un saludo,", "Atentamente,", "Cordialmente,", "Cordialement,", "Merci beaucoup !"]) assert.equal(trimText(`Hola Max:\n\nTe mando el archivo.\n\n${signoff}\nAna López\nEjemplo S.A.`).rest, "Ana López\nEjemplo S.A.", signoff);
+});
+
 test("plain-text mail folds more sign-offs with the name on the same line", () => {
   for (const signoff of ["Warm regards, Jane", "Best wishes, Jane Doe", "All the best, Jane", "Sincerely, Jane Doe", "Mit freundlichen Grüßen, Jakob", "Mit freundlichen Gruessen Jakob Muster", "Schöne Grüße, Jakob"]) {
     const t = `Hi Max,\n\nsee below.\n\n${signoff}\nHead of Sales\nAcme Inc`;

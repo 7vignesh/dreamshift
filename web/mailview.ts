@@ -80,9 +80,10 @@ export function recipientsLine(to: string | undefined, cc: string | undefined, m
 
 // Sign-off lines after which a mail's tail (name, title, address, legal footer) folds away. One short line. "ß" is
 // also "ss", as Swiss German writes it ("Freundliche Grüsse", "Mit freundlichen Grüssen"), and "ü" also "ue", as a
-// keyboard or system without umlauts writes it ("Viele Gruesse"), as the Email channel's `SIGNOFF` reads both.
+// keyboard or system without umlauts writes it ("Viele Gruesse"). In the app's languages, and the one list: the Email
+// channel reads it too (`commandOf` in server/email.ts).
 const SIGNOFF =
-  /^(viele|beste|liebe|herzliche|freundliche|schöne|sonnige) gr(ü|ue)(ß|ss)e[,.!]?$|^(mit (freundlichen|besten|herzlichen|lieben|vielen|sonnigen) gr(ü|ue)(ß|ss)en|mfg|vg|lg|bg|gru(ß|ss)|gr(ü|ue)(ß|ss)e|danke( dir| euch| ihnen)?|vielen dank|besten dank)[,.!]?$|^(best|kind|warm|many thanks and best)( regards| wishes)?[,.!]?$|^(regards|best regards|kind regards|warm regards|cheers|thanks|thank you|many thanks|all the best|best wishes|sincerely|yours|talk soon|speak soon)[,.!]?$/i;
+  /^((with |many |warm |kind |best |warmest |kindest |many thanks and best )?(regards|wishes)|many thanks and best|best|kind|warm|cheers|thanks( again| a lot)?|thank you|many thanks|all the best|sincerely( yours)?|yours( sincerely| truly)?|take care|talk soon|speak soon|(mit )?(freundlichen|besten|herzlichen|lieben|vielen|sonnigen) gr(ü|ue)(ß|ss)en|(viele |beste |liebe |herzliche |freundliche |schöne |sonnige )?gr(ü|ue)(ß|ss)e|gru(ß|ss)|lg|vg|mfg|bg|danke( dir| euch| ihnen| schön)?|vielen dank|besten dank|beste|bis (bald|dann|später)|(muchas |mil )?gracias|(un |cordiales )?saludos?( cordiales)?|atentamente|cordialmente|merci( beaucoup| bien)?|(bien )?cordialement)[\s,.!]*$/i;
 
 /** Whether one line is a sign-off ("Viele Grüße", "Best,", "Cheers"). */
 // "Gruß Reiner", "Viele Grüße, Jakob", "Best, Jane Doe": a sign-off with the name on the same line.
