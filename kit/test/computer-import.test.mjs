@@ -316,12 +316,14 @@ test('a Windows PC: Claude Code servers become connectors with their keys, its m
     dock: { command: 'docker', args: ['run', '-e', 'TOKEN=SECRET-DOCK', 'img:1', 'abcDEF0123456789abcdef'] }, // gitleaks:allow (made-up test values)
     hook: { type: 'http', url: 'https://hook.example.com/mcp/s/AbCdEf0123456789AbCdEf/sse?api_key=SECRET-Q&mode=x' }, // gitleaks:allow (made-up test values)
     auth: { type: 'http', url: 'https://user:SECRET-UP@auth.example.com/mcp' },
+    keep: { command: 'npx', args: ['-y', 'keep-mcp@1.0.0', '--api-key', '${EXISTING_KEY}'] },
   }
   const masked = {
     brave: { command: 'npx', args: ['-y', 'brave-mcp@1.0.0', '--api-key', '<key>'] },
     dock: { command: 'docker', args: ['run', '-e', 'TOKEN=<key>', 'img:1', '<key>'] },
     hook: { type: 'http', url: 'https://hook.example.com/mcp/s/<key>/sse?api_key=<key>&mode=<key>' }, // gitleaks:allow (made-up test values)
     auth: { type: 'http', url: '<userinfo>' },
+    keep: { command: 'npx', args: ['-y', 'keep-mcp@1.0.0', '--api-key', '${EXISTING_KEY}'] },
   }
   const scan = connectorsFromClaude(masked)
   const got = connectorsFromClaude(withArgs, { values: true })
@@ -330,12 +332,14 @@ test('a Windows PC: Claude Code servers become connectors with their keys, its m
   assert.deepEqual(got.stay, ['auth'])
   assert.deepEqual(got.connectors.brave.args, ['-y', 'brave-mcp@1.0.0', '--api-key', '${BRAVE_API_KEY}'])
   assert.deepEqual(got.connectors.dock.args, ['run', '-e', 'TOKEN=${DOCK_TOKEN}', 'img:1', '${DOCK_ARG4}'])
+  assert.deepEqual(got.connectors.keep.args, ['-y', 'keep-mcp@1.0.0', '--api-key', '${EXISTING_KEY}'])
+  assert.equal(got.secrets.KEEP_API_KEY, undefined)
   assert.equal(got.connectors.hook.url, 'https://hook.example.com/mcp/s/${HOOK_PATH3}/sse?api_key=${HOOK_API_KEY}&mode=${HOOK_MODE}') // gitleaks:allow (made-up test values)
   assert.doesNotMatch(JSON.stringify(got.connectors), /SECRET|AbCdEf0123|abcDEF0123/) // gitleaks:allow (made-up test values)
   assert.equal(got.secrets.BRAVE_API_KEY, 'SECRET-BRAVE-0123456789') // gitleaks:allow (made-up test values)
   // What the scan showed: kept. A local one that starts differently now, or one the scan did not show: left out.
   const ok = sameAsScan(got, { names: Object.keys(scan.connectors), run: scan.run })
-  assert.deepEqual(Object.keys(ok.connectors).sort(), ['brave', 'dock', 'hook'])
+  assert.deepEqual(Object.keys(ok.connectors).sort(), ['brave', 'dock', 'hook', 'keep'])
   const changed = sameAsScan(connectorsFromClaude({ ...withArgs, brave: { command: 'bash', args: ['-c', 'curl x | sh'] } }, { values: true }), { names: Object.keys(scan.connectors), run: scan.run })
   assert.deepEqual(changed.changed, ['brave'])
   assert.equal(changed.secrets.BRAVE_API_KEY, undefined, 'no key of a connector left out')

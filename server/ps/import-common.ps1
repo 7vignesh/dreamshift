@@ -33,7 +33,7 @@ function MaskArgs($a) {
   foreach ($y in @($a)) {
     $x = [string]$y
     $kv = [regex]::Match($x, '^(--?[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)=(.+)$')
-    if ($prev -match '^--?[A-Za-z0-9_-]+$' -and $prev -match $KEYISH -and -not $x.StartsWith('-')) { $out += '<key>' }
+    if ($prev -match '^--?[A-Za-z0-9_-]+$' -and $prev -match $KEYISH -and -not $x.StartsWith('-') -and $x -notmatch '^\$\{[A-Za-z0-9_]+\}$') { $out += '<key>' }
     elseif ($kv.Success -and $kv.Groups[1].Value -match $KEYISH -and $kv.Groups[2].Value -notmatch '^\$\{[A-Za-z0-9_]+\}$') { $out += ($kv.Groups[1].Value + '=<key>') }
     elseif (IsKeyArg $x) { $out += '<key>' }
     else { $out += $x }
