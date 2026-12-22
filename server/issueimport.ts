@@ -390,6 +390,10 @@ export function csvColumns(header: string[]): Partial<Record<CsvField, number[]>
       if (at < 0) continue;
       out[f] = [at];
       used.add(at);
+      if (f === 'assignee' && name === 'assignee') {
+        const email = norm.indexOf('assignee email');
+        if (email >= 0) out[f].push(email);
+      }
       break;
     }
   }
@@ -540,7 +544,8 @@ export function fromCsv(rows: string[][], name: string, personOf: (cell: string)
     const completed = cell(r, 'completed');
     let status = csvStatus(cell(r, 'status'));
     if (completed && !/^(false|no|n|off|unchecked|0)$/i.test(completed) && status !== 'canceled') status = 'done';
-    const assignee = personOf(listCell(cell(r, 'assignee')));
+    const email = col.assignee?.[1];
+    const assignee = personOf(listCell(cell(r, 'assignee'))) ?? (email === undefined ? null : personOf(listCell(r[email] ?? '')));
     if (status === 'todo' && !assignee) status = 'backlog';
     const labels = [...new Set((col.labels ?? []).flatMap((i) => listCell(r[i] ?? '').split(/[,;|]/).map((l) => clip(l.trim(), 30)).filter(Boolean)))];
     const due = csvDate(cell(r, 'due'), dueDayFirst, tz);

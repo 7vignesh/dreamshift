@@ -386,3 +386,9 @@ test('CSV import: punctuation in a single project name keeps same-title tasks se
   assert.deepEqual(previewCsv('Title;Project Name\nShip;"App; QA"', 'team.csv').groups, ['App; QA']);
   assert.deepEqual(previewCsv('Name,Projects\nShip,"App, QA"', 'asana.csv').groups, ['App']);
 });
+
+test('CSV import falls back to Assignee Email when Assignee is empty or unknown', () => {
+  const rows = parseCsv('Title,Assignee,Assignee Email\nReview,,jane@example.com\nReport,J. Doe,jane@example.com');
+  const { items } = fromCsv(rows, 'tasks.csv', (cell) => cell === 'jane@example.com' ? 'jane' : null);
+  assert.deepEqual(items.map((i) => [i.assignee, i.status]), [['jane', 'todo'], ['jane', 'todo']]);
+});
