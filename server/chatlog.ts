@@ -15,6 +15,7 @@ import path from 'node:path';
 import { insideReal } from './authz.ts';
 import { DATA_DIR, getEvents, listTasks, type ChatEvent } from './store.ts';
 import { clip } from '../web/imagerefs.ts';
+import { instantOf } from '../web/wallclock.ts';
 
 export type ChatEntry = {
   /** ms */
@@ -44,11 +45,9 @@ export function wallOf(at: number, tz?: string | null): number {
   d.setUTCFullYear(p.year);
   return d.getTime();
 }
-/** The instant that shows the wall clock `wall` (from `wallOf`) in `tz`. */
+/** The instant that shows the wall clock `wall` (from `wallOf`) in `tz`; a time the clock skips is the time it skipped to. */
 export function instantAt(wall: number, tz?: string | null): number {
-  let t = wall - (wallOf(wall, tz) - wall);
-  t = wall - (wallOf(t, tz) - t);
-  return t;
+  return instantOf(wall, -Infinity, tz ?? undefined) ?? wall;
 }
 /** "2026-12-03 19:09" in `tz` (the server's zone without one). */
 export const stamp = (at: number, tz?: string | null) => new Date(wallOf(at, tz)).toISOString().slice(0, 16).replace('T', ' ');

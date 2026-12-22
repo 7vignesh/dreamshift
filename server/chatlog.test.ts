@@ -90,6 +90,12 @@ test('the person\'s zone: times, the chat day and the tools\' dates are on their
   assert.equal(parseWhen('2026-12-13', false, 'America/Los_Angeles'), Date.parse('2026-12-13T00:00-08:00'));
 });
 
+test("the person's zone: a clock time it skips lands on the time it skipped to", () => {
+  const LA = 'America/Los_Angeles';
+  assert.equal(parseWhen('2026-03-08 02:30', false, LA), Date.parse('2026-03-08T10:30:00Z'));
+  assert.equal(parseWhen('2026-03-08', false, 'America/Havana'), Date.parse('2026-03-08T05:00:00Z'));
+});
+
 test('context of a new session: threads (cut), last two days, hint to the tools', () => {
   const home = path.join(dir, 'home-ann');
   fs.mkdirSync(path.join(home, '.claude', 'wa'), { recursive: true });
