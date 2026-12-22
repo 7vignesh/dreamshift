@@ -238,7 +238,8 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
   const values = drawn.flat(2).flatMap((d) => (d ? [d.lo, d.hi] : []));
   let lo = Math.min(0, ...values);
   let hi = Math.max(0, ...values);
-  if (values.length && (scatter || first.kind === 'line')) {
+  // Use a tighter scale only when no group draws from a baseline (columns or filled areas).
+  if (values.length && chart.groups.every((g) => g.kind === 'line' || g.kind === 'scatter')) {
     const highs = values.filter((_, i) => i % 2 === 1);
     lo = Math.min(...highs);
     hi = Math.max(...highs);

@@ -658,6 +658,19 @@ test('pptx: a chart frame is drawn from its chart part as an SVG', () => {
   assert.ok(html.includes('<svg class="chart"') && html.includes('<path d="M'), 'the line of the series');
 });
 
+test('pptx: columns in a line-first combination chart start at a visible zero line', () => {
+  const series = (values: number[]) => `<c:ser><c:val><c:numLit><c:ptCount val="${values.length}"/>${values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}</c:numLit></c:val></c:ser>`;
+  const axes = '<c:axId val="1"/><c:axId val="2"/>';
+  const buf = pptxWithChart(`<c:chartSpace xmlns:c="c"><c:chart><c:plotArea><c:lineChart>${series([96, 98])}${axes}</c:lineChart><c:barChart><c:barDir val="col"/>${series([94, 100])}${axes}</c:barChart></c:plotArea></c:chart></c:chartSpace>`);
+  const html = pptxPage('combo.pptx', buf, '');
+  const svg = html.match(/<svg class="chart"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? '';
+  assert.match(svg, />0<\/text>/, 'the shared value axis includes zero');
+  const baseline = Number(svg.match(/<line [^>]*y1="([\d.]+)"[^>]*stroke="#bfbfbf"/)?.[1]);
+  const columns = [...svg.matchAll(/<rect [^>]*y="([\d.]+)"[^>]*height="([\d.]+)"/g)];
+  assert.equal(columns.length, 2);
+  for (const [, y, height] of columns) assert.ok(Math.abs(Number(y) + Number(height) - baseline) < 0.02);
+});
+
 test('pptx: line charts honor the presentation setting for blank cells', () => {
   const points = [10, 20, null, 30, 40].map((v, i) => v === null ? '' : `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('');
   for (const [mode, moves, lines] of [['gap', 2, 2], [undefined, 2, 2], ['span', 1, 3], ['zero', 1, 4]] as const) {
