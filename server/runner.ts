@@ -124,7 +124,7 @@ import { SessionState, canSteer, claudeSessionEvents, steerDecision } from './se
 import { Acp, Updates, acpExited, GOOGLE_VERIFICATION, agyLoginArgs, agyBin, agyStartFailure, agySupportsSteer, isAcpSteerBusy, isAcpSteerDeclined, allowPermission, guardedPermission, googleModels, bridgeServer, BRIDGE, readOnlyPermission, parseAgyWarning, stoppedLastTurn, AFTER_STOP_NOTE, type AcpChild, type AcpPromptResult } from './antigravity.ts';
 import { agentAuthEnv, agentSpec, keyAuth, wrapperMode, antigravityModel, fullAccessCalls, lowReasoningCalls, modelCall, readOnlyCalls, resumeWay, sessionModels, traitCalls, withConfig, withInstructions, type AcpAgentSpec, type AcpCall, type AcpSession } from './acpagents.ts';
 import { acpSpawn, remember } from './acpprobe.ts';
-import { type Provider, KINDS, loginFileFacts, LOOP_KINDS, accountOf, accountsOf as providerAccountsOf, baseIdOf, cachedProviderSubPcts, knownAccountEmails, orderedAccountsOf, agentKeyEnv, agyAccountEnv, cannotRunText, claudeCannotRun, refusedModel, codexAccountEnv, agyRun, needsKey, providerStatus, providerModels, loginCommandsOf, signedInQuiet, tierModelsFor, claudeEnv, claudeSettings, codexBin, codexCli, credentialToUse, elsewhereProblem, engineOf, getProvider, runsElsewhere, listProviders, ownerSession, portableSession, readKey, readKeyFor, readSharedKeyFor } from './providers.ts';
+import { type Provider, KINDS, loginFileFacts, LOOP_KINDS, accountOf, accountsOf as providerAccountsOf, baseIdOf, cachedProviderSubPcts, knownAccountEmails, orderedAccountsOf, agentKeyEnv, agyAccountEnv, cannotRunText, claudeCannotRun, dropModelNotice, refusedModel, codexAccountEnv, agyRun, needsKey, providerStatus, providerModels, loginCommandsOf, signedInQuiet, tierModelsFor, claudeEnv, claudeSettings, codexBin, codexCli, credentialToUse, elsewhereProblem, engineOf, getProvider, runsElsewhere, listProviders, ownerSession, portableSession, readKey, readKeyFor, readSharedKeyFor } from './providers.ts';
 import { freshAgyBeforeCopy, freshAgyBeforeTurn } from './agyfresh.ts';
 import { blocksReloginProvider, codexReloginTargets, reloginRunner } from './relogin.ts';
 import { LimitBook, firstLive, replacementsFor, byRoom, cappedUntil, exhaustedUntil, limitMarkOf, limitNote, moveUpTarget, walkOrder, quotaText, resetsIn, roomOf, signedOutError } from './fallback.ts';
@@ -2531,7 +2531,7 @@ async function runTurn(task0: Task, text: string, mode: Mode, by: UserBy, askId?
 /** The error a turn ends with: a missing engine in plain words, else the error with the run-as wrapper's refusal. */
 export function turnErrorText(error: string, refusal: string | null, stderrTail?: string | null): string {
   const missing = ENGINE_MISSING.find(([re]) => re.test(error.trim()));
-  return missing ? missing[1] : withStderrTail(withRefusal(error, refusal), stderrTail);
+  return missing ? missing[1] : dropModelNotice(withStderrTail(withRefusal(error, refusal), stderrTail));
 }
 
 function setLiveMessages(taskId: string, run: Run, value: boolean) {

@@ -1539,6 +1539,17 @@ export function refusedModel(error: string | null | undefined): string | null {
   return error.match(/issue with the selected model \(([^)\n]+)\)/i)?.[1] ?? null;
 }
 
+/** Claude Code prints the same "[claude-code:unrecognized_model]" line as a mere notice for a Claude model newer than
+ *  itself, and runs it. With a model we list the line is never why a turn failed: without it the real reason shows, and a
+ *  bare crash is one again (crashRetryDelay). */
+export function dropModelNotice(error: string): string {
+  const rest = error.replace(/\[claude-code:unrecognized_model\] (\{[^\n]*\})\s*/g, (line, json: string) => {
+    const model = json.match(/"model"\s*:\s*"([^"\\\n]+)"/)?.[1];
+    return model && KINDS.claude.models.includes(model) ? '' : line;
+  });
+  return rest === error ? error : rest.replace(/\. stderr:\s*$/, '').trim();
+}
+
 /** What to tell the person about a model Claude Code cannot run on `p`: which model, why, and where to pick another
  *  (the task's model: ⌘⇧M, ⌘K → Model…). */
 export function cannotRunText(model: string, p: Provider, providers: Provider[] = listProviders()): string {

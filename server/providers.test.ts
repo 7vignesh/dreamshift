@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accountOf, antigravityErrorStatus, cannotRunText, catalogExisting, claudeCannotRun, defaultKeyName, firstWorking, inferProvider, pickKey, probeAntigravity, refusedModel, takesCap, nearAddress, needsKey, parseCodexRateLimits, parseOpenRouterUsage, withCustomKey, type Provider } from './providers.ts';
+import { accountOf, antigravityErrorStatus, cannotRunText, catalogExisting, claudeCannotRun, defaultKeyName, dropModelNotice, firstWorking, inferProvider, pickKey, probeAntigravity, refusedModel, takesCap, nearAddress, needsKey, parseCodexRateLimits, parseOpenRouterUsage, withCustomKey, type Provider } from './providers.ts';
 
 const claude: Provider = { id: 'claude', kind: 'claude', name: 'Claude', models: ['opus', 'sonnet'] };
 const openrouter: Provider = { id: 'openrouter', kind: 'openrouter', name: 'OpenRouter', models: ['moonshotai/kimi-k3.1-pro', 'shared/model'] };
@@ -231,6 +231,15 @@ test('the model Claude Code refused, from either form of its error (#1600)', () 
   assert.equal(refusedModel("There's an issue with the selected model (llama3.2:3b). It may not exist or you may not have access to it."), 'llama3.2:3b');
   for (const e of [null, undefined, '', 'Claude Code process exited with code 1', 'API Error: 529 overloaded', 'The agent wrote about the selected model in a file.'])
     assert.equal(refusedModel(e), null, String(e));
+});
+
+test("Claude Code's notice for a listed Claude model it does not know yet is not why a turn failed", () => {
+  const exit = 'Claude Code process exited with code 1';
+  const notice = (m: string) => `[claude-code:unrecognized_model] {"model":"${m}","query_source":"sdk"}`;
+  assert.equal(dropModelNotice(`${exit}. stderr: ${notice('claude-opus-5-6')}`), exit);
+  assert.equal(dropModelNotice(`${exit}. stderr: ${notice('claude-opus-5-6')}\nError: EACCES: permission denied`), `${exit}. stderr: Error: EACCES: permission denied`);
+  // A model nobody lists is still a refused one.
+  for (const e of [`${exit}. stderr: ${notice('gemma4:e4b')}`, exit, 'API Error: 529 overloaded']) assert.equal(dropModelNotice(e), e);
 });
 
 test('plain words for a model Claude Code cannot run: which model, why, where to pick another (#1600)', () => {
