@@ -410,3 +410,9 @@ test('CSV import falls back to Assignee Email when Assignee is empty or unknown'
 test('CSV import: a status with a curly apostrophe is canceled like the straight one', () => {
   assert.deepEqual(['Won’t Do', 'Won’t Fix'].map(csvStatus), ['canceled', 'canceled']);
 });
+
+test('CSV import: "Unstarted" has not begun yet, like "Not started"', () => {
+  assert.deepEqual(['Unstarted', 'Started'].map(csvStatus), ['todo', 'progress']);
+  const { items } = fromCsv(parseCsv('Title,Status,Assignee\nWrite the docs,Unstarted,jane\nPlan the launch,Unstarted,\n'), 'tasks.csv', (cell) => cell || null);
+  assert.deepEqual(items.map((i) => i.status), ['todo', 'backlog']);
+});

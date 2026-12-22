@@ -410,8 +410,8 @@ export function csvStatus(s: string): IssueStatus {
   if (/^not\b/.test(v)) return 'todo';
   if (/\b(done|closed|complete|completed|resolved|finished|shipped|released|erledigt)\b/.test(v)) return 'done';
   if (/review|qa\b|testing|to check|verify/.test(v)) return 'review';
-  // Jira's "Selected for Development", "Ready", "Not started": not begun yet.
-  if (/^(to ?do|open|new|selected|ready|planned|next|not started)\b/.test(v)) return 'todo';
+  // Jira's "Selected for Development", "Ready", "Not started", "Unstarted": not begun yet.
+  if (/^(to ?do|open|new|selected|ready|planned|next|not started|unstarted)\b/.test(v)) return 'todo';
   if (/progress|doing|started|active|in dev|development|working|blocked/.test(v)) return 'progress';
   if (/backlog|icebox|triage|someday|idea|later|unscheduled/.test(v)) return 'backlog';
   return 'todo';
