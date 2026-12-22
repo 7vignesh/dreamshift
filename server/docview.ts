@@ -402,9 +402,10 @@ function roundShown(n: number, dec: number): number {
  *  characters and plain ones such as a space. Not what formatNumber writes itself (a currency sign standing alone, the
  *  minus and brackets of a negative section, %, the commas that scale), nor padding (`_x`), fill (`*x`), colours or
  *  locales. Nothing for a section without digits. */
-function textAround(section: string, cur: string | undefined): [string, string, string] {
+function textAround(section: string, cur: string | undefined): [string, string, string | null] {
   const parts: { text: string; digit?: boolean }[] = [];
-  // Where the currency sign stands among the parts (`lead`: the text before it, "+" in "+$#,##0").
+  // Where the currency sign stands among the parts (`lead`: the text before it, "+" in "+$#,##0"; null when it stands
+  // behind the number).
   let curAt = -1;
   for (let i = 0; i < section.length; i++) {
     const ch = section[i]!;
@@ -420,7 +421,11 @@ function textAround(section: string, cur: string | undefined): [string, string, 
       if (end < 0) return ['', '', ''];
       if (curAt < 0 && cur && section.startsWith(`[$${cur}`, i)) curAt = parts.length;
       i = end;
-    } else if (ch === '_' || ch === '*') i++;
+    } else if (ch === '_' || ch === '*') {
+      i++;
+      // A fill ("*$") shows the sign, padding ("_$") only leaves its width.
+      if (curAt < 0 && ch === '*' && section[i] === cur) curAt = parts.length;
+    } else if (/^general/i.test(section.slice(i))) return ['', '', curAt < 0 ? null : ''];
     else if (ch === '0' || ch === '#' || ch === '?') parts.push({ text: '', digit: true });
     else {
       const escaped = ch === '\\';
@@ -439,7 +444,7 @@ function textAround(section: string, cur: string | undefined): [string, string, 
     const t = xs.filter((x) => x.text !== cur).map((x) => x.text).join('');
     return t.trim() ? t : '';
   };
-  return [join(parts.slice(0, first)), join(parts.slice(last + 1)), curAt < 0 || curAt > first ? '' : join(parts.slice(0, curAt))];
+  return [join(parts.slice(0, first)), join(parts.slice(last + 1)), curAt < 0 || curAt > first ? null : join(parts.slice(0, curAt))];
 }
 
 /** The text a format section shows without its number: quoted and escaped text, plain characters, the currency of
@@ -645,7 +650,7 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const [before, after, lead] = textAround(pick, cur);
   s = before + s + after;
   // The sign goes where the format puts it: "+$#,##0" is +$1,234.
-  if (cur && !(before + after).includes(cur)) s = pick.indexOf(cur) < pick.search(/[#0]/) ? `${lead}${cur}${s.slice(lead.length)}` : `${s} ${cur}`;
+  if (cur && !(before + after).includes(cur)) s = lead === null ? `${s} ${cur}` : `${lead}${cur}${s.slice(lead.length)}`;
   const neg = v < 0 && !negativeSection;
   const paren = v < 0 && negativeSection && /\(/.test(negativeSection);
   return paren ? `(${s})` : neg || (v < 0 && negativeSection && !paren && /-/.test(negativeSection)) ? `-${s}` : s;

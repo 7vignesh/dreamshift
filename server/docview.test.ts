@@ -212,6 +212,15 @@ test('number formats: a + in the format shows, as in Excel ("+0.0%" of 0.052 is 
   assert.equal(formatNumber(12345, '0.00E+00'), '1.23E+04', 'the + of an exponent is not text');
 });
 
+test('number formats: a 0 in a tag or a text does not move the currency sign behind the number', () => {
+  assert.equal(formatNumber(1500, '[>=1000000]$0.0,,"M";[>=1000]$0.0,"K";$0'), '$1.5K');
+  assert.equal(formatNumber(1234, '[Color10]$#,##0;[Red]-$#,##0'), '$1,234');
+  assert.equal(formatNumber(1234, '"Q10 "$#,##0'), 'Q10 $1,234');
+  assert.equal(formatNumber(1234, '*$#,##0'), '$1,234', 'a sign that fills the cell stands in front too');
+  assert.equal(formatNumber(1234, '[Color10]#,##0 [$€-407]'), '1,234 €', 'a sign behind the number stays there');
+  assert.equal(formatNumber(1234, '[$₹-4009]General_)'), '₹1234');
+});
+
 test('number formats: a section without digits shows its own text (Accounting zero is "$ -", not "0 $")', () => {
   const usd = '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)';
   assert.equal(formatNumber(1234.5, usd), '$1,234.50');
