@@ -21,8 +21,8 @@ export const HINTS: Record<HintId, { key: string; say: string; used: (e: KeyEv) 
   stop: { key: 'X', say: 'to stop', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'x' },
   option: { key: '1', say: 'to pick it', used: (e) => plain(e) && /^[1-9]$/.test(e.key) },
   undo: { key: 'Z', say: 'to undo', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'z' },
-  next: { key: '→', say: 'for the next chat', used: (e) => plain(e) && e.key === 'ArrowRight' },
-  help: { key: '?', say: 'for all keys', used: (e) => e.key === '?' },
+  next: { key: '→', say: 'for the next chat', used: (e) => plain(e) && !e.shiftKey && e.key === 'ArrowRight' },
+  help: { key: '?', say: 'for all keys', used: (e) => plain(e) && e.key === '?' },
 };
 
 export const isHintId = (s: string | null | undefined): s is HintId => !!s && Object.hasOwn(HINTS, s);
