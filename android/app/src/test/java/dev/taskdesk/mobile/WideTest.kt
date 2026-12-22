@@ -31,6 +31,12 @@ class WideTest {
         assertFalse(Wide.listHidden(false, "a", "a", true))
     }
 
+    @Test fun toastClearsTheFabAboveTheBottomBar() {
+        // #5672: with the 80 dp bottom bar the FAB reaches 80 + 16 + 56 = 152 dp; the toast must start above it.
+        assertTrue(Wide.toastBottomDp(bottomBar = true) > Wide.NAV_BAR_HEIGHT + 16 + 56)
+        assertEquals(84, Wide.toastBottomDp(bottomBar = false))
+    }
+
     @Test fun shortcuts() {
         assertEquals(Shortcuts.Key.NewTask, Shortcuts.of(KeyEvent.KEYCODE_N, ctrl = true, shift = false))
         assertEquals(Shortcuts.Key.Refresh, Shortcuts.of(KeyEvent.KEYCODE_R, ctrl = true, shift = false))

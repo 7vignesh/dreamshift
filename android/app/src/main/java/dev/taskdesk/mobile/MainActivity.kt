@@ -531,6 +531,7 @@ class MainActivity : ComponentActivity() {
                         dev.taskdesk.mobile.ui.LeaveDemoBar(onLeave = store::unpair)
                     }) else null,
                 ) {
+                    var inTabScaffold = false
                     when {
                         pairing == null || addingServer -> {
                             val joining by store.joining.collectAsStateWithLifecycle()
@@ -719,7 +720,9 @@ class MainActivity : ComponentActivity() {
                                 onNew = { store.loadNewTask(pid); newTaskProject = pid; newTask = true },
                             )
                         }
-                        else -> Scaffold(
+                        else -> {
+                            inTabScaffold = true
+                            Scaffold(
                             containerColor = LocalPalette.current.bg,
                             bottomBar = {
                                 // A wide window has the rail instead (WideFrame).
@@ -821,6 +824,7 @@ class MainActivity : ComponentActivity() {
                                     Store.Tab.SETTINGS -> settingsScreen()
                                 }
                             }
+                            }
                         }
                     }
                     if (pairing != null) dev.taskdesk.mobile.ui.ApprovalPopup(store.vault)
@@ -847,8 +851,9 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     // The shortcut hint after a tap on a main action with a keyboard connected (PhoneKeys.kt).
-                    dev.taskdesk.mobile.ui.KeyHintPill(Modifier.align(Alignment.BottomCenter))
-                    ToastHost(Modifier.align(Alignment.BottomCenter))
+                    val bottomBar = inTabScaffold && !frame
+                    dev.taskdesk.mobile.ui.KeyHintPill(Modifier.align(Alignment.BottomCenter), bottomBar = bottomBar)
+                    ToastHost(Modifier.align(Alignment.BottomCenter), bottomBar = bottomBar)
                 }
                 }
                 }
@@ -1184,10 +1189,10 @@ class MainActivity : ComponentActivity() {
 
     /** The toast: it collects its flow itself, so a toast coming and going redraws only itself. */
     @Composable
-    private fun ToastHost(modifier: Modifier) {
+    private fun ToastHost(modifier: Modifier, bottomBar: Boolean = false) {
         val toast by store.toast.collectAsStateWithLifecycle()
         val active = toast ?: return
-        ToastBar(active, modifier, onNext = { n -> store.toast.value = null; store.open(n) }, onDone = { if (store.toast.value === active) store.toast.value = null })
+        ToastBar(active, modifier, bottomBar = bottomBar, onNext = { n -> store.toast.value = null; store.open(n) }, onDone = { if (store.toast.value === active) store.toast.value = null })
     }
 
     /** A priority task entered Needs you while its chat is not open: the banner at the top. Below it, a voice recording
@@ -1519,11 +1524,11 @@ private fun NotificationDestination(store: Store, editing: Boolean, onOpen: (Str
 
 /** What just happened, for 6 s, with Undo (where the action has one) and Next task (the oldest in Needs you). */
 @Composable
-private fun ToastBar(t: Store.Toast, modifier: Modifier, onNext: (String) -> Unit, onDone: () -> Unit) {
+private fun ToastBar(t: Store.Toast, modifier: Modifier, bottomBar: Boolean = false, onNext: (String) -> Unit, onDone: () -> Unit) {
     val p = LocalPalette.current
     LaunchedEffect(t.at) { delay(6_000); onDone() }
     Row(
-        modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 84.dp).fillMaxWidth()
+        modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = Wide.toastBottomDp(bottomBar).dp).fillMaxWidth()
             .heightIn(min = 52.dp).background(p.ink, RoundedCornerShape(12.dp)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

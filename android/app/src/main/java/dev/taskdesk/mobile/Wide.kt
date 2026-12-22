@@ -16,6 +16,8 @@ object Wide {
     const val READABLE = 820
     /** Single pages (Settings, To-dos) on a wide window. */
     const val PAGE = 720
+    /** Material 3's bottom NavigationBar height (dp) on a narrow window. */
+    const val NAV_BAR_HEIGHT = 80
 
     fun isWide(widthDp: Int) = widthDp >= MIN_WIDTH
 
@@ -32,6 +34,13 @@ object Wide {
         before == null -> fullWidthDefault
         else -> hidden
     }
+
+    /** Bottom offset (dp above the system navigation bar) of the toast: above a 16 dp + 56 dp FAB, and above the
+     *  bottom NavigationBar too while it is shown, where the screen's FAB sits higher (#5672). */
+    fun toastBottomDp(bottomBar: Boolean) = 84 + if (bottomBar) NAV_BAR_HEIGHT else 0
+
+    /** Bottom offset of the shortcut hint pill: 64 dp above the toast. */
+    fun keyHintBottomDp(bottomBar: Boolean) = toastBottomDp(bottomBar) + 64
 
     /** "Chat full width by default" (Settings › App › This device): this device only, like the iPhone's `Store.chatFullscreenKey`. */
     private const val KEY = "chatFullscreen"

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import dev.taskdesk.mobile.KeyHints
 import dev.taskdesk.mobile.PhoneKeys
 import dev.taskdesk.mobile.SettingsTree
+import dev.taskdesk.mobile.Wide
 import dev.taskdesk.mobile.api.KeybindingAction
 import dev.taskdesk.mobile.api.KeybindingAsk
 import dev.taskdesk.mobile.api.KeybindingList
@@ -271,11 +272,11 @@ internal fun KeybindingsPage(
 
 /** The shortcut hint's pill (web/KeyHint.tsx): "Next time: E to archive", for 2.6 s. */
 @Composable
-internal fun KeyHintPill(modifier: Modifier) {
+internal fun KeyHintPill(modifier: Modifier, bottomBar: Boolean = false) {
     val h by KeyHints.shown.collectAsState()
     val p = LocalPalette.current
     LaunchedEffect(h) { if (h != null) { delay(2_600); KeyHints.shown.value = null } }
-    AnimatedVisibility(h != null, modifier.navigationBarsPadding().padding(bottom = 148.dp), enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(h != null, modifier.navigationBarsPadding().padding(bottom = Wide.keyHintBottomDp(bottomBar).dp), enter = fadeIn(), exit = fadeOut()) {
         val (key, say) = h ?: ("" to "")
         Text(
             tr("Next time: {key} {say}", "key" to key, "say" to tr(say)),
