@@ -56,6 +56,13 @@ test('block pages by their title; normal pages are none', () => {
   for (const t of ['', 'LinkedIn Login, Sign in | LinkedIn', 'Access denied to your files? Here is how', 'Just a moment of your time']) assert.equal(sb.blockOfTitle(t), null, t);
 });
 
+test("a block page on Cloudflare's helper host gets no card", () => {
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', owner: 'ann' });
+  assert.equal(sb.siteBlocked(t.id, 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/f/x', 'cloudflare'), null);
+  assert.equal(cards(t.id).length, 0);
+  assert.notEqual(sb.siteBlocked(t.id, 'https://dash.cloudflare.com/', 'cloudflare'), null);
+});
+
 test('no residential IP: one card per task and site, Set up a residential IP; the tick sends only domain, kind and exit', async () => {
   const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', owner: 'ann' });
   const said = sb.siteBlocked(t.id, 'https://www.example-shop.com/login?next=/orders/123', 'akamai');

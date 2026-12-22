@@ -136,7 +136,7 @@ export function siteBlocked(taskId: string, url: string, how: BlockHow, env: Nod
   }
   if (ownHost(host) || !getTask(taskId)) return null;
   const site = siteOf(host);
-  if (HARD_HELPERS.includes(site)) return null;
+  if (HARD_HELPERS.some((h) => host === h || host.endsWith(`.${h}`))) return null;
   const exit = exitOf(site, env);
   const state: State = !browserExits(env).careful ? 'setup' : exit === 'home' ? 'home' : 'try';
   const events = getEvents(taskId) as Card[];

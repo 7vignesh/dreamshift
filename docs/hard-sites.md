@@ -30,7 +30,7 @@ access-denied page (Cloudflare, Akamai, HUMAN, Imperva, a plain 403) and still i
 often passes by itself or through `cfsolve.ts`). Only titles from Chrome's target events: nothing runs in the page. The
 agent tells Dreamshift what only it sees (a refused sign-in, "unusual activity", DataDome's captcha) with the tool
 `site_blocked`. The person's own pages (this machine, its network, the Dreamshift network, `.test` names) get no card: no exit helps
-there. Each task gets one card per site and state:
+there. A block page on a helper host (such as `challenges.cloudflare.com`) gets no card either. Each task gets one card per site and state:
 
 | State | Card | Options |
 | --- | --- | --- |
