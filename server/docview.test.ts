@@ -704,3 +704,11 @@ test('fontStack keeps a long font name whole at 64 characters', () => {
   assert.equal(stack.split(',')[0], 'a'.repeat(63));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(stack), JSON.stringify(stack));
 });
+
+test('pptx: a later chart series can extend the category axis', () => {
+  const series = (labels: string[], values: number[]) => `<c:ser><c:cat><c:strLit><c:ptCount val="${labels.length}"/>${labels.map((label, i) => `<c:pt idx="${i}"><c:v>${label}</c:v></c:pt>`).join('')}</c:strLit></c:cat><c:val><c:numLit><c:ptCount val="${values.length}"/>${values.map((value, i) => `<c:pt idx="${i}"><c:v>${value}</c:v></c:pt>`).join('')}</c:numLit></c:val></c:ser>`;
+  const buf = pptxWithChart(`<c:chartSpace xmlns:c="c"><c:chart><c:plotArea><c:lineChart>${series(['Jan', 'Feb'], [14, 18])}${series(['January', 'February', 'Mar'], [12, 16, 20])}${series(['January', 'February', 'March', 'Apr'], [11, 15, 19, 22])}</c:lineChart></c:plotArea></c:chart></c:chartSpace>`);
+  const html = pptxPage('categories.pptx', buf, '');
+  const labels = [...html.matchAll(/text-anchor="middle"[^>]*>([^<]+)<\/text>/g)].map((match) => match[1]);
+  assert.deepEqual(labels, ['Jan', 'Feb', 'Mar', 'Apr']);
+});
