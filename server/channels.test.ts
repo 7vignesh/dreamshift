@@ -276,6 +276,10 @@ test('asideUrls: the address ends before the punctuation that ends a sentence', 
   assert.equal(set('&lt;ada@example.com&gt;'), '[ada@example.com]');
   assert.equal(set('https://example.com/x&gt; and'), '[https://example.com/x]&gt; and');
   assert.equal(set('just https:// alone'), 'just https:// alone');
+  // Chinese and Japanese text has no space after its punctuation: the address ends there, and the bold after it is bold.
+  assert.equal(set('请看 https://example.org/报告?日期=今天，明天确认。'), '请看 [https://example.org/报告?日期=今天]，明天确认。');
+  assert.equal(set('こちら（https://example.org/a）、よろしく'), 'こちら（[https://example.org/a]）、よろしく');
+  assert.equal(ch.toChatText('请看 https://example.org/report，**明天**确认。'), '请看 https://example.org/report，*明天*确认。');
 });
 
 test('toChatText: an autolink keeps its address, a type in angle brackets stays, HTML tags go', () => {
