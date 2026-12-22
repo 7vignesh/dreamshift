@@ -87,8 +87,23 @@ test('an agent renames its own Bot and changes its job; a higher budget waits fo
   const ok = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/reply`, { text: 'budget-yes', askId: card.id });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal(store.getTask(t.id)!.bot!.budget, 50);
-  assert.equal((await callApi(agent, 'POST', `/api/tasks/${t.id}/bot`, { off: true })).status, 200);
+  // Ending the Bot is the person's own click: the agent's end would drop its level.
+  assert.equal((await callApi(agent, 'POST', `/api/tasks/${t.id}/bot`, { off: true })).status, 403);
+  assert.equal(store.getTask(t.id)!.bot!.name, 'Linedesk OSS Manager');
+  assert.equal((await callApi({ ...LOCAL_CTX, via: 'other-task' }, 'POST', `/api/tasks/${t.id}/bot`, { off: true })).status, 403);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/bot`, { off: true })).status, 200);
   assert.equal(store.getTask(t.id)!.bot, null);
+});
+
+test('a level-0 Bot\'s agent cannot end the Bot and come back at level 1', async () => {
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/bot`, { name: 'Ops', face: '🤖', job: 'j', level: 0 })).status, 200);
+  const agent = { ...LOCAL_CTX, via: t.id };
+  const end = await callApi(agent, 'POST', `/api/tasks/${t.id}/bot`, { off: true });
+  assert.equal(end.status, 403, JSON.stringify(end.body));
+  assert.equal(store.getTask(t.id)!.bot!.level, 0);
+  assert.equal((await callApi(agent, 'POST', `/api/tasks/${t.id}/bot`, { name: 'Ops', face: '🤖', job: 'j', level: 1 })).status, 200);
+  assert.equal(store.getTask(t.id)!.bot!.level, 0, 'a higher level stays a proposal');
 });
 
 test('an agent asks for level 2: the rest is saved, and only the person approves the level', async () => {

@@ -2019,8 +2019,9 @@ export function register(router: Router) {
         }
         if (action === 'bot') {
           // Make the task a Bot, change it (only the fields given) or end it (`off: true`); docs/bots.md.
-          // An agent (also a Bot on itself, through the api tool) may do all a person does in Bot settings; a higher
-          // budget only as a proposal the person approves on a card: a text a Bot reads can never give it more money.
+          // An agent (also a Bot on itself, through the api tool) may do most of what a person does in Bot settings; a
+          // higher budget or level only as a proposal the person approves on a card, and never the end of the Bot: a
+          // text a Bot reads can never give it more money or freedom.
           const byAgent = ctx.actor.kind === 'agent' || !!ctx.via;
           const goalRequest = body.goal as { action?: string; id?: string } | null | undefined;
           if (goalRequest?.action === 'preview-track') {
@@ -2033,6 +2034,9 @@ export function register(router: Router) {
           const fixed = isFixedBot(task);
           if (body.off === true) {
             if (fixed) return json(res, 400, { error: 'This Bot cannot be ended here.' });
+            // Ending a Bot drops its level (and budget) altogether: like a higher level, the person's own click only,
+            // never an agent's (a text a Bot reads must not free it from its level).
+            if (byAgent && task.bot) return json(res, 403, { error: 'Only the person ends a Bot (Bot settings › End Bot).' });
             if (task.bot) activity(task.id, 'schedule', `No longer a Bot (was ${task.bot.name})`, { by: byOf(ctx, task.id) });
             const goals = metrics(task.bot);
             const jobs = goals.length ? task.workflow?.jobs.filter(job => !goals.some(g => g.id === job.id)) : undefined;
