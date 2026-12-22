@@ -23,7 +23,7 @@ Now write to the Dreamshift number from your own WhatsApp.
 ## In the chat
 
 - Write or speak as in any chat. Voice notes are transcribed; photos and files reach the agent.
-- Questions come with numbered choices: answer `2`, or `1, 3` (also `1 and 3`, `1 und 3`, `1 y 3`, `1 et 3`), or in words.
+- Questions come with numbered choices: answer `2`, or `1, 3` (also `1 and 3`, `1 und 3`, `1 y 3`, `1 et 3`, and full-width digits such as `２` or `１，３`), or in words.
 - `/new` starts a fresh chat, `/stop` stops the agent, `/help` lists the commands.
 - Messages you send while Dreamshift is off, asleep or offline reach the agent once it is back, in the order you sent them. Messages more than 24 hours old do not run, and one line in the chat says so. Commands and numbers follow the same rule.
 - The agent can set up routines with you (a morning briefing, reminders before appointments). They are ordinary Dreamshift schedules of that chat; you can end them there.

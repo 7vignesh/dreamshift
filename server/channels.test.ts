@@ -175,6 +175,15 @@ test('picks: "and" between the numbers in each of the app\'s languages', () => {
   assert.deepEqual(ch.routeReply([ask], '1 y 3').body, { text: 'Resumen\nCierre', askId: 'a' });
 });
 
+test('picks: full-width digits and commas, as a Japanese or Chinese keyboard types them', () => {
+  assert.deepEqual(ch.picks('２', 3), [2]);
+  for (const t of ['1，3', '１，３', '１ y ３']) assert.deepEqual(ch.picks(t, 3), [1, 3], t);
+  // Still a message: a number no choice has, and words.
+  for (const t of ['４', '２ please', 'ｏｋ']) assert.equal(ch.picks(t, 3), null, t);
+  const ask = { id: 'a', at: 1, kind: 'ask', question: 'どれにしますか？', options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] } as never;
+  assert.deepEqual(ch.routeReply([ask], '２').body, { text: 'B', askId: 'a' });
+});
+
 test('outgoingMd: a card goes out in the language it is given', () => {
   const ev = { id: 'm', at: 1, kind: 'ask', question: 'Welche?', options: [{ label: 'A' }, { label: 'B' }], links: [], commands: [], multi: true } as never;
   assert.match(ch.outgoingMd(ev, false, 'de')!.text, /Antworte mit einer oder mehreren Zahlen/);
