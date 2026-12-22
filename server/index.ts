@@ -46,7 +46,7 @@ import { DATA_DIR, broadcast, getEvents, getTask, indexPrs, listTasks, onChange,
 import { noteStopping, restartNotice } from './serverupdate.ts';
 import { hiddenRow } from '../shared/items/hiddenrows.ts';
 import { syncOfferCard } from './handover.ts';
-import { attachTerminal, isPersonTerminal } from './terminal.ts';
+import { attachTerminal, isPersonTerminal, killPersonTerminals } from './terminal.ts';
 import { isRevealPath, startMobile } from './mobile.ts';
 import { startSigninReturn } from './signinreturn.ts';
 import { notifyPerson, notifyTodo, startPush } from './push.ts';
@@ -562,8 +562,34 @@ const clients = new Map<import('ws').WebSocket, Ctx>();
 // A person removed from the server (Settings › Team): their open windows get no more live messages.
 onPersonRemoved((id) => {
   for (const [c, ctx] of clients) if (ctx.person === id) c.close(4003, 'removed');
+  // Every other connection they opened before (terminals, the browser live view, the computer's channel, the Chrome
+  // bridge, shared dev servers) ends too, and so do the terminals that run as them: a check at the upgrade alone
+  // would leave them open.
+  for (const s of personSockets.get(id) ?? []) s.destroy();
+  personSockets.delete(id);
+  killPersonTerminals(id);
   dropInvited(id);
 });
+/** Each person's upgraded connections, so that removing them from the server ends them all (onPersonRemoved). */
+const personSockets = new Map<string, Set<import('node:stream').Duplex>>();
+/** Notes an upgrade of a person's connection; false (and the socket refused) when they are no longer on the server,
+ *  e.g. removed while the connection was still opening. */
+function keepUpgrade(ctx: Ctx, socket: import('node:stream').Duplex): boolean {
+  const id = ctx.person;
+  if (!id) return true;
+  if (isMultiplayer() && !getPerson(id)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\ncontent-length: 0\r\n\r\n');
+    return false;
+  }
+  let set = personSockets.get(id);
+  if (!set) personSockets.set(id, (set = new Set()));
+  set.add(socket);
+  socket.once('close', () => {
+    set.delete(socket);
+    if (!set.size && personSockets.get(id) === set) personSockets.delete(id);
+  });
+  return true;
+}
 // A person added in Settings › Team: root's status says done, so people.json has them: read it again now, without a
 // restart (invites.ts). Only on a shared server.
 if (isMultiplayer()) watchAddStatus();
@@ -673,6 +699,7 @@ const onUpgrade = (req: http.IncomingMessage, socket: import('node:stream').Dupl
 };
 
 function upgradeAs(ctx: Ctx, req: http.IncomingMessage, socket: import('node:stream').Duplex, head: Buffer, url: URL) {
+  if (!keepUpgrade(ctx, socket)) return;
   // Per-share origin WebSocket upgrades (`<id>.share.*`): route strictly to the shared port, never Dreamshift's `/ws`.
   const shareHostId = shareIdOf(requestHost(req), req.headers[SHARE_HEADER], meshName());
   if (shareHostId) {
@@ -872,7 +899,7 @@ server.listen(PORT, '127.0.0.1', () => {
   startTaskTmpSweep();
   // The server's own sign-in address on its Dreamshift network's public name (signinreturn.ts), when mesh.sh set it up.
   if (isServer() && !DEMO) startSigninReturn();
-  startMobile(api, sendMedia, (req, socket, head, url, ctx) => browserWss.handleUpgrade(req, socket, head, (ws) => handleLiveView(ws, url, ctx)));
+  startMobile(api, sendMedia, (req, socket, head, url, ctx) => void (keepUpgrade(ctx, socket) && browserWss.handleUpgrade(req, socket, head, (ws) => handleLiveView(ws, url, ctx))));
   // WhatsApp chats (whatsapp.ts): the links saved before connect again. Off with TASKDESK_WHATSAPP=off.
   if (!DEMO && process.env.TASKDESK_WHATSAPP !== 'off') startWhatsApp(isMultiplayer() ? listPeople().map((p) => p.id) : [null]);
   // The assistant chat on every messenger (channels.ts): the other adapters connect again too.

@@ -232,6 +232,11 @@ export function killTaskTerminals(taskId: string) {
   for (const term of terms.values()) if (term.taskId === taskId) killTerminal(term.id);
 }
 
+/** Kill every running terminal that runs as this person (they were removed from the server). */
+export function killPersonTerminals(person: string) {
+  for (const term of terms.values()) if (term.person === person) killTerminal(term.id);
+}
+
 /** Running terminals (for tests and checks). */
 export const runningTerminals = (taskId?: string) => [...terms.values()].filter((t) => t.exitCode === null && (taskId === undefined || t.taskId === taskId)).map((t) => t.id);
 
