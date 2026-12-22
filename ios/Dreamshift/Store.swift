@@ -126,21 +126,41 @@ final class Store: ObservableObject {
     }
 
     /// The list as last loaded (ListCache), so the app opens on it, also after iOS ended it in the background. Read
-    /// and decoded off the main thread (a long list took a noticeable moment before the first frame); until it is in,
-    /// the list shows its shadow rows (`fetched` is false), as before the first load.
+    /// and decoded off the main thread (a long list took a noticeable moment before the first frame). While it is read
+    /// (`restoring`, at most `restoreHold`) the list stays empty on the page's background, as the launch screen was:
+    /// the first rows a person sees are the saved ones, not shadow rows that turn into them a moment later. Only a
+    /// read that takes longer, or no saved list, shows the shadow rows (`fetched` is false), as before the first load.
     private func loadSaved() {
-        guard let p = pairing, !p.isDemo else { return }
+        guard let p = pairing, !p.isDemo, ListCache.exists else { return }
         let key = p.label
+        restoring = true
+        Task { [weak self] in
+            try? await Task.sleep(for: Store.restoreHold)
+            if self?.restoring == true { self?.restoring = false }
+        }
         Task.detached(priority: .userInitiated) { [weak self] in
-            let saved = ListCache.load(for: key)
+            let saved = Perf.interval("list cache read") { ListCache.load(for: key) }
             await self?.takeSaved(saved, key: key)
         }
     }
 
+    /// The saved list is being read at the start (`loadSaved`): the list shows neither rows nor shadow rows yet.
+    @Published private(set) var restoring = false
+    /// The longest the list waits for the saved list before it shows shadow rows (a long list on an older phone).
+    nonisolated static let restoreHold: Duration = .milliseconds(400)
+
     /// The saved list, unless a list from the server came in first (it is newer) or the pairing changed meanwhile.
+    /// With the ETag it was saved with, the first load after the start asks only for what changed since (a 304 or a
+    /// delta, `jsonListBy`), not the whole list again. The ETag names the server's text of exactly that list, so an
+    /// unchanged list is current however old the copy is.
     private func takeSaved(_ saved: ListCache.Saved?, key: String) {
+        defer { if restoring { restoring = false } }
         guard let saved, pairing?.label == key, !fetched, listEtag == nil else { return }
         server = saved.tasks
+        if let tag = saved.etag {
+            listEtag = tag
+            listed = saved.tasks
+        }
         if listAt == nil { listAt = saved.at }
         // Who the app acted as when it saved the list: the list opens on Mine at once, not on everyone's tasks.
         if me == nil, let m = saved.me { me = m; Host.isServer = m.multiplayer; Host.person = m.multiplayer ? m.person : nil }
@@ -435,6 +455,7 @@ final class Store: ObservableObject {
         loaded = false
         fetched = false
         listIn = false
+        if restoring { restoring = false }
     }
 
     /// Pairs with any Dreamshift code: a phone code at once (`pair`), a computer's join code (`needsToken`) after the
@@ -549,7 +570,10 @@ final class Store: ObservableObject {
             // Another server became current while this one answered: its answer is not for the screen.
             guard pairing == api.pairing else { return }
             me = m
-            if let p = pairing, !p.isDemo, !server.isEmpty { ListCache.save(server, for: p.label, me: m) }
+            // The list the ETag names with it (a list the server sent), else the one on screen without an ETag.
+            if let p = pairing, !p.isDemo, !server.isEmpty {
+                if let listed, let tag = listEtag { ListCache.save(listed, for: p.label, me: m, etag: tag) } else { ListCache.save(server, for: p.label, me: m) }
+            }
             if let p = pairing, !p.isDemo, let hub = m.hub, Servers.rename(p.id, to: hub) { servers = Servers.all }
             if let l = m.language, let lang = Lang(rawValue: l) { L10n.shared.set(lang) }
             Host.isServer = m.multiplayer
@@ -722,7 +746,7 @@ final class Store: ObservableObject {
                 listEtag = got.etag
                 listed = list
                 server = Store.mergeLoaded(server, list)
-                if let p = pairing, !p.isDemo { ListCache.save(list, for: p.label, me: me); touchedAt = Date() }
+                if let p = pairing, !p.isDemo { ListCache.save(list, for: p.label, me: me, etag: got.etag); touchedAt = Date() }
                 listIn = true
                 withAnimation(.snappy) { markFetched(); publish() }
                 ChatCache.prefetch(list, api: api)
@@ -1372,7 +1396,9 @@ final class Store: ObservableObject {
 /// the time it was last current (`touch`: a 304 means the list is still right). One list, for the paired Dreamshift.
 enum ListCache {
     /// `me`: who the app acted as (nil in a file from before it), so the next start filters Mine before /api/me answers.
-    struct Saved: Codable { var key: String; var at: Date; var tasks: [TaskItem]; var me: Me? }
+    /// `etag`: the server's ETag of exactly `tasks` (nil in a file from before it, or a list the app put together): the
+    /// first load after a start sends it and gets a 304 or only what changed (Store.takeSaved).
+    struct Saved: Codable { var key: String; var at: Date; var tasks: [TaskItem]; var me: Me?; var etag: String? }
     private static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("task-list.json")
     private static let atKey = "listCacheAt"
     /// Saves and the clear in order: a save queued before `clear()` never writes the list of the server before after it.
@@ -1385,8 +1411,11 @@ enum ListCache {
         return s
     }
 
-    static func save(_ tasks: [TaskItem], for key: String, me: Me? = nil) {
-        let s = Saved(key: key, at: Date(), tasks: tasks, me: me), url = file
+    /// A saved list is there (any server's: `load` checks the key). Cheap, for the start (Store.loadSaved).
+    static var exists: Bool { FileManager.default.fileExists(atPath: file.path) }
+
+    static func save(_ tasks: [TaskItem], for key: String, me: Me? = nil, etag: String? = nil) {
+        let s = Saved(key: key, at: Date(), tasks: tasks, me: me, etag: etag), url = file
         disk.async {
             guard let data = try? JSONEncoder().encode(s) else { return }
             try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

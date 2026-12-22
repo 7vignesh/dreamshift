@@ -1,0 +1,18 @@
+{
+  "about": "The phone apps' chat list status while the list updates (iPhone ListStatus.swift, Android ListStatus.kt; both run every case). The list on screen stays; the status says only what matters: nothing while an update is quick or the list is recent, a small sync mark at the end of the list's search field (where Clear sits once there is text) once an update takes longer than syncAfterMs, the old list's time once the list on screen is older than staleAfterMs and the update takes that long, and offline or an error after that. listAgeMs null: no list yet (the shadow rows say it).",
+  "syncAfterMs": 800,
+  "staleAfterMs": 600000,
+  "cases": [
+    { "name": "a current list shows nothing", "state": { "updating": false, "updatingForMs": 0, "listAgeMs": 5000, "offline": false, "error": false }, "show": "none" },
+    { "name": "a quick update shows nothing", "state": { "updating": true, "updatingForMs": 300, "listAgeMs": 5000, "offline": false, "error": false }, "show": "none" },
+    { "name": "a quick update of an old list shows nothing yet", "state": { "updating": true, "updatingForMs": 300, "listAgeMs": 10800000, "offline": false, "error": false }, "show": "none" },
+    { "name": "a slow update of a recent list: the sync mark", "state": { "updating": true, "updatingForMs": 1200, "listAgeMs": 120000, "offline": false, "error": false }, "show": "sync" },
+    { "name": "a slow update at the edge of recent: still the sync mark", "state": { "updating": true, "updatingForMs": 800, "listAgeMs": 600000, "offline": false, "error": false }, "show": "sync" },
+    { "name": "a slow update of an old list: its time", "state": { "updating": true, "updatingForMs": 1200, "listAgeMs": 10800000, "offline": false, "error": false }, "show": "stale" },
+    { "name": "no list yet: the shadow rows say it", "state": { "updating": true, "updatingForMs": 5000, "listAgeMs": null, "offline": false, "error": false }, "show": "none" },
+    { "name": "an update that waits wins over an old offline flag", "state": { "updating": true, "updatingForMs": 1200, "listAgeMs": 120000, "offline": true, "error": false }, "show": "sync" },
+    { "name": "offline after the update gave up", "state": { "updating": false, "updatingForMs": 0, "listAgeMs": 10800000, "offline": true, "error": false }, "show": "offline" },
+    { "name": "an error after the update", "state": { "updating": false, "updatingForMs": 0, "listAgeMs": 5000, "offline": false, "error": true }, "show": "error" },
+    { "name": "offline wins over an error", "state": { "updating": false, "updatingForMs": 0, "listAgeMs": 5000, "offline": true, "error": true }, "show": "offline" }
+  ]
+}

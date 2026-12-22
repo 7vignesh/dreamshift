@@ -20,7 +20,21 @@ class ChatCache(ctx: Context) {
     fun saveTasks(list: List<TaskItem>) = saveTasksText(encodeTasks(list))
     /** The list as saved, worked out off the main thread (Store: a long list took a frame or more to encode). */
     fun encodeTasks(list: List<TaskItem>): String = json.encodeToString(ListSerializer(TaskItem.serializer()), list)
-    fun saveTasksText(text: String) = write("tasks.json", text)
+    /** Saves the list; `etag`: the server's ETag of exactly this list (a list the server sent as it is), else none. The
+     *  ETag file goes before the list changes and comes back only after the list is whole, so a crash between never
+     *  pairs an ETag with another list. */
+    fun saveTasksText(text: String, etag: String? = null) {
+        val tag = File(dir, ETAG)
+        if (tag.exists() && !tag.delete()) return
+        if (write("tasks.json", text) && etag != null) write(ETAG, etag)
+    }
+    /** The server's ETag of the saved list (null: none, an older cache or a list the app put together): the first load
+     *  after a start sends it and gets a 304 or only what changed (Store). */
+    fun listEtag(): String? = read(ETAG) { it.trim().takeIf { t -> t.isNotEmpty() } }
+    /** When the saved list was last current (ms, this phone's clock): the time of its file, null without one. */
+    fun listAt(): Long? = runCatching { File(dir, "tasks.json").lastModified().takeIf { it > 0 } }.getOrNull()
+    /** The saved list is still current (a 304): its time moves on, nothing is written. */
+    fun touchList(at: Long = System.currentTimeMillis()) { runCatching { File(dir, "tasks.json").takeIf { it.exists() }?.setLastModified(at) } }
     /** Who the phone acted as when the list was saved: the next start filters Mine before GET /api/me answers. */
     fun me(): Me? = read("me.json") { json.decodeFromString(Me.serializer(), it) }
     fun saveMe(me: Me) = write("me.json", json.encodeToString(Me.serializer(), me))
@@ -39,12 +53,13 @@ class ChatCache(ctx: Context) {
 
     private fun name(id: String) = "chat-" + id.filter { it.isLetterOrDigit() || it == '-' } + ".json"
     private fun <T> read(name: String, parse: (String) -> T): T? = runCatching { File(dir, name).takeIf { it.exists() }?.readText()?.let(parse) }.getOrNull()
-    private fun write(name: String, text: String) {
+    private fun write(name: String, text: String): Boolean =
         // The folder moves away while another server is current (ServerFiles): made again when it is not there.
-        runCatching { dir.mkdirs(); val tmp = File(dir, "$name.tmp"); tmp.writeText(text); tmp.renameTo(File(dir, name)) }
-    }
+        runCatching { dir.mkdirs(); val tmp = File(dir, "$name.tmp"); tmp.writeText(text); tmp.renameTo(File(dir, name)) }.getOrDefault(false)
 
     companion object {
+        /** The saved list's ETag, next to tasks.json. */
+        const val ETAG = "tasks.etag"
         const val KEEP_CHATS = 30
         const val KEEP_EVENTS = 400
     }

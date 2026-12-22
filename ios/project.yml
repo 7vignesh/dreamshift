@@ -228,6 +228,8 @@ targets:
         buildPhase: resources
       - path: ../web/connection.cases.json  # the request rule, the same cases as Android's ConnectionRulesTest
         buildPhase: resources
+      - path: ../web/liststatus.cases.json  # the chat list's status while it updates (ListStatus.swift), the same cases as Android's ListStatusTest
+        buildPhase: resources
       - path: ../web/outbox.cases.json  # the outbox rule (OutboxRulesTests), the same cases as web/outbox.test.ts and Android
         buildPhase: resources
       - path: ../web/rowstatus.cases.json  # a task row's status line, the same cases as web/rowstatus.test.ts

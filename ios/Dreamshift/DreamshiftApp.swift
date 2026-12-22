@@ -39,7 +39,11 @@ struct DreamshiftApp: App {
         // `-demoApp 1`: the built-in demo ("Try the demo"), so screenshots need no Dreamshift of their own.
         if UserDefaults.standard.bool(forKey: "demoApp") { Demo.reset(); Demo.pairing.save() }
         #endif
-        _store = State(initialValue: Store())
+        let store = Store()
+        _store = State(initialValue: store)
+        // A start: the Dreamshift network's node starts now, while the first screen is built, not with the first
+        // request after it (the saved list shows meanwhile; Store.loadSaved). The requests then wait for this start.
+        if let server = store.pairing?.mesh { Task.detached(priority: .userInitiated) { _ = try? await MeshNet.ensure(server) } }
     }
 
     var body: some Scene {

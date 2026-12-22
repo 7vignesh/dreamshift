@@ -74,7 +74,7 @@ then the app installs as an APK from the GitHub Actions run and works without pu
 - Task list: Chats splits into "Needs you · n" and "Working · n" while something works; swipe left archives (To
   Scheduled for a scheduled chat, Unarchive in Archived), swipe right reminds in 1 hour (Unremind in Later), both with Undo
   in the toast, and a long press shows the same as a menu (owner's tasks only); pull to refresh; shadow rows on the
-  first load and an "Updating…" line while the list is read after coming to the front.
+  first load and, while the list is read after coming to the front, a small sync mark once it takes longer than 800 ms (`ListStatus.kt`).
 - Chat menu: Later › At… (date, then time), Unremind, Compact session (a Claude session while idle), Runs on (the
   places but Auto, when there is a choice; never incognito). A queued message shows Queued · Send now · Cancel. A Bot's
   chat starts with its tiles (Outcome, Shipped, Spend, Next; a tap opens its Bot sheet). Rules in `ui/ChatExtras.kt`

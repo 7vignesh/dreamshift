@@ -121,6 +121,26 @@ sleep 1
 shot 8-task-list-updating
 adb shell am force-stop "$pkg"
 
+# The task list during a slow update (ListStatus): the small sync mark at the end of the open search field, then an
+# old list's line.
+adb shell am start -n "$activity" --ez demo true --ez demoSyncing true
+for attempt in $(seq 1 15); do
+  if dump_ui && grep -Fq 'Updating…' "$out/ui.xml"; then break; fi
+  sleep 2
+done
+sleep 1
+shot 8b-task-list-syncing
+adb shell am force-stop "$pkg"
+
+adb shell am start -n "$activity" --ez demo true --ez demoStaleList true
+for attempt in $(seq 1 15); do
+  if dump_ui && grep -Fq 'Showing the list from' "$out/ui.xml"; then break; fi
+  sleep 2
+done
+sleep 1
+shot 8c-task-list-stale
+adb shell am force-stop "$pkg"
+
 open_list connectors 4-connectors "google-work"
 open_list keys 5-keys "OPENAI_API_KEY"
 open_list computer 6-computer "Alice"

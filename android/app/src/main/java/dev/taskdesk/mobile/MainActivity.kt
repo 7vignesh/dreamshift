@@ -888,6 +888,7 @@ class MainActivity : ComponentActivity() {
         val people by store.people.collectAsStateWithLifecycle()
         val hiddenRows by store.hidden.collectAsStateWithLifecycle()
         val updating by store.updating.collectAsStateWithLifecycle()
+        val listAt by store.listAt.collectAsStateWithLifecycle()
         val refreshing by store.refreshing.collectAsStateWithLifecycle()
         val archiveMore by store.archiveMore.collectAsStateWithLifecycle()
         val archiveSearchResults by store.archiveSearchResults.collectAsStateWithLifecycle()
@@ -923,7 +924,9 @@ class MainActivity : ComponentActivity() {
             workingChip = me?.workingChip == true, offline = offline, bots = bots,
             viewer = Viewer.of(listMe), who = who, onWho = store::setWho, people = people,
             whoShown = personal.whoShown(Viewer.of(listMe).shared), smartOrder = personal.smartOrder, botsOn = botsOn,
-            hidden = hiddenRows, updating = updating, refreshing = refreshing,
+            hidden = hiddenRows, updating = updating, refreshing = refreshing, listAt = listAt,
+            // Who the list comes from, as the iPhone's Host.name: the server on a shared one, else Dreamshift.
+            host = if (listMe?.multiplayer == true) tr("the server") else "Dreamshift", // i18n-ignore: product name
             onRefresh = store::pullRefresh, onRowAction = store::listAction, onPin = store::setPin, onSeen = store::markSeen,
             onPriority = { t, on, minutes -> store.setPriority(t.id, on, minutes) },
             archiveMore = archiveMore,
@@ -1404,6 +1407,13 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("demoLang")?.let { I18n.set(this, it) }
         // `--ez demoRestart true` (CI screenshots): the task list while the server updates itself.
         if (intent?.getBooleanExtra("demoRestart", false) == true) RestartNotice.demo = true
+        // `--ez demoSyncing true` / `--ez demoStaleList true` (CI screenshots): the task list's sync mark of a slow
+        // update, or the line of an old list (from 3 hours ago) while it updates (ListStatus).
+        if (intent?.getBooleanExtra("demoSyncing", false) == true) ListStatus.demo = ListStatus.Show.SYNC
+        if (intent?.getBooleanExtra("demoStaleList", false) == true) {
+            ListStatus.demo = ListStatus.Show.STALE
+            ListStatus.demoListAt = System.currentTimeMillis() - 3 * 3_600_000L
+        }
         if (intent?.getBooleanExtra("demo", false) == true && store.pairing.value == null) store.tryDemo()
         // A connector's sign-in page is done (server googlesignin.ts / oauthcallback: taskdesk://logins?connectorLogin=…&ok=1
         // or &error=…): bringing the app back closed the in-app tab; the Connectors page says how it went.

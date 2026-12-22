@@ -59,10 +59,16 @@ class Store(app: Application) : AndroidViewModel(app) {
     private val cache = ChatCache(app)
     private val prefs = app.getSharedPreferences("behavior", 0)
     val tasks = MutableStateFlow(if (Pairing.load(app) != null) cache.tasks() else emptyList())
-    /** The ETag of the list read this run (server/tasklist.ts): the 4-second poll sends it and mostly gets a 304. */
+    /** The ETag of the list the server last sent (server/tasklist.ts): the 4-second poll sends it and mostly gets a 304.
+     *  At a start the saved one (ChatCache.listEtag, `resumeList`), so the first load is a 304 or a delta, not the whole list. */
     private var listEtag: String? = null
     /** The list as the server last sent it (the one `listEtag` names): the next poll asks only for what changed since. */
     private var listed: List<TaskItem>? = null
+    /** When the list on screen was last current (ms, this phone's clock; null: no list yet): every read that worked, a
+     *  304 too; at a start the saved list's time. The list's status says the time of an old one (ListStatus `STALE`). */
+    val listAt = MutableStateFlow(if (Pairing.load(app) != null) cache.listAt() else null)
+    /** When a 304 last marked the saved list current (ChatCache.touchList, at most every 30 s, like the iPhone's ListCache.touch). */
+    private var touchedAt = 0L
     /** The archive comes in pages as the person scrolls (GET /api/tasks/archive); the list leaves it out. */
     val archiveMore = MutableStateFlow(true)
     private var archiveCursor: String? = null
@@ -680,6 +686,8 @@ class Store(app: Application) : AndroidViewModel(app) {
         hidden.value = emptySet()
         reportedTimeZone = null
         resetList()
+        listAt.value = if (next != null) cache.listAt() else null
+        if (next != null) resumeList(next)
         resetHeadsUp()
         loaded.value = false
         if (next != null) {
@@ -720,10 +728,26 @@ class Store(app: Application) : AndroidViewModel(app) {
     private var eventsSaveSeq = 0
     private var savedEvents: Pair<String, List<ChatEvent>>? = null
 
-    private suspend fun saveTasksOffMain(p: Pairing, list: List<TaskItem>) {
+    /** `etag`: the server's ETag of exactly `list` (it is the list the server sent), saved with it; null: the list
+     *  goes without one (archive pages in it, the demo). */
+    private suspend fun saveTasksOffMain(p: Pairing, list: List<TaskItem>, etag: String? = null) {
         val seq = ++tasksSaveSeq
         val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { cache.encodeTasks(list) }
-        if (seq == tasksSaveSeq && pairing.value == p) cache.saveTasksText(text)
+        if (seq == tasksSaveSeq && pairing.value == p) {
+            cache.saveTasksText(text, etag)
+            touchedAt = System.currentTimeMillis()
+        }
+    }
+
+    /** A start or a switch: the saved list with the ETag it was saved with is the list the server last sent, so the
+     *  first load asks only for what changed since (a 304 or a delta) instead of the whole list. The ETag names the
+     *  server's text of exactly that list, so an unchanged list is current however old the copy is. */
+    private fun resumeList(p: Pairing) {
+        if (p.isDemo) return
+        val have = tasks.value.takeIf { it.isNotEmpty() } ?: return
+        val tag = cache.listEtag() ?: return
+        listEtag = tag
+        listed = have
     }
 
     private suspend fun saveEventsOffMain(p: Pairing, id: String, ev: List<ChatEvent>) {
@@ -861,8 +885,14 @@ class Store(app: Application) : AndroidViewModel(app) {
                 val hu = Priority.headsUp(list, headsUpKeys, headsUp.value, openTask.value, headsUpLater, System.currentTimeMillis().toDouble())
                 headsUpKeys = hu.keys
                 headsUp.value = hu.show
-                saveTasksOffMain(p, list)
+                // The ETag goes with the saved list only when that list is exactly the server's (no archive pages in it).
+                saveTasksOffMain(p, list, etag.takeIf { !archiveStarted && !p.isDemo })
+            } else if (!p.isDemo && System.currentTimeMillis() - touchedAt > 30_000) {
+                // A 304: the saved list is still current. Marked at most every 30 s (each mark touches the file).
+                cache.touchList()
+                touchedAt = System.currentTimeMillis()
             }
+            listAt.value = System.currentTimeMillis()
             loaded.value = true
             val list = tasks.value
             // The open chat's news is seen: mark it read with every load, not only when it opened (#1106).
@@ -2377,10 +2407,13 @@ class Store(app: Application) : AndroidViewModel(app) {
     val hidden = MutableStateFlow<Set<String>>(emptySet())
     /** Pull to refresh is reading. */
     val refreshing = MutableStateFlow(false)
-    /** From the app coming to the front until the first read of the list is through: the list's "Updating…" line. */
+    /** From the app coming to the front until the first read of the list is through: the list's status (ListStatus: a
+     *  sync mark in the top bar once it takes a while, the list's time for an old list). */
     val updating = MutableStateFlow(false)
 
     init {
+        // The saved list resumes with its ETag (resumeList): the first load after the start is a 304 or a delta.
+        pairing.value?.let { resumeList(it) }
         VoiceOutbox.init(app)
         VoiceOutbox.onSent = { refresh() }
         TextOutbox.init(app)

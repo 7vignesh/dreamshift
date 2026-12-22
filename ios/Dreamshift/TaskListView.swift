@@ -656,9 +656,9 @@ struct TaskListView: View {
                 // The list's status (old copy, offline, an error, a slow update) stays out of the rows, so they never move.
                 .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
                 .task(id: store.updating) {
-                    // "Updating…" only when it takes a while: a quick update shows nothing.
+                    // The sync mark only when it takes a while: a quick update shows nothing.
                     guard store.updating else { if slowUpdate { slowUpdate = false }; return }
-                    try? await Task.sleep(for: .seconds(1))
+                    try? await Task.sleep(for: .milliseconds(Int(ListStatus.syncAfterMs)))
                     if store.updating && !Task.isCancelled { slowUpdate = true }
                 }
                 .environment(\.browserBeside, split ? { url in beside = Beside(url: url, fromTask: false) } : nil)
@@ -788,35 +788,54 @@ struct TaskListView: View {
                 .listRowSeparator(.hidden)
         }
         if store.shadowing {
-            // No list with a known viewer yet. A saved list stays visible while it updates.
-            ForEach(0 ..< 8, id: \.self) { i in
-                TaskRowSkeleton(index: i)
-                    .listRowBackground(Palette.surface)
-                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 14))
+            // No list with a known viewer yet. A saved list stays visible while it updates. While the saved list is
+            // read at the start (Store.restoring, at most a moment) nothing: its rows come next, not shadow rows first.
+            if !store.restoring {
+                ForEach(0 ..< 8, id: \.self) { i in
+                    TaskRowSkeleton(index: i)
+                        .listRowBackground(Palette.surface)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 14))
+                }
+                .transition(.opacity)
             }
-            .transition(.opacity)
         } else {
             listRows
         }
     }
 
-    /// "Updating…" waited a second: the update is slow enough to say so.
+    /// The update has taken longer than ListStatus.syncAfterMs: slow enough to say so.
     @State private var slowUpdate = false
 
+    /// The list's status while it updates (ListStatus, web/liststatus.cases.json): `sync` is the small mark at the end
+    /// of the search field (`SearchField.syncing`), the others the note at the bottom (`status`). The shadow rows, or the saved list being read at the
+    /// start, say it already.
+    private var listShow: ListStatus.Show {
+        if store.shadowing || store.restoring { return .none }
+        #if DEBUG
+        // Screenshots (scripts/ios-shots.sh SHOTS_ONLY=updating): the sync mark of a slow update.
+        if UserDefaults.standard.string(forKey: "demoSyncing") != nil { return .sync }
+        #endif
+        return ListStatus.show(
+            updating: store.updating, updatingForMs: slowUpdate ? ListStatus.syncAfterMs : 0,
+            listAgeMs: store.listAt.map { Date().timeIntervalSince($0) * 1000 }, offline: store.offline, error: store.error != nil)
+    }
+
     /// What the status bar says (nil: nothing); one value, so the bar fades between them instead of jumping.
-    private enum Status: Equatable { case stale(Date), updating, offline(Date?), error(String) }
+    private enum Status: Equatable { case stale(Date), offline(Date?), error(String) }
     private var status: Status? {
         // The shadow rows say it already; the list's bar at the bottom shows the note after a decision instead.
         if store.shadowing || (store.flash != nil && !taskOpen) { return nil }
         #if DEBUG
-        // Screenshots (scripts/ios-shots.sh): the server updates itself (RestartNotice), the note says so calmly.
+        // Screenshots (scripts/ios-shots.sh): the server updates itself (RestartNotice), the note says so calmly; an old list.
         if UserDefaults.standard.string(forKey: "demoRestart") != nil { return .offline(nil) }
+        if UserDefaults.standard.string(forKey: "demoStaleList") != nil, let since = store.staleSince() { return .stale(since) }
         #endif
-        if !store.offline, let since = store.staleSince() { return .stale(since) }
-        if store.updating { return slowUpdate ? .updating : nil }
-        if store.offline { return .offline(store.staleSince()) }
-        if let err = store.error { return .error(err) }
-        return nil
+        switch listShow {
+        case .stale: return store.listAt.map { .stale($0) }
+        case .offline: return .offline(store.staleSince())
+        case .error: return store.error.map { .error($0) }
+        case .sync, .none: return nil
+        }
     }
 
     /// The list's status above the tab bar, over the list's end (a safe area inset): it never pushes the rows.
@@ -824,11 +843,6 @@ struct TaskListView: View {
         ZStack {
             switch status {
             case .stale(let since)?: StaleNote(since: since).transition(.opacity)
-            case .updating?:
-                Label(tr("Updating…"), systemImage: "arrow.triangle.2.circlepath").font(.footnote).foregroundStyle(Palette.inkMuted)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Palette.surfaceStrong, in: Capsule())
-                    .transition(.opacity)
             case .offline(let since)?: OfflineNote(since: since).transition(.opacity)
             case .error(let err)?:
                 Label(err, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Palette.danger)
@@ -873,7 +887,7 @@ struct TaskListView: View {
             }
         }
         // First load (no list from the server yet, also while the app retries, or Archive's first page): shadow rows.
-        if (list.isEmpty && !store.fetched && (store.updating || store.error == nil)) || archiveLoadingFirst {
+        if (list.isEmpty && !store.fetched && !store.restoring && (store.updating || store.error == nil)) || archiveLoadingFirst {
             ForEach(0 ..< (archiveLoadingFirst ? 5 : 6), id: \.self) { i in
                 TaskRowSkeleton(index: i)
                     .listRowBackground(Palette.surface)
@@ -1302,7 +1316,7 @@ struct TaskListView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.bg)
             .environment(\.defaultMinListRowHeight, 56)
-            .pinnedSearch($searchText, prompt: tr("Search chats"))
+            .pinnedSearch($searchText, prompt: tr("Search chats"), syncing: !onTilePage && listShow == .sync)
             .task(id: "\(section.rawValue)|\(searchQuery)") {
                 guard section == .archived else { return }
                 let q = searchQuery
@@ -2671,5 +2685,18 @@ private struct SystemNoticeBanner: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(Palette.dangerSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+/// The list updates and it takes a while (ListStatus `sync`): the update mark, quiet and still, with the shimmer of
+/// things that load, at the end of the list's search field (`SearchField.syncing`). Not a button. In the bar it took
+/// the room of the page's large title (Chats became "Ch…").
+struct SyncMark: View {
+    var body: some View {
+        Image(systemName: "arrow.triangle.2.circlepath")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Palette.inkMuted)
+            .shimmer()
+            .accessibilityLabel(tr("Updating…"))
     }
 }

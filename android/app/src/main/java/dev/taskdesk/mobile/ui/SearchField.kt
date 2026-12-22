@@ -63,6 +63,9 @@ fun SearchField(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     onSearch: (() -> Unit)? = null,
+    /** The list behind it updates and it takes a while (ListStatus `SYNC`): the sync mark at the field's end, where the
+     *  clear button sits once there is text (the iPhone's `SearchField.syncing`). */
+    syncing: Boolean = false,
 ) {
     val p = LocalPalette.current
     val focus = LocalFocusManager.current
@@ -92,7 +95,7 @@ fun SearchField(
         decorationBox = { inner ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 40.dp).background(p.surface, shape).border(0.5.dp, p.line, shape)
-                    .padding(start = 10.dp, end = if (value.isEmpty()) 10.dp else 0.dp),
+                    .padding(start = 10.dp, end = if (value.isEmpty() && !syncing) 10.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -105,7 +108,7 @@ fun SearchField(
                     IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Filled.Clear, tr("Clear search"), tint = p.inkFaint, modifier = Modifier.size(18.dp))
                     }
-                }
+                } else if (syncing) SyncMark()
             }
         },
     )

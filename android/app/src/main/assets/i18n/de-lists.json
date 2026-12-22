@@ -676,5 +676,6 @@
   "Add a to-do it waits for": "Ein To-do hinzufügen, auf das es wartet",
   "Don't start it by itself": "Nicht von selbst starten",
   "Let an agent do it when ready": "Einen Agenten machen lassen, wenn es so weit ist",
-  "An agent starts it when {keys} is done": "Ein Agent beginnt, sobald {keys} erledigt ist"
+  "An agent starts it when {keys} is done": "Ein Agent beginnt, sobald {keys} erledigt ist",
+  "Connecting to {host}… Showing the list from {time}.": "Verbinde mit {host}… Gezeigt wird die Liste von {time}."
 }
