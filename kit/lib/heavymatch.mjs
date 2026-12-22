@@ -84,7 +84,7 @@ export function hooksPathOf(config) {
 const unquote = (v) => {
   const s = v.trim();
   if (s.startsWith('"')) return s.replace(/^"((?:[^"\\]|\\.)*)".*$/, '$1').replace(/\\(.)/g, '$1');
-  return s.replace(/\s+[#;].*$/, '').trim();
+  return s.replace(/[#;].*$/, '').trim();
 };
 
 /** The hook script a git command in `dir` runs, with the husky script it hands over to (empty when there is none). */
