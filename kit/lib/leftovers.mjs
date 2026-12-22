@@ -11,6 +11,8 @@
 //
 // Orphaned (stopped by --clean) means one of: the worktree is gone, its branch's PR is merged or
 // closed, or its remote branch was deleted; or a scratchpad process older than `scratchpadHours`.
+// The PR counts only when it holds every commit of the worktree: a fork's PR can have the same
+// branch name, and a branch can go on after its PR.
 // A branch whose commits are all on the trunk but has no PR and still has its remote branch (a fresh
 // branch looks the same) is "check manually", never cleaned. Protected items (config `protect`, every
 // launchd job and its children, this command's own process tree) are never touched.
@@ -150,7 +152,7 @@ export function parseRefs(out) {
   return refs
 }
 
-/** `gh pr list --json number,state,headRefName` → Map branch → newest { number, state }. */
+/** `gh pr list --json number,state,headRefName,headRefOid` → Map branch → newest { number, state, head }. */
 export function parsePrs(out) {
   const prs = new Map()
   let list = []
@@ -159,7 +161,7 @@ export function parsePrs(out) {
   } catch {}
   for (const p of Array.isArray(list) ? list : []) {
     const had = prs.get(p.headRefName)
-    if (!had || p.number > had.number) prs.set(p.headRefName, { number: p.number, state: p.state })
+    if (!had || p.number > had.number) prs.set(p.headRefName, { number: p.number, state: p.state, head: p.headRefOid ?? null })
   }
   return prs
 }
@@ -208,7 +210,7 @@ export function repoState(repo, { sh = defaultSh, exists = defaultExists, offlin
   // PR states: gh when online (one call per repo), else the last known ones (at most a day old).
   let prList = null
   if (!offline) {
-    const r = sh('gh', ['pr', 'list', '--state', 'all', '--limit', '300', '--json', 'number,state,headRefName'], { cwd: repo.path, timeout: 8000 })
+    const r = sh('gh', ['pr', 'list', '--state', 'all', '--limit', '300', '--json', 'number,state,headRefName,headRefOid'], { cwd: repo.path, timeout: 8000 })
     if (r.ok) prList = r.out
   }
   if (prList == null && cached.prs && now - (cached.at ?? 0) < 864e5) prList = cached.prs
@@ -233,8 +235,13 @@ export function repoState(repo, { sh = defaultSh, exists = defaultExists, offlin
     const pr = wt.branch ? prs.get(wt.branch) : undefined
     const ref = wt.branch ? refs.get(wt.branch) : undefined
     const contained = trunk ? git(['merge-base', '--is-ancestor', 'HEAD', trunk], wt.path).ok : false
-    if (pr?.state === 'MERGED') [wt.state, wt.reason] = ['merged', `PR #${pr.number} merged`]
-    else if (pr?.state === 'CLOSED') [wt.state, wt.reason] = ['closed', `PR #${pr.number} closed`]
+    const ended = pr && pr.state !== 'OPEN' && pr.head ? pr.head : null
+    const inPr = ended ? git(['merge-base', '--is-ancestor', 'HEAD', ended], wt.path).ok : false
+    // The PR's last commit is here, but the worktree has commits on top of it (without it here, git cannot tell).
+    const after = ended && !inPr ? git(['cat-file', '-e', `${ended}^{commit}`], wt.path).ok : false
+    if (inPr && pr.state === 'MERGED') [wt.state, wt.reason] = ['merged', `PR #${pr.number} merged`]
+    else if (inPr) [wt.state, wt.reason] = ['closed', `PR #${pr.number} closed`]
+    else if (after) [wt.state, wt.reason] = ['active', `commits after PR #${pr.number}`]
     else if (ref?.gone) [wt.state, wt.reason] = ['remote-deleted', 'remote branch deleted']
     else if (pr?.state === 'OPEN') [wt.state, wt.reason] = ['open', `PR #${pr.number} open`]
     else if (contained) [wt.state, wt.reason] = ['contained', `all commits on ${trunk}, no merged PR`]

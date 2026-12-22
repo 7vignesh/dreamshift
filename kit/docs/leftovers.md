@@ -42,7 +42,7 @@ It is a dry run unless you pass `--clean`. `--all` also lists what is in use and
 
 **Orphaned** (only these are stopped by `--clean`):
 - the worktree folder is gone, or the process's folder is gone;
-- the worktree's branch has a merged or closed PR (`gh`), or its remote branch was deleted (`[gone]` upstream);
+- the worktree's branch has a merged or closed PR (`gh`) that holds every commit of the worktree, or its remote branch was deleted (`[gone]` upstream);
 - a container whose slug names no worktree any more;
 - a scratchpad process older than `scratchpadHours` (default 4).
 
@@ -50,7 +50,7 @@ A worktree is only removed when it is clean and no other process still runs insi
 
 **Check manually**: a merged worktree with uncommitted changes, one that still has a process running in it, a branch whose commits are all on the trunk but that has no merged PR (a fresh branch looks the same, so it is never cleaned), a container that matches a pattern without a slug.
 
-**In use**: open PR or unmerged work, the main checkout, a scratchpad process younger than `scratchpadHours`.
+**In use**: open PR or unmerged work (also commits after a merged or closed PR, or a PR of someone else's fork with the same branch name), the main checkout, a scratchpad process younger than `scratchpadHours`.
 
 **Protected**, never touched: the ports, container names and paths from `protect`, every launchd job and its child processes, and the process tree of the command itself.
 
