@@ -423,11 +423,13 @@ function textAround(section: string, cur: string | undefined): [string, string, 
     } else if (ch === '_' || ch === '*') i++;
     else if (ch === '0' || ch === '#' || ch === '?') parts.push({ text: '', digit: true });
     else {
-      const c = ch === '\\' ? (section[++i] ?? '') : ch;
+      const escaped = ch === '\\';
+      const c = escaped ? (section[++i] ?? '') : ch;
       if (curAt < 0 && c === cur) curAt = parts.length;
       // A + shows as it is ("+0.0%" is +5.2%); the minus and brackets of a negative section, %, the point, the
-      // thousands comma and E are written by formatNumber itself.
-      if (!/[-()%,.Ee]/.test(c)) parts.push({ text: c });
+      // thousands comma and E are written by formatNumber itself. An escaped one is text (0\% is 5%, like 0"%"),
+      // except the minus and brackets, which a negative section would get twice.
+      if (escaped ? !/[-()]/.test(c) : !/[-()%,.Ee]/.test(c)) parts.push({ text: c });
     }
   }
   const first = parts.findIndex((x) => x.digit);

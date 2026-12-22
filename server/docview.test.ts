@@ -185,6 +185,10 @@ test('number formats: text around the number stays (1.2K, 3 items, USD 1,234), s
   assert.equal(formatNumber(-1234, '#,##0;[Red]\\-#,##0'), '-1,234');
   assert.equal(formatNumber(1234, '#,##0 ;(#,##0)'), '1,234');
   assert.equal(formatNumber(0.25, '0.0%'), '25.0%');
+  // An escaped % is text, as the quoted one is: not scaled, and shown.
+  assert.equal(formatNumber(5, '0"%"'), '5%');
+  assert.equal(formatNumber(5, '0\\%'), '5%');
+  assert.equal(formatNumber(12.5, '0.0\\%'), '12.5%');
 });
 
 test('number formats keep quoted and escaped semicolons in the same section', () => {
