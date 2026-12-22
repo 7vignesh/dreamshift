@@ -56,6 +56,10 @@ test('scanTranscript: latest main-session context, compactions and peaks', () =>
   assert.equal(r.compactions.length, 1)
   assert.deepEqual(r.peaks, [300000])
   assert.equal(r.peak, 60000)
+  const mentioned = JSON.stringify({ type: 'assistant', message: { model: 'claude-opus-5-5', usage: { input_tokens: 10, cache_read_input_tokens: 49990, cache_creation_input_tokens: 0 }, content: [{ type: 'tool_use', input: { subtype: 'compact_boundary' } }] } })
+  const r2 = scanTranscript(mentioned)
+  assert.equal(r2.tokens, 50000, 'assistant entry mentioning compact_boundary is still counted')
+  assert.equal(r2.compactions.length, 0)
   assert.equal(scanTranscript('').tokens, null)
 })
 

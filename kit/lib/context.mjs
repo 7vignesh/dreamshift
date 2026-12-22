@@ -70,9 +70,9 @@ export function scanTranscript(text) {
           r.compactions.push(d.compactMetadata ?? {})
           r.peaks.push(r.peak)
           r.peak = 0
+          continue
         }
       } catch {}
-      continue
     }
     if (!line.includes('"usage"') || !line.includes('"assistant"')) continue
     let d
