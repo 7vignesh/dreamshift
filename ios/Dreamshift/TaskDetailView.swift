@@ -4316,7 +4316,7 @@ private extension TaskChat {
     }
 
     func forkAction(_ e: ChatEvent) -> (() -> Void)? {
-        guard editable, task?.incognito != true, ChatHistory.message(e) else { return nil }
+        guard editable, task?.incognito != true, task?.channel == nil, ChatHistory.message(e) else { return nil }
         return { branch(e.id) }
     }
 

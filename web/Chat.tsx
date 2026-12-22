@@ -3058,7 +3058,7 @@ export const Chat = memo(function Chat(props: {
               <I.rewind />
             </IconButton>
           )}
-          {ev.by === "person" && !ev.queued && !ev.local && isMine(task) && !task.incognito && (
+          {ev.by === "person" && !ev.queued && !ev.local && isMine(task) && !task.incognito && !task.channel && (
             <IconButton size="sm" className="msg-act" onClick={() => void stable.fork(ev.id)} tip={tr("Fork: a new chat with the conversation before this message")} label={tr("Fork")}>
               <I.fork />
             </IconButton>

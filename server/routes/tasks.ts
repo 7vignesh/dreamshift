@@ -2307,6 +2307,9 @@ export function register(router: Router) {
         }
         if (action === 'fork') {
           // A new task with the conversation up to (not with) this message; the message goes into its reply box.
+          // Never from a chat of the Inbox or a messenger (`channel`): it is its owner's alone (authz.ts `can`), and the
+          // copy would be a normal chat every person of a shared server reads. Side chats refuse them the same way.
+          if (task.channel) return json(res, 400, { error: 'A chat of the Inbox or of a messenger cannot be forked.' });
           const ev = getEvents(task.id).find((e) => e.id === body.eventId);
           if (!ev || ev.kind !== 'user') return json(res, 400, { error: 'No such message.' });
           if (!fs.existsSync(task.cwd)) return json(res, 400, { error: 'The folder of this chat does not exist any more.' });

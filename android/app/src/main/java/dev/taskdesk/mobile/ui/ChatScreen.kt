@@ -1629,7 +1629,7 @@ private fun ChatEventItem(
             EventRow(
                 e = e,
                 author = if (e.kind == "user" && e.by == "person" && e.person != null && me != null && e.person != me) nameOf(e.person) else null,
-                onFork = if (editable && task != null && task.incognito != true && ChatHistory.message(e)) ({ onFork(e.id) }) else null,
+                onFork = if (editable && task != null && task.incognito != true && task.channel == null && ChatHistory.message(e)) ({ onFork(e.id) }) else null,
                 onRewind = if (editable && task != null && ChatHistory.checkpoint(task, e)) ({ onRewind(e) }) else null,
                 onQuote = { q -> onQuote(q, e.id) },
                 onReply = if (task != null && !archived && !offline && Quotes.quotable(e, picks)) ({ onReply(e) }) else null,
