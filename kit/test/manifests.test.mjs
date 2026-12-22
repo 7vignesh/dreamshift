@@ -249,6 +249,22 @@ test('fromRegistry: an npm package with a secret env and a positional argument',
   assert.deepEqual(m.publisher, { name: 'someone' }, 'no domain for io.github.*: the registry never verified one')
 })
 
+test('fromRegistry: an omitted optional header does not leak its unused variables', () => {
+  const remote = fromRegistry({
+    name: 'com.example/optional-header',
+    version: '1.0.0',
+    remotes: [
+      {
+        type: 'streamable-http',
+        url: 'https://example.com/mcp',
+        headers: [{ name: 'X-Custom', value: '{region}-{custom_id}', isRequired: false, variables: { region: { default: 'eu' } } }],
+      },
+    ],
+  })
+  assert.equal(remote.server.headers, undefined)
+  assert.equal(remote.vars, undefined)
+})
+
 test('fromRegistry: two registry servers that read the same secret env never share its key', () => {
   const entry = (name, title) => fromRegistry({ name, title, version: '1.0.0', packages: [{ registryType: 'npm', identifier: `@x/${title.toLowerCase()}`, version: '1.0.0', transport: { type: 'stdio' }, environmentVariables: [{ name: 'API_KEY', isSecret: true }] }] })
   const weather = connectorFrom(entry('io.github.a/weather', 'Weather'))

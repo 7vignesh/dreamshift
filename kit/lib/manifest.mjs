@@ -507,14 +507,19 @@ export function fromRegistry(serverJson, opts = {}) {
    * input is secret. Returns null when an optional part has no value (the argument is then left out).
    */
   const template = (value, defs, { secret = false, optional = false } = {}) => {
-    let open = false
-    const out = String(value).replace(/\{([A-Za-z0-9_.-]+)\}/g, (_, x) => {
+    const s = String(value)
+    if (optional) {
+      for (const [, x] of s.matchAll(/\{([A-Za-z0-9_.-]+)\}/g)) {
+        if (origin === 'builtin' && BUILTIN_PLACEHOLDERS.includes(x)) continue
+        const d = defs?.[x] ?? {}
+        if (d.default == null && d.isRequired !== true) return null
+      }
+    }
+    return s.replace(/\{([A-Za-z0-9_.-]+)\}/g, (_, x) => {
       if (origin === 'builtin' && BUILTIN_PLACEHOLDERS.includes(x)) return `\${${x}}`
       const d = defs?.[x] ?? {}
-      if (optional && d.default == null && d.isRequired !== true) open = true
       return secret || d.isSecret ? key(keyName(x), d) : variable(up(x), d)
     })
-    return open ? null : out
   }
   const remotes = Array.isArray(server.remotes) ? server.remotes : []
   const remote = remotes.find(r => r?.type === 'streamable-http') ?? remotes.find(r => r?.type === 'sse')
