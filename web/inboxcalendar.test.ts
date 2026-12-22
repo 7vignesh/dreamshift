@@ -83,6 +83,11 @@ test('joinLink: Chinese punctuation and the text after it stay outside the meeti
   assert.equal(joinLink({ urls: [`${meet}（备用）`] })?.url, meet);
 });
 
+test('joinLink: Amharic punctuation after a meeting link stays outside it', () => {
+  const meet = 'https://meet.google.com/abc-defg-hij';
+  assert.equal(joinLink({ location: `ስብሰባ ${meet}።` })?.url, meet);
+});
+
 test('joinLink: accept mixed-case HTTPS in locations and descriptions without changing the URL', () => {
   const url = 'HTTPS://us02web.zoom.us/j/123456789?pwd=AbC';
   assert.deepEqual(joinLink({ location: `Room 2: ${url}.` }), { url, kind: 'zoom' });

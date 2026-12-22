@@ -225,3 +225,8 @@ test("fileSize: an attachment just under 1 MB reads 1.0 MB, not 1024 KB", () => 
   assert.equal(fileSize(1024 * 1024 - 1), "1.0 MB");
   assert.equal(fileSize(1.5 * 1024 * 1024), "1.5 MB");
 });
+
+test("linkify: Amharic punctuation ends a bare URL", () => {
+  const url = "https://example.org/report";
+  assert.deepEqual(linkify(`ሪፖርቱን ${url}፣ ነገ`), [{ text: "ሪፖርቱን " }, { text: url, href: url }, { text: "፣ ነገ" }]);
+});
