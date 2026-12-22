@@ -108,7 +108,7 @@ export const NO_WORK: Work = { checkouts: [], browser: false, holdsRepos: false 
 // Browser work: the server browser has the person's sign-ins, logins from the password manager, the live view. The
 // first prompt and the new message count, in English and German. `\b` does not know umlauts, so the word edges are
 // letters and digits of any script (`u` flag). A session that already used the server browser stays (`Work.browser`).
-const BROWSER = /(?<![\p{L}\p{N}_])(server browser|live ?view|browser|log ?into|logging in|logged in(?:to)?|log ?in|sign ?into|signing in|signed in(?:to)?|sign ?in|website|web ?site|webseite|dashboard|passkey|2fa|captcha|login_fill|login_otp|sms code|checkout|order|book a|anmelden|anmeldung|einloggen|bestellen|bestellung|buchen|buchung|kaufen|passwort)(?![\p{L}\p{N}_])/iu;
+const BROWSER = /(?<![\p{L}\p{N}_])(server browser|live ?view|browser|log ?into|logging in(?:to)?|logged in(?:to)?|log ?in|sign ?into|signing in(?:to)?|signed in(?:to)?|sign ?in|website|web ?site|webseite|dashboard|passkey|2fa|captcha|login_fill|login_otp|sms code|checkout|order|book a|anmelden|anmeldung|einloggen|bestellen|bestellung|buchen|buchung|kaufen|passwort)(?![\p{L}\p{N}_])/iu;
 const pending = (f: Folder) => f.changed > 0 || f.ahead > 0 || !f.upstream;
 
 /** Why this task must run on the server, in words; null when it may go to the computer. `notReady`: why its agent

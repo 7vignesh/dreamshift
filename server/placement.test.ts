@@ -172,6 +172,11 @@ test('browser words: English and German, the first prompt and the new message', 
   assert.match(serverNeed(task({ sessionId: 's' }), clean, true, 'go on', { ...NO_WORK, browser: true })!, /works in the server browser/);
 });
 
+test('browser words: logging into and signing into count as browser work too', () => {
+  for (const words of ['Fix logging into Stripe', 'Debug signing into the portal'])
+    assert.match(serverNeed(task({ prompt: words }), clean, true)!, /server browser/, words);
+});
+
 test('a folder that holds repositories (like ~/Source) may go; its touched checkouts must be pushed', () => {
   const holder: Folder = { git: false, origin: false, changed: 0, ahead: 0, upstream: false };
   const work = { ...NO_WORK, holdsRepos: true };
