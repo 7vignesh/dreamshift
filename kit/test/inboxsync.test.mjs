@@ -1255,6 +1255,12 @@ test('readAgenda: one day of the primary calendar, trimmed (no description, only
   assert.equal(calls.length, 2)
   // Through the command's entry, like the service calls it.
   assert.equal((await s.runSync({ agenda: { connector: 'google-work', from: '2026-12-10T23:00:00Z', to: '2026-12-11T23:00:00Z' } }, { fetcher, dir })).ok, true)
+
+  const inviteHtml = '<p>https://zoom.us/j/123?pwd=abc&nbsp;Join https://zoom.us/j/456?pwd=def&#160;More https://zoom.us/j/789?pwd=ghi&#xA0;Info</p>'
+  const invite = await s.readAgenda({ connector: 'google-work', from: '2026-12-10T23:00:00Z', to: '2026-12-11T23:00:00Z' }, {
+    dir, fetcher: async () => Response.json({ items: [{ id: 'invite', description: inviteHtml }] }),
+  })
+  assert.deepEqual(invite.events[0].urls, ['https://zoom.us/j/123?pwd=abc', 'https://zoom.us/j/456?pwd=def', 'https://zoom.us/j/789?pwd=ghi'])
 })
 
 test('readAgenda: never more than AGENDA_MAX events, however many pages Google offers', async () => {
