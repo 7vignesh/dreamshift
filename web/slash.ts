@@ -112,7 +112,8 @@ export function matchSlash(query: string, list: Slash[]): Slash[] {
 
 /** A message that is a command: "/name args". */
 export function parseSlash(text: string): { name: string; args: string } | null {
-  const m = /^\/([\w:.-]+)(?:[ \t]+([\s\S]*))?$/.exec(text.trim());
+  // A trailing " (MCP)" is part of an MCP prompt's command name (the SDK's note).
+  const m = /^\/([\w:.-]+(?: \(MCP\))?)(?:[ \t]+([\s\S]*))?$/.exec(text.trim());
   return m ? { name: m[1], args: (m[2] ?? "").trim() } : null;
 }
 

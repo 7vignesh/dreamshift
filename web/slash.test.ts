@@ -72,6 +72,13 @@ test("the server sends a known command to the agent as typed; other text startin
   assert.equal(isAgentCommand("/INIT", null), true);
 });
 
+test("an MCP prompt whose name ends in ' (MCP)' is recognized as the session's command", () => {
+  const list = shownCommands([{ name: "mcp__demo__ask (MCP)", description: "Ask the demo server" }]);
+  assert.deepEqual(parseSlash("/mcp__demo__ask (MCP)"), { name: "mcp__demo__ask (MCP)", args: "" });
+  assert.equal(isAgentCommand("/mcp__demo__ask (MCP)", list), true);
+  assert.equal(isAgentCommand("/mcp__demo__ask (MCP) briefly", list), true);
+});
+
 test("shownCommands keeps a long description and argument hint whole at their limits", () => {
   const [c] = shownCommands([{ name: "x", description: `${"d".repeat(199)}\u{1F600}tail`, argumentHint: `${"h".repeat(79)}\u{1F600}tail` }]);
   assert.equal(c.description, "d".repeat(199));
