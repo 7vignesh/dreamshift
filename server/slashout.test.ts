@@ -45,7 +45,9 @@ test('/usage: limits and this task', () => {
   assert.match(t, /30% used\nresets in 1 h/);
   assert.match(t, /Current week\n.*70% used/);
   assert.match(t, /Cost: +\$1\.23 at list price/);
-  assert.doesNotMatch(slashOutput('usage', { ...base, limits: { email: 'a@example.com', fiveHour: { pct: 1, resetsAt: null }, sevenDay: null, noFiveHour: true } }, now), /Current session/);
+  const noFive = slashOutput('usage', { ...base, limits: { email: 'a@example.com', fiveHour: { pct: 1, resetsAt: null }, sevenDay: null, noFiveHour: true } }, now);
+  assert.doesNotMatch(noFive, /Current session/);
+  assert.match(noFive, /No usage known yet for this account\./);
 });
 
 test('/todos and /agents, also empty', () => {

@@ -126,7 +126,7 @@ function usageText(d: SlashData, now: number): string {
     };
     if (!l.noFiveHour) line('Current session (5 h)', l.fiveHour);
     line('Current week', l.sevenDay);
-    if (!l.fiveHour && !l.sevenDay) out.push('No usage known yet for this account.');
+    if ((l.noFiveHour || !l.fiveHour) && !l.sevenDay) out.push('No usage known yet for this account.');
   } else {
     out.push('No plan limits reported for this provider yet.');
   }
