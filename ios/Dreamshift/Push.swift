@@ -384,11 +384,23 @@ extension Push: UNUserNotificationCenterDelegate {
         }
     }
 
+    /// The server id a clipboard push should fetch from (`nil` when a named server is no longer saved).
+    nonisolated static func clipboardServer(info: [AnyHashable: Any], saved: [String], current: String?) -> String? {
+        if let sid = info["sid"] as? String, !sid.isEmpty {
+            return saved.contains(sid) ? sid : nil
+        }
+        return current
+    }
+
     /// What a tap on a notification (or one of its buttons) does.
     private nonisolated static func handleTap(action: String, info: [AnyHashable: Any], text: String?) async {
         // An agent's text for the clipboard (server/clipboard.ts): Copy, or a tap on the notification, copies it.
         if info["open"] as? String == "clipboard", action != UNNotificationDismissActionIdentifier {
-            if let id = info["clip"] as? String, let pairing = Pairing.load() {
+            Servers.migrate()
+            if let id = info["clip"] as? String,
+               let target = clipboardServer(info: info, saved: Servers.all.map(\.id), current: Servers.currentId),
+               let pairing = Pairing.load(id: target) {
+                if await switchTo(target) { try? await Task.sleep(for: .milliseconds(300)) }
                 var api = API(pairing: pairing)
                 api.direct = true
                 await AgentClipboard.take(id: id, api)
