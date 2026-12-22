@@ -199,10 +199,12 @@ function saveState(s) {
 // ---------------------------------------------------------------------------------------------------------------------
 // reading GitHub
 
-const PR_FIELDS = `
+/** The PR fields the queue reads. Reviews: only those of people with write access (writersOnly), so an approval from an
+ * account outside the repository never counts as a review of a fork's newest commit (reviewedHead). */
+export const PR_FIELDS = `
   id number title url isDraft isInMergeQueue isCrossRepository baseRefName headRefName headRefOid mergeable author { login }
   maintainerCanModify reviewDecision headRepository { nameWithOwner }
-  latestOpinionatedReviews(first: 30) { nodes { state commit { oid } } }
+  latestOpinionatedReviews(first: 30, writersOnly: true) { nodes { state commit { oid } } }
   labels(first: 30) { nodes { name } }
   timelineItems(itemTypes: [LABELED_EVENT], last: 30) { nodes { ... on LabeledEvent { createdAt label { name } } } }
   commits(last: 1) { nodes { commit { oid statusCheckRollup { state contexts(first: 100) { nodes {

@@ -2,7 +2,7 @@
 // judged, and the queue's order. Nothing here calls GitHub.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkState, runVerdict, trunkHealth, trunkHealthOf, trunkCapacity, order, forkWait, reviewedHead, canUpdate, headSources, hasMergeQueue, needsWorkflowScope, CORE_CHECKS, TRUNK_JOBS } from './merge-queue/merge-queue.mjs'
+import { checkState, runVerdict, trunkHealth, trunkHealthOf, trunkCapacity, order, forkWait, reviewedHead, canUpdate, headSources, hasMergeQueue, needsWorkflowScope, PR_FIELDS, CORE_CHECKS, TRUNK_JOBS } from './merge-queue/merge-queue.mjs'
 
 const run = (name, status = 'COMPLETED', conclusion = 'SUCCESS', startedAt = '2026-12-10T10:00:00Z') =>
   ({ __typename: 'CheckRun', name, status, conclusion, startedAt })
@@ -202,6 +202,12 @@ test("the queue's own update of an approved fork counts as reviewed, a commit th
   assert.equal(reviewedHead(pr, { sha: 'm1', from: 'h0' }), false) // the queue merged into a commit nobody approved
   assert.equal(reviewedHead(pr, undefined), false) // no record: a "Merge master into … (merge queue)" message proves nothing
   assert.equal(reviewedHead(forkPr({ approvedAt: [null, 'h2'] })), true)
+})
+
+test('only reviews by people with write access count for a fork', () => {
+  // GitHub lists every reviewer's latest review unless asked for writers only: an approval from an account outside the
+  // repository on the newest commit must not pass reviewedHead while an older commit holds a maintainer's approval.
+  assert.match(PR_FIELDS, /latestOpinionatedReviews\([^)]*writersOnly: true/)
 })
 
 test('the queue pushes to a fork only when the author allows edits by maintainers', () => {
