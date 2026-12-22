@@ -72,3 +72,9 @@ test("isQuotable: the person's and the agent's messages, not the orchestrator's 
   assert.deepEqual(["person", "orchestrator", "system"].filter((by) => isQuotable(user(by), new Set())), ["person"]);
   assert.equal(isQuotable({ id: "a", kind: "assistant", text: "Added the test." }, new Set()), true);
 });
+
+test("isQuotable: a question on a card shows in the card, not as a quotable message (a queued one still shows)", () => {
+  const q = { id: "q1", kind: "user", by: "person", explain: true, text: "Does this delete files?", cardQ: { card: "c1", q: "q-1" } };
+  assert.equal(isQuotable(q, new Set()), false);
+  assert.equal(isQuotable({ ...q, queued: true }, new Set()), true);
+});
