@@ -413,33 +413,39 @@ function plainFixed(n: number, dec: number): string {
 }
 
 /** The text a number format section shows before and after its number: quoted text (`"K"`, `" items"`), escaped
- *  characters and plain ones such as a space. Not what formatNumber writes itself (a currency sign standing alone, the
- *  minus and brackets of a negative section, %, the commas that scale), nor padding (`_x`), fill (`*x`), colours or
- *  locales. Nothing for a section without digits. */
-function textAround(section: string, cur: string | undefined): [string, string, string | null] {
+ *  characters, plain ones such as a space, and the currency sign where it stands, with a space beside it only if the
+ *  format has one. Not what formatNumber writes itself (the minus and brackets of a negative section, %, the commas that
+ *  scale), nor padding (`_x`), fill (`*x`), colours or locales. Nothing for a section without digits. The third is set
+ *  when the sign is not in these texts and formatNumber adds it: before or after the number. */
+function textAround(section: string, cur: string | undefined): [string, string, ('before' | 'after')?] {
   const parts: { text: string; digit?: boolean }[] = [];
-  // Where the currency sign stands among the parts (`lead`: the text before it, "+" in "+$#,##0"; null when it stands
-  // behind the number).
+  // Where the currency sign stands among the parts.
   let curAt = -1;
   for (let i = 0; i < section.length; i++) {
     const ch = section[i]!;
     if (ch === '"') {
       const end = section.indexOf('"', i + 1);
-      if (end < 0) return ['', '', ''];
+      if (end < 0) return ['', '', 'before'];
       const text = section.slice(i + 1, end);
       if (curAt < 0 && text === cur) curAt = parts.length;
       parts.push({ text });
       i = end;
     } else if (ch === '[') {
       const end = section.indexOf(']', i);
-      if (end < 0) return ['', '', ''];
-      if (curAt < 0 && cur && section.startsWith(`[$${cur}`, i)) curAt = parts.length;
+      if (end < 0) return ['', '', 'before'];
+      if (cur && section.startsWith(`[$${cur}`, i)) {
+        if (curAt < 0) curAt = parts.length;
+        parts.push({ text: cur });
+      }
       i = end;
     } else if (ch === '_' || ch === '*') {
       i++;
       // A fill ("*$") shows the sign, padding ("_$") only leaves its width.
-      if (curAt < 0 && ch === '*' && section[i] === cur) curAt = parts.length;
-    } else if (/^general/i.test(section.slice(i))) return ['', '', curAt < 0 ? null : ''];
+      if (curAt < 0 && ch === '*' && section[i] === cur) {
+        curAt = parts.length;
+        parts.push({ text: cur });
+      }
+    } else if (/^general/i.test(section.slice(i))) return ['', '', curAt < 0 ? 'after' : 'before'];
     else if (ch === '0' || ch === '#' || ch === '?') parts.push({ text: '', digit: true });
     else {
       const escaped = ch === '\\';
@@ -452,13 +458,13 @@ function textAround(section: string, cur: string | undefined): [string, string, 
     }
   }
   const first = parts.findIndex((x) => x.digit);
-  if (first < 0) return ['', '', ''];
+  if (first < 0) return ['', '', 'before'];
   const last = parts.findLastIndex((x) => x.digit);
   const join = (xs: typeof parts) => {
-    const t = xs.filter((x) => x.text !== cur).map((x) => x.text).join('');
+    const t = xs.map((x) => x.text).join('');
     return t.trim() ? t : '';
   };
-  return [join(parts.slice(0, first)), join(parts.slice(last + 1)), curAt < 0 || curAt > first ? null : join(parts.slice(0, curAt))];
+  return [join(parts.slice(0, first)), join(parts.slice(last + 1)), curAt > first && curAt < last ? 'after' : undefined];
 }
 
 /** The text a format section shows without its number: quoted and escaped text, plain characters, the currency of
@@ -665,10 +671,9 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   if (pct) s += '%';
   // In a section picked by its condition a number that rounds to zero has no minus: -30 is 0.0K with `[<999950]0.0,"K"`.
   const zero = matched && !/[1-9]/.test(s);
-  const [before, after, lead] = textAround(pick, cur);
+  const [before, after, sign] = textAround(pick, cur);
   s = before + s + after;
-  // The sign goes where the format puts it: "+$#,##0" is +$1,234.
-  if (cur && !(before + after).includes(cur)) s = lead === null ? `${s} ${cur}` : `${lead}${cur}${s.slice(lead.length)}`;
+  if (cur && sign && !(before + after).includes(cur)) s = sign === 'before' ? cur + s : `${s} ${cur}`;
   const neg = v < 0 && !negativeSection && !zero;
   const paren = v < 0 && negativeSection && /\(/.test(negativeSection);
   return paren ? `(${s})` : neg || (v < 0 && negativeSection && !paren && /-/.test(negativeSection)) ? `-${s}` : s;

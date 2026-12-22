@@ -238,6 +238,13 @@ test('number formats: a 0 in a tag or a text does not move the currency sign beh
   assert.equal(formatNumber(1234, '[$₹-4009]General_)'), '₹1234');
 });
 
+test('number formats: a space beside the currency sign shows only where the format has one (CHF 1,234.50, 1,234.50€)', () => {
+  assert.equal(formatNumber(1234.5, '[$CHF] #,##0.00'), 'CHF 1,234.50');
+  assert.equal(formatNumber(1234.5, '#,##0.00€'), '1,234.50€');
+  assert.equal(formatNumber(1234.5, '#,##0.00\\ _€'), '1,234.50', '_€ only leaves the width of the sign');
+  assert.equal(formatNumber(1234.5, '#,##0.00 [$€-407]'), '1,234.50 €', 'as before');
+});
+
 test('number formats: a section without digits shows its own text (Accounting zero is "$ -", not "0 $")', () => {
   const usd = '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)';
   assert.equal(formatNumber(1234.5, usd), '$1,234.50');
