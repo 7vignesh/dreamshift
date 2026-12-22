@@ -68,6 +68,10 @@ export function toTelegram(md: string): string {
   let s = md.replace(/[\r\u0000]/g, '').replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, code: string) => `\u0000${blocks.push(`<pre>${esc(code.replace(/\n$/, ''))}</pre>`) - 1}\u0000`);
   s = s.replace(/`([^`\n]+)`/g, (_m, code: string) => `\u0000${blocks.push(`<code>${esc(code)}</code>`) - 1}\u0000`);
   const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
+  // A Markdown escape (`\*`, `\_`, `\#`: a backslash before ASCII punctuation) is that character as text: set aside like
+  // code, so no mark rule reads it. Telegram's HTML has no marks of its own, so the character shows as it is. A quote is
+  // `&quot;`: it may land in a link's `href="…"`.
+  s = s.replace(/\\([!-/:-@[-`{-~])/g, (_m, c: string) => aside(c === '"' ? '&quot;' : esc(c)));
   s = esc(s)
     .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `<b>${unbold(h)}</b>`)
     .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, url: string) => aside(url))
@@ -84,7 +88,9 @@ export function toTelegram(md: string): string {
     .replace(/(^|[\s(>])_([^\s_<>](?:[^_\n<>]*[^\s_<>])?)_(?=[\s).,:;!?<]|$)/g, '$1<i>$2</i>')
     .replace(/(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=[\s).,:;!?]|$)/g, '$1<i>$2</i>')
     .replace(/\n{3,}/g, '\n\n');
-  return s.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m).trim();
+  // A part set aside may hold another one (an escape inside a link's address, which is set aside too): restore both.
+  const back = (t: string): string => t.replace(/\u0000(\d+)\u0000/g, (m, i: string) => (blocks[Number(i)] === undefined ? m : back(blocks[Number(i)])));
+  return back(s).trim();
 }
 
 
