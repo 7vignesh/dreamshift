@@ -39,6 +39,9 @@ export const DEVICE_WORDS: Record<Lang, { computer: string; windows: string; lin
   fr: { computer: 'ordinateur', windows: 'PC Windows', linux: 'ordinateur Linux', android: 'téléphone Android', iphone: 'iPhone', ipad: 'iPad', your: 'Votre' },
 };
 
+/** Spanish capitalizes the first word ("Ordenador de Alex") but keeps a brand's casing ("iPad de Alex", "iMac de Alex"). */
+export const capModel = (s: string) => (/^[a-zà-öø-ÿ][a-zà-öø-ÿ]/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
 /** A place named for its owner in English ("Max's server", "Alex's MacBook Pro", "Bea's Windows PC (2)") in German, Spanish or French; null for any other text. */
 function ownedPlace(s: string, lang: Exclude<Lang, 'en'>): string | null {
   const m = /^(.+?)'s (.+?)( \(\d+\))?$/s.exec(s);
@@ -46,8 +49,7 @@ function ownedPlace(s: string, lang: Exclude<Lang, 'en'>): string | null {
   const word = (Object.keys(DEVICE_WORDS.en) as (keyof (typeof DEVICE_WORDS)['en'])[]).find((k) => DEVICE_WORDS.en[k] === m[2]);
   if (lang === 'es') {
     const base = m[2] === 'server' ? 'servidor' : word ? DEVICE_WORDS.es[word] : m[2];
-    const model = /^[a-zà-öø-ÿ][a-zà-öø-ÿ]/.test(base) ? base.charAt(0).toUpperCase() + base.slice(1) : base;
-    return `${model} de ${m[1]}${m[3] ?? ''}`;
+    return `${capModel(base)} de ${m[1]}${m[3] ?? ''}`;
   }
   if (lang === 'fr') {
     const model = m[2] === 'server' ? 'Serveur' : word ? DEVICE_WORDS.fr[word] : m[2];
