@@ -102,7 +102,10 @@ export class PopularityData implements PopularityLookup {
         if (j?.v === 1) this.s = { v: 1, ranks: { ...NO_RANKS, ...j.ranks }, downloads: j.downloads ?? {}, stars: j.stars ?? {} };
       } catch {}
       try {
-        this.ranks = (await readRanks(new Blob([await fs.promises.readFile(this.ranksFile)]).stream())).ranks;
+        const url = this.ranksUrl();
+        // Never use saved ranks when reach is off (TASKDESK_DOMAIN_RANKS_URL=off) or from another list address.
+        if (url && (!this.s.ranks.url || this.s.ranks.url === url))
+          this.ranks = (await readRanks(new Blob([await fs.promises.readFile(this.ranksFile)]).stream())).ranks;
       } catch {}
       this.version++;
     })();
