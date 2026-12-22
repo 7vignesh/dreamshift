@@ -534,6 +534,18 @@ test('index: a full fetch over pages, saved compact, read back; then only what c
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('index: a malformed page keeps the last index', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-index-'));
+  const file = path.join(dir, 'connector-index.json');
+  const now = Date.parse('2026-12-01T00:00:00Z');
+  await new ConnectorIndex({ file, fetch: (async () => Response.json({ servers: [item('com.a/one')] })) as typeof fetch, convert, now: () => now }).refresh();
+  // A week later the full fetch gets an answer with no servers array: the last index stays.
+  const bad = new ConnectorIndex({ file, fetch: (async () => Response.json({ error: 'temporarily unavailable' })) as typeof fetch, convert, now: () => now + 7 * 24 * 60 * 60_000 });
+  await assert.rejects(bad.refresh(), /list of servers/);
+  assert.deepEqual(bad.entries().map((m) => m.registryName), ['com.a/one']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('index: never reaches the network in a test without an injected fetch, nor with TASKDESK_CONNECTOR_INDEX=off', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-index-'));
   const idx = new ConnectorIndex({ file: path.join(dir, 'x.json') });

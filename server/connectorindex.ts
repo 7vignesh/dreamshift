@@ -221,8 +221,10 @@ export class ConnectorIndex {
       if (cursor) u.searchParams.set('cursor', cursor);
       const r = await doFetch(u, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!r.ok) throw new Error(`registry answered ${r.status}`);
-      const j = (await r.json()) as { servers?: unknown; metadata?: { nextCursor?: unknown } };
-      for (const item of Array.isArray(j?.servers) ? j.servers : []) {
+      const j = (await r.json()) as { servers?: unknown; metadata?: { nextCursor?: unknown } } | null;
+      // A malformed page is a failed fetch (keep the last index), never an empty one.
+      if (!j || !Array.isArray(j.servers)) throw new Error('the registry did not answer a list of servers');
+      for (const item of j.servers) {
         const server = item && typeof item === 'object' ? ((item as Record<string, unknown>).server as Record<string, unknown> | undefined) : undefined;
         const meta = ((item as Record<string, unknown>)?._meta as Record<string, unknown> | undefined)?.[META] as Record<string, unknown> | undefined;
         const name = typeof server?.name === 'string' ? server.name : null;
