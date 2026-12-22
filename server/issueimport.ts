@@ -406,6 +406,8 @@ export function csvStatus(s: string): IssueStatus {
   if (!v) return 'todo';
   // "Won’t Do" with a curly apostrophe, as a spreadsheet or an export may write it, is the same status.
   if (/cancel|won['’]?t|wont|declined|rejected|duplicate|obsolete|not planned/.test(v)) return 'canceled';
+  // "Not done", "Not completed": the word that follows says what is missing, so the task is still open.
+  if (/^not\b/.test(v)) return 'todo';
   if (/\b(done|closed|complete|completed|resolved|finished|shipped|released|erledigt)\b/.test(v)) return 'done';
   if (/review|qa\b|testing|to check|verify/.test(v)) return 'review';
   // Jira's "Selected for Development", "Ready", "Not started": not begun yet.
