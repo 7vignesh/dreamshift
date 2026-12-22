@@ -79,7 +79,7 @@ export function toTelegram(md: string): string {
     .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, url: string) => aside(url))
     .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/gi, (_m, label: string, url: string) => `<a href="${aside(url.replace(/"/g, '&quot;'))}">${label}</a>`);
   s = asideUrls(s, aside)
-    .replace(BOLD_ITALIC, '<b><i>$1$2$3</i></b>')
+    .replace(BOLD_ITALIC, '<b><i>$1$2$3$4</i></b>')
     .replace(BOLD, '<b>$1</b>')
     .replace(BOLD_UNDER, '<b>$1</b>')
     .replace(/~~(.+?)~~/g, '<s>$1</s>')

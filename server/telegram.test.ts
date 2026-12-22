@@ -208,6 +208,9 @@ test('Telegram HTML: ***bold italic*** is both, with its tags in order', () => {
   assert.equal(tg.toTelegram('## ___Summary___'), '<b>Summary</b>');
   assert.equal(tg.toTelegram('Please read __*carefully*__ first'), 'Please read <b><i>carefully</i></b> first');
   assert.equal(tg.toTelegram('[__*it*__](https://a.b)'), '<a href="https://a.b"><b><i>it</i></b></a>');
+  assert.equal(tg.toTelegram('Please read *__carefully__* first'), 'Please read <b><i>carefully</i></b> first');
+  assert.equal(tg.toTelegram('## *__Summary__*'), '<b>Summary</b>');
+  assert.equal(tg.toTelegram('[*__it__*](https://a.b)'), '<a href="https://a.b"><b><i>it</i></b></a>');
   assert.equal(tg.toTelegram('Filter on author__name__icontains and a __ b __ c, __now__'), 'Filter on author__name__icontains and a __ b __ c, <b>now</b>');
   assert.equal(tg.toTelegram('## Use author__name__icontains'), '<b>Use author__name__icontains</b>');
 });

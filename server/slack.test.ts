@@ -260,6 +260,7 @@ test('mrkdwn: ***bold italic*** is both, no stray stars', () => {
   assert.equal(sl.toSlack('## ***Summary***'), '*Summary*');
   assert.equal(sl.toSlack('___Important:___ back up first, __now__'), '*_Important:_* back up first, *now*');
   assert.equal(sl.toSlack('Please read __*carefully*__ first, __now__'), 'Please read *_carefully_* first, *now*');
+  assert.equal(sl.toSlack('Please read *__carefully__* first, __now__'), 'Please read *_carefully_* first, *now*');
   assert.equal(sl.toSlack('Filter on author__name__icontains and a __ b __ c, __now__'), 'Filter on author__name__icontains and a __ b __ c, *now*');
 });
 
