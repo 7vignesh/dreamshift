@@ -35,6 +35,16 @@ test('hours and minutes together, and half hours', () => {
   for (const s of ['2 hours 9am', '1h 30', 'half', 'half a']) assert.equal(parseWhen(s, NOW), null, s);
 });
 
+test('a full stop after a short form or at the end is no part of the time ("2 Std.", "tomorrow.")', () => {
+  for (const s of ['in 2 Std.', 'in 2 hours.', 'in 2 hrs.']) assert.equal(parseWhen(s, NOW), NOW + 2 * H, s);
+  assert.equal(parseWhen('in 10 Min.', NOW), NOW + 10 * 60_000);
+  assert.equal(parseWhen('1 Std. 30 Min.', NOW), NOW + 1.5 * H);
+  for (const s of ['tomorrow 9am.', 'morgen 9 Uhr.', 'tomorrow at 9 a.m.']) assert.equal(parseWhen(s, NOW), d(2026, 11, 21, 9), s);
+  // A dot after a digit is still the time's or the date's own ("9.30", "24.12.").
+  assert.equal(parseWhen('tomorrow 9.30', NOW), d(2026, 11, 21, 9, 30));
+  assert.equal(parseWhen('24.12. 9:00', NOW), d(2026, 12, 24, 9));
+});
+
 test('a month later: a day the month lacks becomes its last day', () => {
   assert.equal(parseWhen('1 month', d(2027, 1, 31, 10)), d(2027, 2, 28, 10));
   assert.equal(parseWhen('1 month', d(2028, 1, 31, 10)), d(2028, 2, 29, 10));
