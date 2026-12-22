@@ -58,7 +58,8 @@ the computers it runs on, `darwin`, `linux`, `win32`; without it every one), `re
 `why: "more-power"` the registry entry it beats, `beats` (or `null`).
 
 An `{UPPER_SNAKE}` variable of our setups and team files is the key's name in the vault as it is. A registry entry's
-keys, and those of a server.json from an address, get names of their own: `MCP_`, the entry's id, then the variable
+keys (the entries of an added team registry too: they are read as registry entries, only labeled `team`, and their
+`_meta` is not read), and those of a server.json from an address, get names of their own: `MCP_`, the entry's id, then the variable
 (`MCP_NOTION_API_KEY`); no setup or team file may name a key starting with `MCP_`, so an entry from outside never reads
 a key that one of ours or the team's uses and Connect asks for it. Names never change once people stored keys under
 them.
