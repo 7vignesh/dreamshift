@@ -169,12 +169,12 @@ const ollama = (baseUrl: string, models = ['local-model']): Local => ({ id: 'oll
 
 test('a task never moves up to a provider that is not running, and takes the next one that is (#4046)', async (t) => {
   const off = await localServer(t);
+  const on = await localServer(t); // bind before stopping `off` so the OS cannot hand out the same port again
   await off.stop(); // its port is free again: nothing answers there
   const { id, limitFrom } = belowLocal(t, ollama(off.baseUrl));
   assert.equal(await returnFromLimit(), 0);
   assert.deepEqual(placeOf(id), { provider: 'openrouter', model: 'vendor/test-model', limitFrom });
 
-  const on = await localServer(t);
   const next = belowLocal(t, ollama(off.baseUrl), { id: 'lmstudio', kind: 'lmstudio', name: 'LM Studio', baseUrl: on.baseUrl, models: ['local-model'] });
   await returnFromLimit();
   assert.deepEqual(placeOf(next.id), { provider: 'lmstudio', model: 'local-model', limitFrom: next.limitFrom });
