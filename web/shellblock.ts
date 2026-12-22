@@ -16,6 +16,16 @@ const code = (line: string) =>
     .join("");
 /** Whether a command line goes on in the next one: it ends in an unescaped `\` (one in a comment ends nothing). */
 const continues = (line: string) => (/\\+$/.exec(code(line))?.[0].length ?? 0) % 2 === 1;
+const PROMPT = /^\s*\$ /;
+/** The quote a command leaves open at its end (`"`, `'` or `$'`), or "": its last token is a string without its end. */
+function openQuote(cmd: string): string {
+  const toks = shellTokens(cmd);
+  const last = toks.at(-1);
+  if (last?.k !== "str") return "";
+  const q = last.t[0] === "'" && toks.at(-2)?.t.endsWith("$") ? "$'" : last.t[0];
+  const closed = q === '"' ? /^"(?:[^"\\]|\\.)*"$/ : q === "'" ? /^'[^']*'$/ : /^'(?:[^'\\]|\\.)*'$/;
+  return closed.test(last.t) ? "" : q;
+}
 const HEREDOC_WORD = /^\\?([A-Za-z_][\w.-]*)$/;
 const HEREDOC_QUOTED = /^(?:'([A-Za-z_][\w.-]*)'|"([A-Za-z_][\w.-]*)")$/;
 
@@ -46,23 +56,32 @@ function heredocEnd(line: string): string | undefined {
 }
 
 /** The command to run from a block's text: `$ ` prompts dropped; when some lines have a prompt, only those count (the
- *  rest is output), together with the lines that belong to a prompted command: those after a line ending in `\` and
- *  a heredoc's body up to its end word. Empty when nothing is left. */
+ *  rest is output), together with the lines that belong to a prompted command: those after a line ending in `\`,
+ *  those up to the end of a quoted string (when it ends before the next prompt) and a heredoc's body up to its end
+ *  word. Empty when nothing is left. */
 export function commandOf(text: string, lang: string): string {
   const lines = text.replace(/\n$/, "").split("\n");
   void lang;
-  if (!lines.some((l) => /^\s*\$ /.test(l))) return lines.join("\n").trim();
+  if (!lines.some((l) => PROMPT.test(l))) return lines.join("\n").trim();
   const kept: string[] = [];
   let more = false;
   let until: string | undefined;
-  for (const l of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
     if (until !== undefined) {
       kept.push(l);
       if (l.trim() === until) until = undefined;
       continue;
     }
-    if (more || /^\s*\$ /.test(l)) {
-      const line = more ? l : l.replace(/^\s*\$ /, "");
+    if (more || PROMPT.test(l)) {
+      let line = more ? l : l.replace(PROMPT, "");
+      let quote = openQuote(line);
+      let end = i;
+      while (quote && end + 1 < lines.length && !PROMPT.test(lines[end + 1])) quote = openQuote(`${quote}\n${lines[++end]}`);
+      if (!quote && end > i) {
+        line = [line, ...lines.slice(i + 1, end + 1)].join("\n");
+        i = end;
+      }
       kept.push(line);
       more = continues(line);
       until = heredocEnd(line);
@@ -80,8 +99,8 @@ export function shellTokens(line: string): ShellTok[] {
   // A `#` starts a comment only at the start of a word (line start, after whitespace or an operator), not after a
   // variable (`$DIR#frag`) or a closing quote (`"a"#b`), where the shell keeps it as part of the word.
   // Single quotes take everything up to the next quote as it is, a backslash too (`tr '\' '/'`); only `$'…'` and double
-  // quotes have escapes.
-  const re = /(\s+)|((?<![^\s|;&<>])#.*$)|((?<=\$)'(?:[^'\\]|\\.)*'?|'[^']*'?|"(?:[^"\\]|\\.)*"?)|(\|\||&&|[|;&]|>>?|<)|(\$\{?\w+\}?)|([^\s|;&<>'"]+)/g;
+  // quotes have escapes. Outside quotes a backslash keeps the next character in the word (`it\'s` opens no string).
+  const re = /(\s+)|((?<![^\s|;&<>])#.*$)|((?<=\$)'(?:[^'\\]|\\.)*'?|'[^']*'?|"(?:[^"\\]|\\.)*"?)|(\|\||&&|[|;&]|>>?|<)|(\$\{?\w+\}?)|((?:[^\s|;&<>'"\\]|\\.?)+)/g;
   let start = true;
   for (let m = re.exec(line); m; m = re.exec(line)) {
     const [s, ws, com, str, op, v, word] = m;
