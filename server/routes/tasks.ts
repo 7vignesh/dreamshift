@@ -159,6 +159,9 @@ async function sameModel(task: Task): Promise<{ want: string; routed: boolean; m
 export async function openSideChat(ctx: Ctx, task: Task, p: { title?: string; brief?: string }): Promise<{ newTaskId: string } | { error: string }> {
   const main = (task.sideOf && getTask(task.sideOf)) || task;
   if (main.channel || main.incognito) return { error: 'Only a normal chat has side chats (not an incognito chat or a chat of the Inbox or WhatsApp).' };
+  // The new side chat runs as the main chat's owner: never opened from a side chat that belongs to someone else (one
+  // handed over on its own, or one that moves after its turn), so nobody starts a session as another person.
+  if ((task.owner ?? null) !== (main.owner ?? null)) return { error: 'This side chat belongs to someone else than its main chat: open side chats from the main chat.' };
   if (!fs.existsSync(main.cwd)) return { error: 'The folder of this chat does not exist any more.' };
   const m = await sameModel(main);
   if ('error' in m) return m;
