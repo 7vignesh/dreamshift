@@ -4,16 +4,15 @@
 
 import { canonicalLink } from './deeplink.ts';
 
-/** Either name of the scheme (deeplink.ts); the link comes back in its taskdesk:// form. */
-const JOIN_RE = /(?:taskdesk|dreamshift):\/\/join\?\S+/i;
+/** Either name of the scheme (deeplink.ts); the link comes back in its taskdesk:// form. Stop before brackets,
+ *  quotes and CJK punctuation that often follow a link with no space in Chinese or Japanese sentences. */
+const JOIN_RE = /(?:taskdesk|dreamshift):\/\/join\?[^\s"'‘’“”«»‹›()[\]{}<>，。；：！？、（）【】《》〈〉「」『』]+/iu;
 
 /** The invite link in a paste on the part `part` of the server screens, or null (none, or the install is being watched). */
 export function pastedJoin(text: string | null | undefined, part: string): string | null {
   if (part === 'watch') return null;
   const m = JOIN_RE.exec(text ?? '');
   if (!m) return null;
-  // Punctuation of the sentence around the link is not part of it: a link copied out of a chat message often
-  // ends with a full stop, a closing bracket or a quote ("...join?key=abc." / "(...join?key=abc)"), and a
-  // Chinese full stop or bracket counts too. The link itself is percent-encoded, so none of these can end it.
-  return canonicalLink(m[0].replace(/[.,;:!?"'‘’“”«»‹›)\]}>，。；：！？、）】》」』]+$/u, ''));
+  // Trailing ASCII sentence punctuation after a copied link ("...join?key=abc.") is not part of it.
+  return canonicalLink(m[0].replace(/[.,;:!?]+$/, ''));
 }
