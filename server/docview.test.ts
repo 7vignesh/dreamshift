@@ -212,6 +212,16 @@ test('number formats: a + in the format shows, as in Excel ("+0.0%" of 0.052 is 
   assert.equal(formatNumber(12345, '0.00E+00'), '1.23E+04', 'the + of an exponent is not text');
 });
 
+test('number formats: a number from 1e21 on shows its digits, not "1e+21" (6.02214076E+23 as #,##0)', () => {
+  assert.equal(formatNumber(6.02214076e23, '#,##0'), '602,214,076,000,000,000,000,000');
+  assert.equal(formatNumber(1.5e22, '0.00'), '15000000000000000000000.00');
+  assert.equal(formatNumber(-1e21, '0'), '-1000000000000000000000');
+  assert.equal(formatNumber(2.5e21, '0.0#'), '2500000000000000000000.0');
+  // Excel rounds to 15 significant digits and shows zeros after them (2^72 is 4722366482869645213696).
+  assert.equal(formatNumber(2 ** 72, '0'), '4722366482869650000000');
+  assert.equal(formatNumber(9.99e20, '0'), '999000000000000000000', 'below 1e21 as before');
+});
+
 test('number formats: a 0 in a tag or a text does not move the currency sign behind the number', () => {
   assert.equal(formatNumber(1500, '[>=1000000]$0.0,,"M";[>=1000]$0.0,"K";$0'), '$1.5K');
   assert.equal(formatNumber(1234, '[Color10]$#,##0;[Red]-$#,##0'), '$1,234');

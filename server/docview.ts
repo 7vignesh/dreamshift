@@ -398,6 +398,15 @@ function roundShown(n: number, dec: number): number {
   return Math.abs(shifted) < 2 ** 53 ? Number(`${Math.round(shifted)}e${-dec}`) : n;
 }
 
+/** `n` (0 or more) with `dec` decimals in plain digits. `toFixed` writes 1e21 and above as "1e+21"; Excel writes
+ *  the digits, its 15 significant ones and then zeros: 6.02214076E+23 as #,##0 is 602,214,076,000,000,000,000,000. */
+function plainFixed(n: number, dec: number): string {
+  if (n < 1e21 || !Number.isFinite(n)) return n.toFixed(dec);
+  const [m, e] = n.toPrecision(15).split('e+');
+  const sig = m!.replace('.', '');
+  return sig + '0'.repeat(Number(e) + 1 - sig.length) + (dec ? `.${'0'.repeat(dec)}` : '');
+}
+
 /** The text a number format section shows before and after its number: quoted text (`"K"`, `" items"`), escaped
  *  characters and plain ones such as a space. Not what formatNumber writes itself (a currency sign standing alone, the
  *  minus and brackets of a negative section, %, the commas that scale), nor padding (`_x`), fill (`*x`), colours or
@@ -615,7 +624,7 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const scale = [...bare.matchAll(/[0#?](,+)(?![0#?,])/g)].reduce((k, m) => k + m[1]!.length, 0);
   const n = (Math.abs(v) * (pct ? 100 : 1)) / 1000 ** scale;
   const digits = (value: number) => {
-    let s = value.toFixed(maxDec);
+    let s = plainFixed(value, maxDec);
     if (maxDec > dec) s = s.replace(new RegExp(`(\\.\\d{${dec}}\\d*?)0+$`), '$1').replace(/\.$/, '');
     return s;
   };
