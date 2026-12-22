@@ -25,11 +25,29 @@ const ana = { id: 'ana', name: 'ana', linuxUser: 'td-ana', admin: true, git: { n
 fs.writeFileSync(path.join(dir, 'people.json'), JSON.stringify({ people: [ana] }));
 
 const store = await import('./store.ts');
-const { resumeOnServerAccount } = await import('./runner.ts');
+const { resumeOnServerAccount, startTimers } = await import('./runner.ts');
 
 test("a removed person's chat that waits at a Claude limit: the check at start does not throw", () => {
   const bobs = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', owner: 'bob' }).id;
   store.updateTask(bobs, { status: 'input', pending: 'limit', limitResetsAt: Date.now() + 9e6 } as never);
   assert.doesNotThrow(() => resumeOnServerAccount());
   assert.equal(store.getTask(bobs)!.pending, 'limit');
+});
+
+test("a removed person's chat in Needs you: the smart order clock still goes on for the others", async (t) => {
+  const bobs = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', owner: 'bob' }).id;
+  store.updateTask(bobs, { status: 'input', pending: 'reply' } as never);
+  // Ana's smart order is off: the clock clears her old rank, once it gets past Bob.
+  const anas = store.createTask({ prompt: 'y', cwd: dir, model: 'opus', owner: 'ana' }).id;
+  store.updateTask(anas, { status: 'input', pending: 'reply', rank: 3 } as never);
+  const thrown: string[] = [];
+  const onRej = (e: unknown) => thrown.push((e as Error).message);
+  process.on('unhandledRejection', onRej);
+  t.after(() => process.off('unhandledRejection', onRej));
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  startTimers();
+  t.mock.timers.tick(120_000);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(thrown, []);
+  assert.equal(store.getTask(anas)!.rank ?? null, null);
 });

@@ -9355,7 +9355,9 @@ async function rankTick() {
   const now = Date.now();
   const byPerson = new Map<string, Task[]>();
   for (const t of listTasks()) {
-    if (viewOf(t, now) !== 'input' || isPriority(t, now)) continue;
+    // A removed person's chat stays (remove-person.sh) but their settings are gone: reading them throws, and that
+    // would end this round for everyone after them.
+    if (ownerGone(t) || viewOf(t, now) !== 'input' || isPriority(t, now)) continue;
     const k = t.owner ?? '';
     byPerson.set(k, [...(byPerson.get(k) ?? []), t]);
   }
