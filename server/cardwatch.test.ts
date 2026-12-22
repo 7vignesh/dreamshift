@@ -408,27 +408,32 @@ test('checkWatches: `taskdesk add` of a key connector closes once its keys are s
   assert.equal(b.done.length, 1);
 });
 
-test('checkWatches: a setup card for two connectors waits for both keys', async () => {
-  resetWatchState();
-  const commands = [{ label: 'Linear', command: 'dreamshift add linear' }, { label: 'HubSpot', command: 'dreamshift add hubspot' }];
-  const derived = deriveWatch(card({ commands }), { server: true, connectors: true });
-  assert.ok(derived);
-  const keys = new Set<string>();
-  const { d, done } = deps([dask(derived, { commands })], {
-    connectors: async () => [
-      { name: 'linear', state: 'ok', keys: ['LINEAR_API_KEY'] },
-      { name: 'hubspot', state: 'ok', keys: ['HUBSPOT_PRIVATE_APP_TOKEN'] },
-    ],
-    secretSince: (_, key) => keys.has(key),
+const twoConnectors = {
+  commands: { commands: [{ label: 'Linear', command: 'dreamshift add linear' }, { label: 'HubSpot', command: 'dreamshift add hubspot' }] },
+  links: { links: [{ label: 'Linear', url: '#/settings/connector-linear' }, { label: 'HubSpot', url: '#/settings/connector-hubspot' }] },
+};
+for (const [by, over] of Object.entries(twoConnectors)) {
+  test(`checkWatches: a setup card for two connectors named by ${by} waits for both keys`, async () => {
+    resetWatchState();
+    const derived = deriveWatch(card(over), { server: true, connectors: true });
+    assert.ok(derived);
+    const keys = new Set<string>();
+    const { d, done } = deps([dask(derived, over)], {
+      connectors: async () => [
+        { name: 'linear', state: 'ok', keys: ['LINEAR_API_KEY'] },
+        { name: 'hubspot', state: 'ok', keys: ['HUBSPOT_PRIVATE_APP_TOKEN'] },
+      ],
+      secretSince: (_, key) => keys.has(key),
+    });
+    await checkWatches(d, 2_000);
+    keys.add('LINEAR_API_KEY');
+    await checkWatches(d, 13_000);
+    assert.equal(done.length, 0);
+    keys.add('HUBSPOT_PRIVATE_APP_TOKEN');
+    await checkWatches(d, 24_000);
+    assert.equal(done.length, 1);
   });
-  await checkWatches(d, 2_000);
-  keys.add('LINEAR_API_KEY');
-  await checkWatches(d, 13_000);
-  assert.equal(done.length, 0);
-  keys.add('HUBSPOT_PRIVATE_APP_TOKEN');
-  await checkWatches(d, 24_000);
-  assert.equal(done.length, 1);
-});
+}
 
 const PROVIDERS = [
   { id: 'claude', names: ['Claude'], commands: ['claude setup-token'] },

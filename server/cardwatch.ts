@@ -454,10 +454,7 @@ async function checkDerived(d: WatchDeps, taskId: string, ask: WatchedAsk, w: De
       const lacking = new Set(mine.filter((n) => row(n)?.keys?.some((k) => d.secretSince?.(taskId, k, 0) === false)));
       const keyed = mine.map(row).find((r) => r && !lacking.has(r.name) && r.keys?.some((k) => stored(k)));
       // A new key completes only its own step when the card asks for several connectors.
-      if (keyed && ask.commands.length > 1) {
-        const required = connectorCommands(ask.commands);
-        if (required.length > 1 && required.some((n) => row(n)?.state !== 'ok' || lacking.has(n))) return null;
-      }
+      if (keyed && mine.length > 1 && mine.some((n) => row(n)?.state !== 'ok' || lacking.has(n))) return null;
       if (keyed) return derivedNote(ask, `${who} stored a new key for the connector \`${keyed.name}\` (${list(keyed.keys!.filter((k) => stored(k)))}; Dreamshift saw it in the key store, it did not read the value)`);
       for (const n of mine) {
         const r = row(n);
