@@ -132,7 +132,7 @@ function isZip(data: Buffer): boolean {
 
 // ---------- XML (just enough for KeePass) ----------
 
-type XNode = { name: string; attrs: Record<string, string>; kids: XNode[]; text: string };
+export type XNode = { name: string; attrs: Record<string, string>; kids: XNode[]; text: string };
 
 function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
@@ -147,9 +147,12 @@ function decodeEntities(s: string): string {
 }
 
 /** A tolerant XML reader: elements, attributes, text and CDATA; comments, declarations and DOCTYPE are skipped. */
-function parseXml(s: string): XNode {
+export function parseXml(s: string): XNode {
   const root: XNode = { name: '#root', attrs: {}, kids: [], text: '' };
   const stack: XNode[] = [root];
+  // How many elements of each name are open: a close tag with none open skips the walk down the stack, else
+  // `<a>` × n then `</b>` × n walked all n open elements for each close tag (quadratic).
+  const open = new Map<string, number>();
   let i = 0;
   while (i < s.length) {
     const lt = s.indexOf('<', i);
@@ -178,7 +181,12 @@ function parseXml(s: string): XNode {
     if (tag.startsWith('/')) {
       // Close up to the matching open element; a stray close tag is ignored.
       const name = tag.slice(1).trim();
-      for (let k = stack.length - 1; k > 0; k--) if (stack[k].name === name) { stack.length = k; break; }
+      if (open.get(name)) {
+        for (let n = stack.pop()!; ; n = stack.pop()!) {
+          open.set(n.name, open.get(n.name)! - 1);
+          if (n.name === name) break;
+        }
+      }
       continue;
     }
     const selfClosing = tag.endsWith('/');
@@ -188,7 +196,10 @@ function parseXml(s: string): XNode {
     const node: XNode = { name: m[1], attrs: {}, kids: [], text: '' };
     for (const a of body.slice(m[0].length).matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) node.attrs[a[1]] = decodeEntities(a[2] ?? a[3] ?? '');
     top.kids.push(node);
-    if (!selfClosing) stack.push(node);
+    if (!selfClosing) {
+      stack.push(node);
+      open.set(node.name, (open.get(node.name) ?? 0) + 1);
+    }
   }
   return root;
 }

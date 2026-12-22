@@ -90,6 +90,9 @@ export function decodeEntities(s: string): string {
 export function parseXml(xml: string): XmlNode {
   const root: XmlNode = { name: '#root', attrs: {}, children: [], text: '' };
   const stack: XmlNode[] = [root];
+  // How many elements of each name are open: a close tag with none open skips the walk down the stack, else
+  // `<a>` × n then `</b>` × n walked all n open elements for each close tag (quadratic).
+  const open = new Map<string, number>();
   // Time in step with the size, also for a crafted part: an unclosed CDATA, comment, declaration or DOCTYPE runs to
   // the end of the text, and a tag stops at the next `<` (no `<` in names or attribute values, as in XML). Before,
   // each unclosed `<!--`, `<?` or `<` searched the rest of the text again: a part of 150 KB took the service 45 s.
@@ -101,10 +104,10 @@ export function parseXml(xml: string): XmlNode {
     else if (m[2] !== undefined) {
       const name = local(m[2]);
       // Close up to the matching element (tolerates a stray close tag).
-      for (let i = stack.length - 1; i > 0; i--) {
-        if (stack[i]!.name === name) {
-          stack.length = i;
-          break;
+      if (open.get(name)) {
+        for (let n = stack.pop()!; ; n = stack.pop()!) {
+          open.set(n.name, open.get(n.name)! - 1);
+          if (n.name === name) break;
         }
       }
     } else if (m[3] !== undefined) {
@@ -114,7 +117,10 @@ export function parseXml(xml: string): XmlNode {
       while ((a = ar.exec(m[4] ?? ''))) attrs[local(a[1]!)] = decodeEntities(a[2] ?? a[3] ?? '');
       const node: XmlNode = { name: local(m[3]), attrs, children: [], text: '' };
       top.children.push(node);
-      if (!m[5]) stack.push(node);
+      if (!m[5]) {
+        stack.push(node);
+        open.set(node.name, (open.get(node.name) ?? 0) + 1);
+      }
     } else if (m[6] !== undefined) top.text += decodeEntities(m[6]);
   }
   return root;

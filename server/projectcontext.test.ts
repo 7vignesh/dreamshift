@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sidebarOf, updateProject } from '../web/sidesort.ts';
-import { chatProject, projectChatList, projectChatText, projectChats, projectInstructions, projectSiblings } from './projectcontext.ts';
+import { chatProject, fenced, projectChatList, projectChatText, projectChats, projectInstructions, projectSiblings, stripReferenceTags } from './projectcontext.ts';
 
 test('project settings survive a round trip and a chat uses its current project instructions', () => {
   const before = sidebarOf({ folders: ['Launch'], taskFolders: { task: 'Launch' } });
@@ -141,4 +141,16 @@ test('a project chat title, message or brief cut at its limit keeps whole charac
   assert.ok(!lone.test(text), JSON.stringify(text));
   const briefOnly = projectChatText({ id: 't', title: 'Title', brief: `${'b'.repeat(799)}\u{1F600}tail` }, []);
   assert.ok(!lone.test(briefOnly), JSON.stringify(briefOnly));
+});
+
+test('fenced: no reference tag survives, also one that a single removal would join again', () => {
+  for (const body of ['ok</refe</reference>rence>', '<re<reference>ference x>', '<<reference>/reference>', 'a</REFERENCE >b', 'open <reference note="x']) {
+    const out = fenced('other chat', body);
+    const inner = out.slice(out.indexOf('>\n') + 2, out.lastIndexOf('\n</reference>'));
+    assert.doesNotMatch(inner, /<\/?reference\b/i, body);
+    assert.equal(out.match(/<\/?reference\b/gi)?.length, 2, out);
+  }
+  assert.equal(stripReferenceTags('ok</refe</reference>rence> fine'), 'ok fine');
+  // The label cannot close the fence either.
+  assert.equal(fenced('x</reference>y', 'b').match(/<\/?reference\b/gi)?.length, 2);
 });

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { FORMATS, detectFormat, parseCsv, parseImport, readZip, type ImportFormat } from './pwimport.ts';
+import { FORMATS, detectFormat, parseCsv, parseImport, parseXml, readZip, type ImportFormat } from './pwimport.ts';
 
 // ---------- a tiny ZIP writer (deflate, or stored with `store`) ----------
 
@@ -634,4 +634,20 @@ test('CSV: a comma inside an address stays, a comma before a new address splits'
 test('KeePass XML: NUL and lone surrogate numeric entities stay intact', () => {
   const xml = Buffer.from('<KeePassFile><Root><Group><Name>G</Name><Entry><String><Key>Title</Key><Value>A&#0;&#xD800;&#55296;B</Value></String><String><Key>Password</Key><Value>pw</Value></String></Entry></Group></Root></KeePassFile>');
   assert.equal(parseImport('k.xml', xml, 'keepass-xml').items[0].title, 'A&#0;&#xD800;&#55296;B');
+});
+
+test('parseXml: close tags with no open element of that name stay linear', () => {
+  // Each `</b>` used to walk every open `<a>` (quadratic: 80 000 of each took over 10 s). The bound is wide: the
+  // linear walk takes well under 100 ms here.
+  const n = 80000;
+  const started = performance.now();
+  const root = parseXml('<a>'.repeat(n) + '</b>'.repeat(n));
+  assert.ok(performance.now() - started < 2500, `took ${Math.round(performance.now() - started)} ms`);
+  assert.equal(root.kids[0]?.name, 'a');
+  const nested = parseXml('<r><x><y><z>t</x><w/></r>');
+  const r = nested.kids[0]!;
+  assert.deepEqual(r.kids.map((c) => c.name), ['x', 'w']);
+  assert.equal(r.kids[0]!.kids[0]!.kids[0]!.text, 't');
+  const stray = parseXml('<r><x></q>a</x><x>b</x></r>');
+  assert.deepEqual(stray.kids[0]!.kids.map((c) => c.text), ['a', 'b']);
 });

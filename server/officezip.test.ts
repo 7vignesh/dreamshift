@@ -75,3 +75,21 @@ test('parseXml: a crafted part takes time in step with its size', () => {
   const a = t.children[0]!;
   assert.deepEqual([a.name, a.attrs, a.children.map((c) => c.name), a.text], ['a', { p: '1', q: 'a & b' }, ['b'], '<r>t']);
 });
+
+test('parseXml: close tags with no open element of that name stay linear', () => {
+  // Each `</b>` used to walk every open `<a>` (quadratic: 80 000 of each took over 10 s). The bound is wide: the
+  // linear walk takes well under 100 ms here.
+  const n = 80000;
+  const started = performance.now();
+  const root = parseXml('<a>'.repeat(n) + '</b>'.repeat(n));
+  assert.ok(performance.now() - started < 2500, `took ${Math.round(performance.now() - started)} ms`);
+  assert.equal(root.children[0]?.name, 'a');
+  // Closing still finds the matching element below others, and a later sibling lands in the right place.
+  const nested = parseXml('<r><x><y><z>t</x><w/></r>');
+  const r = nested.children[0]!;
+  assert.deepEqual(r.children.map((c) => c.name), ['x', 'w']);
+  assert.equal(r.children[0]!.children[0]!.children[0]!.text, 't');
+  // A stray close tag changes nothing; one of the same name as an outer element closes up to it.
+  const stray = parseXml('<r><x></q>a</x><x>b</x></r>');
+  assert.deepEqual(stray.children[0]!.children.map((c) => c.text), ['a', 'b']);
+});
