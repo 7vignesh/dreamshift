@@ -2,7 +2,7 @@
   "name": "taskdesk",
   "private": true,
   "type": "module",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "description": "Cross-platform desktop and mobile apps for background AI agents, supporting multiple AI models and providers.",
   "license": "MIT",
   "repository": {
