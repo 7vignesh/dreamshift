@@ -17,15 +17,21 @@ import { askEvents, listTasks, patchEvent } from './store.ts';
 export const HOME_IP_PROVIDER = { name: 'IPRoyal', product: 'Static residential (ISP) proxy', url: 'https://iproyal.com/isp-proxies/' };
 
 /** A proxy address as people paste it: http(s) or socks5, host and port, and the login (URL-encoded where needed). */
-const UPSTREAM = /^(http|https|socks5|socks5h):\/\/([A-Za-z0-9._~%-]+:[A-Za-z0-9._~%-]+@)?[A-Za-z0-9.-]+:\d{1,5}$/;
+const UPSTREAM = /^(http|https|socks5|socks5h):\/\/([A-Za-z0-9._~%-]+:[A-Za-z0-9._~%-]+@)?[A-Za-z0-9.-]+:(\d{1,5})$/i;
+const validPort = (p: string) => {
+  const n = Number(p);
+  return n >= 1 && n <= 65535;
+};
 
 /** Cleans what was pasted: IPRoyal's "host:port:user:pass" form becomes a URL too. Null when it is no proxy. */
 export function parseUpstream(input: string): string | null {
   const s = String(input ?? '').trim();
   const four = /^([A-Za-z0-9.-]+):(\d{1,5}):([^:@\s]+):(\S+)$/.exec(s);
-  if (four) return `http://${encodeURIComponent(four[3])}:${encodeURIComponent(four[4])}@${four[1]}:${four[2]}`;
+  if (four) return validPort(four[2]) ? `http://${encodeURIComponent(four[3])}:${encodeURIComponent(four[4])}@${four[1]}:${Number(four[2])}` : null;
   const url = /^[a-z0-9]+:\/\//i.test(s) ? s : `http://${s}`;
-  return UPSTREAM.test(url) ? url : null;
+  const m = UPSTREAM.exec(url);
+  if (!m || !validPort(m[3])) return null;
+  return `${m[1].toLowerCase()}${url.slice(m[1].length)}`;
 }
 
 /** host:port of an upstream, without the login. */

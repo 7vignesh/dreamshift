@@ -26,6 +26,11 @@ test('a pasted proxy: a URL with a login, or IPRoyal\'s host:port:user:pass; any
   assert.equal(parseUpstream(' isp.example.com:12323:ann:p@ss '), 'http://ann:p%40ss@isp.example.com:12323');
   assert.equal(parseUpstream('socks5://ann:x@192.0.2.10:1080'), 'socks5://ann:x@192.0.2.10:1080');
   assert.equal(parseUpstream('isp.example.com:12323'), 'http://isp.example.com:12323');
+  assert.equal(parseUpstream('HTTP://isp.example.com:12323'), 'http://isp.example.com:12323');
+  assert.equal(parseUpstream('http://isp.example.com:0'), null);
+  assert.equal(parseUpstream('http://isp.example.com:99999'), null);
+  assert.equal(parseUpstream('isp.example.com:0:ann:s3cret'), null);
+  assert.equal(parseUpstream('isp.example.com:65536:ann:s3cret'), null);
   assert.equal(parseUpstream('ftp://isp.example.com:21'), null);
   assert.equal(parseUpstream('not a proxy'), null);
 });
