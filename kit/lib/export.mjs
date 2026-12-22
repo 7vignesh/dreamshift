@@ -65,7 +65,7 @@ const sortKeys = v => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'o
 export function claudeServers(claudeJson = {}, taken = {}) {
   const out = []
   const byName = new Map(Object.entries(taken))
-  const same = (a, b) => !!a && (sameJson(a, b) || (typeof a.url === 'string' && a.url === b.url && !a.headers && !b.headers && !b.headersHelper))
+  const same = (a, b) => !!a && (sameJson(a, b) || (typeof a.url === 'string' && a.url === b.url && !a.headers && !a.headersHelper && !b.headers && !b.headersHelper))
   const add = (name, s, scoped) => {
     if (!s || typeof s !== 'object' || Array.isArray(s)) return
     let n = name
