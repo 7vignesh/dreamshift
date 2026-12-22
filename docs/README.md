@@ -23,7 +23,7 @@ Let an AI agent install the desktop app from one prompt: [AGENTS-SETUP.md](AGENT
 
 ## More
 
-- [recipes.md](recipes.md): worked examples to copy: a daily GitHub check that costs nothing on quiet days, and a labelled GitHub issue that starts a chat
+- [recipes.md](recipes.md): worked examples to copy: a daily GitHub check that costs nothing on quiet days, a labelled GitHub issue that starts a chat, and a weekly check for docs that a change made out of date
 - [mesh.md](mesh.md): the Dreamshift network: your devices reach the server with an invite link, no VPN app
 - [passwords.md](passwords.md): Dreamshift's own password manager for logins, cards and one-time codes
 - [deploy.md](deploy.md): your own server in one step (cloud-init or one command), with the providers and sizes
