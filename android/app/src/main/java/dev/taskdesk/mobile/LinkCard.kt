@@ -52,7 +52,7 @@ data class LinkCard(val kind: Kind, val title: Words, val sub: Words, /** what O
                 "widget" -> {
                     val t = cut(clean(title))
                     val s = url.orEmpty().trim()
-                    val open = if (s.startsWith("/preview/") && !bad(s)) s else web(s)?.first
+                    val open = if ((s.startsWith("/local-browser/") || s.startsWith("/preview/")) && !bad(s)) s else web(s)?.first
                     LinkCard(Kind.WIDGET, if (t.isEmpty()) Words.Key("Visual") else Words.Text(t), Words.Key("Visual made by the agent"), open)
                 }
                 else -> null

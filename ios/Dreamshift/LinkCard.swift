@@ -18,7 +18,7 @@ struct LinkCard: Equatable {
     var kind: Kind
     var title: Words
     var sub: Words
-    /// What Open opens: a web page, or the task's preview of a visual (`/preview/…`); nil: nothing to open yet.
+    /// What Open opens: a web page, or the task's local browser page of a visual (`/local-browser/…` or legacy `/preview/…`); nil: nothing to open yet.
     var url: String?
 
     /// The longest title a card shows.
@@ -60,7 +60,7 @@ struct LinkCard: Equatable {
         case "widget":
             let t = cut(clean(title))
             let s = (url ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let open: String? = s.hasPrefix("/preview/") && !bad(s) ? s : web(s)?.url
+            let open: String? = (s.hasPrefix("/local-browser/") || s.hasPrefix("/preview/")) && !bad(s) ? s : web(s)?.url
             return LinkCard(kind: .widget, title: t.isEmpty ? .key("Visual", [:]) : .text(t), sub: .key("Visual made by the agent", [:]), url: open)
         default:
             return nil

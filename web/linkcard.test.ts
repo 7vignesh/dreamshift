@@ -37,7 +37,7 @@ test('fuzz: linkCardOf never throws and never gives an address that is not a web
     const ev = { kind: pick(['activity', 'activity', 'tool', undefined]), act: pick(['page', 'widget', 'rename', undefined]), url: pick(vals), label: pick(vals), title: pick(vals), where: pick(['browser', 'preview', undefined, 3]) } as CardEvent;
     const c = linkCardOf(ev);
     if (!c) continue;
-    if (c.url !== null) assert.ok(/^https?:\/\/[^\s/?#]+/i.test(c.url) || c.url.startsWith('/preview/'), `${JSON.stringify(ev)}: ${c.url}`);
+    if (c.url !== null) assert.ok(/^https?:\/\/[^\s/?#]+/i.test(c.url) || c.url.startsWith('/local-browser/') || c.url.startsWith('/preview/'), `${JSON.stringify(ev)}: ${c.url}`);
     if (c.kind === 'page') assert.ok(c.url, 'a page card always has its address');
     const title = cardText(c.title, en);
     assert.ok(title.length > 0 && Array.from(title).length <= CARD_TITLE_MAX, title);

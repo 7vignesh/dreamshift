@@ -147,6 +147,27 @@
       }
     },
     {
+      "name": "a visual with its page in the local browser",
+      "event": {
+        "kind": "activity",
+        "act": "widget",
+        "title": "Plan",
+        "url": "/local-browser/abcdefghijklmnop/ev1.widget.html"
+      },
+      "card": {
+        "kind": "widget",
+        "title": {
+          "en": "Plan",
+          "de": "Plan"
+        },
+        "sub": {
+          "en": "Visual made by the agent",
+          "de": "Grafik des Agenten"
+        },
+        "url": "/local-browser/abcdefghijklmnop/ev1.widget.html"
+      }
+    },
+    {
       "name": "a visual without a title",
       "event": {
         "kind": "activity",
