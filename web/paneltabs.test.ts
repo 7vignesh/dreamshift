@@ -28,6 +28,12 @@ test('close: the right neighbour shows, else the left one; the last tab closes t
   assert.deepEqual(closeTab(one, 'files'), { tabs: [], active: null, open: false });
 });
 
+test('close: a hidden panel stays hidden', () => {
+  const hidden = hidePanel(openTab(openTab(CLOSED, 'local-browser'), 'files'));
+  assert.deepEqual(closeTab(hidden, 'local-browser'), { tabs: ['files'], active: 'files', open: false });
+  assert.equal(panelMode(closeTab(hidden, 'local-browser'), ['files']), null);
+});
+
 test('toggle: a key closes its tab only when that tab is on screen, else opens or focuses it', () => {
   const s: PanelTabs = { tabs: ['local-browser', 'details'], active: 'details', open: true };
   assert.equal(toggleTab(s, 'local-browser', 'details').active, 'local-browser');

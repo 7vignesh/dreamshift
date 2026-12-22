@@ -79,14 +79,15 @@ export function openTab(s: PanelTabs, id: TabId): PanelTabs {
   return { tabs, active: id, open: true };
 }
 
-/** Close a tab. When it was the active one, its right neighbour shows, else its left one. The last tab closes the panel. */
+/** Close a tab. When it was the active one, its right neighbour shows, else its left one. The last tab closes the
+ *  panel; a hidden panel stays hidden. */
 export function closeTab(s: PanelTabs, id: TabId): PanelTabs {
   const at = s.tabs.indexOf(id);
   if (at < 0) return s;
   const tabs = s.tabs.filter((t) => t !== id);
   if (!tabs.length) return { tabs, active: null, open: false };
   const active = s.active === id ? tabs[Math.min(at, tabs.length - 1)] : s.active;
-  return { tabs, active, open: true };
+  return { tabs, active, open: s.open };
 }
 
 /** Reorder current tabs and explicitly available extras. Tabs omitted from `order` stay at the end. */
