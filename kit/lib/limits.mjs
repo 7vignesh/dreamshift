@@ -171,8 +171,16 @@ export function parseLiveUsage(u) {
     const r = Date.parse(w.resets_at ?? '')
     windows.push({ key, label, name, used: w.utilization, resetsAt: Number.isFinite(r) ? r : null })
   }
-  const x = u?.extra_usage
-  return { windows, extraOpen: !!x?.is_enabled && !x?.spend_limit_reached }
+  return { windows, extraOpen: extraLeft(u?.extra_usage) }
+}
+
+/** Extra usage still pays: on, not turned off for a reason, and its monthly budget (when it has one) not spent.
+ * The endpoint does not always send spend_limit_reached; used_credits, monthly_limit and utilization say it too. */
+function extraLeft(x) {
+  if (!x?.is_enabled || x.spend_limit_reached || x.disabled_reason) return false
+  if (Number.isFinite(x.utilization) && x.utilization >= 100) return false
+  if (Number.isFinite(x.monthly_limit) && Number.isFinite(x.used_credits) && x.used_credits >= x.monthly_limit) return false
+  return true
 }
 
 /** The block the live usage means: until the latest reset of a full window; null when usable. */

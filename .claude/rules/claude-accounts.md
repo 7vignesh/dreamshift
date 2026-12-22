@@ -11,7 +11,7 @@ paths:
   - "web/signinoncomputer.ts"
 ---
 
-The kit keeps a Claude account’s recorded limit when a usage response contains no usable windows or reports a full window without a known reset. Positive evidence of available usage can clear an older limit (`kit/test/limits.test.mjs`).
+The kit keeps a Claude account’s recorded limit when a usage response contains no usable windows or reports a full window without a known reset. Positive evidence of available usage can clear an older limit (`kit/test/limits.test.mjs`). Extra usage counts as available only while it is on and its monthly budget is not spent (`extraLeft` in `kit/lib/limits.mjs`): the usage endpoint does not always send `spend_limit_reached`, so `used_credits` ≥ `monthly_limit`, `utilization` ≥ 100 or a `disabled_reason` close it too (#6825).
 
 `server/accounts.ts`: Claude accounts and usage (taskdesk, else the terminal login), Chrome profiles, connectors from `~/.claude.json`.
 

@@ -186,6 +186,14 @@ test('checkAccountsUsage reads every account with its own login: live for the ac
   assert.equal(limits.blockOf('b@example.com', now).until, now + H)
 })
 
+test('extra usage whose budget is spent does not keep a full account usable (#6825)', () => {
+  const usage = extra => ({ five_hour: { utilization: 100, resets_at: new Date(Date.now() + H).toISOString() }, extra_usage: extra })
+  const open = extra => limits.parseLiveUsage(usage(extra)).extraOpen
+  assert.equal(open({ is_enabled: true, monthly_limit: 10000, used_credits: 10000, utilization: 100 }), false, 'budget spent')
+  assert.equal(open({ is_enabled: true, monthly_limit: 5000, used_credits: 1250, utilization: 25, disabled_reason: null }), true, 'budget left')
+  assert.equal(open({ is_enabled: true, monthly_limit: null, used_credits: 900, utilization: null }), true, 'no monthly limit')
+})
+
 test('an inconclusive usage response leaves an existing account block in place', () => {
   clear()
   const now = Date.now()
