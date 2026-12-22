@@ -323,6 +323,18 @@ test('Tab in a card form field goes to the next field, Shift+Tab to the previous
   assert.equal(fieldTabTarget(0, 1, false), null);
 });
 
+test('a message answers only the newest open question card; an older one stays open', () => {
+  // A card whose Mac command waits for the computer stays open beside a newer ask_user card (server/tools.ts). The
+  // reply to the newer card leaves the waiting card open for the next answer, as on the phone and server.
+  const mac = ask('Run this on your computer?', { options: [], commands: [{ label: 'Deploy', command: 'deploy.sh', where: 'mac' }], macJob: true, mac: { 0: { state: 'queued', by: 'system' } } });
+  const q = ask('Which region?');
+  const before = [user('go'), mac, q, user('EU')];
+  assert.equal(dockOf(before, true).asks[0]?.id, mac.id);
+  const after = [user('go'), mac, { ...q, answered: true }, user('EU')];
+  assert.deepEqual([...answeredBelow(after)], [q.id]);
+  assert.equal(dockOf(after, true).asks[0]?.id, mac.id);
+});
+
 test('a bug-report offer card closes when superseded by a direct reply or a done report, but stays when a plain question took the reply', () => {
   const bug = ask('Report this error to the Dreamshift team?', { proposal: { kind: 'bug', report: 'br_1' } });
   assert.equal(dockOf([user('a'), bug], true).proposal?.id, bug.id);

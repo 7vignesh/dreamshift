@@ -98,7 +98,15 @@ export const answeredBelow = perList(answeredWalk);
 function answeredWalk(events: ChatEvent[]): Set<string> {
   const out = new Set<string>();
   const last = events.findLastIndex(closesCard);
-  for (let i = 0; i < last; i++) if (isOpenAsk(events[i]) && !(events[i] as AskEv).proposal) out.add(events[i].id);
+  // A reply answers the newest open question card above it: older open ones (a Mac-waiting card beside a newer ask)
+  // stay open. Already answered cards stay in the running, so the service's later `answered` patch does not shift it.
+  for (let i = last - 1; i >= 0; i--) {
+    const e = events[i];
+    if (!e.hidden && e.kind === 'ask' && !(e as AskEv).proposal) {
+      out.add(e.id);
+      break;
+    }
+  }
   for (const id of supersededBugOffers(events).keys()) out.add(id);
   return out;
 }

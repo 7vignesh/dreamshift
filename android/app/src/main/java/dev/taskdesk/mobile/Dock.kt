@@ -98,8 +98,11 @@ object Cards {
     /** Open question cards and superseded bug-report offer cards closed by a person's message or done card below them. */
     fun answeredBelow(events: List<ChatEvent>): Set<String> {
         val last = events.indexOfLast(::closesCard)
-        val plain = (0 until maxOf(last, 0)).map { events[it] }.filter { askIsOpen(it) && it.proposal == null }.map { it.id }
-        return voiceAnswered(events) + plain + supersededBugOffers(events)
+        // A reply answers the newest open question card above it: older open ones (a Mac-waiting card beside a newer
+        // ask) stay open. Already answered cards stay in the running, so the service's later `answered` patch does not
+        // shift it.
+        val answered = events.take(maxOf(last, 0)).lastOrNull { it.hidden == null && it.kind == "ask" && it.proposal == null }?.id
+        return setOfNotNull(answered) + voiceAnswered(events) + supersededBugOffers(events)
     }
 
     /** The replies of a Bot takeover card's two buttons (server routes/tasks.ts answerProposal, web/takeover.ts). */
