@@ -702,6 +702,27 @@ test('a picture on every slide goes into the page once', () => {
   assert.equal(html.split('class="pic im0"').length, 4, 'shown on all three slides');
 });
 
+test('pptx: a layout can hide the shapes of its master, a slide those of both', () => {
+  const shape = (text: string) => `<p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>`;
+  const rel = (type: string, target: string) => `<Relationships><Relationship Id="rId1" Type="${R}/${type}" Target="${target}"/></Relationships>`;
+  const shown = (onSlide: string, onLayout: string) => {
+    const html = pptxPage('d.pptx', zip({
+      'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>`,
+      'ppt/_rels/presentation.xml.rels': rel('slide', 'slides/slide1.xml'),
+      'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a"${onSlide}>${shape('Own')}</p:sld>`,
+      'ppt/slides/_rels/slide1.xml.rels': rel('slideLayout', '../slideLayouts/slideLayout1.xml'),
+      'ppt/slideLayouts/slideLayout1.xml': `<p:sldLayout xmlns:p="p" xmlns:a="a"${onLayout}>${shape('Layout')}</p:sldLayout>`,
+      'ppt/slideLayouts/_rels/slideLayout1.xml.rels': rel('slideMaster', '../slideMasters/slideMaster1.xml'),
+      'ppt/slideMasters/slideMaster1.xml': `<p:sldMaster xmlns:p="p" xmlns:a="a">${shape('Master')}</p:sldMaster>`,
+    }), '');
+    return ['Master', 'Layout', 'Own'].filter((t) => html.includes(`>${t}</p>`));
+  };
+  assert.deepEqual(shown('', ''), ['Master', 'Layout', 'Own']);
+  assert.deepEqual(shown('', ' showMasterSp="1"'), ['Master', 'Layout', 'Own']);
+  assert.deepEqual(shown('', ' showMasterSp="0"'), ['Layout', 'Own']);
+  assert.deepEqual(shown(' showMasterSp="0"', ''), ['Own']);
+});
+
 test('docx: embedded HTML (altChunk) is not rendered', () => {
   assert.ok(docxPage('a.docx', '/L/', '').includes('renderAltChunks:false'));
 });

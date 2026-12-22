@@ -1259,10 +1259,12 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
   const bgOf = (tree: XmlNode | undefined) => color(find(find(tree, 'bg'), 'bgPr'));
   const bg = bgOf(slide.tree) ?? bgOf(layout?.tree) ?? bgOf(master?.tree);
   const id = (b: Box) => b;
-  // The master's and the layout's own shapes (logos, bars) under the slide's, unless the slide hides them.
-  const showMaster = find(slide.tree, 'sld')?.attrs.showMasterSp !== '0';
+  // The master's and the layout's own shapes (logos, bars) under the slide's, unless the slide hides them. A layout can
+  // hide its master's too (a title layout often does); its own shapes stay.
+  const hides = (n: XmlNode | undefined) => /^(?:0|false)$/.test(n?.attrs.showMasterSp ?? '');
+  const showMaster = !hides(find(slide.tree, 'sld'));
   let body = '';
-  if (showMaster && master) body += walk(find(master.tree, 'spTree'), master.rels, id, false);
+  if (showMaster && master && !hides(find(layout?.tree, 'sldLayout'))) body += walk(find(master.tree, 'spTree'), master.rels, id, false);
   if (showMaster && layout) body += walk(find(layout.tree, 'spTree'), layout.rels, id, false);
   body += walk(find(slide.tree, 'spTree'), slide.rels, id, true);
   return `<div class="slide" style="${esc(`aspect-ratio:${cx}/${cy}${bg ? `;background:${bg}` : ''};${family(minor)}`)}">${body}</div>`;
