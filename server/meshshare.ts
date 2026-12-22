@@ -438,6 +438,9 @@ export function shareUpstreamError(port: number, err: unknown): { status: number
   return { status: 502, kind: 'upstream', message: `The server on port ${port} returned an invalid or broken response (${why}).` };
 }
 
+/** Response headers that act on a whole origin rather than one page; the same-origin fallback drops them. */
+const ORIGIN_WIDE = ['set-cookie', 'clear-site-data', 'strict-transport-security', 'alt-svc'];
+
 /**
  * Proxies an authenticated HTTP request to `127.0.0.1:<share.port>`.
  * - `prefix: false` (default on `<id>.share.*` origins): forwards paths directly at `/`.
@@ -447,7 +450,8 @@ export function shareUpstreamError(port: number, err: unknown): { status: number
  * Cookies: on a share's own origin (web, desktop app, the phone listener) the app gets its own cookies back like in a
  * normal browser: that origin's jar holds only this share's cookies (every Set-Cookie is made host-only, hostOnlyCookie),
  * Dreamshift's own are taken out by name (appCookies) and the bearer token never goes on. The same-origin fallback
- * (`sandbox`) runs on Dreamshift's origin, whose jar all fallback shares would share: no cookies either way there.
+ * (`sandbox`) runs on Dreamshift's origin, whose jar all fallback shares would share: no cookies either way there, and
+ * no other header that acts on the whole origin (ORIGIN_WIDE: Clear-Site-Data, HSTS, Alt-Svc).
  */
 export function proxyShare(
   req: http.IncomingMessage,
@@ -485,7 +489,9 @@ export function proxyShare(
     (upRes) => {
       const headers: http.OutgoingHttpHeaders = { ...upRes.headers };
       for (const h of HOP_BY_HOP) delete headers[h];
-      if (opts.sandbox) delete headers['set-cookie'];
+      // The fallback answers on Dreamshift's own origin: nothing the shared app sends may act on that whole origin
+      // (its cookies, its stored data and service worker, how browsers reach it), only on the sandboxed page.
+      if (opts.sandbox) for (const h of ORIGIN_WIDE) delete headers[h];
       else if (headers['set-cookie']) headers['set-cookie'] = upRes.headers['set-cookie']!.map(hostOnlyCookie);
       // Rewrite root-relative redirects back under /s/<id>/ when serving on the prefixed fallback path.
       if (opts.prefix && typeof headers.location === 'string' && headers.location.startsWith('/') && !headers.location.startsWith('//')) {

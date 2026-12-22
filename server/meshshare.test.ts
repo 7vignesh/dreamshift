@@ -181,9 +181,12 @@ test('forwardHeaders passes on only the app\'s own cookies, never Dreamshift\'s 
   assert.equal(forwardHeaders({ cookie: 'X-Taskdesk-Net=s3cret' }, 5173, { cookies: true }).cookie, undefined);
 });
 
-test('a share app gets its own cookies back on its origin, host-only, and none in the same-origin fallback', async () => {
+test('a share app gets its own cookies back on its origin, host-only; the same-origin fallback drops cookies and other origin-wide headers', async () => {
   const upstream = http.createServer((req, res) => {
     res.setHeader('set-cookie', ['sess=new; Path=/; Domain=share.localhost; HttpOnly', 'wide=1; domain=.localhost']);
+    res.setHeader('clear-site-data', '"*"');
+    res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('alt-svc', 'h3=":443"');
     res.writeHead(200, { 'content-type': 'text/plain' }).end(`cookie=${req.headers.cookie ?? 'none'} auth=${req.headers.authorization ?? 'none'}`);
   });
   await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));
@@ -196,13 +199,13 @@ test('a share app gets its own cookies back on its origin, host-only, and none i
   await new Promise<void>((r) => front.listen(0, '127.0.0.1', r));
   const fport = (front.address() as { port: number }).port;
   const get = (p: string, host: string) =>
-    new Promise<{ body: string; setCookie?: string[] }>((resolve, reject) => {
+    new Promise<{ body: string; setCookie?: string[]; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
       const headers = { host, cookie: 'sess=abc; X-Taskdesk-Net=s3cret', authorization: 'Bearer secret' };
       http
         .get({ host: '127.0.0.1', port: fport, path: p, headers }, (res) => {
           let b = '';
           res.on('data', (d) => (b += d));
-          res.on('end', () => resolve({ body: b, setCookie: res.headers['set-cookie'] }));
+          res.on('end', () => resolve({ body: b, setCookie: res.headers['set-cookie'], headers: res.headers }));
         })
         .on('error', reject);
     });
@@ -214,6 +217,10 @@ test('a share app gets its own cookies back on its origin, host-only, and none i
     const fallback = await get(`/s/${share.id}/`, `127.0.0.1:${fport}`);
     assert.equal(fallback.body, 'cookie=none auth=none');
     assert.equal(fallback.setCookie, undefined);
+    // Nor anything else that would act on Dreamshift's whole origin: its stored data, HSTS, another way to reach it.
+    for (const h of ['clear-site-data', 'strict-transport-security', 'alt-svc']) assert.equal(fallback.headers[h], undefined, h);
+    // The app's own origin keeps them: they act on that share alone there.
+    assert.equal(own.headers['clear-site-data'], '"*"');
   } finally {
     front.close();
     upstream.close();
