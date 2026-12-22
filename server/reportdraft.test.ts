@@ -137,6 +137,8 @@ test('review follow-ups: another task\'s agent, a second Send, a closed card', a
   const foreign = await callApi(agentOf(other.id), 'POST', '/api/bug-reports/offer', { task: t.id, kind: 'bug', title: 'T', text: 'B' });
   assert.equal(foreign.status, 403, 'another task\'s agent puts no card into this task');
   assert.equal(draftCard(t.id), undefined);
+  const summary = await callApi(agentOf(other.id), 'POST', '/api/bug-reports/offer', { task: t.id, summary: 'The login page loops.' });
+  assert.equal(summary.status, 403, 'nor an offer card with a summary');
   await callApi(agentOf(t.id), 'POST', '/api/bug-reports/offer', { task: 'self', kind: 'bug', title: 'T', text: 'B' });
   const card = draftCard(t.id)!;
   store.patchEvent(t.id, card.id, { answered: true, closed: 'Replaced by a newer card.' });

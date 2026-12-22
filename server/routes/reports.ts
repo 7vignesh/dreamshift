@@ -66,10 +66,10 @@ export function register(router: Router) {
       const taskId = raw === 'self' ? (ctx.actor.kind === 'agent' ? ctx.actor.taskId : ctx.via ?? '') : raw;
       const task = getTask(taskId);
       if (!task || !can(ctx, task, 'reply')) return json(res, 404, { error: 'No such chat.' });
+      // Only the task's own agent (or the person): another task's agent must not put a report card into this chat.
+      if (byOf(ctx, task.id).foreign) return json(res, 403, { ok: false, error: 'Only the agent of this chat puts its card up.' });
       // An agent's issue text (bug or idea) for the person to approve: a card with the text and Send (offerDraft).
       if (typeof body.text === 'string' && body.text.trim()) {
-        // Only the task's own agent (or the person): another task's agent would replace this task's open card.
-        if (byOf(ctx, task.id).foreign) return json(res, 403, { ok: false, error: 'Only the agent of this chat puts its card up.' });
         const r = offerDraft(task.id, body.kind === 'idea' ? 'idea' : 'bug', String(body.title ?? ''), body.text);
         if (!r.ok) return json(res, 400, { ok: false, error: `Not shown: ${r.why}.` });
         // One open card at a time: it replaces the agent's earlier open card (not one whose command waits for a computer).
