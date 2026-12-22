@@ -2,7 +2,7 @@
 // clear copies go once Dreamshift sealed them, the export carries what the approving device refreshes with, an approval
 // brings only the access token that device minted, and nothing of it stays on disk after the approval.
 import assert from 'node:assert/strict'
-import { createCipheriv, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -165,6 +165,58 @@ test('shared legacy MS365 cache: sealing one connector only drops its own accoun
   const merged = JSON.parse(fs.readFileSync(cacheFile, 'utf8'))
   assert.deepEqual(Object.keys(merged.Account).sort(), ['a1', 'a2'])
   assert.deepEqual(Object.keys(merged.RefreshToken).sort(), ['r1', 'r2'])
+})
+
+test('shared MS365 cache in the package\'s encrypted envelope: sealing one connector exports and drops its account, the file stays encrypted', () => {
+  const dir = fs.mkdtempSync(path.join(root, 'kenv-'))
+  const work = { ...ms, email: 'work@outlook.example', env: { ...ms.env, MS365_MCP_EXPECTED_USERNAME: 'work@outlook.example' } }
+  const home = { ...ms, email: 'home@outlook.example', env: { ...ms.env, MS365_MCP_EXPECTED_USERNAME: 'home@outlook.example' } }
+  fs.writeFileSync(path.join(dir, 'connectors.json'), JSON.stringify({ connectors: { 'ms-work': work, 'ms-home': home } }))
+  fs.mkdirSync(path.join(dir, 'ms365'))
+  const key = randomBytes(32)
+  fs.writeFileSync(path.join(dir, 'ms365', '.cache-key'), key.toString('base64'))
+  const seal = (obj, purpose) => {
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', key, iv).setAAD(Buffer.from(`ms365:v2:A256GCM:${purpose}`))
+    const data = Buffer.concat([cipher.update(JSON.stringify(obj)), cipher.final()])
+    return JSON.stringify({ _cacheEnvelope: true, v: 2, alg: 'A256GCM', iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') })
+  }
+  const open = (raw, purpose) => {
+    const j = JSON.parse(raw)
+    assert.equal(j._cacheEnvelope, true, 'still the package\'s envelope')
+    const d = createDecipheriv('aes-256-gcm', key, Buffer.from(j.iv, 'base64')).setAAD(Buffer.from(`ms365:v2:A256GCM:${purpose}`))
+    d.setAuthTag(Buffer.from(j.tag, 'base64'))
+    return JSON.parse(Buffer.concat([d.update(Buffer.from(j.data, 'base64')), d.final()]).toString('utf8'))
+  }
+  const shared = {
+    Account: { a1: { home_account_id: 'w1', username: 'work@outlook.example' }, a2: { home_account_id: 'h1', username: 'home@outlook.example' } },
+    AccessToken: { t1: { home_account_id: 'w1', target: 'Mail.Read' }, t2: { home_account_id: 'h1', target: 'Calendars.Read' } },
+    RefreshToken: { r1: { home_account_id: 'w1', client_id: 'cid', secret: 'RT-WORK' }, r2: { home_account_id: 'h1', client_id: 'cid', secret: 'RT-HOME' } },
+  }
+  const cacheFile = path.join(dir, 'ms365', 'token-cache.json')
+  const selFile = path.join(dir, 'ms365', 'selected.json')
+  fs.writeFileSync(cacheFile, seal(shared, 'token-cache'))
+  fs.writeFileSync(selFile, seal({ username: 'work@outlook.example' }, 'selected-account'))
+
+  const exported = cs.exportCred('ms-work', work, { dir })
+  assert.ok(exported, 'the encrypted shared cache is exported, not skipped')
+  const cacheOut = exported.files.find(f => f.env === 'MS365_MCP_TOKEN_CACHE_PATH')
+  assert.deepEqual(Object.keys(JSON.parse(cacheOut.content).RefreshToken), ['r1'], 'only the work account')
+  assert.ok(exported.files.some(f => f.env === 'MS365_MCP_SELECTED_ACCOUNT_PATH'), 'its selected account goes with it')
+  assert.equal(cs.mintOf(work, exported, { dir })?.refreshToken, 'RT-WORK')
+
+  assert.equal(cs.dropCred('ms-work', work, { dir, hash: cs.credHash(exported) }), true)
+  assert.equal(cs.exportCred('ms-work', work, { dir }), null, 'nothing of ms-work left in the clear')
+  const left = open(fs.readFileSync(cacheFile, 'utf8'), 'token-cache')
+  assert.deepEqual(Object.keys(left.Account), ['a2'])
+  assert.deepEqual(Object.keys(left.RefreshToken), ['r2'], 'the work refresh token is gone, home stays')
+  assert.equal(fs.existsSync(selFile), false, 'the work account\'s selected file is gone')
+  const homeCache = cs.exportCred('ms-home', home, { dir }).files.find(f => f.env === 'MS365_MCP_TOKEN_CACHE_PATH')
+  assert.equal(JSON.parse(homeCache.content).RefreshToken.r2.secret, 'RT-HOME', 'the home account still works')
+
+  cs.importCred('ms-work', work, exported, { dir })
+  const merged = open(fs.readFileSync(cacheFile, 'utf8'), 'token-cache')
+  assert.deepEqual(Object.keys(merged.RefreshToken).sort(), ['r1', 'r2'], 'back in, still encrypted')
 })
 
 // A local connector whose server reads its token file and renews it on every call.

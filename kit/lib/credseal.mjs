@@ -18,7 +18,7 @@
 // use the same GitHub App sign-in.
 import fs from 'node:fs'
 import path from 'node:path'
-import { createDecipheriv, createHash } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { CONFIG_DIR, HOME, fill, readJson, writeJson } from './util.mjs'
 import { ms365EmailOf, tokenFile } from './signin.mjs'
 
@@ -158,21 +158,12 @@ export function exportCred(name, c, { dir = CONFIG_DIR, connectors } = {}) {
     let content = fs.readFileSync(f.path, 'utf8')
     if (isSharedPath(name, f.path, dir, connectors)) {
       if (f.env === 'MS365_MCP_TOKEN_CACHE_PATH') {
-        let j
-        try {
-          j = JSON.parse(content)
-        } catch {
-          continue
-        }
-        const filtered = filterMs365Cache(j, expected)
+        const filtered = filterMs365Cache(readMs365(content, c, 'token-cache', dir)?.json, expected)
         if (!filtered) continue
         content = JSON.stringify(filtered)
       } else if (f.env === 'MS365_MCP_SELECTED_ACCOUNT_PATH') {
-        try {
-          if (!selectedMatches(JSON.parse(content), expected)) continue
-        } catch {
-          continue
-        }
+        const sel = readMs365(content, c, 'selected-account', dir)
+        if (!sel || !selectedMatches(sel.json, expected)) continue
       }
     }
     files.push({ env: f.env, ...(f.name ? { name: f.name } : {}), content })
@@ -197,18 +188,21 @@ export function dropCred(name, c, { dir = CONFIG_DIR, hash, connectors } = {}) {
       continue
     }
     if (f.env === 'MS365_MCP_TOKEN_CACHE_PATH' && expected) {
-      let j
+      let raw
       try {
-        j = JSON.parse(fs.readFileSync(f.path, 'utf8'))
+        raw = fs.readFileSync(f.path, 'utf8')
       } catch {
         continue
       }
-      const { next, empty } = stripMs365Cache(j, expected)
+      const cache = readMs365(raw, c, 'token-cache', dir)
+      if (!cache) continue
+      const { next, empty } = stripMs365Cache(cache.json, expected)
       if (empty) fs.rmSync(f.path, { force: true })
-      else writeJson(f.path, next, { indent: 0, mode: 0o600 })
+      else writeMs365(f.path, next, c, 'token-cache', dir, cache.sealed)
     } else if (f.env === 'MS365_MCP_SELECTED_ACCOUNT_PATH' && expected) {
       try {
-        if (selectedMatches(JSON.parse(fs.readFileSync(f.path, 'utf8')), expected)) fs.rmSync(f.path, { force: true })
+        const sel = readMs365(fs.readFileSync(f.path, 'utf8'), c, 'selected-account', dir)
+        if (sel && selectedMatches(sel.json, expected)) fs.rmSync(f.path, { force: true })
       } catch {}
     }
   }
@@ -235,10 +229,10 @@ export function importCred(name, c, bundle, { dir = CONFIG_DIR, connectors } = {
     fs.mkdirSync(path.dirname(to.path), { recursive: true, mode: 0o700 })
     if (f.env === 'MS365_MCP_TOKEN_CACHE_PATH' && isSharedPath(name, to.path, dir, connectors) && fs.existsSync(to.path)) {
       try {
-        const existing = JSON.parse(fs.readFileSync(to.path, 'utf8'))
-        const incoming = JSON.parse(f.content)
-        if (existing && typeof existing === 'object' && incoming && typeof incoming === 'object') {
-          writeJson(to.path, mergeMs365Cache(existing, incoming), { indent: 0, mode: 0o600 })
+        const existing = readMs365(fs.readFileSync(to.path, 'utf8'), c, 'token-cache', dir)
+        const incoming = readMs365(f.content, c, 'token-cache', dir)?.json
+        if (existing?.json && typeof existing.json === 'object' && incoming && typeof incoming === 'object') {
+          writeMs365(to.path, mergeMs365Cache(existing.json, incoming), c, 'token-cache', dir, existing.sealed)
           continue
         }
       } catch {}
@@ -254,12 +248,26 @@ export function importCred(name, c, bundle, { dir = CONFIG_DIR, connectors } = {
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
-function openMs365(raw, c, purpose, dir) {
-  const j = JSON.parse(raw)
+/** The key the Microsoft 365 package keeps beside its cache (`.cache-key`, a server without a keyring), or null. */
+function ms365Key(c, dir) {
   const cachePath = c?.env?.MS365_MCP_TOKEN_CACHE_PATH
-  if (j?._cacheEnvelope !== true || typeof cachePath !== 'string' || !cachePath) return j
+  if (typeof cachePath !== 'string' || !cachePath) return null
   try {
     const key = Buffer.from(fs.readFileSync(path.join(path.dirname(expand(cachePath, dir)), '.cache-key'), 'utf8').trim(), 'base64')
+    return key.length === 32 ? key : null
+  } catch {
+    return null
+  }
+}
+
+/** A Microsoft 365 file as the package reads it: its encrypted envelope (lib/cache-encryption.js) opened with the key
+ *  beside it; the envelope itself when no key opens it. Throws on a file that is not JSON. */
+function openMs365(raw, c, purpose, dir) {
+  const j = JSON.parse(raw)
+  if (j?._cacheEnvelope !== true) return j
+  const key = ms365Key(c, dir)
+  if (!key) return j
+  try {
     const d = createDecipheriv('aes-256-gcm', key, Buffer.from(j.iv, 'base64'))
     d.setAAD(Buffer.from(`ms365:v${j.v}:${j.alg}:${purpose}`, 'utf8'))
     d.setAuthTag(Buffer.from(j.tag, 'base64'))
@@ -267,6 +275,36 @@ function openMs365(raw, c, purpose, dir) {
   } catch {
     return j
   }
+}
+
+/** A Microsoft 365 file another connector shares, as JSON to split by account: { json, sealed } (`sealed`: it was the
+ *  package's envelope, so it is written back as one), or null when it cannot be read or no key opens it. */
+function readMs365(raw, c, purpose, dir) {
+  let json
+  try {
+    json = openMs365(raw, c, purpose, dir)
+  } catch {
+    return null
+  }
+  if (!json || typeof json !== 'object' || json._cacheEnvelope === true) return null
+  let sealed = false
+  try {
+    sealed = JSON.parse(raw)?._cacheEnvelope === true
+  } catch {}
+  return { json, sealed }
+}
+
+/** Writes a shared Microsoft 365 file back: in the package's envelope (v2, A256GCM, the same key) when it was one. */
+function writeMs365(file, data, c, purpose, dir, sealed) {
+  const key = sealed ? ms365Key(c, dir) : null
+  if (!key) return writeJson(file, data, { indent: 0, mode: 0o600 })
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  cipher.setAAD(Buffer.from(`ms365:v2:A256GCM:${purpose}`, 'utf8'))
+  const body = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()])
+  const tmp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
+  fs.writeFileSync(tmp, JSON.stringify({ _cacheEnvelope: true, v: 2, alg: 'A256GCM', iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: body.toString('base64') }), { mode: 0o600 })
+  fs.renameSync(tmp, file)
 }
 
 /**
