@@ -188,6 +188,8 @@ test('inActiveList: open tasks, and archived ones still shown outside the Archiv
   assert.equal(inActiveList({ ...old, workflow: { jobs: [] } } as never, now), false);
   assert.equal(inActiveList({ ...old, openTodos: [{ i: 0, text: 'x' }] } as never, now), true, 'open to-dos');
   assert.equal(inActiveList({ ...old, bot: {} } as never, now), true, 'a Bot');
+  assert.equal(inActiveList({ ...old, ownerOffer: { to: 'ben', from: 'ana', at: 1 } } as never, now), true, 'an open handover offer');
+  assert.equal(inActiveList({ ...old, ownerOffer: { to: 'ben', from: 'ana', at: 1, taken: true } } as never, now), false, 'a taken handover offer');
   const all = [{ id: 'a', status: 'input' as const, updatedAt: 1 }, { id: 'b', ...old }];
   assert.deepEqual(listOf(all, new URL('http://x/api/tasks?archived=none'), now).map((t) => t.id), ['a']);
   assert.deepEqual(listOf(all, new URL('http://x/api/tasks'), now).map((t) => t.id), ['a', 'b']);
