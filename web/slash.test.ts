@@ -79,6 +79,13 @@ test("an MCP prompt whose name ends in ' (MCP)' is recognized as the session's c
   assert.equal(isAgentCommand("/mcp__demo__ask (MCP) briefly", list), true);
 });
 
+test("a command named with letters outside English opens the menu and is recognized", () => {
+  const list = shownCommands([{ name: "düzelt", description: "Fix it" }]);
+  assert.equal(slashQuery("/dü"), "dü");
+  assert.deepEqual(matchSlash("dü", slashList(list)).map((s) => s.name), ["düzelt"]);
+  assert.deepEqual(parseSlash("/düzelt bir şey"), { name: "düzelt", args: "bir şey" });
+});
+
 test("shownCommands keeps a long description and argument hint whole at their limits", () => {
   const [c] = shownCommands([{ name: "x", description: `${"d".repeat(199)}\u{1F600}tail`, argumentHint: `${"h".repeat(79)}\u{1F600}tail` }]);
   assert.equal(c.description, "d".repeat(199));
