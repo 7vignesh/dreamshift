@@ -137,20 +137,25 @@ export function sync({ apply = false, quiet = false } = {}) {
     write(idx(d), data)
   }
 
-  // Scheduled tasks
+  // Scheduled tasks: per id the copy in the most recently changed file wins, so a rename, a new
+  // schedule or turning one off reaches every account; tasks missing somewhere are added, none removed.
   say('Scheduled tasks')
-  const tasks = new Map()
-  for (const d of dirs) for (const t of readJson(path.join(d, 'scheduled-tasks.json'), {}).scheduledTasks ?? []) if (!tasks.has(t.id)) tasks.set(t.id, t)
+  const taskFile = d => path.join(d, 'scheduled-tasks.json')
+  const tasks = new Map() // id -> { m, t }
   for (const d of dirs) {
-    const file = path.join(d, 'scheduled-tasks.json')
-    const data = readJson(file, { scheduledTasks: [] })
+    const m = mtime(taskFile(d))
+    for (const t of readJson(taskFile(d), {}).scheduledTasks ?? []) if (!tasks.has(t.id) || m > tasks.get(t.id).m + SAME_MS) tasks.set(t.id, { m, t })
+  }
+  for (const d of dirs) {
+    const data = readJson(taskFile(d), { scheduledTasks: [] })
     data.scheduledTasks ??= []
     const have = new Set(data.scheduledTasks.map(t => t.id))
-    const add = [...tasks.values()].filter(t => !have.has(t.id))
-    if (!add.length) continue
-    note(`${add.map(t => t.id).join(', ')} -> ${rel(d)}`)
-    data.scheduledTasks.push(...add)
-    write(file, data, 2)
+    const older = data.scheduledTasks.filter(t => JSON.stringify(t) !== JSON.stringify(tasks.get(t.id).t))
+    const add = [...tasks.values()].map(x => x.t).filter(t => !have.has(t.id))
+    if (!older.length && !add.length) continue
+    note(`${[...older, ...add].map(t => t.id).join(', ')} -> ${rel(d)}`)
+    data.scheduledTasks = [...data.scheduledTasks.map(t => tasks.get(t.id).t), ...add]
+    write(taskFile(d), data, 2)
   }
 
   // Scratch workspaces and their transcripts
