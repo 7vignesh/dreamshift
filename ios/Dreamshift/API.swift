@@ -47,6 +47,42 @@ struct ListDelta: Decodable {
     static let prefix = Data(#"{"changed""#.utf8)
 }
 
+/// The push stream's `tasks` with the change inline (server/mobilestream.ts, `?list=<ETag>`): what changed since the
+/// list `from` names, and the ETag of the list after it. The app takes it only onto exactly that list (Store.streamList).
+struct ListChange: Decodable, Equatable {
+    var etag: String
+    var from: String
+    var changed: [TaskItem] = []
+    var gone: [String] = []
+
+    /// The event's data; nil for the plain signal (`{}`) or data it cannot read (the app then loads the list).
+    static func parse(_ data: String) -> ListChange? {
+        guard data.hasPrefix(#"{"etag""#) else { return nil }
+        return try? JSONDecoder().decode(ListChange.self, from: Data(data.utf8))
+    }
+
+    var delta: ListDelta { ListDelta(changed: changed, gone: gone) }
+
+    init(etag: String, from: String, changed: [TaskItem] = [], gone: [String] = []) {
+        self.etag = etag; self.from = from; self.changed = changed; self.gone = gone
+    }
+
+    init(from decoder: Decoder) throws {
+        enum K: String, CodingKey { case etag, from, changed, gone }
+        let c = try decoder.container(keyedBy: K.self)
+        etag = try c.decode(String.self, forKey: .etag)
+        from = try c.decode(String.self, forKey: .from)
+        changed = try c.decodeIfPresent([TaskItem].self, forKey: .changed) ?? []
+        gone = try c.decodeIfPresent([String].self, forKey: .gone) ?? []
+    }
+
+    /// Two ETags name the same list (a weak and a strong form of one tag count as the same).
+    static func same(_ a: String, _ b: String) -> Bool {
+        func bare(_ t: String) -> Substring { t.hasPrefix("W/") ? t.dropFirst(2) : Substring(t) }
+        return bare(a) == bare(b)
+    }
+}
+
 extension ListDelta {
     init(from decoder: Decoder) throws {
         enum K: String, CodingKey { case changed, gone }

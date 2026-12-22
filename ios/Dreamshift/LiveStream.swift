@@ -64,7 +64,8 @@ struct SSEParser {
 /// event this app does not know (a newer server's), or data it cannot read.
 enum StreamEvent: Equatable {
     case hello(heartbeat: TimeInterval?)
-    case tasks
+    /// The list changed; with the change itself when the stream knows the list the app has (`?list=`).
+    case tasks(ListChange?)
     case task(String)
     case delta(id: String, at: Int, text: String)
     case deltaEnd(String)
@@ -75,7 +76,7 @@ enum StreamEvent: Equatable {
     static func parse(_ ev: SSEParser.Event) -> StreamEvent? {
         switch ev.event {
         case "hello": return .hello(heartbeat: SSEParser.heartbeat(ev.data))
-        case "tasks": return .tasks
+        case "tasks": return .tasks(ListChange.parse(ev.data))
         case "task": return SSEParser.taskId(ev.data).map { .task($0) }
         case "delta": return SSEParser.delta(ev.data).map { .delta(id: $0.id, at: $0.at, text: $0.text) }
         case "delta-end": return SSEParser.taskId(ev.data).map { .deltaEnd($0) }
@@ -147,8 +148,11 @@ final class LiveStream {
 
     /// Connected now (the server's `hello` came, the stream did not break since).
     private(set) var connected = false
-    /// The task list changed, or the stream connected (a change may have been missed while it was down).
-    var onList: () -> Void = {}
+    /// The task list changed (with the change when the server sent it inline), or the stream connected (nil: a change
+    /// may have been missed while it was down).
+    var onList: (ListChange?) -> Void = { _ in }
+    /// The ETag of the list the app has: it goes along as `?list=`, so `tasks` events carry what changed since.
+    var listEtag: () -> String? = { nil }
 
     private var task: Task<Void, Never>?
     /// Counts up with every start: a stopped stream's loop that ends later changes nothing of the new one's.
@@ -175,6 +179,12 @@ final class LiveStream {
     nonisolated static let livedLong: TimeInterval = 30
     nonisolated static let pauseUnsupported: TimeInterval = 3600
     nonisolated static let pauseReplaced: TimeInterval = 300
+    /// The stream's address: the open chat (`?task=`) and the ETag of the list the app has (`?list=`).
+    nonisolated static func path(watching: String?, list: String?) -> String {
+        let q = [watching.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }.map { "task=\($0)" },
+                 list.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }.map { "list=\($0)" }].compactMap { $0 }
+        return q.isEmpty ? "/api/stream" : "/api/stream?" + q.joined(separator: "&")
+    }
     /// The longest quiet on the stream before it counts as dead: 2.5 heartbeats, at least 45 s.
     nonisolated static func idleWait(heartbeat: TimeInterval) -> TimeInterval { max(45, heartbeat * 2.5) }
 
@@ -293,11 +303,11 @@ final class LiveStream {
             said = true
             connected = true
             if let hb { heartbeat = hb }
-            onList()
+            onList(nil)
             AgentText.staleAll()
             NotificationCenter.default.post(name: LiveStream.taskChanged, object: nil)
-        case .tasks:
-            onList()
+        case let .tasks(change):
+            onList(change)
         case let .task(id):
             NotificationCenter.default.post(name: LiveStream.taskChanged, object: id)
         case let .deltaEnd(id):
@@ -335,7 +345,7 @@ final class LiveStream {
         said = false
         do {
             try await api.ready()
-            let path = watching.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }.map { "/api/stream?task=\($0)" } ?? "/api/stream"
+            let path = LiveStream.path(watching: watching, list: listEtag())
             guard var r = api.request(path) else { return .failed }
             r = api.fresh(r)
             r.timeoutInterval = LiveStream.idleWait(heartbeat: heartbeat)

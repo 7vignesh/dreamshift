@@ -646,7 +646,8 @@ final class Store: ObservableObject {
                 await self.refresh()
             }
         }
-        stream.onList = { [weak self] in Task { @MainActor in await self?.refresh(full: false) } }
+        stream.onList = { [weak self] change in Task { @MainActor in await self?.streamList(change) } }
+        stream.listEtag = { [weak self] in self?.listed == nil ? nil : self?.listEtag }
         stream.start(api, front: true)
         if !quick {
             // What the app knew before it went away is old: sends wait for the connection (API.perform) instead of
@@ -714,6 +715,39 @@ final class Store: ObservableObject {
         updating = false
     }
 
+    /// The list as the server sent it, with the ETag that names it (a 200, or a change of the push stream).
+    private func takeList(_ list: [TaskItem], etag: String?, api: API) {
+        // The ETag and the list it names, together and only from a 200 (as on Android, where loads overlap).
+        listEtag = etag
+        listed = list
+        server = Store.mergeLoaded(server, list)
+        if let p = pairing, !p.isDemo { ListCache.save(list, for: p.label, me: me, etag: etag); touchedAt = Date() }
+        listIn = true
+        withAnimation(.snappy) { markFetched(); publish() }
+        ChatCache.prefetch(list, api: api)
+    }
+
+    /// The push stream's `tasks`: a change that starts from the list the app has goes onto it at once, without a
+    /// request (`ListChange`, server/mobilestream.ts). Anything else (no change inline, another list, a load on its
+    /// way) loads the list as before.
+    func streamList(_ change: ListChange?) async {
+        guard let change, let api, let have = listed, let tag = listEtag, Store.takesChange(change, etag: tag, loading: inFlight) else {
+            await refresh(full: false)
+            return
+        }
+        takeList(Store.applying(change.delta, to: have), etag: change.etag, api: api)
+        if error != nil { error = nil }
+        if offline { offline = false }
+        listAt = Date()
+        if !loaded { loaded = true }
+    }
+
+    /// Whether a change of the stream goes onto the list the app has: only onto exactly the list it starts from, and
+    /// not while a load is on its way (its answer would put another list next to it).
+    nonisolated static func takesChange(_ c: ListChange, etag: String, loading: Bool) -> Bool {
+        !loading && ListChange.same(c.from, etag)
+    }
+
     private var inFlight = false
     private var again = false
     private var againFull = false
@@ -742,14 +776,7 @@ final class Store: ObservableObject {
             // Another server became current while this list loaded (Servers.swift): it is not the list on screen.
             guard pairing == api.pairing else { return false }
             if let list = got.tasks {
-                // The ETag and the list it names, together and only from a 200 (as on Android, where loads overlap).
-                listEtag = got.etag
-                listed = list
-                server = Store.mergeLoaded(server, list)
-                if let p = pairing, !p.isDemo { ListCache.save(list, for: p.label, me: me, etag: got.etag); touchedAt = Date() }
-                listIn = true
-                withAnimation(.snappy) { markFetched(); publish() }
-                ChatCache.prefetch(list, api: api)
+                takeList(list, etag: got.etag, api: api)
                 changed = true
             } else if localExpired() {
                 // A local change older than `keep` goes also while the list stays the same (a 304 publishes nothing).
