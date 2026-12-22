@@ -212,6 +212,13 @@ test('number formats: a + in the format shows, as in Excel ("+0.0%" of 0.052 is 
   assert.equal(formatNumber(12345, '0.00E+00'), '1.23E+04', 'the + of an exponent is not text');
 });
 
+test('number formats: decimals past 15 significant digits are zeros, not the binary number (1234567.89 with 10 decimals)', () => {
+  assert.equal(formatNumber(1234567.89, '#,##0.0000000000'), '1,234,567.8900000000');
+  assert.equal(formatNumber(123456789.123, '0.000000000'), '123456789.123000000');
+  assert.equal(formatNumber(1e-5, '0.0000000000000000000000'), '0.0000100000000000000000');
+  assert.equal(formatNumber(12345.6789, '0.0000000000'), '12345.6789000000', '15 digits or fewer as before');
+});
+
 test('number formats: a number from 1e21 on shows its digits, not "1e+21" (6.02214076E+23 as #,##0)', () => {
   assert.equal(formatNumber(6.02214076e23, '#,##0'), '602,214,076,000,000,000,000,000');
   assert.equal(formatNumber(1.5e22, '0.00'), '15000000000000000000000.00');

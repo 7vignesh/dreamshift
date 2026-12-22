@@ -398,13 +398,18 @@ function roundShown(n: number, dec: number): number {
   return Math.abs(shifted) < 2 ** 53 ? Number(`${Math.round(shifted)}e${-dec}`) : n;
 }
 
-/** `n` (0 or more) with `dec` decimals in plain digits. `toFixed` writes 1e21 and above as "1e+21"; Excel writes
- *  the digits, its 15 significant ones and then zeros: 6.02214076E+23 as #,##0 is 602,214,076,000,000,000,000,000. */
+/** `n` (0 or more) with `dec` decimals in plain digits, as Excel shows them: its 15 significant digits, then zeros.
+ *  `toFixed` writes out the binary number past them (1234567.89 with 10 decimals was 1234567.8899999999, Excel
+ *  1234567.8900000000) and 1e21 and above as "1e+21" (6.02214076E+23 as #,##0 is 602,214,076,000,000,000,000,000). */
 function plainFixed(n: number, dec: number): string {
-  if (n < 1e21 || !Number.isFinite(n)) return n.toFixed(dec);
-  const [m, e] = n.toPrecision(15).split('e+');
+  if (!Number.isFinite(n) || n === 0) return n.toFixed(dec);
+  const [m, e] = n.toExponential(14).split('e');
+  const exp = Number(e);
+  if (exp + 1 + dec <= 15) return n.toFixed(dec);
   const sig = m!.replace('.', '');
-  return sig + '0'.repeat(Number(e) + 1 - sig.length) + (dec ? `.${'0'.repeat(dec)}` : '');
+  const int = exp >= 14 ? sig + '0'.repeat(exp - 14) : exp >= 0 ? sig.slice(0, exp + 1) : '0';
+  const frac = exp >= 14 ? '' : exp >= 0 ? sig.slice(exp + 1) : '0'.repeat(-exp - 1) + sig;
+  return int + (dec ? `.${frac.padEnd(dec, '0')}` : '');
 }
 
 /** The text a number format section shows before and after its number: quoted text (`"K"`, `" items"`), escaped
