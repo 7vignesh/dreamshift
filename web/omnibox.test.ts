@@ -84,6 +84,20 @@ test('a site whose name starts with the input comes first, with its visits added
   assert.deepEqual(siteEntries(h, 'github.com/a'), [], 'a path: no site entry');
 });
 
+test('an address typed with www. or its scheme finds the page and completes as typed', () => {
+  const h = [e('https://www.example.com/', 'Example', 3, 1), e('https://news.example.org/item?id=1', 'News item')];
+  for (const q of ['www.exa', 'https://exa', 'https://www.exa', 'HTTPS://www.exa']) assert.equal(matches(h, q, NOW)[0]?.url, 'https://www.example.com/', q);
+  assert.deepEqual(matches(h, 'https://news.example.org/it', NOW).map((x) => x.url), ['https://news.example.org/item?id=1']);
+  assert.ok(suggestions('www.exa', [], [{ id: 't', url: 'https://www.example.com/', title: '' }], NOW).some((r) => r.tab === 't'), 'an open tab too');
+  assert.equal(inlineFor(h[0], 'www.exa'), 'www.example.com');
+  assert.equal(inlineFor(h[0], 'https://www.exa'), 'https://www.example.com');
+  // The completion is the address the page has: never another scheme, or a www. it does not have.
+  assert.equal(inlineFor(h[0], 'http://www.exa'), '');
+  assert.equal(inlineFor(h[1], 'www.news'), '');
+  // The prefix alone fits every page, so it offers none.
+  for (const q of ['www.', 'https://', 'https://www.']) assert.deepEqual(matches(h, q, NOW), [], q);
+});
+
 test('www, apex, http and https of one site are one site entry', () => {
   // bare() calls scheme and www. "the parts people never type", so they must not split the site:
   // two start-page rows for github.com, each with half the visits, is one row too many.

@@ -17,6 +17,10 @@ export function bare(url: string): string {
   return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
 }
 
+/** What was typed without the scheme and "www." someone did type or paste: the addresses are matched without them
+ *  (`bare`). A trailing slash stays: "example.com/" asks for the site's pages. */
+const unprefixed = (q: string) => q.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+
 /** Only real pages count (no blank tabs, settings or data pages). */
 export function remembered(url: string): boolean {
   return /^https?:\/\/[^/]/i.test(url) && url.length <= 2048;
@@ -54,12 +58,12 @@ const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
 
 /** How well a page fits the input; 0: it does not (every word must be in its address or title). */
 export function score(e: HistEntry, q: string, now: number): number {
-  const ws = words(q);
+  const ws = words(unprefixed(q));
   if (!ws.length) return 0;
   const addr = bare(e.url).toLowerCase();
   const title = e.title.toLowerCase();
   if (!ws.every((w) => addr.includes(w) || title.includes(w))) return 0;
-  const first = q.trim().toLowerCase();
+  const first = unprefixed(q).toLowerCase();
   const host = addr.split('/')[0];
   // The address starts with the input (the inline completion): best; a word of the host or the title: good.
   const fit = addr.startsWith(first) ? 8 : host.split('.').some((p) => p.startsWith(ws[0])) ? 3 : title.split(/\W+/).some((p) => p.startsWith(ws[0])) ? 2 : 1;
@@ -72,7 +76,7 @@ export function score(e: HistEntry, q: string, now: number): number {
  * title and counts.
  */
 export function siteEntries(list: HistEntry[], q: string): HistEntry[] {
-  const typed = q.trim().toLowerCase();
+  const typed = unprefixed(q).toLowerCase();
   if (!typed || /\s/.test(typed) || typed.includes('/')) return [];
   const sites = new Map<string, HistEntry>();
   const ranks = new Map<string, number>();
@@ -117,8 +121,10 @@ export function matches(list: HistEntry[], q: string, now: number, limit = 8, hi
 export function inlineFor(top: HistEntry | undefined, q: string): string {
   const typed = q.trim();
   if (!top || !typed || /\s/.test(typed) || typed !== q) return '';
-  const addr = bare(top.url);
-  if (!addr.toLowerCase().startsWith(typed.toLowerCase()) || addr.length === typed.length) return '';
+  // With "www." or the scheme typed, the page's own address with that part: never one the page does not have.
+  const full = top.url.replace(/\/$/, '');
+  const addr = [bare(top.url), full.replace(/^https?:\/\//i, ''), full].find((a) => a.toLowerCase().startsWith(typed.toLowerCase()));
+  if (!addr || addr.length === typed.length) return '';
   // The typed letters keep their case; the rest comes from the address.
   return typed + addr.slice(typed.length);
 }

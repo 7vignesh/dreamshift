@@ -41,4 +41,6 @@ CDP frames are NUL-delimited UTF-8. Decode per stream on both sides of the host 
 
 WebGL without a GPU: on a Linux host with no render node (`/dev/dri/renderD*`, Xvfb or headless) `ServerBrowser.args()` adds `--use-angle=swiftshader --enable-unsafe-swiftshader` (`webglArgs`, `hasGpu` in `browser.ts`, the same flags as `cfsolve.ts`), else `getContext('webgl')` is null and maps never render; a Mac or a Linux host with a GPU keeps hardware WebGL. Test in `server/browser.test.ts` (the flags only where there is no render node).
 
+An address typed or pasted with its scheme or `www.` finds the same history and tabs as without (`unprefixed` in `web/omnibox.ts`), and the inline completion keeps the typed prefix only when the page's own address has it (web/omnibox.test.ts).
+
 Removing a history suggestion also hides synthesized site start pages for that address. The server filters them before limiting its results, and the address bar uses the provider's ranked results without generating another start page (server/browserhistory.test.ts, web/omnibox.test.ts).
