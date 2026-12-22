@@ -1,6 +1,7 @@
 // Linear issues a task works on: keys found in the session, with their live status from Linear.
 // The key is the person's own (LINEAR_API_KEY in their Keys, Settings › Passwords and keys), else the server's:
 // LINEAR_API_KEY in its environment or env file, or on a Mac the old Keychain item (`linearKeyFor`, `linearKey`).
+// On a shared server the server's key reads only for an admin; the others need their own key.
 import { execFileSync } from 'node:child_process';
 import type { ChatEvent } from './store.ts';
 import { isServer } from './mode.ts';
@@ -68,10 +69,13 @@ export function issueKeys(events: ChatEvent[]): string[] {
 
 const cache = new Map<string, { at: number; issue: LinearIssue | null }>();
 
-/** Looks the keys up in Linear (one request, cached for a minute per key). Keys that are not issues drop out. */
-export async function linearIssues(keys: string[], person: string | null): Promise<{ issues: LinearIssue[]; error?: string }> {
+/** Looks the keys up in Linear (one request, cached for a minute per key). Keys that are not issues drop out.
+ *  `serverKeyOk`: whether the server's key may stand in for the person's own. It reads the whole workspace, so on a
+ *  shared server only an admin reads with it (as the import, routes/issues.ts); everyone else needs their own key. */
+export async function linearIssues(keys: string[], person: string | null, serverKeyOk = true): Promise<{ issues: LinearIssue[]; error?: string }> {
   if (!keys.length) return { issues: [] };
-  const k = linearKeyFor(person)?.key;
+  const found = linearKeyFor(person);
+  const k = found && (found.own || serverKeyOk) ? found.key : null;
   if (!k) return { issues: [], error: 'no-key' };
   const now = Date.now();
   const stale = keys.filter((id) => (cache.get(`${k}\n${id}`)?.at ?? 0) < now - TTL);

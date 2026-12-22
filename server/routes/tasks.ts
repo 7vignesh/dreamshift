@@ -1439,7 +1439,8 @@ export function register(router: Router) {
         }
         return json(res, 405, { error: 'Not allowed.' });
       }
-      if (method === 'GET' && action === 'linear') return json(res, 200, await linearIssues(issueKeys(getEvents(task.id)), ctx.person));
+      // The server's key reads the whole workspace: on a shared server only an admin looks issues up with it.
+      if (method === 'GET' && action === 'linear') return json(res, 200, await linearIssues(issueKeys(getEvents(task.id)), ctx.person, !isMultiplayer() || isAdmin(ctx)));
       // A Bot's settings with its folder (`dir`), for its agent (`api` GET /api/tasks/self/bot); null when it is no Bot.
       if (method === 'GET' && action === 'bot') return json(res, 200, { bot: task.bot ?? null });
       // A Bot's work list (worklist.ts): its one-off items in the order they show, and its routines.
