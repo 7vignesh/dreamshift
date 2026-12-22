@@ -134,3 +134,8 @@ test('rows preserve ranked history without recreating a removed start page', () 
   const deep = e('https://example.com/guide', 'Guide', 5);
   assert.deepEqual(suggestions('example', [deep], [], NOW).filter((row) => row.kind === 'history').map((row) => row.url), [deep.url]);
 });
+
+test('matches keeps a hidden site root out even when it is present in list', () => {
+  const h = [e('https://github.com/', 'GitHub', 5, 2), e('https://github.com/org/repo', 'Repo', 2)];
+  assert.deepEqual(matches(h, 'git', NOW, 8, new Set(['https://github.com/'])).map((x) => x.url), ['https://github.com/org/repo']);
+});

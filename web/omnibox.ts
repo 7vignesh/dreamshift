@@ -106,9 +106,9 @@ export function siteEntries(list: HistEntry[], q: string): HistEntry[] {
 
 /** The history's pages that fit the input, best first. */
 export function matches(list: HistEntry[], q: string, now: number, limit = 8, hidden: ReadonlySet<string> = new Set()): HistEntry[] {
-  const sites = siteEntries(list, q).filter((e) => !hidden.has(e.url));
+  const sites = siteEntries(list, q);
   const roots = new Set(sites.map((e) => bare(e.url)));
-  return [...sites, ...list.filter((e) => !roots.has(bare(e.url)))]
+  return [...sites.filter((e) => !hidden.has(e.url)), ...list.filter((e) => !hidden.has(e.url) && !roots.has(bare(e.url)))]
     .map((e) => ({ e, s: score(e, q, now) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || b.e.last - a.e.last)
