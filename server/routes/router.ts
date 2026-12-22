@@ -335,6 +335,28 @@ export async function readBody(req: http.IncomingMessage, limit = BODY_LIMIT): P
   return body as Record<string, unknown>;
 }
 
+/** How long the rest of a body that is too large may still come in after its answer. */
+const DRAIN_MS = 10_000;
+
+/** The request's chunks for a route that counts them itself and may stop early: leaving a plain `for await (… of req)`
+ *  destroys the connection, and with it the answer on its way out. */
+export const chunksOf = (req: http.IncomingMessage) => req.iterator({ destroyOnReturn: false }) as AsyncIterableIterator<Buffer>;
+
+/** Answers 413 and closes the connection. The answer goes out at once; what the client is still sending is dropped
+ *  unread for at most `DRAIN_MS`, since closing under it resets the connection and the client may never see the answer. */
+export function tooLarge(req: http.IncomingMessage, res: http.ServerResponse, error: string): true {
+  const body = JSON.stringify({ error });
+  res.writeHead(413, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), connection: 'close' });
+  res.write(body);
+  if (req.readableEnded) return res.end(), true;
+  const timer = setTimeout(() => req.destroy(), DRAIN_MS);
+  req.once('close', () => clearTimeout(timer));
+  req.once('end', () => res.end());
+  // A listener, not `resume()`: that does nothing while the route's loop is still leaving the stream.
+  req.on('data', () => {});
+  return true;
+}
+
 export function expandHome(p: string, home = os.homedir()) {
   return p.startsWith('~') ? path.join(home, p.slice(1)) : p;
 }

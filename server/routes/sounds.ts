@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import { pipeline } from 'node:stream';
 import type { Router } from './router.ts';
-import { json, route } from './router.ts';
+import { chunksOf, json, route, tooLarge } from './router.ts';
 import { isAdmin } from '../authz.ts';
 import { addSound, listSounds, removeSound, soundFile, SOUND_MAX } from '../sounds.ts';
 
@@ -20,10 +20,10 @@ export function register(router: Router) {
       if (parts.length === 2 && method === 'POST') {
         const chunks: Buffer[] = [];
         let size = 0;
-        for await (const c of req) {
-          size += (c as Buffer).length;
-          if (size > SOUND_MAX) return json(res, 413, { error: `A sound can be at most ${SOUND_MAX / 1000} KB.` });
-          chunks.push(c as Buffer);
+        for await (const c of chunksOf(req)) {
+          size += c.length;
+          if (size > SOUND_MAX) return tooLarge(req, res, `A sound can be at most ${SOUND_MAX / 1000} KB.`);
+          chunks.push(c);
         }
         return json(res, 200, addSound(Buffer.concat(chunks), url.searchParams.get('name') ?? 'sound', person));
       }
