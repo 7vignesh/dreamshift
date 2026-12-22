@@ -258,6 +258,76 @@ test('secure.sh: reports private SSH when locked-down exists without undefined c
   }
 });
 
+// On a single-user server the agents run as the service's own Linux user and can write the request file, so root takes
+// only check and apply from it; closing public SSH, undo and confirm only with TASKDESK_SECURITY_TRUST_PERSON=1 (several
+// people, install-server.sh). By hand (sudo) every word still works. The real secure.sh and secure.mjs, stand-in tools.
+test('secure.sh --from-request: the person-only words only where the agents cannot write the request file', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-secure-req-'));
+  try {
+    for (const f of ['secure.sh', 'secure.mjs', 'lib.sh']) fs.copyFileSync(new URL(`./server/${f}`, import.meta.url), path.join(dir, f));
+    const ran = path.join(dir, 'harden-ran');
+    const fakes = { 'harden.sh': `echo "$*" >> '${posix(ran)}'`, id: 'echo 0', sshd: 'echo passwordauthentication no', ss: 'exit 0', ufw: 'exit 0', tailscale: 'exit 1', systemctl: 'exit 0', 'systemd-run': 'exit 0', journalctl: 'exit 0', ...flock };
+    for (const [name, body] of Object.entries(fakes)) fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    const data = path.join(dir, 'data');
+    fs.mkdirSync(path.join(data, 'security'), { recursive: true });
+    const req = path.join(data, 'security', 'request');
+    const run = (word, { trust, byHand = false } = {}) => {
+      fs.rmSync(path.join(dir, 'status.json'), { force: true });
+      fs.rmSync(ran, { force: true });
+      if (!byHand) fs.writeFileSync(req, `${word}\n`);
+      const args = byHand ? word : `-- --from-request '${posix(data)}'`;
+      const env = { ...process.env, TASKDESK_SECURITY_DIR: dir, SKIP_SYSTEMD: '1', TASKDESK_LOCKED_FILE: path.join(dir, 'locked-down') };
+      delete env.TASKDESK_SECURITY_TRUST_PERSON;
+      if (trust !== undefined) env.TASKDESK_SECURITY_TRUST_PERSON = trust;
+      const res = spawnSync(bash, ['--norc', '-c', `PATH='${posix(dir)}:/usr/bin:/bin:${posixPath(process.env.PATH)}'; bash -s ${args} < '${posix(path.join(dir, 'secure.sh'))}'`], { cwd: dir, env, encoding: 'utf8' });
+      assert.ok(!fs.existsSync(req), 'the request is always removed');
+      const st = fs.existsSync(path.join(dir, 'status.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8')) : {};
+      return { code: res.status, st, harden: fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : '' };
+    };
+    // Single-user (no trust, or anything but 1): refused with the command to run, nothing done.
+    for (const word of ['undo', 'confirm', 'apply-close-ssh']) {
+      for (const trust of [undefined, '0', '']) {
+        const r = run(word, { trust });
+        assert.equal(r.code, 1, `${word} ${trust}`);
+        assert.equal(r.st.state, 'failed');
+        assert.match(r.st.message, new RegExp(`sudo \\S*secure\\.sh ${word}$`));
+        assert.equal(r.harden, '', 'harden.sh never ran');
+      }
+    }
+    // check and apply still come from the file on a single-user server.
+    assert.equal(run('check').code, 0);
+    const apply = run('apply');
+    assert.equal(apply.code, 0);
+    assert.equal(apply.st.state, 'done');
+    assert.equal(apply.harden.trim(), '');
+    assert.ok(fs.existsSync(path.join(dir, 'hardened')));
+    // Several people: the person-only words come from the file.
+    const undo = run('undo', { trust: '1' });
+    assert.equal(undo.code, 0);
+    assert.match(undo.harden, /--undo-lockdown/);
+    assert.equal(run('confirm', { trust: '1' }).st.message, 'Nothing to confirm');
+    // By hand as root: every word, trust or not.
+    const hand = run('undo', { byHand: true });
+    assert.equal(hand.code, 0);
+    assert.match(hand.harden, /--undo-lockdown/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the trust setting reaches root: install-server.sh fills it into taskdesk-security.service, 1 only with several people', () => {
+  const unit = fs.readFileSync(new URL('../deploy/taskdesk-security.service', import.meta.url), 'utf8');
+  assert.match(unit, /^Environment=TASKDESK_SECURITY_TRUST_PERSON=@TRUST_PERSON@$/m);
+  const inst = fs.readFileSync(new URL('./install-server.sh', import.meta.url), 'utf8');
+  const step = inst.slice(inst.indexOf('step "Security hardening from the app"'), inst.indexOf('for u in taskdesk-security-scan.service'));
+  const set = step.indexOf('trust_person=0');
+  assert.ok(set > 0 && step.indexOf('[ -f "$DROPIN" ] && trust_person=1') > set, 'single-user unless the several-people drop-in is there');
+  assert.ok(step.indexOf('-e "s#@TRUST_PERSON@#$trust_person#g" "$APP/deploy/taskdesk-security.service"') > set);
+});
+
 test('harden.sh ssh_already_locked_down: keeps public 22/tcp closed only when ufw already denies incoming, 22 is closed publicly and a private SSH way in works', async () => {
   const { execFileSync } = await import('node:child_process');
   const fsMod = await import('node:fs');

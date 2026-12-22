@@ -689,12 +689,20 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   if (p.kind === 'security') {
     // Closing or opening SSH on the server: only the person (an admin), never an agent.
     if (ctx.actor.kind === 'agent' || ctx.via || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
+    const { byHand, byHandNote, personActionsInApp, requestSecurity, serverSecurity } = await import('../serversecurity.ts');
+    if (choice === 'security-done') {
+      // A single-user server: the person ran it as root over SSH (the card showed the command).
+      patchEvent(task.id, card.id, { answered: true });
+      void send(task.id, `${userName()} says they ran \`${byHand(p.action)}\` over SSH. Check \`GET /api/server-security\` and report it in one line.`, 'continue', 'system');
+      return { status: 200, body: { ok: true } };
+    }
     if (choice !== 'security-yes') {
       patchEvent(task.id, card.id, { answered: true });
       void send(task.id, `${userName()} said not now to: ${card.question} Do not ask again unless they bring it up.`, 'continue', 'system');
       return { status: 200, body: { ok: true } };
     }
-    const { requestSecurity, serverSecurity } = await import('../serversecurity.ts');
+    // A single-user server: root does not take it from the app (a card from before this rule still has the button).
+    if (!personActionsInApp()) return { status: 409, body: { error: byHandNote(p.action) } };
     // Without the root side nothing would run: the card stays open (409), so the admin can say yes after the update.
     if (!serverSecurity().installed) return { status: 409, body: { error: 'The security hardening is not set up on this server yet.' } };
     requestSecurity(p.action);

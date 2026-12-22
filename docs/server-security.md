@@ -98,6 +98,18 @@ Never, from anyone through the broker: opening the firewall beyond undoing its o
 
 Who asked (`by`) is set by the service from the caller. On a server with several people the agents run as their own Linux users and cannot write requests themselves. On a single-user server they share the service's user ([security-model.md](security-model.md)): the broker applies the agent's policy to every queued request. Actions that need a separate admin identity require an admin with shell access on that server.
 
+## Closing public SSH
+
+The hardening's own flow (`scripts/server/secure.sh`, setup item "Server security") can close public SSH so SSH works only over the Dreamshift network, open it again (`undo`), and keep it closed before the 10-minute lock-out guard opens it again (`confirm`). These three are the person's own; an agent that asks only puts a card up.
+
+The app leaves its request in `<data>/security/request`, and root runs it from there (`taskdesk-security.path`). On a single-user server the agents run as the service's own Linux user and could write that file too, so root takes only `check` and `apply` from it, like the broker above (`TASKDESK_SECURITY_TRUST_PERSON=0` in `taskdesk-security.service`, set by `install-server.sh`). The card then shows the command instead of a button, and you run it as root in an SSH session of your own:
+
+```
+sudo /opt/taskdesk-deploy/scripts/server/secure.sh apply-close-ssh   # or undo, or confirm
+```
+
+On a server with several people (each person's agents run as their own `td-*` user and cannot write the data folder) the card's button does it.
+
 ## The bot
 
 With "Dreamshift takes care of it" (mode `full`) Dreamshift makes one Bot, **Server Security**, owned by the admin who chose it. It runs on a cheap model and is never on a schedule: every few minutes the service compares the last scan with what the bot already saw, and wakes it only when there is something new that matters: a new `act` finding, a port newly open to the internet, new scan errors, or a scan older than 3 hours (once). Nothing new, no model call. Its instructions are `bot.md` in its folder; you can change them like any Bot's.

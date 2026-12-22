@@ -33,7 +33,7 @@ import { channelOf, computerChannel, readRequest, requestUpdate, serverUpdate, s
 import { followChannel } from '../channelfollow.ts';
 import { versionInfo } from '../serverversion.ts';
 import { dictationRequest, proposeDictation, requestDictation, serverDictation } from '../serverdictation.ts';
-import { PERSON_ONLY, SECURITY_ACTIONS, proposeSecurity, requestSecurity, securityRequest, serverSecurity, type SecurityAction } from '../serversecurity.ts';
+import { PERSON_ONLY, SECURITY_ACTIONS, byHandNote, personActionsInApp, proposeSecurity, requestSecurity, securityRequest, serverSecurity, type SecurityAction } from '../serversecurity.ts';
 import { PERSON_ONLY_ACTIONS, actionRequest, actionResult, applyGuardSettings, guardInstalled, guardOverview, proposeGuardAction, proposeGuardMode, readScan, requestAction, settingsPatch } from '../securityguard.ts';
 import { knownBuilds, phoneChannels, trackReport, type Platform, type Source } from '../track.ts';
 import { execFileSync } from 'node:child_process';
@@ -157,6 +157,8 @@ export function register(router: Router) {
         if (!agentTask || agentTask === LOCAL_AGENT || !getTask(agentTask)) return json(res, 403, { error: 'Only the person closes or opens SSH.' });
         return json(res, 202, { asked: true, note: proposeSecurity(agentTask, a as SecurityAction) });
       }
+      // A single-user server: root does not take these from the app (its agents could write the request too).
+      if (PERSON_ONLY.includes(a as SecurityAction) && !personActionsInApp()) return json(res, 409, { error: byHandNote(a as SecurityAction) });
       if (!serverSecurity().installed) {
         return json(res, 409, { error: 'The security hardening is not set up on this server yet. It comes with the next update (Settings › Maintenance › Server updates › Update now), or run once as root: sudo /opt/taskdesk-deploy/scripts/server/secure.sh apply' });
       }

@@ -13,5 +13,8 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User=root
+# 1 on a server with several people (install-server.sh): only there closing public SSH, undo and confirm come from the
+# request file; on a single-user server the agents share the service's user and could write it (secure.sh).
+Environment=TASKDESK_SECURITY_TRUST_PERSON=@TRUST_PERSON@
 ExecStart=@CHECKOUT@/scripts/server/secure.sh --from-request @DATA@
 TimeoutStartSec=1800

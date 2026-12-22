@@ -12,6 +12,11 @@
 #                                                    # Dreamshift network login came in (never from the app)
 #   sudo ./scripts/server/secure.sh --from-request DATA  # the word the service left in DATA/security/request
 #
+# From the request file only `check` and `apply` on a single-user server: there the agents run as the service's own
+# Linux user and can write that file too, so closing public SSH, `undo` and `confirm` (the person's own) come from it
+# only with TASKDESK_SECURITY_TRUST_PERSON=1 (install-server.sh sets it in taskdesk-security.service on a server with
+# several people, whose agents run as their own td-* users, like the broker's). Else the person runs them by hand.
+#
 # Safe to run again; it reuses harden.sh (which refuses whatever would lock you out). Closing public SSH:
 # - only over the Dreamshift network (the only private network, TAS-298), and only when that way in works first
 #   (harden.sh --lockdown: mesh node up, TCP 22 served to 127.0.0.1:22, and sshd listening). A system tailscaled this
@@ -33,13 +38,17 @@ STATUS="$STATE_DIR/status.json"
 ACTIONS="check apply apply-close-ssh undo confirm"
 # Not from the app's request file: only the timer runs it.
 INTERNAL="revert"
+# The person's own: from the request file only where the agents cannot write it (see the top).
+PERSON_ONLY="apply-close-ssh undo confirm"
 REVERT_UNIT=taskdesk-security-revert
 NODE="$(command -v node || echo /usr/local/bin/node)"
 
 valid() { case " $ACTIONS $INTERNAL " in *" $1 "*) return 0 ;; esac; return 1; }
 
 ACTION="${1:-}"
+FROM_REQUEST=""
 if [ "$ACTION" = --from-request ]; then
+  FROM_REQUEST=1
   DATA="${2:-}"
   { [ -n "$DATA" ] && [ -d "$DATA/security" ]; } || die "--from-request needs the service's data folder"
   # The service (not root) owns these: never through a link (a link in the folder's place could point root anywhere).
@@ -95,6 +104,12 @@ fail() {
   status failed "$1" || true
   die "$1"
 }
+
+if [ -n "$FROM_REQUEST" ] && [ "${TASKDESK_SECURITY_TRUST_PERSON:-0}" != 1 ]; then
+  case " $PERSON_ONLY " in
+    *" $ACTION "*) fail "On a server for one person only you change SSH, as root in an SSH session of your own: sudo $HERE/secure.sh $ACTION" ;;
+  esac
+fi
 
 status running "Started $ACTION" >/dev/null || true
 
@@ -211,7 +226,9 @@ case "$ACTION" in
               fail "$msg; closing public SSH failed, it stays open"
             fi
             if private_way_in; then
-              msg="$msg; SSH only over $net_label now. Log in over $net_label within 10 minutes (or confirm in the app), else public SSH opens again by itself"
+              where="confirm in the app"
+              [ "${TASKDESK_SECURITY_TRUST_PERSON:-0}" = 1 ] || where="sudo $HERE/secure.sh confirm"
+              msg="$msg; SSH only over $net_label now. Log in over $net_label within 10 minutes (or $where), else public SSH opens again by itself"
             else
               msg="$msg; SSH closed, but the private way in is down: public SSH opens again by itself in 10 minutes"
             fi

@@ -106,6 +106,10 @@ This makes the API's rules hold for agents. It is not a sandbox: agents run as t
 - A same-user process can change Dreamshift's files directly (`~/.taskdesk`, the settings, the launchd plist) and restart
   the service; the API's rules do not cover that. The real boundaries are the ones that need the person's device:
   the Mac guard (Touch ID or the phone), protected connectors, on-request vaults ([security-model.md](security-model.md)).
+  Root's own request files on a server follow from this: on a single-user server, where the agents share the
+  service's user, root takes from them only what an agent may ask for too (the hardening's `check` and `apply`; the
+  broker's bot rules). Closing or opening public SSH and the lock-out guard's `confirm` then take `sudo` over SSH
+  ([server-security.md](server-security.md), "Closing public SSH").
 - On a Mac only the process tree really counts. macOS shows no environment for Apple's own programs (`curl`, `sh`,
   `sleep`, …), so `TASKDESK_TASK` is seen only on other programs (Claude Code, node, Homebrew tools), and there are
   no cgroups. A process that leaves the tree is then the person: one an agent detaches on purpose (`(curl … &)` after

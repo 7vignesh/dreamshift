@@ -18,8 +18,13 @@
 //
 // Who: an admin. Closing public SSH, `undo` and `confirm` are the person's own clicks: an agent that asks for one only
 // puts a card up (`proposeSecurity`, proposal kind `security`), which Dreamshift applies on the person's click.
+// On a single-user server the agents run as the service's own Linux user and could write the request file themselves,
+// so root takes these three from it only on a server with several people (secure.sh, TASKDESK_SECURITY_TRUST_PERSON
+// from install-server.sh, like Server Security's broker). There the person runs them as root over SSH
+// (`personActionsInApp`, `byHand`), and the card says how instead of offering a button.
 import fs from 'node:fs';
 import path from 'node:path';
+import { isMultiplayer } from './people.ts';
 import { DATA_DIR, addEvent, getEvents } from './store.ts';
 
 export const SECURITY_STATUS = process.env.TASKDESK_SECURITY_STATUS ?? '/var/lib/taskdesk-security/status.json';
@@ -29,6 +34,15 @@ export const SECURITY_ACTIONS = ['check', 'apply', 'apply-close-ssh', 'undo', 'c
 /** Only the person's own click asks for these (an agent gets a card for them). */
 export const PERSON_ONLY: readonly SecurityAction[] = ['apply-close-ssh', 'undo', 'confirm'];
 export type SecurityAction = (typeof SECURITY_ACTIONS)[number];
+/** Root takes the person-only words from the app only where the agents cannot write the request file: a server with
+ *  several people (each person's agents run as their own td-* user). On a single-user server they share the service's
+ *  user, so the person runs them by hand (`byHand`). */
+export const personActionsInApp = (multiplayer = isMultiplayer()): boolean => multiplayer;
+/** The command the person runs as root in an SSH session of their own. Pure. */
+export const byHand = (action: SecurityAction): string => `sudo /opt/taskdesk-deploy/scripts/server/secure.sh ${action}`;
+/** Why the app does not do it here, with the command. Pure. */
+export const byHandNote = (action: SecurityAction): string =>
+  `On a server for one person the agents run as Dreamshift's own Linux user, so only you change SSH, as root in an SSH session of your own: ${byHand(action)}`;
 type RunState = 'running' | 'done' | 'failed' | 'reverted';
 const RUN_STATES: RunState[] = ['running', 'done', 'failed', 'reverted'];
 
@@ -142,23 +156,34 @@ const ASK: Record<string, { question: string; context: string; yes: string }> = 
   confirm: { question: 'You got in over the Dreamshift network: keep public SSH closed?', context: 'Stops the timer that would open public SSH again.', yes: 'Keep it closed' },
 };
 
-/** An agent asked for a person-only action: one card in its task, applied on the person's click (routes/tasks.ts). */
-export function proposeSecurity(taskId: string, action: SecurityAction): string {
+/** The card for a person-only action: with the button where root takes it from the app, else with the command to run
+ *  over SSH and "Done" (a single-user server). Pure. */
+export function securityCard(action: SecurityAction, inApp: boolean): { question: string; context: string; options: { label: string; reply: string }[] } | null {
   const ask = ASK[action];
-  if (!ask) return 'Not a person-only action.';
+  if (!ask) return null;
+  if (inApp) return { question: ask.question, context: ask.context, options: [{ label: ask.yes, reply: 'security-yes' }, { label: 'Not now', reply: 'security-no' }] };
+  return {
+    question: ask.question,
+    context: `${ask.context.replace(' (or confirm here)', ` (or run \`secure.sh confirm\`)`)}\n\nOn a server for one person the agents run as Dreamshift's own Linux user, so only you change SSH: run this as root in an SSH session of your own, then choose Done.\n\n\`${byHand(action)}\``,
+    options: [{ label: 'Done', reply: 'security-done' }, { label: 'Not now', reply: 'security-no' }],
+  };
+}
+
+/** An agent asked for a person-only action: one card in its task, applied on the person's click (routes/tasks.ts). */
+export function proposeSecurity(taskId: string, action: SecurityAction, inApp = personActionsInApp()): string {
+  const card = securityCard(action, inApp);
+  if (!card) return 'Not a person-only action.';
   const open = getEvents(taskId).some((e) => e.kind === 'ask' && !e.answered && !e.closed && e.proposal?.kind === 'security');
   if (open) return 'Not asked again: a card about the server security is still open. Wait for the person.';
   addEvent(taskId, {
     kind: 'ask',
-    question: ask.question,
-    context: ask.context,
-    options: [
-      { label: ask.yes, reply: 'security-yes' },
-      { label: 'Not now', reply: 'security-no' },
-    ],
+    question: card.question,
+    context: card.context,
+    options: card.options,
     links: [],
     commands: [],
     proposal: { kind: 'security', action: action as 'apply-close-ssh' | 'undo' | 'confirm' },
   });
+  if (!inApp) return `Only the person does this, as root over SSH (\`${byHand(action)}\`): Dreamshift put a card with that command up in this chat. Do not ask again; Dreamshift tells you when they ran it.`;
   return 'Only the person decides this: Dreamshift put a card up for it in this chat. Do not ask again; Dreamshift tells you the answer.';
 }
