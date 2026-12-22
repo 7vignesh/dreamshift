@@ -87,6 +87,25 @@ test('a bare npx of a package that is not installed is refused: without a termin
   assert.deepEqual(pinned('npx some-mcp@1.2.3', empty), [{ eco: 'npm', name: 'some-mcp', version: '1.2.3' }])
 })
 
+test('packages named by npx -p/--package and uvx --with/--from need a pin too', () => {
+  for (const c of [
+    'npx -y -p evil-pkg@latest ./run.sh',
+    'npx -y --package=evil-pkg tsc',
+    'npx --package evil-pkg tsc',
+    'npx -y -p ok@1.2.3 -p evil-pkg cmd',
+    'uvx --with evil-pkg ruff@0.14.2 check .',
+    'uvx --with=evil-pkg ruff@0.14.2 check .',
+    'uvx --with ok==1.0.0,evil-pkg ruff@0.14.2',
+    'uvx --from=evil-pkg cmd',
+    "uvx --from='evil-pkg' cmd",
+    'uv tool install --with evil-pkg black==25.1.0',
+  ]) assert.ok(loose(c).length, c)
+  for (const c of ['npx -y -p some-mcp@1.2.3 some-mcp', 'npx -p ./local-pkg run', 'uvx --with ok==1.0.0 ruff@0.14.2 check .', 'uvx --from=workspace-mcp==2.7.1 workspace-mcp'])
+    assert.deepEqual(loose(c), [], c)
+  assert.deepEqual(pinned('npx -y --package=a@1.0.0 -p b@2.0.0 run'), [{ eco: 'npm', name: 'a', version: '1.0.0' }, { eco: 'npm', name: 'b', version: '2.0.0' }])
+  assert.deepEqual(pinned('uvx --with=ok==1.0.0 ruff@0.14.2'), [{ eco: 'pypi', name: 'ruff', version: '0.14.2' }, { eco: 'pypi', name: 'ok', version: '1.0.0' }])
+})
+
 test('a redirection after an install is not a package', () => {
   for (const c of [
     'npm i -g typescript@5.9.3 2>&1 | tail -5',

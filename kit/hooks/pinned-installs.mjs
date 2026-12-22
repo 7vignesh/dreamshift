@@ -8,9 +8,11 @@
 // Checked, as commands (not as text inside grep or echo):
 //   npx -y|--yes PKG, npx PKG@latest, npx PKG not installed → PKG@x.y.z (a tool already in node_modules runs as before;
 //   without a terminal npx assumes --yes)
+//   npx -p|--package PKG …                      → each PKG@x.y.z
 //   npm i -g / npm install --global / pnpm add -g / yarn global add / bun add -g   → name@x.y.z
 //   npm i PKG / yarn add PKG / bun add PKG (adds to a project without a release-age guard) → name@x.y.z
 //   uvx PKG, uv tool install PKG, pipx install|run PKG, pip install PKG / uv pip install PKG → PKG@x.y.z or PKG==x.y.z
+//   (uvx/uv tool: --from PKG and every --with PKG too)
 //   curl|wget … | sh|bash|zsh|python                                                   → download, read, then run
 // Not checked: installs from a lockfile (pnpm/npm ci, `pnpm install`, `pip install -r`), `pnpm add` (pnpm's own
 // minimumReleaseAge guards it), local paths and git URLs, apt (the distribution's signed archive).
@@ -86,6 +88,24 @@ export function npxInstalled(name, cwd = process.cwd(), env = process.env) {
     prefixes.some(p => !name.includes('/') && fs.existsSync(path.join(p, 'bin', name)))
 }
 
+/** The values of an option, as `--opt value` or `--opt=value` (names: its spellings), each split at commas if `commas`. */
+function optionValues(words, names, commas = false) {
+  const out = []
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i].replace(/^['"]|['"]$/g, '')
+    let v = null
+    if (names.includes(w)) v = words[++i]
+    else {
+      const n = names.find(n => n.startsWith('--') && w.startsWith(`${n}=`))
+      if (n) v = w.slice(n.length + 1)
+    }
+    if (v == null) continue
+    v = v.replace(/^['"]|['"]$/g, '')
+    out.push(...(commas ? v.split(',') : [v]).map(x => x.trim()).filter(Boolean))
+  }
+  return out
+}
+
 /** What one tool call would install without a pin, plus the pinned ones whose age to check. */
 export function check(call) {
   if (call?.tool_name !== 'Bash') return { loose: [], pinned: [] }
@@ -109,6 +129,17 @@ export function check(call) {
   for (const m of cmd.matchAll(new RegExp(AT + String.raw`npx\s+`, 'g'))) {
     const words = argsAfter(cmd, m.index + m[0].length)
     const yes = words.some(w => w === '-y' || w === '--yes')
+    // -p/--package PKG: npx fetches each named package; the first word after them is then the command, not a package.
+    const named = optionValues(words, ['-p', '--package'])
+    if (named.length) {
+      for (const p of named) {
+        if (local(p)) continue
+        const v = npmVersion(p)
+        if (exact(v)) pinned.push({ eco: 'npm', name: npmName(p), version: v })
+        else loose.push(`npx --package ${p}`)
+      }
+      continue
+    }
     const first = packages(words)[0]
     // --no (before the package; after it the word is the tool's): npx refuses to fetch.
     const no = words.slice(0, Math.max(0, words.findIndex(w => w.replace(/^['"]|['"]$/g, '') === first))).some(w => w === '--no' || w === '--no-install')
@@ -139,8 +170,9 @@ export function check(call) {
     for (const m of cmd.matchAll(new RegExp(AT + re, 'g'))) {
       const words = argsAfter(cmd, m.index + m[0].length)
       if (words.includes('-r') || words.includes('--requirement') || words.includes('-e') || words.includes('--editable')) continue
-      const from = words.indexOf('--from')
-      const list = from >= 0 && words[from + 1] ? [words[from + 1]] : firstOnly ? packages(words).slice(0, 1) : packages(words)
+      // --from PKG names the package the command comes from; --with PKG (repeatable, comma lists) adds more.
+      const from = optionValues(words, ['--from'])
+      const list = [...(from.length ? from : firstOnly ? packages(words).slice(0, 1) : packages(words)), ...optionValues(words, ['--with'], true)]
       for (const p of list) {
         if (local(p) || p === '.') continue
         const s = pySplit(p.replace(/^['"]|['"]$/g, ''))
