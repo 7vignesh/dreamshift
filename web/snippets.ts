@@ -61,12 +61,17 @@ export function cleanSnippet(raw: unknown, id: string, now = Date.now()): { snip
 }
 
 /** Titles before a name, with or without the dot: English and German, and the unambiguous Portuguese, Spanish,
- *  French and Italian ones ("Sr.", "Dra.", "Prof.ª", "Mme", "Dott.ssa"). "Eng.", "Ing." and "Sig." count only with
- *  the dot ("Eng Lee", "Ing Berg", "Sig Hansen" are names). */
+ *  French and Italian ones ("Sr.", "Dra.", "Prof.ª", "Mme", "Dott.ssa"). "Eng.", "Ing.", "Sig." and the Austrian
+ *  "Mag." (also "Mag.a") count only with the dot ("Eng Lee", "Ing Berg", "Sig Hansen" are names). */
 const TITLES =
-  /^(?:(?:dra?|profa?|mrs?|ms|herr|frau|sra?|srta|dott|mme|mlle|doña|dña)(?:(?:\.(?:ª|º|ra|ssa)|ª|º)(?:\.\s*|\s+|$)|\.\s*|\s+)|(?:eng|ing|sig)\.(?:(?:ª|º|ra|ssa)(?:\.\s*|\s+|$)|\s*))+/iu;
-/** A faculty or subject after Dr./Prof. ("Dr. med.", "Dr. rer. nat.", "Dr. h.c."), always with its dot so names like "Dr. Phil" stay intact. */
-const ACADEMIC = /^(?:(?:med|dent|jur|iur|phil|habil|ing)\.(?:\s*|$)|rer\.\s*(?:nat|soc|pol|hum)\.(?:\s*|$)|h\.\s*c\.(?:\s*|$))/i;
+  /^(?:(?:dra?|profa?|mrs?|ms|herr|frau|sra?|srta|dott|mme|mlle|doña|dña)(?:(?:\.(?:ª|º|ra|ssa)|ª|º)(?:\.\s*|\s+|$)|\.\s*|\s+)|(?:eng|ing|sig|mag)\.(?:(?:ª|º|ra|ssa|a)(?:\.\s*|\s+|$)|\s*))+/iu;
+/** A German diploma title, always with its dots: "Dipl.-Ing.", "Dipl.-Kfm.", "Dipl.-Wirt.-Ing.", "Dipl. Ing.", with the
+ *  school after it ("Dipl.-Ing. (FH)"). A subject has at least two letters, so an initial after it stays ("Dipl. J. Smith"). */
+const DIPLOMA = /^dipl\.(?:\s*-?\s*\p{L}{2,}\.)*(?:\s*\((?:fh|ba|th|tu|univ\.?)\))?(?:\s+|$)/iu;
+/** A faculty or subject after Dr./Prof. ("Dr. med.", "Dr. med. vet.", "Dr. techn.", "Dr. rer. nat.", "Dr. sc. techn.", "Dr. h.c."),
+ *  and the "-Ing." of "Dr.-Ing." (also "Dr.-Ing. E. h."), always with its dot so names like "Dr. Phil" stay intact. */
+const ACADEMIC =
+  /^(?:(?:med|dent|vet|jur|iur|phil|habil|ing|techn|theol|oec|pharm|agr|paed)\.(?:\s*|$)|-\s*ing\.(?:\s*e\.\s*h\.)?(?:\s*|$)|rer\.\s*(?:nat|soc|pol|hum)\.(?:\s*|$)|sc\.\s*(?:nat|techn|hum|math)\.(?:\s*|$)|h\.\s*c\.(?:\s*|$))/i;
 
 /** A degree or suffix, which may follow a name after a comma. */
 const SUFFIX = /^(?:ph\.?d|mba|md|m\.?sc|b\.?sc|m\.d|d\.d\.s|d\.v\.m|j\.d|m\.b\.a|m\.eng|b\.eng|ll\.m|m\.a|m\.s|b\.a|b\.s|jr|sr)\.?$/i;
@@ -79,12 +84,13 @@ function dropSuffixes(name: string): string {
     .join(",");
 }
 
-/** "Dr. med. Hans Weber" → "Hans Weber": strip titles and the faculty after Dr./Prof. */
+/** "Dr. med. Hans Weber" → "Hans Weber", "Prof. Dr.-Ing. Max Bauer" → "Max Bauer": strip titles, diplomas and the
+ *  faculty after Dr./Prof. */
 function stripTitles(part: string): string {
   let s = part.trim();
   let titled = false;
   for (;;) {
-    const m = TITLES.exec(s);
+    const m = TITLES.exec(s) ?? DIPLOMA.exec(s);
     if (m) {
       s = s.slice(m[0].length);
       titled = true;

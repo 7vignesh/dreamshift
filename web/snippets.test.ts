@@ -174,6 +174,17 @@ test("firstNameOf: names starting like titles and bare titles (#3803)", () => {
     ['"Sig.ra" <laura.bianchi@example.com>', "Laura"],
   ]) assert.equal(firstNameOf(who), first, who);
 });
+test("firstNameOf: German and Austrian academic titles are not the name", () => {
+  for (const [who, first] of [
+    ['"Prof. Dr.-Ing. Max Bauer" <m@example.com>', "Max"],
+    ['"Dipl.-Ing. (FH) Hans Weber" <h@example.com>', "Hans"],
+    ['"Dr. med. vet. Anna Weber" <a@example.com>', "Anna"],
+    ['"Mag.a Eva Gruber" <e@example.com>', "Eva"],
+    // Names that only start like these titles stay names.
+    ["Magnus Berg <m@example.com>", "Magnus"],
+    ["Diplo Hans <d@example.com>", "Diplo"],
+  ]) assert.equal(firstNameOf(who), first, who);
+});
 test("snippet fields may use names inherited by ordinary JavaScript objects", () => {
   const result = fillSnippet({ body: "{constructor} for {name}", subject: "{constructor}" }, { name: "Ana" });
   assert.deepEqual(result, { body: "{constructor} for Ana", subject: "{constructor}", fields: ["constructor"] });
