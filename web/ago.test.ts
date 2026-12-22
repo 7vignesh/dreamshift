@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agoText, dayAndTime, dayMonth } from "./ago.ts";
+import { agoShort, agoText, dayAndTime, dayMonth } from "./ago.ts";
 
 const SEC = 1000;
 const MIN = 60_000;
@@ -102,4 +102,16 @@ test("dayAndTime: a pause of 7 days names its day, not only the weekday it share
   const text = dayAndTime(until, "en-GB");
   assert.match(text, /25 Dec/);
   assert.match(text, /15:00/);
+});
+
+test("agoShort: now, minutes, hours, days, weeks, months, years", () => {
+  assert.equal(agoShort(NOW, NOW), "now");
+  assert.equal(agoShort(NOW + 5 * MIN, NOW), "now");
+  assert.equal(agoShort(NOW - 59_999, NOW), "now");
+  assert.equal(agoShort(NOW - 5 * MIN, NOW), "5m");
+  assert.equal(agoShort(NOW - 5 * HOUR, NOW), "5h");
+  assert.equal(agoShort(NOW - 5 * DAY, NOW), "5d");
+  assert.equal(agoShort(NOW - 21 * DAY, NOW), "3w");
+  assert.equal(agoShort(NOW - 90 * DAY, NOW), "3mo");
+  assert.equal(agoShort(NOW - 800 * DAY, NOW), "2y");
 });

@@ -46,3 +46,17 @@ export function dayMonth(at: number, now: number, locale: string | string[] | un
 export function dayAndTime(at: number, locale: string | string[] | undefined = uiLocale()): string {
   return new Date(at).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
+
+/** A compact age for a list row: "now" (< 1 min), "5m", "5h", "5d", "3w", "4mo", "2y". Floors, so "5h" means at least 5 hours. */
+export function agoShort(at: number, now: number): string {
+  const m = Math.floor(Math.max(0, now - at) / 60_000);
+  if (m < 1) return t("now");
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.floor(h / 24);
+  if (d < 14) return `${d}d`;
+  if (d < 60) return `${Math.floor(d / 7)}w`;
+  if (d < 365) return `${Math.floor(d / 30)}mo`;
+  return `${Math.floor(d / 365)}y`;
+}

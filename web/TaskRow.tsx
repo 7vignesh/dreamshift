@@ -5,7 +5,7 @@
 // no other (desktop-smooth.md, "Task list and sidebar rows"; scripts/render-count.mjs counts it).
 import { Fragment, memo, useEffect, useState, type DragEvent, type MouseEvent } from "react";
 import { nowLine, type Task } from "./api.ts";
-import { dayMonth } from "./ago.ts";
+import { agoShort, dayMonth } from "./ago.ts";
 import { expression } from "./botface.ts";
 import { BotFace, followBotPointer, startBotRowHover, stopBotRowHover, type BotAlert } from "./BotFace.tsx";
 import { I } from "./icons.tsx";
@@ -320,6 +320,7 @@ export const TaskRow = memo(function TaskRow(p: TaskRowProps) {
             {runAtShort(run!, now)}
           </span>
         )}
+        {t.status === "archived" && <span className="srow-col srow-tm"><span className="srow-run" title={tr("Archived")}>{agoShort(t.archivedAt ?? t.updatedAt, now)}</span></span>}
         {((!t.bot && t.status === "archived") || isEndedBot(t)) && !t.channel && !(drawer && !t.bot && t.workflow?.jobs.length) && (
           // Archived chat or Ended Bot row: Restore / Unarchive + More on hover.
           <span className="srow-acts">
