@@ -404,7 +404,8 @@ export function csvColumns(header: string[]): Partial<Record<CsvField, number[]>
 export function csvStatus(s: string): IssueStatus {
   const v = s.trim().toLowerCase();
   if (!v) return 'todo';
-  if (/cancel|won'?t|wont|declined|rejected|duplicate|obsolete|not planned/.test(v)) return 'canceled';
+  // "Won’t Do" with a curly apostrophe, as a spreadsheet or an export may write it, is the same status.
+  if (/cancel|won['’]?t|wont|declined|rejected|duplicate|obsolete|not planned/.test(v)) return 'canceled';
   if (/\b(done|closed|complete|completed|resolved|finished|shipped|released|erledigt)\b/.test(v)) return 'done';
   if (/review|qa\b|testing|to check|verify/.test(v)) return 'review';
   // Jira's "Selected for Development", "Ready", "Not started": not begun yet.
