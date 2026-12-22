@@ -575,8 +575,10 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     const onlyNegative = matched && !numberFormatCondition(pick, 0) && !numberFormatCondition(pick, -v);
     negativeSection = onlyNegative || /[(-]/.test(barePick) ? barePick : undefined;
   }
-  const bare = pick.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(BRACKETS, '');
-  if (/^general$/i.test(bare.trim())) return general();
+  const unquoted = pick.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(BRACKETS, '');
+  if (/^general$/i.test(unquoted.trim())) return general();
+  // `_x` is a gap as wide as x, `*x` fills the cell with x: that x is no percent sign, date letter or digit.
+  const bare = unquoted.replace(/[_*]./g, '');
   // An elapsed time counts on past a day: `[h]:mm` (also `[hh]`, or after `[Red]` or `[$-409]`) is 36:00 for 1.5 days,
   // `[mm]:ss` 2160:00, `[ss]` 129600; the unit in brackets has no limit, the ones after it wrap as on a clock.
   const elapsed = /\[(h+|m+|s+)\]/i.exec(pick.replace(/"[^"]*"/g, '').replace(/\\./g, ''))?.[1];

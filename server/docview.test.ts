@@ -460,6 +460,14 @@ test('xlsx: custom number format conditions choose the displayed scale', () => {
   assert.deepEqual(shown, ['12', '999', '1.0K', '1.2K', '1.0M', '2.5M']);
 });
 
+test('number formats: a gap or a fill is no percent sign, date letter or digit (1,234, not 123,400%)', () => {
+  assert.equal(formatNumber(1234, '#,##0_%_);\\(#,##0\\)_%'), '1,234');
+  assert.equal(formatNumber(-1234, '#,##0_%_);\\(#,##0\\)_%'), '(1,234)');
+  assert.equal(formatNumber(1234.5, '_-* #,##0.00\\ _K_M_-'), '1,234.50', 'no month');
+  assert.equal(formatNumber(5, '0_0'), '5', 'no second digit');
+  assert.equal(formatNumber(1234.5, '*.#,##0'), '1,235', 'dots in front, no decimal point');
+});
+
 test('Excel conditional number formats keep the minus sign on fallback sections', () => {
   assert.equal(formatNumber(-5, '[>=1000000]0.0,,"M";[>=1000]0.0,"K";0'), '-5');
   assert.equal(formatNumber(-5, '[>=1000]0.0,"K";0.0'), '-5.0');
