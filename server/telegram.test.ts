@@ -220,6 +220,8 @@ test('Telegram HTML: a Markdown escape shows its character, never a backslash or
   assert.equal(tg.toTelegram('[x](https://example.com/a\\"b)'), '<a href="https://example.com/a&quot;b">x</a>');
   // Code keeps its backslashes, and one before a letter is no escape (a Windows path).
   assert.equal(tg.toTelegram('Run `a\\*b` in C:\\Users\\Jane'), 'Run <code>a\\*b</code> in C:\\Users\\Jane');
+  // An escaped backtick is that character, never the start of a code span next to a real one.
+  assert.equal(tg.toTelegram('Use \\`inline\\` and `code`'), 'Use `inline` and <code>code</code>');
 });
 
 test('Telegram HTML: _word_ is italic inside a heading, a bold and a link label too, never across a tag', () => {

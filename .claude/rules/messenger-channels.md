@@ -30,7 +30,7 @@ Bold and italic at once (`***word***`, or `___word___` and `__*word*__` outside 
 
 Single underscores on Telegram (`toTelegram`): an `_…_` pair follows the same no-space rule, so `_ a _ and _ b _` keep their underscores while `_word_` stays italic, also inside a heading, a bold, a strike and a link label (`## _word_`, `**bold _word_**`, `[_word_](…)`): there only text may stand between the two underscores, so the italic never crosses a tag; tests in `server/telegram.test.ts`.
 
-A Markdown escape on Telegram (`toTelegram`: `\*`, `\_`, `\#`, a backslash before ASCII punctuation) is its character as text, set aside like code, so neither the backslash nor a mark shows, also in a link's address (parts set aside inside another are restored too; a quote is `&quot;`); code keeps its backslashes. WhatsApp and Slack keep the backslash: their apps would read a bare `*` or `_` as a mark. Test in `server/telegram.test.ts`.
+A Markdown escape on Telegram (`toTelegram`: `\*`, `\_`, `\#`, a backslash before ASCII punctuation) is its character as text, set aside like code, so neither the backslash nor a mark shows, also in a link's address (parts set aside inside another are restored too; a quote is `&quot;`), and an escaped backtick opens no code span; code keeps its backslashes. WhatsApp and Slack keep the backslash: their apps would read a bare `*` or `_` as a mark. Test in `server/telegram.test.ts`.
 
 A done report whose summary starts with a heading puts the ✅ after the heading's marks (`## ✅ Shipped …`, `cardDone`): every messenger reads a heading only at a line start, so the line shows as a heading there, not as `✅ ## …`; test in `server/channels.test.ts`.
 
