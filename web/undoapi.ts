@@ -111,6 +111,7 @@ export const UNDO_TABLE: Record<string, Entry> = {
   // Places and providers
   addPlace: {
     what: () => t("Added a place"),
+    skip: (a) => Boolean((a[0] as { id?: string } | null)?.id), // With an id it updates a place; Environments.tsx records that step.
     inverse: (api, _a, p) => {
       const id = (p as { id?: string } | null)?.id;
       return id ? () => api.removePlace(...([id] as never[])) : null;

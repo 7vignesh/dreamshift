@@ -41,6 +41,13 @@ test("withUndo: inverses from the arguments and the answer", async () => {
   assert.deepEqual(calls, ["stop t1", "setup gh done", "awake false m1", "awake true m1", "remove p1", "setup gh undone", "resume t1"]);
 });
 
+test("withUndo: a place updated by id (a rename) records no step here; the click records its own", async () => {
+  history.clear();
+  const renamed = withUndo({ ...raw, addPlace: async (b: { id?: string; name: string }) => ({ id: b.id ?? "p1", name: b.name }) });
+  await renamed.addPlace({ id: "p1", name: "renamed" });
+  assert.equal(history.size(), 0);
+});
+
 test("withUndo: Z before the answer keeps the step for the next Z", async () => {
   history.clear();
   calls.length = 0;
