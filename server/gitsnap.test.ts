@@ -192,6 +192,21 @@ test("Codex's file changes: each counted against the tree the one before left, f
   assert.deepEqual(codexChangeStats(sh(changeStatsScript(dir, 'HEAD', ["it's.md"])))?.added, 1);
 });
 
+test("Codex's file paths are literal: a bracketed route never matches a sibling", () => {
+  const dir = repo();
+  const route = path.join(dir, 'app', '[slug]');
+  fs.mkdirSync(route, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'app', 's'));
+  fs.writeFileSync(path.join(route, 'page.tsx'), 'a\n');
+  fs.writeFileSync(path.join(dir, 'app', 's', 'page.tsx'), 'a\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'routes');
+  fs.writeFileSync(path.join(route, 'page.tsx'), 'a\nb\nc\n');
+  fs.writeFileSync(path.join(dir, 'app', 's', 'page.tsx'), 'a\nz\n');
+  const st = codexChangeStats(sh(changeStatsScript(dir, 'HEAD', ['app/[slug]/page.tsx'])));
+  assert.deepEqual([st?.added, st?.removed], [2, 0]);
+});
+
 test('restore: only the task\'s own folder; another task\'s files and the person\'s own stay', () => {
   const dir = repo();
   fs.mkdirSync(path.join(dir, 'pkg-a'));

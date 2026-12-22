@@ -160,9 +160,9 @@ export function changeStatsScript(dir: string, base: string, paths: string[]): s
     `trap 'rm -f "$idx"' EXIT`,
     `GIT_INDEX_FILE="$idx" git read-tree "$base" || { echo "${MARK} failed read"; exit 0; }`,
     // One path at a time: a path git does not know and cannot find (a deleted untracked file) fails alone.
-    `for p in ${list}; do GIT_INDEX_FILE="$idx" git add -A -- "$p" >/dev/null 2>&1; done`,
+    `for p in ${list}; do GIT_INDEX_FILE="$idx" git --literal-pathspecs add -A -- "$p" >/dev/null 2>&1; done`,
     `new=$(GIT_INDEX_FILE="$idx" git write-tree) || { echo "${MARK} failed tree"; exit 0; }`,
-    `git diff --no-renames --numstat "$base" "$new" -- ${list} | awk -v m=${MARK} '{ if ($1 != "-") { i += $1; d += $2 } } END { printf "%s stat %d %d\\n", m, i, d }'`,
+    `git --literal-pathspecs diff --no-renames --numstat "$base" "$new" -- ${list} | awk -v m=${MARK} '{ if ($1 != "-") { i += $1; d += $2 } } END { printf "%s stat %d %d\\n", m, i, d }'`,
     `printf '%s tree %s\\n' ${MARK} "$new"`,
   ].join('\n');
 }
