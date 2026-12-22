@@ -69,6 +69,8 @@ export function makeSpeechTextCorrector(
       .join("")
       .toLocaleLowerCase();
 
+  const digits = (value: string) => value.replace(/\D/g, "");
+
   const isAsciiKey = (value: string) => /^[a-z0-9]+$/i.test(value);
 
   const soundex = (value: string) => {
@@ -155,6 +157,8 @@ export function makeSpeechTextCorrector(
     let best: Match | undefined;
     for (const custom of keys) {
       if (inner > 0 && inner > innerPossessives(custom.word)) continue;
+      // A different number is a different thing: "iPhone 15" stays when the term is "iPhone 16".
+      if (digits(key) !== digits(custom.key)) continue;
       const keepSuffix = suffix !== "" && !possessive.test(custom.word);
       const candidate = keepSuffix ? stem : key;
       if (Math.min(candidate.length, custom.key.length) < 4 && candidate !== custom.key) continue;

@@ -112,6 +112,13 @@ test('words: filler words out, the dictionary spells names', () => {
   assert.equal(fix('Open task desk now'), 'Open Dreamshift now');
 });
 
+test('words: a dictionary term does not replace the same words with another number', () => {
+  const terms = ['iPhone 16', 'Q4 2026', 'ABC-1234', 'Microsoft Office'];
+  const fix = makeSpeechTextCorrector(terms, terms.map((term) => ({ term, aliases: [] })));
+  for (const s of ['My iPhone 15 is broken', 'Send the Q3 2026 report', 'Close ABC-1235', 'Microsoft Office 3 is out']) assert.equal(fix(s), s);
+  assert.equal(fix('My iPhon 16 and abc 1234'), 'My iPhone 16 and ABC-1234');
+});
+
 test('store: downloads with resume, checks the hash, refuses a wrong file', async () => {
   const body = crypto.randomBytes(4096);
   const m = { id: 'test/model', revision: 'r', filename: 'test.gguf', size: body.length, sha256: crypto.createHash('sha256').update(body).digest('hex') };
