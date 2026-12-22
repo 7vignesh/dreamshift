@@ -1354,3 +1354,26 @@ test('a client that leaves while the debugger attaches does not leave the tab at
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('shareChromeTab: two chats sharing one sleeping tab at once: only one of them gets it', async () => {
+  const person = 'share-race';
+  const token = cb.getOrCreateBridgeToken(person);
+  const srv = http.createServer();
+  srv.on('upgrade', (req, sock, head) => cb.handleChromeBridgeUpgrade(req, sock, head, { person, actor: { kind: 'person', person } }));
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  const port = (srv.address() as import('node:net').AddressInfo).port;
+  const ext = new WebSocket(`ws://127.0.0.1:${port}/chromebridge?token=${token}`, { headers: { origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' } });
+  await new Promise((r) => ext.once('open', r));
+  ext.send(JSON.stringify({ hello: { version: 'Chrome/145.0', userAgent: 'Chrome', extensionVersion: '1.1.1', tabCount: 1 } }));
+  await until('the extension is online', () => cb.chromeBridgeOnline(person).online);
+  // The tab sleeps; waking it takes a moment, in which the other chat asks for it too.
+  ext.on('message', (raw) => {
+    const m = JSON.parse(raw.toString()) as { ctl?: number; listTabs?: boolean };
+    const result = m.listTabs ? [{ id: 1, targetId: 'T1', title: 'Bank', url: 'https://bank.example', asleep: true }] : { ok: true };
+    if (m.ctl != null) setTimeout(() => ext.send(JSON.stringify({ ctlReply: m.ctl, result })), m.listTabs ? 0 : 40);
+  });
+  const res = await Promise.allSettled([cb.shareChromeTab(person, 'tA', 1), cb.shareChromeTab(person, 'tB', 1)]);
+  assert.deepEqual(res.map((r) => (r.status === 'fulfilled' ? 'ok' : (r.reason as { status?: number }).status)), ['ok', 409]);
+  ext.close();
+  srv.close();
+});

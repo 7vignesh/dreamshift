@@ -877,6 +877,8 @@ export async function shareChromeTab(person: string | null | undefined, taskId: 
   if (tab.claimedBy && tab.claimedBy !== 'this chat') throw status(`Tab "${tab.title || tab.url}" is in use by another agent (${tab.claimedBy}). Share another tab or wait until it finishes.`, 409);
   // A tab Chrome put to sleep runs no page script until it loads again; the extension reloads it first (1.1.1+).
   if (t.asleep) await ctlRequest(b, { wakeTab: tabId }).catch(() => {});
+  const ownerNow = b.shareOwner.get(tabId);
+  if (ownerNow && ownerNow !== taskId) throw status(`Tab "${tab.title || tab.url}" is shared with another chat. It can use it until that chat unshares it.`, 409);
   let map = b.shares.get(taskId);
   if (!map) b.shares.set(taskId, (map = new Map()));
   const had = map.has(tabId);
