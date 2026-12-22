@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { firstName, formatAddr, linkify, matchLabels, proxyCss, parseAddrs, recipientsLine, replyRecipients, styledHtml, trimText } from "./mailview.ts";
+import { fileSize, firstName, formatAddr, linkify, matchLabels, proxyCss, parseAddrs, recipientsLine, replyRecipients, styledHtml, trimText } from "./mailview.ts";
 
 test("parseAddrs keeps quoted commas and bare addresses", () => {
   assert.deepEqual(parseAddrs('"Stecher, Stefanie - LBV" <s@example.com>, jakob@example.com'), [
@@ -200,4 +200,13 @@ test("plain-text mail folds the standard signature separator with CRLF line endi
     body: "Hello\n\nHere are the notes.",
     rest: "-- \nExample Team",
   });
+});
+
+test("fileSize: an attachment just under 1 MB reads 1.0 MB, not 1024 KB", () => {
+  assert.equal(fileSize(0), "");
+  assert.equal(fileSize(512), "512 B");
+  assert.equal(fileSize(1023 * 1024), "1023 KB");
+  assert.equal(fileSize(1023.5 * 1024), "1.0 MB");
+  assert.equal(fileSize(1024 * 1024 - 1), "1.0 MB");
+  assert.equal(fileSize(1.5 * 1024 * 1024), "1.5 MB");
 });
