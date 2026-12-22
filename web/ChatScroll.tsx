@@ -3,7 +3,7 @@
 // first view. Chat.tsx calls `follow()` where the person sends or picks something, so their own action brings them down.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { atBottom, cardTop, firstBelow, leavesBottom, newSince, seenUpTo, showsJumpDown, followsAgainAfterResize, pillCount } from "./chatscroll.ts";
+import { atBottom, cardTop, firstBelow, leavesBottom, lastSeen, newSince, seenUpTo, showsJumpDown, followsAgainAfterResize, pillCount } from "./chatscroll.ts";
 import { isTyping } from "./typing.ts";
 import { isMacLike } from "./keys.ts";
 import { useOwns } from "./chatowner.ts";
@@ -43,7 +43,7 @@ export function useChatScroll(scrollRef: RefObject<HTMLDivElement | null>, event
   const anchor = useRef<Anchor | null>(null);
   // The newest event when the person left the bottom (null: at the bottom). Counts the pill. Not one still on its way
   // (`local`): the service's copy replaces it under another id.
-  const [seen, setSeen] = useState<string | null>(null);
+  const [seen, setSeen] = useState<string | null | undefined>(null);
   const evRef = useRef(events);
   evRef.current = events;
   // What the chat did in its first seconds, for the error log when it opened away from its bottom (scrolldiag.ts).
@@ -105,7 +105,7 @@ export function useChatScroll(scrollRef: RefObject<HTMLDivElement | null>, event
   const setStuck = useCallback((on: boolean) => {
     if (stick.current === on) return;
     stick.current = on;
-    setSeen(on ? null : ([...(evRef.current ?? [])].reverse().find((e) => !e.local)?.id ?? ""));
+    setSeen(on ? null : lastSeen(evRef.current));
   }, []);
 
   const onScroll = useCallback(() => {
@@ -261,7 +261,7 @@ export function useChatScroll(scrollRef: RefObject<HTMLDivElement | null>, event
     };
   }, [toBottom]);
 
-  // `seen` is null exactly while the chat follows the bottom.
+  // `seen` is null while the chat follows the bottom, undefined while its events are still loading.
   // Never the pill or the ↓ while the chat is physically at its bottom, whatever a stale "left the bottom" mark says.
   const box = scrollRef.current;
   const here = !!box && atBottom(box.scrollHeight, box.scrollTop, box.clientHeight);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { atBottom, cardTop, firstBelow, leavesBottom, newSince, pillText, seenUpTo, showsJumpDown, pillCount, followsAgainAfterResize } from "./chatscroll.ts";
+import { atBottom, cardTop, firstBelow, lastSeen, leavesBottom, newSince, pillText, seenUpTo, showsJumpDown, pillCount, followsAgainAfterResize } from "./chatscroll.ts";
 
 const cases = JSON.parse(fs.readFileSync(new URL("./chatscroll.cases.json", import.meta.url), "utf8"));
 
@@ -22,6 +22,12 @@ test("older messages that load in above are not new (a chat opened with only its
   const last = end[end.length - 1].id;
   assert.equal(newSince(all, seenUpTo(all, last)), 0);
   assert.equal(newSince([...all, { id: "e", kind: "assistant" }], seenUpTo([...all, { id: "e" }], last)), 1);
+});
+
+test("leaving while events are still loading keeps the count 0; loaded and empty counts them", () => {
+  const history = [{ id: "a", kind: "assistant" }, { id: "b", kind: "assistant" }];
+  assert.equal(newSince(history, seenUpTo(history, lastSeen(undefined))), 0);
+  assert.equal(newSince(history, seenUpTo(history, lastSeen([]))), 2);
 });
 
 test('firstBelow finds the first row reaching into view, skipping rows without a box', () => {

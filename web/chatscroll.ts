@@ -40,11 +40,20 @@ export function newSince(events: readonly Ev[], seen: number | null): number {
 }
 
 /** `seen` for `newSince`: right after `last`, the newest event when the person left the bottom. Found by id, not kept
- *  as a count: a chat opened with only its end (chattail.ts) gets its older events in above afterwards. */
-export function seenUpTo(events: readonly { id: string }[], last: string | null): number | null {
+ *  as a count: a chat opened with only its end (chattail.ts) gets its older events in above afterwards. `""` means
+ *  there was no event of the service yet when they left (only a local send): every event that comes is after it. */
+export function seenUpTo(events: readonly { id: string }[], last: string | null | undefined): number | null {
   if (last == null) return null;
+  if (last === "") return 0;
   const i = events.findIndex((e) => e.id === last);
   return i < 0 ? events.length : i + 1;
+}
+
+/** The newest service event when the person leaves the bottom, for `seenUpTo`: `""` only when the events are loaded
+ *  and hold no service event (only a local send); `undefined` while they are still loading, so the count stays 0. */
+export function lastSeen(events: readonly { id: string; local?: unknown }[] | undefined): string | undefined {
+  if (!events) return undefined;
+  return [...events].reverse().find((e) => !e.local)?.id ?? "";
 }
 
 /** The small ↓ at the right above the reply box: while the chat is scrolled up and no "N new messages" pill shows (the
