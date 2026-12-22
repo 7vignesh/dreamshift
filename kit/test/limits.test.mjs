@@ -204,3 +204,16 @@ test('an inconclusive usage response leaves an existing account block in place',
   }
   assert.equal(limits.applyLive('a', limits.parseLiveUsage({ five_hour: { utilization: 10 } }), now + 5 * 60e3), 'freed')
 })
+
+test('watcher drops a buffered half line when a transcript shrinks', () => {
+  clear()
+  writeAccounts('a@example.com', ['a@example.com'])
+  const file = path.join(root, 'shrink.jsonl')
+  fs.writeFileSync(file, '{"half')
+  watch._check(file)
+  fs.writeFileSync(file, '')
+  watch._check(file)
+  fs.appendFileSync(file, JSON.stringify({ error: 'rate_limit', isApiErrorMessage: true, message: { content: "You've hit your 5-hour limit" } }) + '\n')
+  watch._check(file)
+  assert.ok(limits.blockOf('a@example.com', Date.now()))
+})

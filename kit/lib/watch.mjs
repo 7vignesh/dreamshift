@@ -261,7 +261,10 @@ function check(file) {
   if (!st?.isFile()) return
   const from = offsets.get(file) ?? 0
   if (st.size <= from) {
-    if (st.size < from) offsets.set(file, st.size)
+    if (st.size < from) {
+      offsets.set(file, st.size)
+      partial.delete(file)
+    }
     return
   }
   const fd = fs.openSync(file, 'r')
