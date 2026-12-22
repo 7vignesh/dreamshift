@@ -171,7 +171,15 @@ export function eventsToMarkdown(
       case 'stack': {
         const lines = ev.cards
           .filter((c) => c.state !== 'withdrawn')
-          .map((c) => `- ${c.question}${c.decision ? ` — **${c.decision.label}**${c.decision.note ? ` (${c.decision.note})` : ''}` : ' — *(open)*'}`);
+          .map((c) => {
+            // One list item per card: its further lines are indented, so a code block in its question or note stays in
+            // it. Behind a closing fence the pick would keep the block open (it is no fence then), so after a question of
+            // several lines the pick goes on a line of its own, and a note of several lines under it as a quote.
+            const note = c.decision?.note;
+            const pick = `${c.question.includes('\n') ? '\n' : ' '}— ${c.decision ? `**${c.decision.label}**` : '*(open)*'}`;
+            const after = !note ? '' : note.includes('\n') ? `\n${formatQuote(note)}` : ` (${note})`;
+            return `- ${c.question}${pick}${after}`.replace(/\n/g, '\n  ');
+          });
         if (lines.length) sections.push({ kind: 'card', heading: ev.title?.trim() || 'Decisions', parts: [lines.join('\n')] }); // i18n-ignore
         break;
       }
