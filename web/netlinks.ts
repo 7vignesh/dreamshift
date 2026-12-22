@@ -84,7 +84,7 @@ export function routeLink(raw: string, ctx: NetCtx): NetLink {
 
 /** The only app link the chat's Markdown keeps (md.tsx; DOMPurify drops other `taskdesk:` addresses): a share link,
  *  with an optional page path. */
-export const SHARE_HREF = /^(?:taskdesk|dreamshift):\/\/(?:netshare|share)\/[a-f0-9]{12,32}(\/[^\s"'<>]*)?$/; // either name and link form (deeplink.ts)
+export const SHARE_HREF = /^(?:taskdesk|dreamshift):\/\/(?:netshare|share)\/[a-f0-9]{12,32}([/?#][^\s"'<>]*)?$/; // either name and link form (deeplink.ts)
 
 /** The canonical share link (server/meshshare.ts `shareDeepLink`): opens in every app. */
 export const shareLink = (id: string) => `${LINK_SCHEME}://netshare/${id}`;
