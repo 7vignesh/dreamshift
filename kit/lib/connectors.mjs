@@ -16,6 +16,7 @@ import { deleteSecret, getSecret, hasSecret, keychainRead, keychainWrite, prompt
 import { CONNECTOR_NAME, appConnector, isGithubMcp } from './github.mjs'
 import { BIN, CACHE_DIR, CONFIG_DIR, HOME, NODE, UPDATING, fail, fill, has, placeholders, readJson, slug, tryRun, writeJson } from './util.mjs'
 import { googleAccount, renameSignin, signinState } from './signin.mjs'
+import { defOf } from './credseal.mjs'
 import { ms365Pin } from './msclient.mjs'
 import { cloudScopes, launcherArgs } from './googleclient.mjs'
 
@@ -289,6 +290,15 @@ export async function addConnector(input, { name: wanted, account, email, client
       }
     }
   }
+  // Added again under its name: the level the person set (Asks you, Never for agents) stays unless this add names one,
+  // and so does a sign-in sealed to their devices while it still fits (the same program or address, the same account;
+  // like importBundle). Else the add would hand a connector the person closed back to agents, or drop its sealed sign-in.
+  const prev = connectors[name]
+  if (level === undefined && prev?.level && prev.level !== 'free') c.level = prev.level
+  if (prev?.sealed && c.level && c.level !== 'free' && defOf(prev) === defOf(c) && (prev.email ?? '') === (c.email ?? '')) {
+    c.sealed = prev.sealed
+    if (prev.was) c.was = prev.was
+  }
   connectors[name] = c
   save(connectors)
   dropGatewayLogin(name, c.url)
@@ -303,6 +313,7 @@ export async function addConnector(input, { name: wanted, account, email, client
   }
   register(name, c)
   log(`+ ${name} (${describe(c)})`)
+  if (level === undefined && c.level && c.level === prev?.level) log(`  Keeps its level: ${c.level === 'never' ? 'Never for agents' : 'Asks you'}.`)
   for (const l of applyPluginServersQuietly()) log(`  ${l}`)
   if (note) log(`  ${note}`)
   if (c.login === 'login' || c.login === 'unknown') log(`  Log in once: Dreamshift › Connectors → Sign in (or in Claude Code: /mcp → ${name} → Authenticate). The login stays on this machine.`)
