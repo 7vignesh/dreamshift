@@ -6,7 +6,7 @@ const mem = new Map<string, string>();
   getItem: (k: string) => mem.get(k) ?? null,
   setItem: (k: string, v: string) => void mem.set(k, v),
 };
-const { desktopSoundBridge, isDesktopAudioHost, pickedSound, pickSound, playSound, soundChoices, soundOnAt } = await import("./sound.ts");
+const { desktopSoundBridge, isDesktopAudioHost, loadSharedSounds, pickedSound, pickSound, playSound, soundChoices, soundOnAt } = await import("./sound.ts");
 
 test("the picked sound: a built-in or a shared id, else the chime", () => {
   assert.equal(pickedSound(), "chime");
@@ -109,5 +109,23 @@ test("playSound fails closed on macOS Electron when soundAllowed is missing or r
     else delete (globalThis as { navigator?: unknown }).navigator;
     if (prevAudio) Object.defineProperty(globalThis, "AudioContext", prevAudio);
     else delete (globalThis as { AudioContext?: unknown }).AudioContext;
+  }
+});
+
+test("loadSharedSounds: a picked shared sound that was removed falls back to the chime", async () => {
+  const { plainApi } = await import("./api.ts");
+  const prev = plainApi.sounds;
+  try {
+    pickSound("s-gone1234");
+    plainApi.sounds = async () => [];
+    await loadSharedSounds();
+    assert.equal(pickedSound(), "chime");
+    const kept = { id: "s-keep1234", name: "Keep", at: 1, mine: true, removable: true };
+    pickSound(kept.id);
+    plainApi.sounds = async () => [kept];
+    await loadSharedSounds();
+    assert.equal(pickedSound(), kept.id);
+  } finally {
+    plainApi.sounds = prev;
   }
 });

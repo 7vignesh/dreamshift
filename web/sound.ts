@@ -100,6 +100,9 @@ let shared: SharedSound[] = [];
 export async function loadSharedSounds(): Promise<SharedSound[]> {
   try {
     shared = await plainApi.sounds();
+    // A shared sound someone removed is no longer a choice: the chime, as on the phones (PushSound.swift, NeedsYouSoundRules.kt).
+    const pick = pickedSound();
+    if (!BUILTIN.some((b) => b.id === pick) && !shared.some((s) => s.id === pick)) pickSound("chime");
   } catch {
     // an older service without shared sounds: only the built-ins
   }
