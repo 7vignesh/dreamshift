@@ -62,7 +62,8 @@ export function addQuestion(
 /** The list with an answer to question `id`; null when no such question. A second answer replaces the first. */
 export function answerQuestion(list: CardQuestion[] | undefined, id: string, a: { text: string; media?: string[]; fromChat?: boolean }, now = Date.now()): CardQuestion[] | null {
   if (!list?.some((q) => q.id === id)) return null;
-  return list.map((q) =>
+  // A second answer replaces the first: the old answer's media and fromChat go too.
+  return list.map(({ media: _m, fromChat: _f, ...q }, k) =>
     q.id === id
       ? {
           ...q,
@@ -72,7 +73,7 @@ export function answerQuestion(list: CardQuestion[] | undefined, id: string, a: 
           ...(a.media?.length ? { media: a.media } : {}),
           ...(a.fromChat ? { fromChat: true } : {}),
         }
-      : q,
+      : list[k],
   );
 }
 

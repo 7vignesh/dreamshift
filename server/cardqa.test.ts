@@ -55,6 +55,13 @@ test('addQuestion / answerQuestion: ids, option, cap, a second answer replaces t
   assert.equal(many.at(-1)!.q, `q${MAX_QUESTIONS + 4}`, 'the oldest go first');
 });
 
+test('a second answer without media drops the first answer\'s media and fromChat', () => {
+  const { list, question } = addQuestion(undefined, { q: 'Why?', by: 'ann' }, 5);
+  const first = answerQuestion(list, question.id, { text: 'Because.', media: ['/x/a.png'], fromChat: true }, 9)!;
+  const second = answerQuestion(first, question.id, { text: 'New.' }, 12)!;
+  assert.deepEqual(second[0], { id: question.id, q: 'Why?', by: 'ann', at: 5, a: 'New.', aAt: 12 });
+});
+
 test('a question on an option of a question card: stored on the card, sent as a question, the card stays open', async () => {
   const t = task();
   store.updateTask(t.id, { lastMode: 'wait', status: 'input', pending: 'ask' });
