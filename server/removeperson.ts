@@ -7,7 +7,9 @@
 //   2. stops their working tasks and pauses their scheduled jobs (a task of a person who is not in people.json cannot
 //      run anyway; paused, the jobs stay as they were and show why nothing ran);
 //      They also leave other people's Bots, and a handover to them ends (releaseChats);
-//   3. deletes their phone token (its streams end) and takes their devices off the Dreamshift network;
+//   3. deletes their phone token (its streams end), forgets their phones' and browsers' notification sign-ups (nothing
+//      is pushed to them any more, push.ts and webpush.ts also check people.json at send time) and takes their devices
+//      off the Dreamshift network;
 //   4. leaves the root part as a request (addperson.ts writeRequest, kind "remove"): scripts/remove-person.sh stops and
 //      disables their connector gateway, takes their Linux user off the wrapper's lists (no task can run as them),
 //      ends what still runs as that user and locks it.
@@ -17,6 +19,8 @@ import crypto from 'node:crypto';
 import { addStatus, requestWaiting, writeRequest } from './addperson.ts';
 import { removePersonDevices } from './mesh.ts';
 import { dropMobileToken } from './mobile.ts';
+import { forgetPhones } from './push.ts';
+import { forgetBrowsers } from './webpush.ts';
 import { dropPerson, getPerson } from './people.ts';
 import { listTasks, updateTask, type Task } from './store.ts';
 import { stop } from './runner.ts';
@@ -87,6 +91,16 @@ export async function removePerson(id: string, now = Date.now()): Promise<Remove
     dropMobileToken(id);
   } catch (e) {
     notes.push(`Phone token: ${(e as Error).message}`);
+  }
+  try {
+    forgetPhones(id);
+  } catch (e) {
+    notes.push(`Phone notifications: ${(e as Error).message}`);
+  }
+  try {
+    forgetBrowsers(id);
+  } catch (e) {
+    notes.push(`Browser notifications: ${(e as Error).message}`);
   }
   let devices = 0;
   try {

@@ -131,6 +131,9 @@ const current = () => (state ??= load());
 export const isMultiplayer = (): boolean => current().multiplayer;
 export const listPeople = (): Person[] => [...current().people];
 export const getPerson = (id: PersonId): Person | undefined => current().byId.get(id);
+/** A phone's or browser's person may still get notifications: on a shared server only someone in people.json (a person
+ *  removed there gets none, push.ts, webpush.ts). An entry without a person (saved in single-user mode) is not checked. */
+export const onServer = (person: PersonId | null): boolean => person === null || !isMultiplayer() || !!getPerson(person);
 /** The people as the app may see them (for owner names and colours): no Linux users, git or ports. */
 export const publicPeople = (): { id: PersonId; name: string; color?: string; admin: boolean }[] =>
   current().people.map((p) => ({ id: p.id, name: p.name, ...(p.color ? { color: p.color } : {}), admin: p.admin }));

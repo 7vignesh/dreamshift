@@ -32,6 +32,7 @@ import { keyOf, relayBody, relayBundle, relayFcmProject, relayRegister, relaySen
 import { onMintEvent } from './sitelogins.ts';
 import { isHiddenTask } from './store.ts';
 import { fixedBotShown } from './fixedbots.ts';
+import { onServer } from './people.ts';
 
 export type ApnsEnv = 'development' | 'production';
 /** What a notification is about. Each phone can turn single kinds off (Settings › Notifications on the iPhone, `off`):
@@ -125,8 +126,8 @@ function loadDevices(): Device[] {
   }
 }
 
-/** The devices pushes go to: not the muted ones. */
-const liveDevices = () => loadDevices().filter((d) => !d.muted);
+/** The devices pushes go to: not the muted ones, none of a person no longer on the server. */
+const liveDevices = () => loadDevices().filter((d) => !d.muted && onServer(d.person));
 
 /** The person's paired phones (muted ones too): the setup checklist's "Phone app" item. */
 export const phonesOf = (person: string | null) => loadDevices().filter((d) => d.person === person);
@@ -258,6 +259,17 @@ export function removeDevice(token: string) {
   if (!gone.length) return;
   saveDevices(list.filter((d) => !gone.includes(d)));
   if (relayUrl()) for (const d of gone) if (d.relay) void relayUnregister(d.relay.url, d.relay);
+}
+
+/** A person was removed from the server (removeperson.ts): their phones are forgotten, a relay phone signed off there
+ *  while the relay is on (best effort). The number forgotten. */
+export function forgetPhones(person: string): number {
+  const list = loadDevices();
+  const gone = list.filter((d) => d.person === person);
+  if (!gone.length) return 0;
+  saveDevices(list.filter((d) => !gone.includes(d)));
+  if (relayUrl()) for (const d of gone) if (d.relay) void relayUnregister(d.relay.url, d.relay);
+  return gone.length;
 }
 
 /** The phones of the person a task belongs to. Single-user: every phone. */
@@ -486,6 +498,8 @@ function stillCurrent(d: Device): boolean {
 
 /** Sends to one phone. A token from the other environment (a development build vs. TestFlight) is tried there once. */
 async function sendTo(d: Device, payload: object, collapseId: string, type: 'alert' | 'background' = 'alert'): Promise<boolean> {
+  // Also a phone picked before its person was removed from the server.
+  if (!onServer(d.person)) return false;
   // Every push says which server it is from, and groups per server (a phone with several servers).
   // A phone that sums its servers' badges gets the count inside the payload (forDevice).
   ({ payload, type } = forDevice(d, payload as Payload, type));
