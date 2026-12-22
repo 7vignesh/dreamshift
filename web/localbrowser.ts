@@ -142,8 +142,9 @@ export function localBrowserDetail(url: string): string {
   if (localBrowserThumb(url) === 'page') return 'Page';
   if (kind === 'share') return 'Shared page';
   if (kind === 'file') {
-    const m = /^\/(?:local-browser|preview)\/[\w-]+\/(.*)$/.exec(url);
-    const rest = m ? m[1] : url.replace(/^file:\/\//, '');
+    const clean = url.split(/[?#]/)[0];
+    const m = /^\/(?:local-browser|preview)\/[\w-]+\/(.*)$/.exec(clean);
+    const rest = m ? m[1] : clean.replace(/^file:\/\//, '');
     const name = rest.split('/').filter(Boolean).pop() ?? '';
     try {
       return decodeURIComponent(name) || 'Files of this chat';

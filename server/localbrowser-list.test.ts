@@ -129,6 +129,9 @@ test('localBrowserKind and localBrowserDetail: file name, shared page, host and 
   assert.equal(localBrowserDetail('/local-browser/abc_1/shots/index.html'), 'index.html');
   assert.equal(localBrowserDetail('/local-browser/abc_1/'), 'Files of this chat');
   assert.equal(localBrowserDetail('/local-browser/abc_1/a%20b.png'), 'a b.png');
+  assert.equal(localBrowserDetail('/local-browser/abc_1/report.html#summary'), 'report.html');
+  assert.equal(localBrowserDetail('/local-browser/abc_1/report.html?raw=1'), 'report.html');
+  assert.equal(localBrowserDetail('/local-browser/abc_1/report.html?next=/other'), 'report.html');
   assert.equal(localBrowserKind('taskdesk://netshare/0123456789abcdef'), 'share');
   assert.equal(localBrowserDetail('taskdesk://netshare/0123456789abcdef'), 'Shared page');
   assert.equal(localBrowserKind('http://localhost:5173/app'), 'web');
