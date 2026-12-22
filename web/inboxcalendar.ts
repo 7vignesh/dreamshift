@@ -125,7 +125,7 @@ export function dayRange(day: string, tz: string): [number, number] {
 const MEET = /^https:\/\/meet\.google\.com\/[a-z0-9-]+/i;
 const ZOOM = /^https:\/\/([\w-]+\.)?zoom\.(us|com)\/(j|my|w|s)\/[\w.?=&%-]+/i;
 const TEAMS = /^https:\/\/teams\.(microsoft|live)\.com\/(l\/meetup-join|meet)\/\S+/i;
-const WEBEX = /^https:\/\/([\w-]+\.)?webex\.com\/\S+/i;
+const WEBEX = /^https:\/\/(?!help\.)([\w-]+\.)?webex\.com\/\S+/i;
 
 /** Which meeting service a link joins, or null when it is no meeting link. */
 export function joinKind(url: string): JoinKind | null {

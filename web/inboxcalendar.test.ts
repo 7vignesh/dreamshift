@@ -221,3 +221,10 @@ test('dayRange assigns both occurrences of midnight to the day that starts there
     assert.equal(onDay({ start, end: start }, day), true);
   }
 });
+
+test('joinLink skips a Webex help article before the meeting link', () => {
+  const help = 'https://help.webex.com/en-us/article/abc';
+  const meeting = 'https://acme.webex.com/meet/jane';
+  assert.deepEqual(joinLink({ urls: [help, meeting] }), { url: meeting, kind: 'webex' });
+  assert.equal(joinLink({ location: help }), undefined);
+});
