@@ -152,8 +152,14 @@ export function parsePickIn(mode: RouteMode, text: string): RoutePick {
   }
   const p = parsePick(text);
   if (mode === 'economy') {
-    const hasModel = /"model"\s*:\s*"(opus|strong|sonnet|fast)"/.test(text);
-    const hasEffort = /"effort"\s*:\s*"(low|medium|high)"/.test(text);
+    let o: { model?: unknown; effort?: unknown } = {};
+    try {
+      o = (firstJsonObject(text, (j) => 'model' in j) ?? {}) as { model?: unknown; effort?: unknown };
+    } catch {
+      // below
+    }
+    const hasModel = o.model === 'opus' || o.model === 'strong' || o.model === 'sonnet' || o.model === 'fast';
+    const hasEffort = isRouteEffort(o.effort);
     if (!hasModel) {
       return {
         model: 'sonnet',
