@@ -437,16 +437,18 @@ function ymd(y: number, m: number, d: number): string | null {
   return d <= lastDay ? `${year}-${pad(m)}-${pad(d)}` : null;
 }
 
-const SLASH_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/;
+// 12/16/2026 or 16-12-2026: the same separator twice, so 16/12-2026 is no date.
+const NUMERIC_DATE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{2,4})/;
 
-/** Whether a column's d/d/yyyy dates put the day first (UK, Europe, India: 16/12/2026) rather than the month (US):
- *  one date whose first number cannot be a month, and none whose second one cannot, as a spreadsheet decides. */
+/** Whether a column's d/d/yyyy dates put the day first (UK, Europe, India: 16/12/2026, 16-12-2026) rather than the
+ *  month (US): one date whose first number cannot be a month, and none whose second one cannot, as a spreadsheet
+ *  decides. */
 export function dayFirstDates(cells: string[]): boolean {
   let dayFirst = false;
   for (const cell of cells) {
-    const match = SLASH_DATE.exec(cell.trim());
+    const match = NUMERIC_DATE.exec(cell.trim());
     if (!match) continue;
-    const [, first, second, year] = match.map(Number);
+    const [first, second, year] = [match[1], match[3], match[4]].map(Number);
     // Only a real date can decide the order. A valid US date still wins in a mixed column.
     if (second > 12 && ymd(year, first, second)) return false;
     if (first > 12 && ymd(year, second, first)) dayFirst = true;
@@ -460,8 +462,8 @@ function dayInZone(ms: number, tz?: string | null): string | null {
   return ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 }
 
-/** A date in the exports' forms as YYYY-MM-DD: ISO, Jira's 16/Dec/26, US 12/16/2026 (16/12/2026 with `dayFirst`, see
- *  dayFirstDates), German 16.12.2026, "Dec 16, 2026",
+/** A date in the exports' forms as YYYY-MM-DD: ISO, Jira's 16/Dec/26, US 12/16/2026 or 12-16-2026 (16/12/2026 with
+ *  `dayFirst`, see dayFirstDates), German 16.12.2026, "Dec 16, 2026", "Dec 16" in the current year,
  *  and Unix time in milliseconds or seconds (ClickUp's Due Date and Date Created; the text is in its "… Text" columns),
  *  as the day it is in `tz` (the person's zone, personZone; the service's own without one). */
 export function csvDate(s: string, dayFirst = false, tz?: string | null): string | null {
@@ -482,11 +484,17 @@ export function csvDate(s: string, dayFirst = false, tz?: string | null): string
   if (m) return ymd(+m[1], +m[2], +m[3]);
   m = /^(\d{1,2})\/([A-Za-z]{3})[a-z]*\/(\d{2,4})/.exec(v);
   if (m && MONTHS.includes(m[2].toLowerCase())) return ymd(+m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
-  m = SLASH_DATE.exec(v);
-  if (m) return dayFirst ? ymd(+m[3], +m[2], +m[1]) : ymd(+m[3], +m[1], +m[2]);
+  m = NUMERIC_DATE.exec(v);
+  if (m) return dayFirst ? ymd(+m[4], +m[3], +m[1]) : ymd(+m[4], +m[1], +m[3]);
   m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(v);
   if (m) return ymd(+m[3], +m[2], +m[1]);
-  const t = Date.parse(v);
+  let t = Date.parse(v);
+  // Date.parse puts a day without a year ("Dec 16", "16 Dec") in 2001. A spreadsheet reads it in the current year;
+  // so do we, the year as it is in `tz`. The only number left without the time and zone is then the day.
+  const numbers = v.replace(/\d{1,2}:\d{2}(?::\d{2})?|[+-]\d{2}:?\d{2}\b/g, ' ').match(/\d+/g) ?? [];
+  if (!Number.isNaN(t) && numbers.length === 1 && numbers[0].length <= 2) {
+    t = Date.parse(`${v} ${dayInZone(Date.now(), tz)?.slice(0, 4)}`);
+  }
   if (!Number.isNaN(t) && /[a-z]/i.test(v)) {
     // Text timestamps that carry a time and zone (RFC 2822, "Dec 16, 2026 11:30 PM UTC") read as the day in `tz`;
     // date-only text ("Dec 16, 2026") keeps its written day.

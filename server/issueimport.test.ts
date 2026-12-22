@@ -286,6 +286,23 @@ test('CSV: an impossible slash date cannot change the order of other dates in th
   assert.deepEqual(previewCsv(csv, 'dates.csv').sample.map((i) => i.due), ['2026-12-16', '2027-01-05', undefined]);
 });
 
+test('CSV: dates with dashes read like the ones with slashes, in either order', () => {
+  assert.deepEqual(['12-16-2026', '12-16-26', '16-12-2026'].map((d) => csvDate(d)), ['2026-12-16', '2026-12-16', null]);
+  assert.equal(csvDate('16-12-2026', true), '2026-12-16');
+  assert.equal(csvDate('12/16-2026'), null, 'two different separators are no date');
+  assert.equal(dayFirstDates(['05-01-2026', '16-12-2026']), true);
+  assert.equal(dayFirstDates(['05-01-2026', '12-16-2026']), false, 'US');
+  const csv = 'Title,Due date\nFirst,16-12-2026\nSecond,05-01-2027\n';
+  assert.deepEqual(previewCsv(csv, 'dates.csv').sample.map((i) => i.due), ['2026-12-16', '2027-01-05']);
+});
+
+test('CSV: a day without a year is in the current year, not 2001', () => {
+  const year = new Date().getUTCFullYear();
+  assert.deepEqual(['Dec 16', '16 Dec', 'December 16', 'Dec 16 10:00'].map((d) => csvDate(d)), Array(4).fill(`${year}-12-16`));
+  assert.equal(csvDate('Dec 16, 2026'), '2026-12-16', 'a written year stays');
+  assert.equal(csvDate('Dec 2026'), '2026-12-01', 'a month and a year keep their year');
+});
+
 test('CSV import: unchecked completion flags keep existing to-dos open', () => {
   const csv = 'Title,ID,Completed\nPlan,FL-1,N\nCall,FL-2,off\nSend,FL-3,Unchecked\nPublish,FL-4,Yes\n';
   const name = 'Flags.csv';
