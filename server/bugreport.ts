@@ -516,8 +516,10 @@ export async function deliver(id: string, fetcher: Fetcher = fetch): Promise<Sto
 
 /** Stores a report the person sent and tries it at once. */
 export async function sendReport(input: BuildInput & { offerId?: string }, fetcher: Fetcher = fetch): Promise<Stored> {
-  const offered = input.offerId ? getStored(input.offerId) : null;
-  const id = offered && offered.status === 'offered' && (offered.person ?? null) === (input.person ?? null) ? offered.id : undefined;
+  // Only the person's own offer fills in the report: someone else's offer (its summary, source and chat) is not theirs.
+  const stored = input.offerId ? getStored(input.offerId) : null;
+  const offered = stored && (stored.person ?? null) === (input.person ?? null) ? stored : null;
+  const id = offered && offered.status === 'offered' ? offered.id : undefined;
   const report = buildReport({ ...input, id, source: input.source ?? offered?.report.source, summary: input.summary ?? offered?.report.summary, task: input.task ?? (offered?.task ? getTask(offered.task) : null) });
   const s: Stored = { id: report.report_id, person: input.person, task: input.task?.id ?? offered?.task, status: 'pending', at: Date.now(), tries: 0, report };
   saveStored(s);

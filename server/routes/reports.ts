@@ -129,7 +129,9 @@ export function register(router: Router) {
       if ('error' in input) return json(res, input.status, { error: input.error });
       if (!input.text?.trim() && !input.task && typeof body.offer !== 'string') return json(res, 400, { error: 'Say in a few words what happened.' });
       if (overLimit(ctx.person)) return json(res, 429, { error: 'At most 10 reports an hour. Try again later.' });
-      const offer = typeof body.offer === 'string' ? body.offer : undefined;
+      // Only the person's own offer: another person's offer and its card are not theirs to send or answer.
+      const stored = typeof body.offer === 'string' ? getStored(body.offer) : null;
+      const offer = stored && (stored.person ?? null) === (ctx.person ?? null) ? stored.id : undefined;
       const s = await sendReport({ ...input, offerId: offer });
       // Sent from an offer's "See it first": its card is answered.
       if (offer && s.task) {
