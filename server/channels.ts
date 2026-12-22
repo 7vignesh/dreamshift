@@ -285,11 +285,15 @@ export function claimCode(id: ChannelId, owner: string | null, text: string, now
  *  closed around half of it). The text is `$1`, `$2` or `$3`, one for each form, so a replacement uses `$1$2$3`. */
 export const BOLD_ITALIC = /\*\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*\*|(?<!\w)___(?=[^\s_])(.+?)(?<=[^\s_])___(?!\w)|(?<!\w)__\*(?=[^\s*])([^*\n]+)(?<=\S)\*__(?!\w)/g;
 
+// Markdown's __bold__ with underscores, as `___word___` above: never inside a word (`author__name__icontains`,
+// `foo__bar__baz` stay as they are) and no space on its inside.
+export const BOLD_UNDER = /(?<!\w)__(?=[^\s_])(.+?)(?<=[^\s_])__(?!\w)/g;
+
 // Markdown's **bold**. Marks with a space on their inside (`a ** 2 + b ** 2`) or between two slashes (`src/**/*.ts`) are text.
 export const BOLD = /(?<!\/(?=\*\*\/))\*\*(?!\s)((?:(?!\*\*).|(?<=\/)\*\*(?=\/))+)(?<!\s|\/(?=\*\*\/))\*\*/g;
 
 /** A heading's own bold marks (`## **Summary**`): the heading is bold already, and a bold inside it would close it. */
-export const unbold = (h: string) => h.replace(BOLD_ITALIC, '$1$2$3').replace(BOLD, '$1').replace(/__(.+?)__/g, '$1');
+export const unbold = (h: string) => h.replace(BOLD_ITALIC, '$1$2$3').replace(BOLD, '$1').replace(BOLD_UNDER, '$1');
 
 /** Bare web addresses in the text, each replaced by `aside(url)`, so no mark rule (`__init__`, `*`, `~~`) runs inside
  *  one: `…/pkg/__init__.py` stays a working address. As GitHub's autolinks: the address ends before a space or `<`,
@@ -337,7 +341,7 @@ export function toChatText(md: string): string {
     .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `*${unbold(h)}*`)
     .replace(BOLD_ITALIC, '*_$1$2$3_*')
     .replace(BOLD, '*$1*')
-    .replace(/__(.+?)__/g, '*$1*')
+    .replace(BOLD_UNDER, '*$1*')
     .replace(/~~(.+?)~~/g, '~$1~')
     // Only HTML's own tags go (`<b>`, `<details>`; `<br>` is a new line): `Promise<void>` or `Map<string, number>` is text.
     .replace(/<br\s*\/?>/gi, '\n')
