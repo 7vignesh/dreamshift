@@ -537,6 +537,7 @@ export function fromCsv(rows: string[][], name: string, personOf: (cell: string)
   const createdDayFirst = dayFirst('created');
   const fileGroup = clip(name.replace(/\.(csv|tsv|txt)$/i, '').replace(/[_-]+/g, ' ').trim(), 60) || 'Imported';
   const items: ImportedIssue[] = [];
+  const seen = new Map<string, number>();
   for (const r of body) {
     const text = cell(r, 'title');
     if (!text) continue;
@@ -556,7 +557,14 @@ export function fromCsv(rows: string[][], name: string, personOf: (cell: string)
     const notes = cell(r, 'notes');
     const url = cell(r, 'url');
     // The same row again (the same file once more, or a newer export): its id, else its title, group and date.
-    const ext = `${groupName.toLowerCase()}/${id || createHash('sha1').update(`${text}\n${created ?? ''}`).digest('hex').slice(0, 12)}`;
+    // Two id-less rows can share that identity (monthly "Pay rent" rows with different due dates): number the
+    // repeats within the file, so both import and the same file again still matches row for row.
+    let ext = `${groupName.toLowerCase()}/${id || createHash('sha1').update(`${text}\n${created ?? ''}`).digest('hex').slice(0, 12)}`;
+    if (!id) {
+      const n = (seen.get(ext) ?? 0) + 1;
+      seen.set(ext, n);
+      if (n > 1) ext = `${ext}#${n}`;
+    }
     items.push({
       ext: { csv: ext, ...(/^https?:\/\//.test(url) ? { url } : {}) },
       key,

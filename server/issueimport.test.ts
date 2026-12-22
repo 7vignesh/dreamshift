@@ -307,6 +307,16 @@ test('CSV import: closed rows are not added, the same file again adds nothing, a
   assert.throws(() => importCsv(null, 'a,b\n1,2\n', 'x.csv'), /title column/);
 });
 
+test('CSV import: id-less rows with the same title all import, the same file again adds nothing', () => {
+  const csv = 'Title,Due Date,Notes\nPay rent,2027-01-01,January\nPay rent,2027-02-01,February\n';
+  const p = previewCsv(csv, 'rent.csv');
+  assert.deepEqual([p.rows, p.open], [2, 2]);
+  assert.deepEqual(importCsv(null, csv, 'rent.csv'), { added: 2, updated: 0, skipped: 0, groups: ['rent'] });
+  assert.deepEqual(importCsv(null, csv, 'rent.csv'), { added: 0, updated: 0, skipped: 2, groups: [] });
+  const dues = issues.listIssues(null).issues.filter((i) => i.text === 'Pay rent').map((i) => i.due).sort();
+  assert.deepEqual(dues, ['2027-01-01', '2027-02-01']);
+});
+
 test('CSV import: only ISO timestamps with an explicit zone change calendar days', () => {
   assert.equal(csvDate('2026-12-20T18:30:00Z', false, 'Asia/Shanghai'), '2026-12-21');
   assert.equal(csvDate('2026-12-21T00:30:00.000+08:00', false, 'America/Los_Angeles'), '2026-12-20');
