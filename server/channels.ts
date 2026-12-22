@@ -404,10 +404,11 @@ export function chunks(text: string, max = 3500): string[] {
 type AskEv = Extract<ChatEvent, { kind: 'ask' }>;
 type DoneEv = Extract<ChatEvent, { kind: 'done' }>;
 
-/** Numbers the person typed as a pick: "2", "1, 3", "1 und 3" → [1, 3] (1-based), within 1..n; else null. */
+/** Numbers the person typed as a pick: "2", "1, 3", "1 und 3", "1 y 3", "1 et 3" → [1, 3] (1-based), within 1..n; else null.
+ *  The word between them is "and" in each of the app's languages. */
 export function picks(text: string, n: number): number[] | null {
   const t = text.trim();
-  if (!/^\d{1,2}(\s*(,|\+|&|and|und|\s)\s*\d{1,2})*\.?$/i.test(t)) return null;
+  if (!/^\d{1,2}(\s*(,|\+|&|and|und|y|et|\s)\s*\d{1,2})*\.?$/i.test(t)) return null;
   const nums = [...new Set((t.match(/\d+/g) ?? []).map(Number))];
   return nums.length && nums.every((x) => x >= 1 && x <= n) ? nums : null;
 }

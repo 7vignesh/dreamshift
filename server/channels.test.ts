@@ -166,6 +166,15 @@ test('cards: the hints follow the person’s language, the agent’s words stay 
   assert.match(ch.cardDone({ id: 'd', at: 1, kind: 'done', summary: 'Booked.', links: [], nextSteps: [{ label: 'Tell Alice' }] } as never, true), /\*\*Next:\*\*\n1\. Tell Alice\n\n_Tap a step to go on\._/);
 });
 
+test('picks: "and" between the numbers in each of the app\'s languages', () => {
+  for (const t of ['1, 3', '1 and 3', '1 und 3', '1 y 3', '1 et 3', '1 Y 3.']) assert.deepEqual(ch.picks(t, 3), [1, 3], t);
+  assert.deepEqual(ch.picks('1, 2 y 3', 3), [1, 2, 3]);
+  // Anything else is a message, and so is a number no choice has.
+  for (const t of ['1 o 3', '1 y mañana', 'y 3', '1 et 4']) assert.equal(ch.picks(t, 3), null, t);
+  const ask = { id: 'a', at: 1, kind: 'ask', question: '¿Qué rutinas?', multi: true, options: [{ label: 'Resumen' }, { label: 'Correo' }, { label: 'Cierre' }] } as never;
+  assert.deepEqual(ch.routeReply([ask], '1 y 3').body, { text: 'Resumen\nCierre', askId: 'a' });
+});
+
 test('outgoingMd: a card goes out in the language it is given', () => {
   const ev = { id: 'm', at: 1, kind: 'ask', question: 'Welche?', options: [{ label: 'A' }, { label: 'B' }], links: [], commands: [], multi: true } as never;
   assert.match(ch.outgoingMd(ev, false, 'de')!.text, /Antworte mit einer oder mehreren Zahlen/);
