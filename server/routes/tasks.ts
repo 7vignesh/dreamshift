@@ -2330,6 +2330,10 @@ export function register(router: Router) {
             status: 'input',
             pending: 'reply',
             brief: task.brief,
+            // What the person picked for this chat goes on in the copy: the model's options, Automatic, the context window.
+            traits: task.traits,
+            route: task.route,
+            contextWindow: task.contextWindow,
             // No session copy: its first turn starts a new session, which hears the conversation so far (runTurn).
             ...(session.sessionId ? { sessionId: session.sessionId, sessionProvider: task.provider ?? 'claude', sessionPlace: task.place ?? 'mac', lastUuid: session.lastUuid } : {}),
           });

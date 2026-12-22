@@ -106,3 +106,13 @@ test('a fork without a session copy hands the conversation over once', async () 
   const copies = [...(f.notes ?? []), unseenConversation(fork, [next.id], 'Now the budget, in euros')].filter((x) => x.includes('Here is the PARSNIP plan.')).length;
   assert.equal(copies, 1, `the conversation goes ${copies} times into the fork's first message`);
 });
+
+test('a fork keeps the reasoning, Automatic and context window picked for the chat', async () => {
+  const t = store.createTask({ prompt: 'Plan the launch', cwd: dir, model: 'opus' });
+  const picked = { traits: { effort: 'max' }, route: { pick: 'opus' as const, mode: 'quality' as const }, contextWindow: 1_000_000 };
+  store.updateTask(t.id, picked);
+  const at = store.addEvent(t.id, { kind: 'user', text: 'Now the budget', by: 'person', mode: 'continue' });
+  const r = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/fork`, { eventId: at.id });
+  const { traits, route, contextWindow } = store.getTask((r.body as { newTaskId: string }).newTaskId)!;
+  assert.deepEqual({ traits, route, contextWindow }, picked);
+});
