@@ -62,6 +62,12 @@ test('a context after ## picks the German but shows the plain English', () => {
   assert.equal(translate('de', 'Unknown##ctx'), 'Unknown');
 });
 
+test('a key that starts with a Markdown ## heading keeps its headings', () => {
+  const rules = '## Keep\n- A real person writes and waits for an answer\n\n## Archive\n- Newsletters, receipts, sign-in codes';
+  assert.equal(translate('en', rules), rules);
+  assert.equal(translate('en', 'Intro\n## Archive'), 'Intro\n## Archive');
+});
+
 test('langOf: only en, de, es and fr', () => {
   assert.equal(langOf('de'), 'de');
   assert.equal(langOf('es'), 'es');
