@@ -109,8 +109,12 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
   // Other languages: the header is known by its shape (the address, a date, ":" at the end) right above the quote.
   for (const head of ['Le lun. 7 déc. 2026 à 22:01, Dreamshift <agent@example.com> a écrit :', 'În lun., 7 dec. 2026 la 22:01, Dreamshift <agent@example.com> a\nscris:', '2026年12月7日 22:01、Dreamshift <agent@example.com>：'])
     assert.deepEqual(splitMail(`Sí\n\n${head}\n> Frage`, ['Frage']), { text: 'Sí', own: 'Sí', rest: '' }, head);
+  // Thunderbird names the sender without an address: its short date and time at the start are the shape.
+  for (const head of ['Le 07/12/2026 à 22:01, Dreamshift a écrit :', 'El 07/12/26 a las 22:01, Dreamshift escribió:', 'W dniu 07.12.2026 o 22:01, Dreamshift pisze:'])
+    assert.equal(commandOf(splitMail(`stop\n\n${head}\n> Frage`, ['Frage']).own), '/stop', head);
   // The shape alone is not a quote header: it needs the date and the quote below it.
   assert.equal(splitMail('Ask Ada <ada@example.com>:\n> Which day?').own, 'Ask Ada <ada@example.com>:');
+  assert.equal(splitMail('The call moved to 07.12.2026 at 22:01:\n> Which day?').own, 'The call moved to 07.12.2026 at 22:01:');
   // Outlook's original message in another language: its separator by shape (a phrase between dashes), its fields by
   // shape (a short label and ":"), so the agent's own mail below them is left out as in English.
   assert.deepEqual(splitMail('Sí, resérvala.\n\n-----Mensaje original-----\nDe: Dreamshift <agent@example.com>\nEnviado: lunes, 7 de diciembre de 2026 22:01\nPara: Ada\nAsunto: Sala\n\nFrage', ['Frage']), { text: 'Sí, resérvala.', own: 'Sí, resérvala.', rest: '' });

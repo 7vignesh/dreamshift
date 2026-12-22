@@ -45,10 +45,15 @@ test('stripQuoted: a quote header in another language goes by its shape, the per
   for (const head of [
     'Le lun. 14 déc. 2026 à 10:15, Jane Weber <jane.weber@example.com> a\nécrit :',
     'El lun, 14 dic 2026 a las 10:15, Jane Weber (<jane@example.com>) escribió:',
+    // Thunderbird: no address, its short date and time at the start
+    'Le 14/12/2026 à 10:15, Jane Weber a écrit :',
+    'El 14/12/26 a las 10:15, Jane Weber escribió:',
   ]) assert.equal(s.stripQuoted(`Parfait.\n\n${head}\n> Jeudi ?\nOui.\n> À 10 h ?`), 'Parfait.\n\nOui.', head)
   // No date beside the address, or no quote below: the person's own line
   assert.equal(s.stripQuoted('On se voit à 10 h.\nDemande à Ada <ada@example.com> :\n> Quel jour ?'), 'On se voit à 10 h.\nDemande à Ada <ada@example.com> :')
   assert.equal(s.stripQuoted('Le 14, écris à Ada <ada@example.com> :\nelle a le devis.'), 'Le 14, écris à Ada <ada@example.com> :\nelle a le devis.')
+  // A date and time further into the line, without an address: the person's own line
+  assert.equal(s.stripQuoted('Parfait.\nLa réunion passe au 14/12/2026 à 10:15 :\n> Jeudi ?'), 'Parfait.\nLa réunion passe au 14/12/2026 à 10:15 :')
 })
 
 test('stripQuoted recognizes a reply header ending in a fullwidth colon', () => {

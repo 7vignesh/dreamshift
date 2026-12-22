@@ -1,12 +1,17 @@
-// A mail client's quote header by its shape, in any language (#2484, #3060): the line names the sender's <address>,
-// has a date or time beside it and ends with ":" or "：", right above "> " lines. "Le lun. 14 déc. 2026 à 10:15, Jane Weber
+// A mail client's quote header by its shape, in any language (#2484, #3060): the line names the sender's <address>
+// with a date or time beside it, or starts with a short date and a time as Thunderbird writes it, and ends with ":" or
+// "：", right above "> " lines. "Le lun. 14 déc. 2026 à 10:15, Jane Weber
 // <jane@example.com> a écrit :", "El lun, 14 dic 2026 a las 10:15, Jane (<jane@example.com>) escribió:". Only the
 // header: the person's own words between quoted lines are not part of it. Shared by kit/lib/inboxsync.mjs (the Inbox)
 // and server/email.ts (the Email channel). Pure, no dependencies.
 
 /** An address in <…>, also when the line wraps right after the "<" ("Ada <" / "ada@example.com>"). */
 const BRACKETED = /<\s?[^\s<>@]+@[^\s<>]+>/
-const namesSender = (s) => s.length <= 400 && BRACKETED.test(s) && /\d/.test(s.replace(BRACKETED, '')) && /[:：]\s*$/.test(s)
+/** Thunderbird's header names the sender without an address, in every language: a short date and a time within its
+ *  first words ("Le 14/12/2026 à 10:15, Jane Weber a écrit :", "El 14/12/26 a las 10:15, Jane escribió:", "W dniu
+ *  14.12.2026 o 10:15, Jan pisze:"). A date further in is the person's own line ("Moved to 14.12.2026 at 10:15:"). */
+const SHORT_DATE_TIME = /^\s*(?:\S+\s+){0,2}\d{1,4}[./-]\d{1,2}[./-]\d{2,4}\D{1,12}\d{1,2}:\d{2}(?!\d)/u
+const namesSender = (s) => s.length <= 400 && /[:：]\s*$/.test(s) && (BRACKETED.test(s) ? /\d/.test(s.replace(BRACKETED, '')) : SHORT_DATE_TIME.test(s))
 const isQuote = (l) => /^\s*>/.test(l)
 /** The next line with text is a "> " line. */
 const quoteBelow = (lines, i) => isQuote(lines.slice(i).find((l) => l.trim()) ?? '')
