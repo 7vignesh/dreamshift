@@ -15,6 +15,8 @@ The desktop app's hold-to-talk (`electron/dictation.cjs`): hold to talk and hand
 
 Spoken punctuation (`spokenMarks` in `server/dictformat.ts`, pure, tested) runs in code on every dictation before the clean-up model, so a wrong mark cannot be undone there: only names that cannot mean anything else become marks, and not right after an article that makes them a thing in the sentence ("add a new line after the import", "die nächste Zeile ist falsch"; each mark's `named`, per language). Words that are left stay for the clean-up model, which sees the sentence.
 
+Snippets (`applySnippets`, same file): the full stop or exclamation mark dictated after a cue stays when the text goes on, and goes at the end of the text (so a link stays clean) or when the snippet's own text ends a sentence.
+
 See also (notes that name the same files; read them before you change shared rules): `http-server-routes`, `load-history`.
 
 - **Keys in Settings › Voice › Shortcuts** (`web/VoiceShortcuts.tsx`): Hold to talk (fn and/or the extra key; Change runs the helper's learn and the learned key replaces the hold key) and Hands-free (`config.toggle`, an Electron accelerator, default `Control+Alt+D`; the menu item's accelerator and, on Windows and Linux, the global shortcut follow it; a key another app holds answers `taken`). Calls `dictShortcuts`, `setDictShortcuts`, `learnDictKey` (preload, all platforms; `hold` is null where no fn helper runs). Validation `validToggle`/`validKey`, tested in `electron/dictkeys.test.cjs`; the notation in `web/accel.ts`.

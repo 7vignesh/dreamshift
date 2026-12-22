@@ -79,12 +79,15 @@ export function applySnippets(text: string, snippets: { cue: string; text: strin
   const list = [...snippets].filter((s) => s.cue.trim().length >= 2).sort((a, b) => b.cue.length - a.cue.length);
   for (const s of list) if (cuePattern(s.cue).test(text)) return { text: s.text, used: [s.cue] };
   if (!list.length) return { text, used: [] };
-  const any = new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((s) => `(${cueBody(s.cue)})`).join('|')})(?![\\p{L}\\p{N}])[.!]?`, 'giu');
+  const any = new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((s) => `(${cueBody(s.cue)})`).join('|')})(?![\\p{L}\\p{N}])([.!]?)`, 'giu');
   const used = new Set<string>();
   const out = text.replace(any, (...m: unknown[]) => {
     const i = list.findIndex((_, k) => m[k + 1] !== undefined);
     used.add(list[i].cue);
-    return list[i].text;
+    // The mark after the cue ends a sentence only when the text goes on and the snippet does not end one itself.
+    const [hit, mark, at] = [m[0], m[list.length + 1], m[list.length + 2]] as [string, string, number];
+    const goesOn = text.slice(at + hit.length).trim() && !/[.!?\s]$/.test(list[i].text);
+    return list[i].text + (goesOn ? mark : '');
   });
   return { text: out, used: list.map((s) => s.cue).filter((c) => used.has(c)) };
 }

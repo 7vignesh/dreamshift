@@ -63,6 +63,13 @@ test('applySnippets: a cue inside a sentence, longest first, whole words only', 
   assert.deepEqual(applySnippets('nichts davon', s), { text: 'nichts davon', used: [] });
 });
 
+test('applySnippets: the full stop after a cue stays when the text goes on', () => {
+  const s = [{ cue: 'my link', text: 'https://cal.example/me' }, { cue: 'my sign-off', text: 'Best, Ada.' }];
+  assert.equal(applySnippets('Here is my link. Talk soon.', s).text, 'Here is https://cal.example/me. Talk soon.');
+  assert.equal(applySnippets('Here is my link.', s).text, 'Here is https://cal.example/me');
+  assert.equal(applySnippets('Add my sign-off. Then send it.', s).text, 'Add Best, Ada. Then send it.');
+});
+
 test('applySnippets: a cue inside another snippet\'s text is left alone; several cues in one text all go', () => {
   const s = [
     { cue: 'my email', text: 'alice@example.com' },
