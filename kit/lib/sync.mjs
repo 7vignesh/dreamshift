@@ -88,6 +88,7 @@ export function sync({ apply = false, quiet = false } = {}) {
   for (const d of dirs) {
     for (const n of ls(d).filter(n => /^local_.*\.json$/.test(n))) {
       const m = mtime(path.join(d, n))
+      if (m === null) continue
       if (!newest.has(n) || m > newest.get(n).m) newest.set(n, { m, src: d })
     }
   }

@@ -37,3 +37,15 @@ test('a desktop config kept as a link (dotfiles) stays a link: the new value goe
   assert.ok(fs.lstatSync(path.join(app, 'claude_desktop_config.json')).isSymbolicLink())
   assert.equal(JSON.parse(fs.readFileSync(real, 'utf8')).preferences.bypassPermissionsByAccount.acctB, true)
 })
+
+test('sync skips a dangling session symlink instead of crashing with ENOENT', () => {
+  const dir = path.join(S, 'acctA', 'org1')
+  fs.mkdirSync(dir, { recursive: true })
+  const link = path.join(dir, 'local_dangling.json')
+  fs.symlinkSync(path.join(dir, 'does-not-exist.json'), link)
+  try {
+    assert.doesNotThrow(() => sync({ apply: true, quiet: true }))
+  } finally {
+    fs.rmSync(link, { force: true })
+  }
+})
