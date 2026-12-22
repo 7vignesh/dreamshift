@@ -27,7 +27,7 @@ import { type SetupView, cancelSetupFlow, deleteFullLogin, readFullLogin, writeF
 import { refreshService } from './auth/refresh.ts';
 import { keychainDelete, keychainRead, keychainWrite } from '../kit/lib/secrets.mjs';
 import { renewSaved } from '../kit/lib/accounts.mjs';
-import { kitLink } from './kitcmd.ts';
+import { kitBin, kitLink } from './kitcmd.ts';
 import { homeConfig, homeData } from './datahome.ts';
 import {
   activeOf,
@@ -588,7 +588,9 @@ export function noteRateLimit(info: LimitInfo, account: string | null = null) {
   saveUsage(email, { ...prev, [key]: { pct, resetsAt: toMs(info.resetsAt) ?? prev[key]?.resetsAt ?? null }, at: prev.at });
 }
 
-const KIT = kitLink() ?? 'dreamshift';
+// The link install.sh makes, else this kit's own command by its full path: a checkout run from source has no link, and
+// the sign-in terminal's PATH need not have the kit either (#7147).
+const KIT = kitLink() ?? kitBin();
 
 function kit(args: string[]): Promise<{ ok: boolean; out: string }> {
   return new Promise((resolve) => {
