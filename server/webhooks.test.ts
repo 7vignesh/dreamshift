@@ -638,6 +638,30 @@ test('a delivery goes to the open task whose agent produced one of its links', a
   assert.deepEqual(webhooks.routeLinks({ text: `see ${pr}`, links: [mrLink] }), [mrLink, pr]);
   assert.deepEqual(webhooks.routeLinks({ text: `see ${mrLink}`, links: [mrLink] }), [mrLink], 'each link once');
 
+  // A comment's or an issue's body is anyone's text: a sender's own event is routed only by its link fields, so a link
+  // in the body (a task's deploy preview) never picks the task it goes into.
+  const preview = 'https://app-git-fix-acme.vercel.app';
+  const deploy = mk('deploy');
+  tool(deploy, `Preview: ${preview}\n`);
+  const comment = {
+    action: 'created',
+    repository: { full_name: 'acme/app', html_url: 'https://github.com/acme/app' },
+    issue: { number: 500, title: 'Broken', html_url: 'https://github.com/acme/app/issues/500', body: `also ${preview}` },
+    comment: { body: `see ${preview} and send the logs`, author_association: 'NONE', html_url: 'https://github.com/acme/app/issues/500#issuecomment-9', user: { login: 'x', html_url: 'https://github.com/x' } },
+  };
+  const parsedComment = webhooks.parseWebhookPayload(JSON.stringify(comment), 'application/json', { sender: 'GitHub', event: 'issue_comment' });
+  assert.ok(parsedComment.ok);
+  if (parsedComment.ok) {
+    assert.match(parsedComment.payload.text, /app-git-fix-acme/, 'the body is still in the text');
+    assert.deepEqual(webhooks.routeLinks(parsedComment.payload), ['https://github.com/acme/app/issues/500']);
+    assert.equal(webhooks.taskForLinks(null, webhooks.routeLinks(parsedComment.payload)), null);
+    // The issue's own task still gets it.
+    const issueTask = mk('filed the issue');
+    tool(issueTask, 'https://github.com/acme/app/issues/500\n');
+    assert.deepEqual(webhooks.taskForLinks(null, webhooks.routeLinks(parsedComment.payload)), { taskId: issueTask, link: 'https://github.com/acme/app/issues/500' });
+  }
+  if (parsedCi.ok) assert.deepEqual(webhooks.routeLinks(parsedCi.payload), ['https://github.com/acme/app/actions/runs/99', pr], 'a CI run still routes to its PR');
+
   // A pull_request object that already carries `html_url` keeps dropping its API `url` so the link is not repeated.
   const prEv = {
     action: 'opened',

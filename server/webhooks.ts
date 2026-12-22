@@ -60,6 +60,10 @@ export type WebhookPayload = {
   source?: string;
   /** Links the sender names as what the delivery is about (`links`), normalized as the chats' own links are. */
   links?: string[];
+  /** A sender's own event (GitHub, Sentry, Linear): the links of its link fields (`html_url`, `web_url`, a PR's web
+   *  link; Linear's `url`), never of its free text. A reply is routed by these only (routeLinks): a comment's or an
+   *  issue's body is written by anyone who may comment, and must not pick the task it goes into. */
+  subjectLinks?: string[];
 };
 
 function storePath(): string {
@@ -298,21 +302,25 @@ function eventPayload(obj: Record<string, unknown>, ev: WebhookEvent): WebhookPa
   // list `pull_requests[]` with only an API `url` and no `html_url`, so turn that PR link into its web link before
   // dropping the rest of `api.github.com`. An account's page is left out too: every delivery names who sent it, so
   // that link would send it into any task that once printed it (taskForLinks).
+  const subjectLinks: string[] = [];
+  const linkField = (k: string) => k === 'html_url' || k === 'web_url' || (k === 'url' && ev.sender === 'Linear');
   let text = JSON.stringify(
     obj,
     function (this: Record<string, unknown>, k, v) {
       if (k.endsWith('_url') && k !== 'html_url' && k !== 'web_url') return undefined;
       if (k === 'url' && typeof this.html_url !== 'string' && typeof v === 'string') {
         const pr = /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)$/.exec(v);
-        if (pr) return `https://github.com/${pr[1]}/pull/${pr[2]}`;
+        if (pr) return (subjectLinks.push(`https://github.com/${pr[1]}/pull/${pr[2]}`), subjectLinks.at(-1));
       }
       if (typeof v === 'string' && v.startsWith('https://api.github.com/')) return undefined;
-      return k === 'html_url' && typeof this.login === 'string' ? undefined : v;
+      if (k === 'html_url' && typeof this.login === 'string') return undefined;
+      if (typeof v === 'string' && linkField(k)) subjectLinks.push(v);
+      return v;
     },
     1,
   );
   if (text.length > WEBHOOK_MAX_TEXT) text = `${clip(text, WEBHOOK_MAX_TEXT - 40)}\n… (cut: the payload was longer)`;
-  return { title: clip(title.replace(/\s+/g, ' '), WEBHOOK_MAX_TITLE), text, source: ev.sender };
+  return { title: clip(title.replace(/\s+/g, ' '), WEBHOOK_MAX_TITLE), text, source: ev.sender, subjectLinks: deliveryLinks(subjectLinks.join(' ')) };
 }
 
 export function parseWebhookPayload(
@@ -451,9 +459,10 @@ export function deliveryLinks(text: string): string[] {
     .sort((a, b) => b.length - a.length);
 }
 
-/** The links a delivery is routed by: the ones its sender names (`links`) first, then those of its text. */
+/** The links a delivery is routed by: the ones its sender names (`links`) first, then those of its text; for a
+ *  sender's own event only the links of its link fields (`subjectLinks`), never a comment's or an issue's body. */
 export function routeLinks(payload: WebhookPayload): string[] {
-  return [...new Set([...(payload.links ?? []), ...deliveryLinks(payload.text)])];
+  return [...new Set([...(payload.links ?? []), ...(payload.subjectLinks ?? deliveryLinks(payload.text))])];
 }
 
 /** The person's open task whose agent produced one of the links (deliveryLinks), for a webhook that may reply: the
