@@ -1918,7 +1918,7 @@ export function register(router: Router) {
             if (task.status === 'archived') return json(res, 200, { ok: true });
             const closedCard = closeOpenDone(task.id, 'Back to Bots');
             // Already idle and nothing open: a second click (a stale card, a double tap) changes and writes nothing.
-            if (!closedCard && task.status === 'input' && !task.pending && !task.asking && !task.busy) return json(res, 200, { ok: true, already: true });
+            if (!closedCard && task.status === 'input' && !task.pending && !task.asking && !task.busy && !task.remindAt) return json(res, 200, { ok: true, already: true });
             stop(task.id);
             updateTask(task.id, backToBots());
             // The row first: Undo brings back the side chats archived at its time or later (undoBackToBots).

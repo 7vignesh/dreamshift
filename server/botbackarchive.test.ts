@@ -53,3 +53,16 @@ test('Undo after Back to Bots: the done card and the side chats are back (web re
     assert.notEqual(store.getTask(side.id)!.status, 'archived', `${undo[0]} brings the side chat back`);
   }
 });
+
+test('Back to Bots clears a reminder on an idle Bot in Later', async () => {
+  const t = store.createTask({ prompt: 'p', cwd: dir, model: 'sonnet' });
+  const b = bots.botFrom({ name: 'Credits', job: 'j' }, null, t.id);
+  if ('error' in b) throw new Error(b.error);
+  store.updateTask(t.id, { status: 'input', pending: null, bot: b, remindAt: Date.now() + 3600_000 });
+  const first = await callApi(ctx, 'POST', `/api/tasks/${t.id}/archive`, {});
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal((first.body as { already?: boolean }).already, undefined);
+  assert.equal(store.getTask(t.id)!.remindAt, null);
+  const second = await callApi(ctx, 'POST', `/api/tasks/${t.id}/archive`, {});
+  assert.equal((second.body as { already?: boolean }).already, true);
+});
