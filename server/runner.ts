@@ -110,7 +110,7 @@ import { LoopHttpError, apiMessage, askOnce, holdsMessage, lineCount, runLoop, t
 import { recordRawEvent } from './engines/rawrecord.ts';
 import { claudeCodeContextProblem } from './ollamacontext.ts';
 import { loopHttpText, loopFunctionName, loopEndpoint, loopInstructions, loopWindow, LOOP_NOTE, loopIntro } from './loopturn.ts';
-import { loopGuard } from './loophooks.ts';
+import { levelHooks, loopGuard } from './loophooks.ts';
 import { codexHooks } from './codexhooks.ts';
 import { kitDir } from './kitcmd.ts';
 import { cachedClaudeSubPct, limitIsAccountWide, limitStops, noteRateLimit } from './accounts.ts';
@@ -1604,15 +1604,16 @@ export function stepListNote(taskId: string, planTool?: string): string {
 /** The plan tool of each engine without Claude Code's prompt hook: the step list's rule goes in front of the message. */
 const PLAN_TOOL: Record<string, string> = { codex: 'update_plan', antigravity: 'update_steps', loop: 'TodoWrite', acp: 'your plan tool' };
 
-/** The hooks of a session: the chat's (above), the step list's rule (not in the WhatsApp chat, which has no step list)
- *  and, for a session on this server, the heavy-job slots (heavy.ts). Notes about other chats that work on the same
+/** The hooks of a session: the chat's (above), the step list's rule (not in the WhatsApp chat, which has no step list),
+ *  a Bot's level (loophooks.ts `levelHooks`) and, for a session on this server, the heavy-job slots (heavy.ts). Notes about other chats that work on the same
  *  thing (overlap.ts) reach a working agent after its next tool call. */
-function sessionHooks(task: Task, fresh: boolean, here: boolean): Options['hooks'] | undefined {
+export function sessionHooks(task: Task, fresh: boolean, here: boolean): Options['hooks'] | undefined {
   const chat = chatHooks(task, fresh);
-  const heavy = here && heavyOn() ? heavyHooks() : null;
+  // A Bot's level, wherever the session runs: Claude Code skips permissions, so this hook is what holds it.
+  const pre = [...levelHooks(botLevelEnv(task).TASKDESK_BOT_LEVEL), ...(here && heavyOn() ? heavyHooks() : [])];
   const steps = isChat(task) || task.incognito ? null : stepListHooks(task.id);
-  if (!heavy && !steps) return chat;
-  return { ...(chat ?? {}), ...(steps ? { UserPromptSubmit: steps, PostToolUse: overlapHooks(task.id) } : {}), ...(heavy ? { PreToolUse: heavy } : {}) };
+  if (!pre.length && !steps) return chat;
+  return { ...(chat ?? {}), ...(steps ? { UserPromptSubmit: steps, PostToolUse: overlapHooks(task.id) } : {}), ...(pre.length ? { PreToolUse: pre } : {}) };
 }
 
 /** A note waiting for a working agent (overlap.ts `tell`) after its next tool call. */

@@ -80,7 +80,9 @@ and its caps, so the UI hides what the engine cannot do.
 ## Hooks and Bot levels (`server/loophooks.ts`)
 
 Claude Code runs the PreToolUse hooks of the settings before each tool call; the team profile's kit hooks enforce Bot
-levels (merge-needs-green), no AI attribution, pinned installs and the private-data scan there. The loop does the same
+levels (merge-needs-green), no AI attribution, pinned installs and the private-data scan there. A Bot's level also holds
+in a Claude Code session without the team profile: its own SDK PreToolUse hook (`levelHooks` in `server/loophooks.ts`,
+set by `sessionHooks` in `runner.ts`) runs `levelBlock`, also on the target of `connectors.call_tool`. The loop does the same
 before each of its tool calls (`guard` in `LoopOptions`, `loopGuard`):
 
 - The command hooks of `~/.taskdesk/settings.json` and `~/.claude/settings.json`, then for each folder from the task
