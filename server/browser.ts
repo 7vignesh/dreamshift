@@ -2112,11 +2112,13 @@ export class LiveView {
     if (!u) {
       const dir = fs.mkdtempSync(path.join(uploadRoot(), 'taskdesk-upload-'));
       fs.chmodSync(dir, 0o700);
-      const name = (typeof m.name === 'string' ? path.basename(m.name) : '').replace(/[\u0000-\u001f/\\]/g, '').slice(0, 120) || 'file';
+      // "." and ".." are no file names: the file would be its own folder or the uploads folder above it.
+      const base = (typeof m.name === 'string' ? path.basename(m.name) : '').replace(/[\u0000-\u001f/\\]/g, '').slice(0, 120);
+      const name = base && base !== '.' && base !== '..' ? base : 'file';
       u = { path: path.join(dir, name), bytes: 0 };
       v.uploads.set(m.id, u);
-      const gone = u.path;
-      setTimeout(() => fs.rmSync(path.dirname(gone), { recursive: true, force: true }), UPLOAD_KEEP_MS).unref();
+      // Its own temp folder goes, never a folder worked out from the name.
+      setTimeout(() => fs.rmSync(dir, { recursive: true, force: true }), UPLOAD_KEEP_MS).unref();
     }
     const buf = Buffer.from(m.data, 'base64');
     if (u.bytes + buf.length > UPLOAD_MAX) throw new Error(`Files up to ${UPLOAD_MAX / 1024 / 1024} MB.`);
