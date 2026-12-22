@@ -877,3 +877,13 @@ test('runLoop: a message queued during the last step of a turn stays queued', as
     assert.equal(r.stopped, reply.text ? 'end' : 'max_steps', name);
   }
 });
+
+test('onTool: one start before the end, also for a tool that throws and for arguments that are not JSON', async () => {
+  const bad = { choices: [{ delta: { tool_calls: [{ index: 1, id: 'bad', type: 'function', function: { name: 'mcp__x__boom', arguments: '{not' } }] } }] };
+  const s = await fakeServer([{ calls: [{ name: 'mcp__x__boom', args: {} }], raw: [bad] }, { text: 'done' }]);
+  const events: string[] = [];
+  const boom = { name: 'mcp__x__boom', description: 'throws', parameters: { type: 'object', properties: {} }, call: async () => { throw new Error('boom'); } };
+  await runLoop({ ...base(s.url, 'ontool'), tools: [boom], onTool: (id, _n, _a, res) => events.push(`${id}:${res ? 'end' : 'start'}`) }, 'go', 'loop-ontool');
+  await s.close();
+  assert.deepEqual(events, ['call_1_0:start', 'call_1_0:end', 'bad:start', 'bad:end']);
+});

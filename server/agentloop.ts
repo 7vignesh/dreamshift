@@ -924,11 +924,13 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
     for (const c of toolCalls) {
       let args: Record<string, unknown> = {};
       let result: ToolResult;
+      let started = false;
       const name = c.function.name;
       const display = ext.has(name) ? (ext.get(name) as ExternalTool & { display?: string }).display ?? name : name;
       try {
         const parsed = JSON.parse(c.function.arguments || '{}') as unknown;
         args = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+        started = true;
         o.onTool?.(c.id, display, args);
         const stopped = { text: 'Stopped by the person.', isError: true };
         const known = builtinNames.has(name) || ext.has(name);
@@ -940,7 +942,7 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
         else if (ext.has(name)) result = await orAbort(ext.get(name)!.call(args), o.signal, stopped);
         else result = { text: `There is no tool "${name}". Use one of: ${[...builtinNames, ...ext.keys()].join(', ')}.`, isError: true };
       } catch (e) {
-        if (!(e instanceof SyntaxError)) o.onTool?.(c.id, display, args);
+        if (!started) o.onTool?.(c.id, display, args);
         result = { text: e instanceof SyntaxError ? `The arguments are not valid JSON (${e.message}). Call the tool again with a JSON object.` : `Error: ${(e as Error).message}`, isError: true };
       }
       o.onTool?.(c.id, display, args, result);
