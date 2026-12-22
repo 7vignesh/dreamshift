@@ -135,6 +135,21 @@ test('the open tasks the Bot started go along; archived ones and other people’
   assert.equal(store.getTask(busy.id)!.ownerOffer, null);
 });
 
+test('a task the Bot started that waits for its place moves when its wait ends, not as the new owner', async () => {
+  const t = bot();
+  const c = store.createTask({ prompt: 'child', cwd: path.join(dir, 'home', 'td-ann', 'Source'), model: 'opus', owner: 'ann', createdBy: { kind: 'agent', taskId: t.id } });
+  store.updateTask(c.id, { status: 'working', pending: null, placeWait: { since: 1, reason: 'the server is busy', text: 'Fix the failing test', mode: 'continue', by: 'person', who: 'Ann', evIds: [] } });
+  assert.equal((await offer(ctx('ann'), t.id, 'bob')).status, 200);
+  assert.equal((await take(ctx('bob'), t.id)).status, 200);
+  assert.equal(store.getTask(c.id)!.owner, 'ann', 'the old owner’s waiting message does not start as the new owner');
+  assert.equal(store.getTask(c.id)!.ownerOffer?.taken, true);
+  store.updateTask(c.id, { placeWait: null });
+  const { afterTurnHandover } = await import('./handover.ts');
+  afterTurnHandover(c.id);
+  assert.equal(store.getTask(c.id)!.owner, 'bob');
+  assert.equal(store.getTask(c.id)!.ownerOffer, null);
+});
+
 test('the tasks the Bot’s workers started go along too', async () => {
   const t = bot();
   const cwd = path.join(dir, 'home', 'td-ann', 'Source');

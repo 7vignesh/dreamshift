@@ -180,7 +180,7 @@ function moveBot(task: Task, from: string, to: string, ctx: Ctx | null, routeQue
       if (t.owner !== from) continue;
       queue.push(t.id);
       if (t.status === 'archived') continue;
-      if (t.busy || isRunning(t.id)) {
+      if (t.busy || isRunning(t.id) || isPlacing(t.id)) {
         updateTask(t.id, { ownerOffer: { to, from, at: Date.now(), taken: true } });
         later++;
       } else {
