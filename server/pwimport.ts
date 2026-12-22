@@ -673,6 +673,9 @@ function parse1pux(files: Map<string, Buffer>, out: Out) {
 
 // ---------- KeePass XML ----------
 
+/** The strings where KeePassXC and KeePass2Android keep an entry's additional websites (as in keepassxc.ts). */
+const KEEPASS_MORE_URLS = /^(KP2A_URL(_\d+)?|URL_\d+)$/i;
+
 /** The strings of a KeePass entry the import has a place for; a protected string outside them goes into the notes. */
 const KEEPASS_KEYS = new Set(['Title', 'URL', 'UserName', 'Password', 'Notes', 'otp', 'TimeOtp-Secret-Base32', 'TOTP Seed']);
 
@@ -695,7 +698,7 @@ function parseKeepassXml(data: Buffer, out: Out) {
       }
       out.add({
         title: s.Title,
-        urls: [s.URL],
+        urls: [s.URL, ...Object.keys(s).filter((k) => KEEPASS_MORE_URLS.test(k)).map((k) => s[k])],
         username: s.UserName,
         password: s.Password,
         notes: s.Notes,

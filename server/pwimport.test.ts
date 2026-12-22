@@ -631,6 +631,16 @@ test('CSV: a comma inside an address stays, a comma before a new address splits'
   assert.deepEqual(urls('https://example.com,example.org/login'), ['https://example.com', 'example.org/login']);
 });
 
+test('KeePass XML: the additional websites of an entry come in too', () => {
+  // KeePassXC (browser integration) and KeePass2Android keep them as KP2A_URL, KP2A_URL_1, …
+  const entry = (fields: Record<string, string>) => `<Entry>${Object.entries(fields).map(([k, v]) => `<String><Key>${k}</Key><Value>${v}</Value></String>`).join('')}</Entry>`;
+  const xml = `<KeePassFile><Root><Group><Name>DB</Name>${entry({
+    KP2A_URL_1: 'https://login.example.org', KP2A_URL: 'https://example.net', Title: 'Work', Password: 'pw', URL: 'https://example.com', URL_NOTE: 'https://no.example.com',
+  })}${entry({ Title: 'App', Password: 'pw', KP2A_URL: 'androidapp://com.example.app' })}</Group></Root></KeePassFile>`;
+  const r = read('Database.xml', buf(xml), 'keepass-xml');
+  assert.deepEqual(r.items.map((i) => i.urls), [['https://example.com', 'https://login.example.org', 'https://example.net'], ['androidapp://com.example.app']]);
+});
+
 test('KeePass XML: NUL and lone surrogate numeric entities stay intact', () => {
   const xml = Buffer.from('<KeePassFile><Root><Group><Name>G</Name><Entry><String><Key>Title</Key><Value>A&#0;&#xD800;&#55296;B</Value></String><String><Key>Password</Key><Value>pw</Value></String></Entry></Group></Root></KeePassFile>');
   assert.equal(parseImport('k.xml', xml, 'keepass-xml').items[0].title, 'A&#0;&#xD800;&#55296;B');
