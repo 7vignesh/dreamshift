@@ -29,7 +29,7 @@ Agents may change the person's choices (every button of the app); keys and the m
 
 Cancelling a local transcription (`server/speech/engine.ts`): one goes to the worker at a time (`inTurn`), and a cancel ends the worker, since a native call cannot be stopped halfway. One still waiting just leaves; the others go on. Tests `server/speech/engine.test.ts`.
 
-Filler words (`removeSpeechFillerWords` in `server/speech/words.ts`) keep a word written in capitals (HM Revenue, UM) and "hm" or "ah" right after a number (800 hm, 100 Ah). A filler joined to a word by a hyphen is part of it and stays (Uh-huh, Mm-hmm, uh-oh). Test `server/speech/speech.test.ts`.
+Filler words (`removeSpeechFillerWords` in `server/speech/words.ts`) keep a word written in capitals (HM Revenue, UM) and "hm" or "ah" right after a number (800 hm, 100 Ah). A filler joined to a word by a hyphen is part of it and stays (Uh-huh, Mm-hmm, uh-oh). One at the end of a sentence leaves the sentence its mark ("Let's go, um. Then" is "Let's go. Then"); one that is a sentence of its own goes with it. Test `server/speech/speech.test.ts`.
 
 See also: `system-dictation`, `voice-messages`, `settings-search`.
 

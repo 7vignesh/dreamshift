@@ -40,16 +40,21 @@ export function removeSpeechFillerWords(
   const cuePattern = correctionCue?.trim().split(/\s+/).map(escapeRegex).join("\\s+");
   // A filler joined to a word by a hyphen is part of that word: "Uh-huh", "Mm-hmm" and "uh-oh" stay as they are.
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}_])(?:(${cuePattern || "(?!)"})(?![\\p{L}\\p{N}_])|(?<![\\p{L}\\p{N}]-)(?:${words.map(escapeRegex).join("|")})(?![\\p{L}\\p{N}_]|-[\\p{L}\\p{N}])[,.]?)`,
+    `(?<![\\p{L}\\p{N}_])(?:(${cuePattern || "(?!)"})(?![\\p{L}\\p{N}_])|(?<![\\p{L}\\p{N}]-)(?:${words.map(escapeRegex).join("|")})(?![\\p{L}\\p{N}_]|-[\\p{L}\\p{N}]),?)`,
     "giu",
   );
   const filtered = text.replace(pattern, (match, cue: string | undefined, at: number) => {
-    const word = match.replace(/[,.]$/, "");
+    const word = match.replace(/,$/, "");
     const name = word === word.toUpperCase(); // HM Revenue, UM
     const unit = /^(?:hm|ah)$/i.test(word) && /\p{N}[^\S\r\n]$/u.test(text.slice(0, at)); // 800 hm, 100 Ah
-    return cue ?? (name || unit ? match : "");
+    return cue ?? (name || unit ? match : "\u0000");
   });
   return filtered
+    // A filler that is a sentence of its own ("Um. So we go.") goes with its mark.
+    .replace(/(^|[\r\n("“„«]|[.!?…:;–—-]["')”]*\s)([^\S\r\n]*)(?:\u0000[^\S\r\n]*)+[.!?…]*/g, "$1$2")
+    // One at the end of a sentence leaves the sentence its mark: "Let's go, um. Then" is "Let's go. Then".
+    .replace(/,?[^\S\r\n]*(?:\u0000[^\S\r\n]*)+(?=[.!?…](?!\d))/g, "")
+    .replace(/\u0000/g, "")
     .replace(/[^\S\r\n]{2,}/g, " ")
     .replace(/[^\S\r\n]*([\r\n])[^\S\r\n]*/g, "$1")
     .trim();

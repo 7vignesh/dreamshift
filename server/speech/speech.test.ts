@@ -115,9 +115,17 @@ test('words: a filler joined to a word by a hyphen is part of it (Uh-huh, Mm-hmm
   assert.equal(removeSpeechFillerWords('Well - um, ok', 'en'), 'Well - ok');
 });
 
+test('words: a filler at the end of a sentence leaves the sentence its mark', () => {
+  for (const [said, want] of [
+    ['I think we should go, um. Then we eat.', 'I think we should go. Then we eat.'],
+    ['Is it ready, um? Yes, uh!', 'Is it ready? Yes!'],
+    ['Um. So we go.', 'So we go.'], // a filler that is a sentence of its own goes with its mark
+  ]) assert.equal(removeSpeechFillerWords(said!, 'en'), want);
+});
+
 test('words: filler words out, the dictionary spells names', () => {
   assert.equal(removeSpeechFillerWords('Um, I think, uh, we should go.', 'en'), 'I think, we should go.');
-  assert.equal(removeSpeechFillerWords('Hm, ähm, ich wollte öhm kurz fragen, ähem.', 'de'), 'ich wollte kurz fragen,');
+  assert.equal(removeSpeechFillerWords('Hm, ähm, ich wollte öhm kurz fragen, ähem.', 'de'), 'ich wollte kurz fragen.');
   const fix = makeSpeechTextCorrector(['Dreamshift'], [{ term: 'Dreamshift', aliases: ['task desk'] }]);
   assert.equal(fix('Open task desk now'), 'Open Dreamshift now');
 });
