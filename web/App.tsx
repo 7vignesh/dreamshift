@@ -31,7 +31,7 @@ import { Chat, EXPLAIN, PICK_SEND, PICK_TOGGLE, type CardRef } from "./Chat.tsx"
 import { clip, keepMessage, takeBackSent } from "./imagerefs.ts";
 import { DROP_QUOTE, QUOTE_MSG, QUOTE_SELECTION } from "./quote.ts";
 import { changesFold, chatOf as storedChat, endSync, finishSync, hasChat, liveEvent, loadedChats, olderOf, setChat as storeChat, setOlder, startSync, updateChat } from "./eventstore.ts";
-import { chatLoadError, chatsToTrim, newerVersion, openChatToLoad, prependPage, reloadOnReconnect, trimChat } from "./chatload.ts";
+import { chatLoadError, chatsToTrim, newerVersion, noteLive, noteLoaded, openChatToLoad, prependPage, reloadOnReconnect, trimChat } from "./chatload.ts";
 import { CHAT_CAP, CHAT_PAGE, CHAT_TAIL } from "./chattail.ts";
 import { reportError } from "./errors.ts";
 import { OPEN_FIND } from "./find.ts";
@@ -556,12 +556,9 @@ export function App() {
               const extra = cur.slice(cur.findLastIndex((e) => before.has(e.id)) + 1).filter((e) => !have.has(e.id));
               return extra.length ? [...evs, ...extra] : evs;
             });
-            const live = versionsRef.current.get(next);
-            if (version) versionsRef.current.set(next, version);
-            else versionsRef.current.delete(next);
             // A change that came live while this load ran (a card answered meanwhile) can be missing from its answer:
             // ask for what changed since the answer's version.
-            if (version && newerVersion(live, version)) syncChatRef.current(next);
+            if (noteLoaded(versionsRef.current, next, version)) syncChatRef.current(next);
             // The chat as the service has it now: my optimistic messages settle against it (unsent.ts).
             chatLoadedRef.current(next);
             q.tries.delete(next);
@@ -2943,9 +2940,11 @@ export function App() {
           }
           // Into the loaded chat (rewound or cancelled: out of it, and out of the number keys). Only what shows that chat
           // draws again (web/eventstore.ts).
-          liveEvent(msg.taskId, msg.event, typeof msg.rev === "string" ? msg.rev : undefined, msg.patch === true);
-          // The chat's version moves with its live events (server/store.ts eventsVersion), for the next reconnect's delta.
-          if (typeof msg.rev === "string" && hasChat(msg.taskId) && newerVersion(msg.rev, versionsRef.current.get(msg.taskId))) versionsRef.current.set(msg.taskId, msg.rev);
+          const rev = typeof msg.rev === "string" ? msg.rev : undefined;
+          liveEvent(msg.taskId, msg.event, rev, msg.patch === true);
+          // The chat's version moves with its live events (server/store.ts eventsVersion), for the next reconnect's delta
+          // and for a load that still runs.
+          noteLive(versionsRef.current, msg.taskId, rev, hasChat(msg.taskId), evLoads.current.busy.has(msg.taskId));
         } else if (msg.type === "secrets") {
           // My secrets changed (server/routes/secrets.ts): the shared needs-you count.
           loadNeedsRef.current();

@@ -36,6 +36,21 @@ export function newerVersion(a: string | undefined, b: string | undefined): bool
   return pa !== pb || Number(ra) > Number(rb);
 }
 
+/** A live event came: its version (`rev`) is kept for a loaded chat, and for one that still loads (`loading`). That
+ *  load's answer can be older than the event, which a chat not loaded yet does not take (eventstore.ts liveEvent). */
+export function noteLive(versions: Map<string, string>, id: string, rev: string | undefined, loaded: boolean, loading: boolean): void {
+  if (rev && (loaded || loading) && newerVersion(rev, versions.get(id))) versions.set(id, rev);
+}
+
+/** A load's answer came: the chat has its `version` now. True when a live event was newer: the answer can miss it, so
+ *  the chat asks for what changed since. */
+export function noteLoaded(versions: Map<string, string>, id: string, version: string | undefined): boolean {
+  const live = versions.get(id);
+  if (version) versions.set(id, version);
+  else versions.delete(id);
+  return !!version && newerVersion(live, version);
+}
+
 type Ev = { id: string; at?: number; kind?: string; from?: string };
 
 /**

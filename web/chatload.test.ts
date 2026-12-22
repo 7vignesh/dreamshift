@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyDelta, chatLoadError, chatsToTrim, newerVersion, openChatToLoad, prependPage, reloadOnReconnect, startOf, trimChat } from './chatload.ts';
+import { applyDelta, chatLoadError, chatsToTrim, newerVersion, noteLive, noteLoaded, openChatToLoad, prependPage, reloadOnReconnect, startOf, trimChat } from './chatload.ts';
 
 test('a failed chat load names the task and the reason', () => {
   assert.equal(chatLoadError('t1', 'The operation timed out.'), 'Chat t1 did not load: The operation timed out.');
@@ -33,6 +33,30 @@ test('versions: a higher rev of the same process is newer, another process alway
   assert.equal(newerVersion('b2.1', 'a1.9'), true);
   assert.equal(newerVersion('a1.1', undefined), true);
   assert.equal(newerVersion(undefined, 'a1.1'), false);
+});
+
+test('a live event that comes while a chat loads for the first time makes the load ask for what it missed', () => {
+  const versions = new Map<string, string>();
+  noteLive(versions, 'a', 'a1.6', false, true);
+  assert.equal(noteLoaded(versions, 'a', 'a1.5'), true, 'the answer is older than the event');
+  assert.equal(versions.get('a'), 'a1.5', 'the chat asks from the version it has');
+  // It came while the load waited its turn: the answer has it already.
+  noteLive(versions, 'b', 'a1.6', false, true);
+  assert.equal(noteLoaded(versions, 'b', 'a1.6'), false);
+  // A chat nobody loads keeps nothing.
+  noteLive(versions, 'c', 'a1.6', false, false);
+  assert.equal(versions.has('c'), false);
+});
+
+test('a loaded chat: the version moves with its live events, never back, and goes with an answer without one', () => {
+  const versions = new Map([['a', 'a1.5']]);
+  noteLive(versions, 'a', 'a1.7', true, false);
+  noteLive(versions, 'a', 'a1.6', true, false);
+  noteLive(versions, 'a', undefined, true, false);
+  assert.equal(versions.get('a'), 'a1.7');
+  assert.equal(noteLoaded(versions, 'a', 'a1.6'), true, 'loaded again, and the answer is older');
+  assert.equal(noteLoaded(versions, 'a', undefined), false, 'a service from before versions');
+  assert.equal(versions.has('a'), false);
 });
 
 test('a delta changes events in place, adds new ones at the end and drops hidden ones', () => {
