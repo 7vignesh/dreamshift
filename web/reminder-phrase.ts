@@ -6,7 +6,7 @@ const WEEKDAYS: [RegExp, number][] = [
   [/^(sun(day)?|so(nntag)?)$/, 0],
   [/^(mon(day)?|mo(ntag)?)$/, 1],
   [/^(tue(s(day)?)?|di(enstag)?)$/, 2],
-  [/^(wed(nesday)?|mi(ttwoch)?)$/, 3],
+  [/^(wed(s|nesday)?|mi(ttwoch)?)$/, 3],
   [/^(thu(rs?(day)?)?|do(nnerstag)?)$/, 4],
   [/^(fri(day)?|fr(eitag)?)$/, 5],
   [/^(sat(urday)?|sa(mstag)?)$/, 6],

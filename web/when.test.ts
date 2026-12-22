@@ -154,6 +154,8 @@ test('a named day, part of day and clock have the same meaning in either order',
     [d(2026, 11, 21, 8), ['tomorrow evening at 8am', '08:00 tomorrow evening']],
     [d(2026, 11, 27, 15), ['fri 3pm', 'at 3pm on friday', '15 uhr am freitag']],
     [d(2026, 11, 27, 9), ['9am fri', 'fri 9am']],
+    // "weds" is Wednesday, as "tues" and "thurs" are Tuesday and Thursday.
+    [d(2026, 11, 25, 15), ['weds 3pm', 'wed 3pm', 'wednesday 3pm']],
     [d(2026, 11, 20, 15), ['afternoon 3pm', 'this afternoon at 3']],
     [d(2026, 11, 20, 13), ['lunch at 1', 'at lunch 1', 'mittag um 1']],
     [d(2026, 11, 21, 13, 30), ['tomorrow lunch at 1:30', 'tomorrow noon 1:30']],
