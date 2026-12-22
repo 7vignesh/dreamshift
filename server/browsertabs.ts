@@ -277,9 +277,14 @@ export async function watchTabs(opts: {
 }): Promise<{ sweep: () => Promise<number> }> {
   const { cdp, activity } = opts;
   const pages = new Map<string, string>();
+  // Target discovery reports the pages already open when it starts (a reconnect to a running Chrome) again as
+  // targetCreated: they were not opened now and must not be taken for a page's new tab (onOpened).
+  const { targetInfos: before } = await cdp.call<{ targetInfos: Page[] }>('Target.getTargets');
+  const existing = new Set(before.filter((t) => t.type === 'page').map((t) => t.targetId));
   cdp.on('event', (method: string, params: any) => {
     const t = params?.targetInfo;
     if (method === 'Target.targetCreated' && t?.type === 'page') {
+      if (existing.delete(t.targetId)) return;
       pages.set(t.targetId, t.url);
       activity.seen(t.targetId);
       opts.onUrl?.(t.targetId, t.url);

@@ -252,6 +252,21 @@ test('watchTabs follows use and closes what tabsToClose picks', async () => {
   assert.equal(await sweep(), 0);
 });
 
+test('tabs already open when the watcher starts are not reported as newly opened', async () => {
+  const { cdp, ev } = fakeCdp([{ targetId: 'existing', type: 'page', url: 'https://a.example/' }]);
+  const call = cdp.call;
+  // Like Chrome: discovery reports the pages that were already open as targetCreated.
+  cdp.call = async (method: string, params?: any) => {
+    const r = await call(method, params);
+    if (method === 'Target.setDiscoverTargets') ev.emit('event', 'Target.targetCreated', { targetInfo: { targetId: 'existing', type: 'page', url: 'https://a.example/', openerId: 'task-tab' } });
+    return r;
+  };
+  const opened: [string, string | undefined][] = [];
+  await watchTabs({ cdp, activity: new TabActivity(null), taskOf: () => undefined, onOpened: (id, op) => opened.push([id, op]), taskDone: () => false, keep: () => [] });
+  ev.emit('event', 'Target.targetCreated', { targetInfo: { targetId: 'fresh', type: 'page', url: 'https://b.example/', openerId: 'existing' } });
+  assert.deepEqual(opened, [['fresh', 'existing']]);
+});
+
 test('a done task\'s tab that stays open (watched, or a running call\'s) goes blank and loses its task (#1185)', async () => {
   const done = (task: string) => task === 'old';
   const tabs = [
