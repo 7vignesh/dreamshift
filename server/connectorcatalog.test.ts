@@ -655,6 +655,13 @@ test('icon route: only addresses the catalog named, served from the cache, SVG w
   assert.equal(priv.gets.length, 0);
 });
 
+test('a team registry entry takes its registry name as its id, so Connect can add it', () => {
+  const team = { id: 'acme-weather', title: 'Acme Weather', about: 'Forecasts', category: 'data', registryName: 'com.acme/weather', teamSource: 'https://registry.example.com', server: { transport: 'http', url: 'https://weather.example.com/mcp' }, auth: { kind: 'oauth' }, source: 'team' };
+  const c = catalogRows({ kit: [team], registry: [] });
+  assert.equal(catalogPage(c, {}, false).entries[0].id, 'com.acme/weather');
+  assert.equal(c.find('acme-weather')?.e.title, 'Acme Weather');
+});
+
 test('takesAccounts: every connector that reaches an account of the person takes more than one, under names of their own', async () => {
   const { takesAccounts } = await import('./connectorcatalog.ts');
   for (const kind of ['key', 'oauth', 'cimd', 'oauth-app']) assert.equal(takesAccounts({ auth: { kind } }), true, kind);

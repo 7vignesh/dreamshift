@@ -27,8 +27,8 @@ import { hostOf, oneReachPerDomain, packageKey, popularityOf, rankOf, repoKey, t
 
 export const PAGE_SIZE = 50;
 export const SOURCES = ['dreamshift', 'team', 'github', 'registry'] as const;
-/** A setup or team entry as the kit lists it. */
-export type KitEntry = Manifest & { connected?: string[] };
+/** A setup or team entry as the kit lists it (`teamSource`: a team registry entry's address). */
+export type KitEntry = Manifest & { connected?: string[]; teamSource?: string };
 /** One of the person's connectors (`taskdesk list --json`): its name and where it came from. */
 export type MyConnector = { name: string; registryName?: string; url?: string };
 export type CatalogQuery = { q?: string; source?: string; kind?: string; category?: string; cursor?: string };
@@ -134,11 +134,11 @@ export function takesAccounts(m: Pick<Manifest, 'auth' | 'thisMachine'>): boolea
 
 const toolsOf = (m: Manifest) => (typeof m.tools === 'number' ? m.tools : Array.isArray(m.tools) ? m.tools.length : null);
 
-function entryOf(m: Manifest, source: CatalogEntry['source'], connected: string[], gh: GithubEntry | undefined, parts: Parts): CatalogEntry {
+function entryOf(m: KitEntry, source: CatalogEntry['source'], connected: string[], gh: GithubEntry | undefined, parts: Parts): CatalogEntry {
   const registry = source === 'registry' || source === 'github';
   const setupWhy = source === 'dreamshift' ? m.setup?.why : undefined;
   return {
-    id: registry ? (m.registryName ?? m.id) : m.id,
+    id: (registry || !!m.teamSource) ? (m.registryName ?? m.id) : m.id,
     name: m.id,
     // GitHub's display name is the better title of a registry entry (ours and the team's keep theirs).
     title: (registry && gh?.displayName) || m.title || m.id,
@@ -295,6 +295,7 @@ export function catalogRows({ kit, registry, mine = [], github = [], pop = null,
     if (g?.pushedAt) row.e.pushedAt = g.pushedAt;
     rows.push(row);
     byItem.set(m.id, row);
+    if (row.e.id !== m.id) byItem.set(row.e.id, row);
   }
   for (const m of kept) {
     const g = ghOf.get(m);
