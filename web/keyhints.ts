@@ -13,14 +13,14 @@ const plain = (e: KeyEv) => !e.metaKey && !e.ctrlKey && !e.altKey;
 
 /** What each hint says and which key event counts as using its key (to stop hinting once it is learned). */
 export const HINTS: Record<HintId, { key: string; say: string; used: (e: KeyEv) => boolean }> = {
-  archive: { key: 'E', say: 'to archive', used: (e) => plain(e) && e.key.toLowerCase() === 'e' },
-  later: { key: 'H', say: 'for Later', used: (e) => plain(e) && e.key.toLowerCase() === 'h' },
+  archive: { key: 'E', say: 'to archive', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'e' },
+  later: { key: 'H', say: 'for Later', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'h' },
   new: { key: 'C', say: 'for a new chat', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'c' },
   reply: { key: '↵', say: 'to reply', used: (e) => plain(e) && !e.shiftKey && e.key === 'Enter' },
-  quote: { key: 'A', say: 'to reply to the last message', used: (e) => plain(e) && e.key.toLowerCase() === 'a' },
-  stop: { key: 'X', say: 'to stop', used: (e) => plain(e) && e.key.toLowerCase() === 'x' },
+  quote: { key: 'A', say: 'to reply to the last message', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'a' },
+  stop: { key: 'X', say: 'to stop', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'x' },
   option: { key: '1', say: 'to pick it', used: (e) => plain(e) && /^[1-9]$/.test(e.key) },
-  undo: { key: 'Z', say: 'to undo', used: (e) => plain(e) && e.key.toLowerCase() === 'z' },
+  undo: { key: 'Z', say: 'to undo', used: (e) => plain(e) && !e.shiftKey && e.key.toLowerCase() === 'z' },
   next: { key: '→', say: 'for the next chat', used: (e) => plain(e) && e.key === 'ArrowRight' },
   help: { key: '?', say: 'for all keys', used: (e) => e.key === '?' },
 };
