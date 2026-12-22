@@ -193,6 +193,19 @@ test('inActiveList: open tasks, and archived ones still shown outside the Archiv
   assert.deepEqual(listOf(all, new URL('http://x/api/tasks'), now).map((t) => t.id), ['a', 'b']);
 });
 
+test("the phones' list keeps a plain archived chat for an hour (PHONE_RECENT_ARCHIVE); Bots, workflows and open to-dos stay", async () => {
+  const { inActiveList, listOf, PHONE_RECENT_ARCHIVE, RECENT_ARCHIVE } = await import('./tasklist.ts');
+  const now = 10 * RECENT_ARCHIVE;
+  const twoHours = { status: 'archived' as const, archivedAt: now - 2 * 3600_000, updatedAt: 1 };
+  assert.equal(inActiveList(twoHours, now), true, 'the web keeps it the whole day');
+  assert.equal(inActiveList(twoHours, now, PHONE_RECENT_ARCHIVE), false, 'the phone gets it with the Archive');
+  assert.equal(inActiveList({ ...twoHours, archivedAt: now - 60_000 }, now, PHONE_RECENT_ARCHIVE), true, 'archived a minute ago');
+  assert.equal(inActiveList({ ...twoHours, bot: {} } as never, now, PHONE_RECENT_ARCHIVE), true);
+  assert.equal(inActiveList({ ...twoHours, openTodos: [{ i: 0, text: 'x' }] } as never, now, PHONE_RECENT_ARCHIVE), true);
+  const all = [{ id: 'a', status: 'input' as const, updatedAt: 1 }, { id: 'b', ...twoHours }];
+  assert.deepEqual(listOf(all, new URL('http://x/api/tasks?archived=none'), now, PHONE_RECENT_ARCHIVE).map((t) => t.id), ['a']);
+});
+
 test('jsonCachedBy: builds the body once per version (all phones share it), again after a change or CACHED_BODY_MS', async () => {
   let builds = 0;
   let version = 1;

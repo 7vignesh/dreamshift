@@ -77,19 +77,26 @@ export const withoutArchive = (url: URL) => url.searchParams.get('archived') ===
 /** How long an archived task stays in the list without the archive: Undo, the toast and "Agent finished" find it. */
 export const RECENT_ARCHIVE = 24 * 3600_000;
 
+/** The phones' list (the phone listener, mobile.ts) keeps a plain archived chat only this long: the rest of the day's
+ *  finished chats come in pages with the Archive (`archivePage`), as older ones did already. A phone opens on the list
+ *  without them (on a busy server they were a fifth of it); one that leaves the list is `gone` in a delta and stays on
+ *  a phone that loaded it in an archive page (iPhone `Store.mergeLoaded`, Android `TaskListMerge.loaded`). */
+export const PHONE_RECENT_ARCHIVE = 3600_000;
+
 /**
  * Whether a task is in the list without the archive: every task that is not archived, and the archived ones the apps
  * still show outside the Archive: a workflow's (its runs go on, Workflows), a Bot, open to-dos of its done card
  * ("Your to-dos" across tasks), and one archived in the last day.
  */
-export function inActiveList(t: Pick<Task, 'status' | 'archivedAt' | 'updatedAt' | 'workflow' | 'bot' | 'openTodos'>, now = Date.now()): boolean {
+export function inActiveList(t: Pick<Task, 'status' | 'archivedAt' | 'updatedAt' | 'workflow' | 'bot' | 'openTodos'>, now = Date.now(), recent = RECENT_ARCHIVE): boolean {
   if (t.status !== 'archived') return true;
   if (t.workflow?.jobs?.length || t.bot || t.openTodos?.length) return true;
-  return now - archivedTime(t) < RECENT_ARCHIVE;
+  return now - archivedTime(t) < recent;
 }
 
-/** The list a request asks for: all of it, or without the archive (`inActiveList`). */
-export const listOf = <T extends Parameters<typeof inActiveList>[0]>(all: T[], url: URL, now = Date.now()) => (withoutArchive(url) ? all.filter((t) => inActiveList(t, now)) : all);
+/** The list a request asks for: all of it, or without the archive (`inActiveList`; `recent`: how long a plain archived
+ *  chat stays, RECENT_ARCHIVE, the phones' PHONE_RECENT_ARCHIVE). */
+export const listOf = <T extends Parameters<typeof inActiveList>[0]>(all: T[], url: URL, now = Date.now(), recent = RECENT_ARCHIVE) => (withoutArchive(url) ? all.filter((t) => inActiveList(t, now, recent)) : all);
 
 /** When a task went into the archive: the archive's order (newest first), as the apps sort it. */
 export const archivedTime = (t: Pick<Task, 'archivedAt' | 'updatedAt'>) => t.archivedAt ?? t.updatedAt;

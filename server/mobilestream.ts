@@ -1,7 +1,12 @@
 // The phone apps' push stream (GET /api/stream on the phone listener, mobile.ts): Server-Sent Events that tell the app
-// when to load again, so it no longer polls every few seconds. The events carry no task data, only what changed:
+// when to load again, so it no longer polls every few seconds. The events carry no task data, only what changed (and,
+// with `?list=`, the change of the person's own list, the same as GET /api/tasks gives them):
 //   event: hello     data: {"hb":<heartbeat ms>}   once, right after the stream opens
 //   event: tasks     data: {}                      the task list changed (the app loads the list with its ETag)
+//   event: tasks     data: {"etag":…,"from":…,"changed":[…],"gone":[…]}
+//                                                  the same, with the change inline (`?list=<ETag>`): the tasks that
+//                                                  changed and the ids that left since the list `from` names; the app
+//                                                  takes it only when it has that list, else it loads the list
 //   event: task      data: {"id":"<task id>"}      a task's chat changed (an open chat loads it)
 //   event: replaced  data: {}                      a newer stream of the same person took this one's place; it ends
 //   event: delta     data: {"id":…,"at":n,"text":…} the open chat's agent writes (`?task=`): `text` goes at UTF-16
@@ -27,6 +32,11 @@
 // went out (`sent`) and writes only the rest, at most every DELTA_GAP_MS and MAX_CHUNK per event. A new stream starts
 // at 0, so a phone that reconnects gets the whole text again (nothing missed). The app opens a new stream when another
 // chat opens.
+// `?list=<ETag>`: the ETag of the list the phone has (GET /api/tasks?archived=none&for=phone). A `tasks` event then
+// carries what changed since (`ListDelta`, router.ts listDelta, the same list and rules as `?delta=1`), at most
+// MAX_INLINE bytes; nothing when the list is the same after all; `{}` when that version is not kept or the change
+// is too big. Either way the stream then takes the list now as the phone's (the phone loads it after `{}`; a phone
+// that missed a step sees `from` differ from its ETag and loads the list itself).
 import type http from 'node:http';
 import { can } from './authz.ts';
 import type { Ctx } from './ctx.ts';
@@ -48,6 +58,11 @@ export const MAX_CHUNK = 8000;
 /** A task's text of the moment is kept up to this length; more comes with the message itself. */
 export const MAX_PARTIAL = 200_000;
 export const MAX_PER_PERSON = 6;
+/** The largest inline change of a `tasks` event in bytes of UTF-8 (the iPhone reads lines up to 64K; a bigger change:
+ *  `{}`). Bytes, not characters: titles in other scripts take up to three bytes a character. */
+export const MAX_INLINE = 48_000;
+/** What changed in the stream's person's list since the version `from` names (mobile.ts, router.ts listDelta). */
+export type ListDelta = (from: string) => { etag: string; same: true } | { etag: string; same: false; text: string | null };
 /** The app tries again this long after the stream broke (SSE `retry:`; the iPhone app has its own backoff). */
 const RETRY_MS = 2000;
 /** A client that does not read (a dead path the kernel still buffers for): its stream ends. */
@@ -72,6 +87,10 @@ type Stream = {
   gen: number;
   sent: number;
   ids: Set<string>;
+  /** The list's change for `tasks` (null: the plain signal, `{}`). */
+  delta: ListDelta | null;
+  /** The ETag of the list the phone has, as far as this stream knows (`?list=`, then each `tasks` it sent). */
+  etag: string | null;
 };
 
 /** A task's text the agent writes right now (`delta` messages since the last `delta-clear`); `gen` tells texts apart. */
@@ -152,7 +171,27 @@ function schedule(s: Stream, l: Lane, gap: number, send: () => string) {
 }
 
 function markList(s: Stream) {
-  schedule(s, s.list, LIST_GAP_MS, () => 'event: tasks\ndata: {}\n\n');
+  schedule(s, s.list, LIST_GAP_MS, () => listEvent(s));
+}
+
+const PLAIN_TASKS = 'event: tasks\ndata: {}\n\n';
+
+/** The `tasks` event: with the change since the list the phone has, when the stream knows it and it is small. */
+function listEvent(s: Stream): string {
+  if (!s.delta || !s.etag) return PLAIN_TASKS;
+  let d: ReturnType<ListDelta>;
+  try {
+    d = s.delta(s.etag);
+  } catch {
+    s.etag = null;
+    return PLAIN_TASKS;
+  }
+  if (d.same) return '';
+  const from = s.etag;
+  // The phone has the list now: after an inline change, or after it loaded it on `{}`.
+  s.etag = d.etag;
+  if (d.text === null || Buffer.byteLength(d.text) > MAX_INLINE) return PLAIN_TASKS;
+  return `event: tasks\ndata: {"etag":${JSON.stringify(d.etag)},"from":${JSON.stringify(from)},${d.text.slice(1)}\n\n`;
 }
 
 function markChat(s: Stream, id: string) {
@@ -278,11 +317,11 @@ async function beatAll() {
 
 /** GET /api/stream for an authenticated phone request (mobile.ts has checked the bearer token and made `ctx`; `still`
  *  checks it again the same way). */
-export function openStream(ctx: Ctx, req: http.IncomingMessage, res: http.ServerResponse, url: URL, still: StillValid) {
+export function openStream(ctx: Ctx, req: http.IncomingMessage, res: http.ServerResponse, url: URL, still: StillValid, delta: ListDelta | null = null) {
   listen();
   const asked = url.searchParams.get('task');
   const chat = asked ? getTask(asked) : undefined;
-  const s: Stream = { ctx, res, at: Date.now(), still, watch: chat && can(ctx, chat, 'read') ? chat.id : null, list: lane(), chats: lane(), text: lane(), gen: 0, sent: 0, ids: new Set() };
+  const s: Stream = { ctx, res, at: Date.now(), still, watch: chat && can(ctx, chat, 'read') ? chat.id : null, list: lane(), chats: lane(), text: lane(), gen: 0, sent: 0, ids: new Set(), delta, etag: delta ? url.searchParams.get('list')?.slice(0, 200) || null : null };
   // The person's oldest streams end (one phone that came back on a new network, or many phones of one person).
   const mine = [...streams].filter((o) => o.ctx.person === ctx.person).sort((a, b) => a.at - b.at);
   for (const o of mine.slice(0, Math.max(0, mine.length - MAX_PER_PERSON + 1))) close(o, 'event: replaced\ndata: {}\n\n');

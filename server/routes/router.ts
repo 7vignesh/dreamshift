@@ -238,9 +238,19 @@ function keepVersion(key: string, tag: string, ids: string[], hashes: string[]) 
  * every 3 s while agents work); now about one task.
  */
 export function jsonListBy(req: http.IncomingMessage, res: http.ServerResponse, key: string, version: unknown, make: () => { id: string }[], delta: boolean, now = Date.now()): Promise<true> {
-  let body = bodies.get(key);
   // The first delta request of a list that keeps no versions yet builds it again, so it starts keeping them.
-  const keeps = delta || items.has(key);
+  const body = listBody(key, version, make, delta || items.has(key), now);
+  const asked = String(req.headers['if-none-match'] ?? '').trim();
+  // With `delta` the same URL answers a delta or the whole list for the same ETag: a cache must keep neither.
+  const cache = delta ? 'private, no-store' : undefined;
+  const text = delta && asked && !asked.includes(',') && bareTag(asked) !== bareTag(body.etag) ? deltaText(key, body.etag, asked) : null;
+  if (text === null) return sendCached(req, res, body, undefined, cache);
+  return sendCached(req, res, { text, etag: body.etag }, undefined, cache);
+}
+
+/** The list's body now (built again when `version` changed or it is old); `keeps`: it also keeps its versions. */
+function listBody(key: string, version: unknown, make: () => { id: string }[], keeps: boolean, now: number) {
+  let body = bodies.get(key);
   if (!body || body.version !== version || now - body.at > CACHED_BODY_MS || (keeps && !items.has(key))) {
     if (bodies.size >= 500) bodies.clear();
     const list = make();
@@ -261,12 +271,15 @@ export function jsonListBy(req: http.IncomingMessage, res: http.ServerResponse, 
       keepVersion(key, bareTag(body.etag), ids, hashes);
     }
   }
-  const asked = String(req.headers['if-none-match'] ?? '').trim();
-  const had = delta && asked && !asked.includes(',') && bareTag(asked) !== bareTag(body.etag) ? snapshots.get(key)?.tags.get(bareTag(asked)) : undefined;
+  return body;
+}
+
+/** `{"changed":[…],"gone":[…]}` from the version `from` names to the list now (`etag`), or null: that version is not
+ *  kept any more, or the delta is bigger than half the list (it saves little; the whole list then). */
+function deltaText(key: string, etag: string, from: string): string | null {
+  const had = snapshots.get(key)?.tags.get(bareTag(from));
   const cur = items.get(key);
-  // With `delta` the same URL answers a delta or the whole list for the same ETag: a cache must keep neither.
-  const cache = delta ? 'private, no-store' : undefined;
-  if (!had || !cur || cur.etag !== body.etag) return sendCached(req, res, body, undefined, cache);
+  if (!had || !cur || cur.etag !== etag) return null;
   const changed: string[] = [];
   const here = new Set<string>();
   cur.ids.forEach((id, i) => {
@@ -274,9 +287,19 @@ export function jsonListBy(req: http.IncomingMessage, res: http.ServerResponse, 
     if (had.get(id) !== cur.hashes[i]) changed.push(cur.parts[i]);
   });
   const gone = [...had.keys()].filter((id) => !here.has(id));
-  // A delta bigger than half the list saves little: the whole list (the client handles both).
-  if (changed.length * 2 > cur.ids.length + 1) return sendCached(req, res, body, undefined, cache);
-  return sendCached(req, res, { text: `{"changed":[${changed.join(',')}],"gone":${JSON.stringify(gone)}}`, etag: body.etag }, undefined, cache);
+  if (changed.length * 2 > cur.ids.length + 1) return null;
+  return `{"changed":[${changed.join(',')}],"gone":${JSON.stringify(gone)}}`;
+}
+
+/**
+ * The same list as `jsonListBy` with `delta`, for the phones' push stream (mobilestream.ts): what changed since the
+ * version `from` names, and the ETag of the list now. `same`: the list is still that one. `text`: the delta's JSON
+ * (`{"changed":[…],"gone":[…]}`), null when that version is not kept or the change is big (the phone loads the list).
+ */
+export function listDelta(key: string, version: unknown, make: () => { id: string }[], from: string, now = Date.now()): { etag: string; same: true } | { etag: string; same: false; text: string | null } {
+  const body = listBody(key, version, make, true, now);
+  if (bareTag(from) === bareTag(body.etag)) return { etag: body.etag, same: true };
+  return { etag: body.etag, same: false, text: deltaText(key, body.etag, from) };
 }
 
 const BODY_LIMIT = 1024 * 1024;
