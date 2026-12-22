@@ -110,6 +110,11 @@ test('words: a name in capitals and a unit after a number are not filler words',
   assert.equal(removeSpeechFillerWords('Take 3, hm, or uh 4', 'en'), 'Take 3, or 4');
 });
 
+test('words: a filler joined to a word by a hyphen is part of it (Uh-huh, Mm-hmm, uh-oh)', () => {
+  for (const [s, lang] of [["Uh-huh, that's right.", 'en'], ['Mm-hmm, send it.', 'en'], ['Uh-oh, the build failed.', 'en'], ['Er sagte ähm-ja.', 'de']]) assert.equal(removeSpeechFillerWords(s, lang), s);
+  assert.equal(removeSpeechFillerWords('Well - um, ok', 'en'), 'Well - ok');
+});
+
 test('words: filler words out, the dictionary spells names', () => {
   assert.equal(removeSpeechFillerWords('Um, I think, uh, we should go.', 'en'), 'I think, we should go.');
   assert.equal(removeSpeechFillerWords('Hm, ähm, ich wollte öhm kurz fragen, ähem.', 'de'), 'ich wollte kurz fragen,');

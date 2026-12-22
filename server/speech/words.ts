@@ -38,8 +38,9 @@ export function removeSpeechFillerWords(
     ...(baseLanguage ? (LANGUAGE_FILLER_WORDS[baseLanguage] ?? []) : []),
   ];
   const cuePattern = correctionCue?.trim().split(/\s+/).map(escapeRegex).join("\\s+");
+  // A filler joined to a word by a hyphen is part of that word: "Uh-huh", "Mm-hmm" and "uh-oh" stay as they are.
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}_])(?:(${cuePattern || "(?!)"})(?![\\p{L}\\p{N}_])|(?:${words.map(escapeRegex).join("|")})(?![\\p{L}\\p{N}_])[,.]?)`,
+    `(?<![\\p{L}\\p{N}_])(?:(${cuePattern || "(?!)"})(?![\\p{L}\\p{N}_])|(?<![\\p{L}\\p{N}]-)(?:${words.map(escapeRegex).join("|")})(?![\\p{L}\\p{N}_]|-[\\p{L}\\p{N}])[,.]?)`,
     "giu",
   );
   const filtered = text.replace(pattern, (match, cue: string | undefined, at: number) => {
