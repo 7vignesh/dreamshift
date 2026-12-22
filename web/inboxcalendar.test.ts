@@ -148,6 +148,15 @@ test('mergeAgenda shows a non-declined copy when another account declined the sa
   assert.deepEqual(mergeAgenda([[declined]], day), [declined]);
 });
 
+test('mergeAgenda keeps the Join link when only one copy of an invite has it', () => {
+  const day = dayRange('2026-12-11', 'UTC');
+  const plain = ev('work:a', day[0], day[0] + H, { iCalUID: 'invite' });
+  const linked = { ...plain, id: 'home:a', source: 'home', join: { kind: 'meet' as const, url: 'https://meet.google.com/abc-defg-hij' } };
+  for (const lists of [[[plain], [linked]], [[linked], [plain]]]) {
+    assert.deepEqual(mergeAgenda(lists, day).map((e) => e.join), [linked.join]);
+  }
+});
+
 test('mergeAgenda keeps separate events with the same title and time in one account', () => {
   const day = dayRange('2026-12-11', 'UTC');
   const start = day[0] + 9 * H;

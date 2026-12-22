@@ -214,7 +214,9 @@ export function mergeAgenda(lists: CalEvent[][], range: [number, number]): CalEv
       const previous = positions[occurrence];
       // An untitled event is safe to match only when the provider gave it an identity.
       if ((e.iCalUID || e.title) && previous !== undefined) {
-        if (e.iCalUID && out[previous]!.declined && !e.declined) out[previous] = e;
+        const kept = out[previous]!;
+        const sameResponse = !!kept.declined === !!e.declined && !!kept.tentative === !!e.tentative;
+        if (e.iCalUID && ((kept.declined && !e.declined) || (sameResponse && !kept.join && e.join))) out[previous] = e;
         continue;
       }
       positions[occurrence] = out.length;
