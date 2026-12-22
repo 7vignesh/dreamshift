@@ -25,3 +25,15 @@ test('an edited scheduled task reaches the account that still has the old copy (
   assert.deepEqual(tasks('acctB'), [{ id: 't1', cron: '30 8 * * 1-5', enabled: false }, { id: 't2' }, { id: 't3' }])
   assert.deepEqual(sync({ apply: true, quiet: true }), [])
 })
+
+test('a desktop config kept as a link (dotfiles) stays a link: the new value goes to the file it points at', () => {
+  const app = path.dirname(S)
+  for (const acct of ['acctA', 'acctB']) fs.mkdirSync(path.join(S, acct, 'org1'), { recursive: true })
+  const real = path.join(process.env.HOME, 'dotfiles', 'claude_desktop_config.json')
+  fs.mkdirSync(path.dirname(real), { recursive: true })
+  fs.writeFileSync(real, JSON.stringify({ preferences: { bypassPermissionsByAccount: { acctA: true } } }))
+  fs.symlinkSync(real, path.join(app, 'claude_desktop_config.json'))
+  sync({ apply: true, quiet: true })
+  assert.ok(fs.lstatSync(path.join(app, 'claude_desktop_config.json')).isSymbolicLink())
+  assert.equal(JSON.parse(fs.readFileSync(real, 'utf8')).preferences.bypassPermissionsByAccount.acctB, true)
+})

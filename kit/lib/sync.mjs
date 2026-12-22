@@ -11,7 +11,7 @@
 // change of a run a backup goes to ~/.claude/backups/claude-sync-<time>/ (last 3 kept).
 import fs from 'node:fs'
 import path from 'node:path'
-import { HOME, readJson, run } from './util.mjs'
+import { HOME, readJson, run, writeJson } from './util.mjs'
 
 const APP = path.join(HOME, 'Library', 'Application Support', 'Claude')
 const SESSIONS = path.join(APP, 'claude-code-sessions')
@@ -51,11 +51,9 @@ export function sync({ apply = false, quiet = false } = {}) {
     say(`${apply ? '  ' : '  [dry] '}${msg}`)
   }
 
-  function write(file, data, indent) {
-    if (!apply) return
-    const tmp = `${file}.claude-sync.tmp`
-    fs.writeFileSync(tmp, indent === undefined ? JSON.stringify(data) : JSON.stringify(data, null, indent), { mode: 0o600 })
-    fs.renameSync(tmp, file)
+  // writeJson (util.mjs): a link (a file kept in a dotfiles repo) stays a link.
+  function write(file, data, indent = 0) {
+    if (apply) writeJson(file, data, { indent })
   }
 
   function backup() {
