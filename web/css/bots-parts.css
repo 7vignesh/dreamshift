@@ -1136,11 +1136,10 @@
   padding: 0;
   border-radius: 50%;
   border: 0;
-  background: var(--rim-c-face);
   box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb) / 0.14);
   transition: transform 200ms var(--bento-spring), box-shadow 150ms;
 }
-.bento-sw.btn:hover { background: var(--rim-c-face); transform: scale(1.12); }
+.bento-sw.btn:hover { transform: scale(1.12); }
 .bento-sw.btn.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 .bento-themes { display: flex; gap: 6px; justify-content: center; }
 .bento-th.btn {

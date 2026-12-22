@@ -477,6 +477,8 @@ export function HireBot({
                               aria-label={c.id || tr("Default")}
                               aria-pressed={active}
                               className={`bento-sw rim-v-c${active ? " on" : ""}`}
+                              // The Bot's own color (data, not a tone): set on the swatch itself, as the design audit expects of a data color.
+                              style={{ background: "var(--rim-c-face)" }}
                               data-c-color={c.id || undefined}
                               onClick={() => {
                                 setFace(makeFace("smile", c.id));
