@@ -1810,6 +1810,7 @@ onLoginGrantChange((g, change) => {
     if (!loginWaited(g.id) && g.state !== 'approving') void send(g.taskId, `[Dreamshift: 1Password change "${head}": ${g.state === 'denied' ? `${name} denied it. Do not try it another way.` : g.state === 'expired' ? 'it ran out (the Mac stayed away).' : g.result?.ok ? `done${g.result.item ? ` (item_id ${g.result.item})` : ''}.` : `${g.by === 'phone' ? 'the phone could not make it' : g.by ? 'the Mac could not make it' : 'it could not be made'}: ${g.result?.error ?? g.error ?? 'unknown error'}.`}]`, 'continue', 'system');
     return;
   }
+  const VAULT_GONE = ': its vault was removed or set to Never for agents';
   const on = (by: string | undefined) => (by === 'mac' ? ' on the Mac' : by === 'phone' ? ' on the phone' : by === 'app' ? ' in the app' : '');
   const what = g.kind === 'card' ? `The card for ${sitesText(g)}` : '';
   const line = what
@@ -1821,14 +1822,14 @@ onLoginGrantChange((g, change) => {
           ? `Card request for ${sitesText(g)} closed`
           : g.endedBy === 'used'
             ? `${what} was filled (approval used up)`
-            : `${what}: approval ${g.failedOn ? `failed${on(g.failedOn)}` : 'ended'}${g.endedBy === 'error' ? `: ${g.error ?? 'nothing fetched'}` : g.endedBy === 'time' ? ' unused' : on(g.endedBy)}`
+            : `${what}: approval ${g.failedOn ? `failed${on(g.failedOn)}` : 'ended'}${g.endedBy === 'error' ? `: ${g.error ?? 'nothing fetched'}` : g.endedBy === 'time' ? ' unused' : g.endedBy === 'vault' ? VAULT_GONE : on(g.endedBy)}`
     : g.state === 'active'
       ? `Logins for ${sitesText(g)} approved${on(g.by)} until ${hhmm(g.until, task.owner)}`
       : g.state === 'denied'
         ? `Login for ${sitesText(g)} denied${on(g.by)}`
         : g.state === 'expired'
           ? `Login request for ${sitesText(g)} closed`
-          : `Logins for ${sitesText(g)} ${g.failedOn ? `failed${on(g.failedOn)}` : 'ended'}${g.endedBy === 'phone' || g.endedBy === 'mac' || g.endedBy === 'app' ? on(g.endedBy) : g.endedBy === 'restart' ? ' (Dreamshift restarted)' : g.endedBy === 'error' ? `: ${g.error ?? 'nothing fetched'}` : ''}`;
+          : `Logins for ${sitesText(g)} ${g.failedOn ? `failed${on(g.failedOn)}` : 'ended'}${g.endedBy === 'phone' || g.endedBy === 'mac' || g.endedBy === 'app' ? on(g.endedBy) : g.endedBy === 'restart' ? ' (Dreamshift restarted)' : g.endedBy === 'error' ? `: ${g.error ?? 'nothing fetched'}` : g.endedBy === 'vault' ? VAULT_GONE : ''}`;
   activity(g.taskId, 'access', line);
   // A failed approval (Face ID passed, the device could not fetch it): not a denial, the agent may ask again.
   if (!loginWaited(g.id) && g.state === 'ended' && g.failedOn) {

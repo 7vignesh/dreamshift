@@ -568,6 +568,66 @@ test("a password changed in Passwords is never typed from the approval's old cop
   assert.deepEqual(b.state.fills.map((f) => f.password), ['old-pw']);
 });
 
+test('a removed on-request vault: its running approval no longer fills', async () => {
+  await setup();
+  const b = browser('https://banking.mybank.de/login');
+  const pending = flow.loginFill(ctx, { reason: 'Download the November statement' }, 'login', { ...b.deps, waitMs: 5_000 });
+  const g = await until('login approval request', () => sl.loginGrantsOf('alice')[0]);
+  assert.equal((await phoneApprove(g.id)).state, 'active');
+  assert.ok(!(await pending).isError);
+  assert.equal(b.state.fills.length, 1);
+  assert.equal(sl.removeVault('alice', sl.slugOf('Privat (auf Anfrage)')), true);
+  assert.equal(sl.getLoginGrant(g.id)?.state, 'ended');
+  assert.equal(sl.getLoginGrant(g.id)?.endedBy, 'vault');
+  await flow.loginFill(ctx, { reason: 'again' }, 'login', { ...b.deps, waitMs: 10 });
+  assert.equal(b.state.fills.length, 1, 'a login of the removed vault was typed again');
+});
+
+test('a vault set from "Asks you" to "Never for agents": its running approval no longer fills', async () => {
+  await setup();
+  const v = pw.createVault('alice', { name: 'Bank never', level: 'approval' });
+  pw.putItem('alice', v.slug, { title: 'Bank', urls: ['https://bank.example.com'], username: 'alice', password: 'pw' });
+  const b = browser('https://bank.example.com/login');
+  const first = flow.loginFill(ctx, { reason: 'Download the statement' }, 'login', b.deps);
+  const grant = await until('login approval request', () => sl.loginGrantsOf('alice')[0]);
+  await phoneApprove(grant.id);
+  assert.ok(!(await first).isError);
+  pw.setLevel('alice', v.slug, 'never');
+  assert.equal(sl.getLoginGrant(grant.id)?.state, 'ended');
+  assert.equal(sl.approvedItems(grant.taskId, grant.sites[0]).length, 0);
+  await flow.loginFill(ctx, { reason: 'Try again' }, 'login', { ...b.deps, waitMs: 10 });
+  assert.equal(b.state.fills.length, 1, 'a login of a "Never for agents" vault was typed');
+});
+
+test("a login moved to other websites is never typed from the approval's old copy: the next fill asks again", async () => {
+  await setup();
+  const v = pw.createVault('alice', { name: 'Bank moved', level: 'approval' });
+  const it = pw.putItem('alice', v.slug, { title: 'Bank', urls: ['https://bank.example.com'], username: 'alice', password: 'pw' });
+  const b = browser('https://bank.example.com/login');
+  const first = flow.loginFill(ctx, { reason: 'Download the statement' }, 'login', b.deps);
+  const grant = await until('login approval request', () => sl.loginGrantsOf('alice')[0]);
+  await phoneApprove(grant.id);
+  assert.ok(!(await first).isError);
+  pw.putItem('alice', v.slug, { id: it.id, title: 'Bank (renamed)' });
+  assert.equal(sl.approvedItems(grant.taskId, grant.sites[0]).length, 1, 'a new title keeps the copy');
+  pw.putItem('alice', v.slug, { id: it.id, urls: ['https://other-bank.example.net'] });
+  assert.equal(sl.approvedItems(grant.taskId, grant.sites[0]).length, 0);
+  const again = await flow.loginFill(ctx, { reason: 'Try again' }, 'login', { ...b.deps, waitMs: 10 });
+  assert.equal(b.state.fills.length, 1, again.text);
+});
+
+test('an approved card whose item changes or is deleted is not filled from the old copy', async () => {
+  await setup();
+  const v = pw.createVault('alice', { name: 'Cards held', level: 'approval' });
+  const it = pw.putItem('alice', v.slug, { kind: 'card', title: 'Visa', card: { number: '4111 1111 1111 1111', expMonth: '7', expYear: '29', cvc: '123' } });
+  const g = sl.requestCard({ person: 'alice', taskId: 'tcard', taskTitle: 'x', reason: 'pay the bill', site: 'shop.example', host: 'shop.example', card: { vault: v.slug, id: it.id, title: 'Visa', last4: '1111' }, amount: '$5', submit: false });
+  assert.equal((await phoneApprove(g.id)).state, 'active');
+  assert.ok(sl.cardSecretsOf(g.id));
+  pw.deleteItem('alice', v.slug, it.id);
+  assert.equal(sl.cardSecretsOf(g.id), null);
+  assert.equal(sl.activeCard('tcard', 'shop.example', it.id, false, '$5'), undefined);
+});
+
 test('grant expiry: an approval ends after its minutes and its secrets are gone', async () => {
   await setup();
   const b = browser('https://admin.example.com/');

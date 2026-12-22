@@ -432,8 +432,11 @@ function applyItem(person: string, v: StoredVault, input: ItemInput & { id?: unk
   const it: StoredItem = had ?? { id: newIdGiven ?? newId(), kind, title: '', urls: [], hosts: [], createdAt: now, updatedAt: now, fields: {} };
   it.kind = kind;
   if (input.urls !== undefined) {
+    const before = [...it.hosts].sort().join(' ');
     it.urls = cleanUrls(input.urls);
     it.hosts = [...new Set(it.urls.map((u) => hostOf(u)).filter((h): h is string => !!h))];
+    // Other websites: an approval's copy of the item was for the old ones, so it goes (the next fill asks again).
+    if (had && [...it.hosts].sort().join(' ') !== before) forgetHeldItem(person, v.slug, it.id);
   }
   if (input.folder !== undefined) {
     const f = str(input.folder, 100)?.trim();

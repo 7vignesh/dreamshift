@@ -147,8 +147,9 @@ export type LoginGrant = {
   until?: number;
   /** task: the task was archived, deleted or handed to another person while the request was open. replaced: a newer
    *  request of the task took its place (a card fill with the current amount, or too many open requests). */
-  /** app: End now in the app (web or desktop app, liveaccess.ts). */
-  endedBy?: 'phone' | 'mac' | 'app' | 'time' | 'restart' | 'error' | 'used' | 'task' | 'replaced';
+  /** app: End now in the app (web or desktop app, liveaccess.ts). vault: its vault was removed or set to "Never for
+   *  agents" (removeVault). */
+  endedBy?: 'phone' | 'mac' | 'app' | 'time' | 'restart' | 'error' | 'used' | 'task' | 'replaced' | 'vault';
   /** A card request (cardfill.ts): always on request, one fill, then over. A change (itemlogins.ts): one change of
    *  an item, run on the Mac after the approval. */
   kind?: 'card' | 'change' | 'secret';
@@ -805,6 +806,7 @@ export function removeVault(person: string, slug: unknown, opts: { keepOnCompute
     c.removed = { ...c.removed, [slug]: opts.now ?? Date.now() };
   }
   deleteLoginToken(person, slug);
+  endVaultGrants(person, slug);
   save();
   return !!v;
 }
@@ -929,11 +931,32 @@ export function secretsOf(grantId: string, key: string): ItemSecrets | null {
   return secrets.get(grantId)?.get(key)?.s ?? null;
 }
 
-/** Drops the held copy of one item from active approvals (when its secrets changed or it was deleted). */
+/** Drops the held copy of one item from active approvals (when its secrets or its websites changed or it was
+ *  deleted). */
 export function forgetHeldItem(person: string, vault: string, id: string) {
   const key = `${vault}/${id}`;
   for (const g of load().grants) {
     if (g.person === person && g.state === 'active') secrets.get(g.id)?.delete(key);
+  }
+  // So does an approved card of that item: its one fill would type the old values (card_fill then asks again).
+  for (const g of load().grants) {
+    if (g.person === person && g.kind === 'card' && g.state === 'active' && g.card?.vault === vault && g.card.id === id) cardSecrets.delete(g.id);
+  }
+}
+
+/** A vault removed, or set to "Never for agents" (pwstore.ts setLevel, which removes it here): its running approvals
+ *  give nothing more (also one still fetching). A login approval drops that vault's items and ends once it holds none;
+ *  a card or key approval of it ends. A change already sent to the Mac runs there (first decision wins). */
+function endVaultGrants(person: string, slug: string) {
+  for (const g of load().grants) {
+    if (g.person !== person || !g.vaults.includes(slug)) continue;
+    if (g.state !== 'active' && !(g.state === 'approving' && !g.sentAt)) continue;
+    const held = secrets.get(g.id);
+    if (!g.kind && g.state === 'active' && held) {
+      for (const [k, v] of held) if (v.vault === slug) held.delete(k);
+      if (held.size) continue;
+    }
+    finish(g, g.state === 'active' ? 'ended' : 'expired', 'vault');
   }
 }
 
