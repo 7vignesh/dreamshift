@@ -855,7 +855,8 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
   // Archiving a task with a schedule (or sending a standing Bot Back to Bots) puts its open cards away: the person
   // decided, and an archived workflow or idle Bot with an open card would stay under Needs input (viewOf in push.ts,
   // the apps' `view`). A card a later run puts up still shows.
-  const backToBotsClose = standingBot(task) && task.status !== 'archived' && patch.asking === false;
+  // Back to Bots (bots.ts backToBots) sends the status too; syncAsking's `asking: false` alone must close nothing.
+  const backToBotsClose = standingBot(task) && task.status !== 'archived' && patch.asking === false && patch.status === 'input';
   const closing = (!wasArchived && task.status === 'archived' && !!task.workflow?.jobs?.length) || backToBotsClose;
   if (closing && task.asking) task.asking = false;
   save(id);

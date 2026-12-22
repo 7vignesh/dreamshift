@@ -121,3 +121,16 @@ test('Archive (Back to Bots) on a Bot with an open proposal or question card clo
   const after = store.getEvents(id).find((e) => e.id === bug.id);
   assert.equal(after?.kind === 'ask' && after.closed, 'Back to Bots');
 });
+
+test('only Back to Bots closes cards: a working Bot keeps its suggestion when its question is answered', async () => {
+  const id = await reportingBot();
+  store.updateTask(id, { status: 'working', pending: null });
+  const bug = store.addEvent(id, { kind: 'ask', question: 'Report this error to the Dreamshift team?', options: [], links: [], commands: [], proposal: { kind: 'bug', report: 'br_2' } });
+  const q = store.addEvent(id, { kind: 'ask', question: 'Which day?', options: [], links: [], commands: [] });
+  assert.equal(task(id).asking, true);
+  store.patchEvent(id, q.id, { answered: true });
+  assert.equal(task(id).asking, false, 'a suggestion does not count while the agent works');
+  const after = store.getEvents(id).find((e) => e.id === bug.id);
+  assert.equal(after?.kind === 'ask' && !!after.answered, false);
+  assert.equal(after?.kind === 'ask' && after.closed, undefined);
+});
