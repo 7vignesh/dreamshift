@@ -137,8 +137,8 @@ export type Seg = { text: string; href?: string };
 // A web address in plain text. Brackets count after the host and in pairs ("…/wiki/Mercury_(planet)"), so the ")" of
 // "(see https://example.com/x)" and the "(" of "https://example.com(new)" stay text, like the punctuation after it.
 const PAIR = String.raw`\((?:[^\s<>()]|\([^\s<>()]*\))*\)`;
-const URL_BREAK = String.raw`\s<>()，。；！？、【】（）`;
-const URL_END = String.raw`[^${URL_BREAK}.,;:!?'"’”]`;
+const URL_BREAK = String.raw`\s<>()，。；：！？、【】（）「」『』《》〈〉“”‘’`;
+const URL_END = String.raw`[^${URL_BREAK}.,;:!?'"]`;
 const WEB_URL = String.raw`https?:\/\/(?:[^${URL_BREAK}/?#]+[/?#](?:[^${URL_BREAK}]|${PAIR})*(?:${URL_END}|${PAIR})|[^${URL_BREAK}]+${URL_END})`;
 
 /** Plain text with its links: URLs and addresses become links, and Outlook's `Name<mailto:x>` / `text<https://…>`

@@ -129,6 +129,23 @@ test("linkify: Chinese punctuation separates a bare URL from the rest of the sen
   assert.deepEqual(linkify(`<${url}，附录>`), [{ text: `${url}，附录`, href: `${url}，附录` }]);
 });
 
+test("linkify: Japanese and Chinese brackets, curly quotes and full-width colons end a bare URL", () => {
+  const ja = "https://example.org/資料?項目=計画";
+  const jaText = `詳細は「${ja}」と『https://example.org/spec』をご覧ください。`;
+  const jaParts = linkify(jaText);
+  assert.deepEqual(jaParts.filter((part) => part.href).map((part) => part.href), [ja, "https://example.org/spec"]);
+  assert.equal(jaParts.map((part) => part.text).join(""), jaText);
+
+  const zhText = "请看《https://example.org/report》和“https://example.org/notes”以及〈https://example.org/a〉：明天确认。";
+  const zhParts = linkify(zhText);
+  assert.deepEqual(zhParts.filter((part) => part.href).map((part) => part.href), [
+    "https://example.org/report",
+    "https://example.org/notes",
+    "https://example.org/a",
+  ]);
+  assert.equal(zhParts.map((part) => part.text).join(""), zhText);
+});
+
 test("linkify: an apostrophe inside an address stays in it, one around it does not", () => {
   const links = (text: string) => linkify(text).filter((x) => x.href).map((x) => x.href);
   assert.deepEqual(links("Write to sean.o'brien@example.com please"), ["mailto:sean.o'brien@example.com"]);
