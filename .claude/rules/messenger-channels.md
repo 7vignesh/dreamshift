@@ -26,7 +26,7 @@ A bare address in Chinese or Japanese text (`asideUrls`) ends at that text's pun
 
 A number pick (`picks` in `server/channels.ts`) reads full-width digits and commas as a Japanese or Chinese keyboard types them ("２", "１，３"), through NFKC. Test in `server/channels.test.ts`.
 
-Bold and italic at once (`***word***`, or `___word___` outside a word, `BOLD_ITALIC` in `server/channels.ts`) is read before `**` on WhatsApp, Telegram and Slack and in a heading (`unbold`), so no star stays as text; Discord reads it itself. Tests in `server/channels.test.ts`, `server/telegram.test.ts` and `server/slack.test.ts`.
+Bold and italic at once (`***word***`, or `___word___` and `__*word*__` outside a word, `BOLD_ITALIC` in `server/channels.ts`) is read before `**` on WhatsApp, Telegram and Slack and in a heading (`unbold`), so no star stays as text; Discord reads it itself. Tests in `server/channels.test.ts`, `server/telegram.test.ts` and `server/slack.test.ts`.
 
 Single underscores on Telegram (`toTelegram`): an `_…_` pair follows the same no-space rule, so `_ a _ and _ b _` keep their underscores while `_word_` stays italic, also inside a heading, a bold, a strike and a link label (`## _word_`, `**bold _word_**`, `[_word_](…)`): there only text may stand between the two underscores, so the italic never crosses a tag; tests in `server/telegram.test.ts`.
 

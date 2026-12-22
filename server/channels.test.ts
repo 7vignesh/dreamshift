@@ -315,6 +315,10 @@ test('toChatText and toPlainText: ***bold italic*** leaves no stray stars', () =
   assert.equal(ch.toChatText('___Important:___ back up first, __now__'), '*_Important:_* back up first, *now*');
   assert.equal(ch.toChatText('## ___Summary___'), '*Summary*');
   assert.equal(ch.toPlainText('___Important:___ back up first'), 'Important: back up first');
+  // And bold in underscores around italic in stars.
+  assert.equal(ch.toChatText('Please read __*carefully*__ first, __now__'), 'Please read *_carefully_* first, *now*');
+  assert.equal(ch.toChatText('## __*Summary*__'), '*Summary*');
+  assert.equal(ch.toPlainText('__*Important:*__ back up first'), 'Important: back up first');
 });
 
 test('toChatText: an autolink keeps its address, a type in angle brackets stays, HTML tags go', () => {

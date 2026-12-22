@@ -243,6 +243,7 @@ test('mrkdwn: ***bold italic*** is both, no stray stars', () => {
   assert.equal(sl.toSlack('***Important:*** back up first, **now**'), '*_Important:_* back up first, *now*');
   assert.equal(sl.toSlack('## ***Summary***'), '*Summary*');
   assert.equal(sl.toSlack('___Important:___ back up first, __now__'), '*_Important:_* back up first, *now*');
+  assert.equal(sl.toSlack('Please read __*carefully*__ first, __now__'), 'Please read *_carefully_* first, *now*');
 });
 
 test('mrkdwn: ** with a space inside or between slashes stays; **word** is still bold', () => {
