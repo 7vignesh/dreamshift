@@ -2467,7 +2467,9 @@ export async function startGithubReport(ctx: Ctx, report: Report, from?: Task | 
 }
 
 async function githubTask(ctx: Ctx, report: Report, from: Task | null | undefined, storedId: string | undefined, note: string): Promise<{ task: string } | { error: string; status: number }> {
-  const owner = from?.owner ?? ctx.person ?? undefined;
+  // The new chat runs as the person who asks for it, not as the owner of a chat whose report was attached to the input
+  // (a teammate may report a bug about a chat they can read; it must not start work in the other person's account).
+  const owner = ctx.person ?? from?.owner ?? undefined;
   const me = owner ? getPerson(owner) : undefined;
   const home = me ? personHome(me) : os.homedir();
   const want = defaultProvider(owner ?? currentPerson()).provider;
