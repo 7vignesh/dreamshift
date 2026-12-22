@@ -370,6 +370,18 @@ const sentOf = th => {
   return sent.length ? sent : th?.messages ?? []
 }
 
+// New mail uses these headers for suggestions. Cutting example.com.cn at example.com invents a contact.
+function syncedRecipients(value) {
+  if (value.length <= 400 || !value.includes('@')) return cutText(value, 400)
+  let kept = ''
+  for (const address of splitAddresses(value)) {
+    const next = kept ? kept + ', ' + address : address
+    if (next.length > 400) break
+    kept = next
+  }
+  return kept
+}
+
 /** One Gmail thread (threads.get, format full) → the Inbox's thread, or null when it is not for the Inbox. */
 export function gmailThread(th, me, { any = false } = {}) {
   const msgs = sentOf(th)
@@ -394,9 +406,9 @@ export function gmailThread(th, me, { any = false } = {}) {
       fromMe: mine(m),
       at: Number(m.internalDate) || Date.now(),
       text: clip(stripQuoted(bodyOf(m.payload)) || tidyText(decodeEntities(m.snippet ?? ''))),
-      to: cutText(header(m.payload, 'To'), 400) || undefined,
+      to: syncedRecipients(header(m.payload, 'To')) || undefined,
       // Who else the mail went to: the Inbox's cc: search and New mail's suggestions read it next to To.
-      cc: cutText(header(m.payload, 'Cc'), 400) || undefined,
+      cc: syncedRecipients(header(m.payload, 'Cc')) || undefined,
       // Attachment names (the Inbox's search: has:attachment), only when there are some.
       ...(() => {
         const files = mailParts(m.payload).files.map(f => cutText(String(f.name), 200)).slice(0, 20)

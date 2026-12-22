@@ -188,6 +188,21 @@ test('gmailThread: the Cc header is kept next to To, and left out when the mail 
   assert.deepEqual(t.messages.map(m => [m.to, m.cc]), [['me@example.com', 'Bob Marsh <bob@example.com>, cleo@example.com'], ['me@example.com', undefined]])
 })
 
+test('gmailThread: a shortened To or Cc never suggests a different address', () => {
+  const first = '"Doe, Jane" <jane@example.org>'
+  const prefix = first + ', ' + 'team@example.org, '.repeat(19)
+  const address = 'a'.repeat(400 - prefix.length - '@example.com'.length) + '@example.com'
+  const m = msg('m1', 'bob@example.org', 'hello')
+  const synced = value => {
+    m.payload.headers = ['To', 'Cc'].map(name => ({ name, value }))
+    return s.gmailThread({ id: 't1', messages: [m] }, 'me@example.com').messages[0]
+  }
+  const cut = synced(prefix + address + '.cn')
+  assert.equal(cut.to, prefix.slice(0, -2))
+  assert.equal(cut.cc, cut.to)
+  assert.equal(synced(prefix + address + ', next@example.org').to, prefix + address)
+})
+
 test('gmailThread: a long To header cut at 400 keeps a whole emoji', () => {
   const th = {
     id: 't8',
