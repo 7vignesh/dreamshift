@@ -43,6 +43,12 @@ test('an attachment stays outside an unfinished code block in a user message', (
   assert.ok(md.includes('const a = 1;\n~~~\n\nAttached: `/tmp/shot.png`'));
 });
 
+test('picked elements stay in the Markdown export with typed text', () => {
+  const text = 'Bigger please\n\nElements picked in the local browser (each one\'s screenshot is the image named):\n- [image #1]: <a class="btn primary"> "Open B live"\n  selector: section > a.btn';
+  const md = eventsToMarkdown({ title: 'Example', cwd: '', incognito: false }, [ev({ kind: 'user', by: 'person', mode: 'continue', text })]);
+  assert.ok(md.includes('Bigger please\n\n<a class="btn primary"> "Open B live"'));
+});
+
 test('closed code blocks and inline backticks stay as written', () => {
   const text = 'Example:\n```ts\nconst s = "```";\n````\n\nTry ```a``` or\n```inline```';
   const md = eventsToMarkdown({ title: 'Example', cwd: '', incognito: false }, [ev({ kind: 'assistant', text })]);
