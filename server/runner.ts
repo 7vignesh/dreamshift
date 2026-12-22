@@ -4709,7 +4709,8 @@ export function handleCodexEvent(taskId: string, provider: Provider, e: CodexTur
         // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
         summary: clip(item.command.split('\n')[0], 160),
         input: JSON.stringify({ command: item.command }, null, 2).slice(0, 4000),
-        ...(done ? { result: item.aggregated_output.slice(-4000), isError: item.status === 'failed' || (item.exit_code ?? 0) !== 0 } : {}),
+        // The kept tail never starts on the second half of an emoji (as in engines/codex/items.ts).
+        ...(done ? { result: item.aggregated_output.slice(-4000).replace(/^[\uDC00-\uDFFF]/, ''), isError: item.status === 'failed' || (item.exit_code ?? 0) !== 0 } : {}),
         // The item's status and exit code as Codex says them (shared/items/chatitem.ts).
         ...codexStatus(item.status, done, item.exit_code),
       });

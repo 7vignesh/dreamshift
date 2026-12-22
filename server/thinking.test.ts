@@ -111,6 +111,15 @@ test('Codex: a command summary cut at 160 never ends in half an emoji', () => {
   assert.equal((store.getEvents(t.id).find((e) => e.kind === 'tool') as Extract<ChatEvent, { kind: 'tool' }>).summary, 'a'.repeat(159));
 });
 
+test('Codex: the kept tail of a long command result starts on a whole character', () => {
+  const t = store.createTask({ prompt: 'x', cwd: '/tmp', model: 'm' });
+  const item = { id: 'c1', type: 'command_execution', command: 'ls', aggregated_output: `📅${'y'.repeat(3999)}`, status: 'completed', exit_code: 0 };
+  runner.handleCodexEvent(t.id, { id: 'codex' } as never, { type: 'item.completed', item } as never, {} as never, new Map());
+  const result = (store.getEvents(t.id).find((e) => e.kind === 'tool') as Extract<ChatEvent, { kind: 'tool' }>).result ?? '';
+  assert.equal(result, 'y'.repeat(3999));
+  assert.ok(!/^[\uDC00-\uDFFF]/.test(result), 'no half of a surrogate pair at the start');
+});
+
 test("Codex: a thinking step that showed before a restart gets its text when its reasoning item completes", () => {
   const t = store.createTask({ prompt: 'x', cwd: '/tmp', model: 'm' });
   const ev = (type: string, item: unknown) => ({ type, item }) as never;
