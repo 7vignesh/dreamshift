@@ -313,9 +313,14 @@ async function connect(person: string | null) {
         conn.ws = ws;
         // Slack sends WebSocket Ping frames (kept alive by the runtime) and JSON events; close only if 5 minutes pass without an event.
         let quiet: NodeJS.Timeout | undefined;
+        // A dead line may never finish the close handshake (as in discord.ts): go on without it.
+        const drop = () => {
+          ws.close();
+          setTimeout(resolve, 5000).unref();
+        };
         const alive = () => {
           clearTimeout(quiet);
-          quiet = setTimeout(() => ws.close(), 5 * 60_000);
+          quiet = setTimeout(drop, 5 * 60_000);
         };
         ws.onopen = alive;
         ws.onmessage = (m) => {
@@ -338,7 +343,7 @@ async function connect(person: string | null) {
             void inOrder(`slack:${key}`, () => catchUp(person, sec.bot)).catch((e) => console.error(`[slack] ${key}: catch-up ${(e as Error).message}`));
           } else if (env.type === 'disconnect') {
             // Slack sends reason="warning" ~10s before a scheduled refresh; keep the live socket until refresh/close.
-            if (env.reason !== 'warning') ws.close();
+            if (env.reason !== 'warning') drop();
           } else void inOrder(`slack:${key}`, () => handle(person, sec.bot, env)).catch((e) => console.error(`[slack] ${key}: ${(e as Error).message}`));
         };
         ws.onclose = () => {

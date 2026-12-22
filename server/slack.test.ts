@@ -379,3 +379,29 @@ test('mrkdwn: a message carrying one of the marks of the conversion keeps its ow
   assert.equal(sl.toSlack('x\u00009\u0000y'), 'x9y');
   assert.equal(sl.toSlack('a\u0001b'), 'ab');
 });
+
+test('a line that went silent is given up: the next connection opens though the old one never closes', async (t) => {
+  await sl.setTokens(null, BOT, APP);
+  await until('slack socket open', () => !!sock && sock.readyState === 1, 3000);
+  const dead = sock!;
+  t.after(() => dead.terminate());
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  // until() needs the real setTimeout: here only the event loop turns, at most 5 s.
+  const turn = async (ok: () => boolean) => {
+    for (const end = Date.now() + 5000; !ok() && Date.now() < end; ) await new Promise((r) => setImmediate(r));
+    assert.ok(ok());
+  };
+  // An event starts the 5 minutes on the mocked clock; its answer shows that it arrived.
+  const acked = new Promise<void>((r) => dead.once('message', () => r()));
+  dm('UZED00001', 'hello');
+  await acked;
+  // From now on nothing is read there, as on a line a VPN or a sleeping computer dropped: no close handshake.
+  dead.pause();
+  t.mock.timers.tick(5 * 60_000);
+  t.mock.timers.tick(5000);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sl.slackStatus(null).state, 'connecting', 'no longer says connected');
+  t.mock.timers.tick(2000);
+  await turn(() => sock !== dead && sl.slackStatus(null).state === 'connected');
+  sl.slackUnlink(null);
+});
