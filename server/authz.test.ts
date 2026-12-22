@@ -108,7 +108,7 @@ describe('authz rules', () => {
     assert.equal(canAttachTerminal(LOCAL_CTX, 'unknown'), true);
   });
 
-  test('mcp tokens: per task, constant-time compare, required in multiplayer', () => {
+  test('mcp tokens: per task, constant-time compare, required on every install', () => {
     const t = mcpTokenFor('task1');
     assert.equal(mcpTokenFor('task1'), t);
     assert.notEqual(mcpTokenFor('task2'), t);
@@ -117,7 +117,7 @@ describe('authz rules', () => {
     assert.equal(mcpTokenOk('task2', t), false);
     assert.equal(mcpTokenOk('task1', `${t}x`), false);
     assert.equal(mcpTokenOk('task1', undefined), false);
-    assert.equal(mcpAllowed('task1', undefined), false);
+    assert.equal(mcpAllowed('task1', undefined), false, 'required on every install, a single-user one too');
     assert.equal(mcpAllowed('task1', t), true);
     dropMcpToken('task1');
     assert.equal(mcpTokenOk('task1', t), false);
@@ -876,8 +876,12 @@ describe('service: single-user stays as before', () => {
     assert.deepEqual((await req({ port: svc.port }, 'GET', '/api/people', h)).json(), []);
     assert.equal((await req({ port: svc.port }, 'POST', '/api/tasks/bobt/rename', h, { title: 'Fine' })).status, 200);
     assert.equal((await req({ port: svc.port }, 'POST', '/api/settings', h, { name: 'Alex' })).status, 200);
-    // /mcp without a token on 127.0.0.1, as before (an unknown method answers, it is not refused).
-    assert.notEqual((await req({ port: svc.port }, 'POST', '/mcp/bobt', h, { jsonrpc: '2.0', id: 1, method: 'ping' })).status, 403);
+    // /mcp and /vaultmcp need the chat's token here too: any local process can reach 127.0.0.1.
+    const ping = { jsonrpc: '2.0', id: 1, method: 'ping' };
+    assert.equal((await req({ port: svc.port }, 'POST', '/mcp/bobt', h, ping)).status, 403, 'no token');
+    assert.equal((await req({ port: svc.port }, 'POST', '/mcp/bobt/github', h, ping)).status, 403, 'no token, a connector');
+    assert.equal((await req({ port: svc.port }, 'POST', '/vaultmcp/bobt/github', h, ping)).status, 403, 'no token, a protected connector');
+    assert.equal((await req({ port: svc.port }, 'POST', '/mcp/bobt', { ...h, 'x-taskdesk-token': 'wrong' }, ping)).status, 403, 'a wrong token');
     // A reply records no person.
     await req({ port: svc.port }, 'POST', '/api/tasks/annt/reply', h, { text: 'Hi', mode: 'wait' });
     const ev = (await req({ port: svc.port }, 'GET', '/api/tasks/annt/events', h)).json().find((e: { text?: string }) => e.text === 'Hi');

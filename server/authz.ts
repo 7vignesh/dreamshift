@@ -14,8 +14,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Ctx } from './ctx.ts';
-import { isServer } from './mode.ts';
-import { getPerson, isMultiplayer, type Person } from './people.ts';
+import { getPerson, type Person } from './people.ts';
 
 export type Action =
   | 'read'
@@ -213,14 +212,9 @@ export function turnMcpTokenOk(taskId: string, given: unknown): boolean {
   return ok;
 }
 
-/** The service and its engine clients agree when a task token is required. */
-export const requiresMcpToken = () => isServer() || isMultiplayer();
-
-/** When a client sends a token, it must belong to this task. */
-export function mcpAllowed(taskId: string, given: unknown): boolean {
-  if (given !== undefined) return mcpTokenOk(taskId, given);
-  return !requiresMcpToken();
-}
+/** A request to the task's /mcp or /vaultmcp endpoint carries the task's token, on every install: any local process
+ *  can connect to 127.0.0.1, and the token is what makes it that chat's session (its tools, its vault approvals). */
+export const mcpAllowed = (taskId: string, given: unknown): boolean => mcpTokenOk(taskId, given);
 
 // --- terminals ----------------------------------------------------------------------------------------------------
 
