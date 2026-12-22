@@ -196,7 +196,7 @@ export const onDay = (e: Pick<CalEvent, "start" | "end">, [from, to]: [number, n
 
 /** Every account's events of one day, merged: all-day first, then by start, then by end, then by title. The same
  *  meeting in two of the person's calendars (an invite to both accounts) shows once. When the copies share a provider
- *  UID, one the person has not declined takes precedence over a declined copy. */
+ *  UID, one the person has not declined takes precedence over a declined copy, and a Join link either copy has stays. */
 export function mergeAgenda(lists: CalEvent[][], range: [number, number]): CalEvent[] {
   const seen = new Map<string, number[]>();
   const out: CalEvent[] = [];
@@ -217,6 +217,9 @@ export function mergeAgenda(lists: CalEvent[][], range: [number, number]): CalEv
         const kept = out[previous]!;
         const sameResponse = !!kept.declined === !!e.declined && !!kept.tentative === !!e.tentative;
         if (e.iCalUID && ((kept.declined && !e.declined) || (sameResponse && !kept.join && e.join))) out[previous] = e;
+        const winner = out[previous]!;
+        const other = winner === kept ? e : kept;
+        if (!winner.join && other.join) out[previous] = { ...winner, join: other.join };
         continue;
       }
       positions[occurrence] = out.length;
