@@ -14,15 +14,21 @@ import type { Recording } from "./voice.ts";
 
 /** The pure parts (tested in voicetext.test.ts). */
 
-/** `said` put into `text` at the cursor, with a space or a line break on each side as needed. */
+/** Text the words follow without a space: whitespace, an opening bracket or quote ("(", "¿", a `"` that starts a word). */
+const JOINS_BEFORE = /(?:\s|[([{¿¡„«‚]|(?:^|[\s([{])["'“‘])$/;
+/** Text that follows the words without a space: whitespace, or punctuation and closing marks that end there (never the
+ *  dot of ".env" or the quote that opens the next word). Chinese and Japanese punctuation has no space after it. */
+const JOINS_AFTER = /^(?:\s|[.,;:!?…)\]}»"'”“’‘]+(?=\s|$)|[，。、；：！？）】」』])/;
+
+/** `said` put into `text` at the cursor, with a space on each side where the text around it needs one. */
 export function insertAt(text: string, at: number, said: string): { text: string; caret: number } {
   const s = said.trim();
   if (!s) return { text, caret: at };
   const i = Math.max(0, Math.min(at, text.length));
   const before = text.slice(0, i);
   const after = text.slice(i);
-  const pre = before && !/\s$/.test(before) ? " " : "";
-  const post = after && !/^\s/.test(after) ? " " : "";
+  const pre = before && !JOINS_BEFORE.test(before) ? " " : "";
+  const post = after && !JOINS_AFTER.test(after) ? " " : "";
   const out = before + pre + s + post + after;
   return { text: out, caret: (before + pre + s).length };
 }
