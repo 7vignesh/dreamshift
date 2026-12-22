@@ -140,8 +140,11 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
     assert.equal(commandOf(splitMail(`stop\n\n${end}`).own), '/stop', end);
   }
   for (const end of ['Thanks', 'Danke', 'Gracias', 'Muchas gracias,', 'Un saludo', 'Merci', 'Merci beaucoup !', 'Cordialement,']) assert.equal(commandOf(`stop\n\n${end}\nAda`), '/stop', end);
+  // A sign-off the Inbox folds counts too (web/mailview.ts `isSignoff`): Swiss "Freundliche Grüsse", "Gruss Ada".
+  for (const end of ['Freundliche Grüsse\nAda', 'Freundliche Grüße\nAda', 'Gruss\nAda', 'Gruss Ada', 'Danke Ihnen\nAda']) assert.equal(commandOf(`stop\n\n${end}`), '/stop', end);
   // The same words with more after them are the person's own.
   assert.equal(commandOf('stop\nMerci de payer la facture'), null);
+  assert.equal(commandOf('stop\nFreundliche Grüsse an alle im Team'), null);
   assert.equal(splitMail('Hola\n\nEnviado el informe a Bob').own, 'Hola\n\nEnviado el informe a Bob');
   assert.equal(commandOf('stop\nPlease look at the invoice from Bob'), null);
   assert.equal(commandOf('Please stop'), null);
