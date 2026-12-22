@@ -6,7 +6,8 @@
 // MIN_DAYS (3) days.
 //
 // Checked, as commands (not as text inside grep or echo):
-//   npx -y|--yes PKG, npx PKG@latest            → PKG@x.y.z (a tool already in node_modules runs as before)
+//   npx -y|--yes PKG, npx PKG@latest, npx PKG not installed → PKG@x.y.z (a tool already in node_modules runs as before;
+//   without a terminal npx assumes --yes)
 //   npm i -g / npm install --global / pnpm add -g / yarn global add / bun add -g   → name@x.y.z
 //   npm i PKG / yarn add PKG / bun add PKG (adds to a project without a release-age guard) → name@x.y.z
 //   uvx PKG, uv tool install PKG, pipx install|run PKG, pip install PKG / uv pip install PKG → PKG@x.y.z or PKG==x.y.z
@@ -67,6 +68,24 @@ const pySplit = p => {
   return m ? { name: m[1], version: m[2] } : { name: p.replace(/[<>=!~@\[].*$/, ''), version: null }
 }
 
+/** The folder npm treats as the project for `dir` (npm's local prefix): the nearest one with a package.json or a
+ * node_modules folder, else `dir` itself. */
+function npmPrefix(dir) {
+  for (let d = dir; ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, 'package.json')) || fs.existsSync(path.join(d, 'node_modules'))) return d
+    if (path.dirname(d) === d) return dir
+  }
+}
+/** Whether npx runs `name` from what is installed instead of fetching it: a bin or a package of that name in the
+ * project's node_modules or in npm's global folder (next to node, or the configured prefix). */
+export function npxInstalled(name, cwd = process.cwd(), env = process.env) {
+  const prefixes = [path.dirname(path.dirname(process.execPath)), env.npm_config_prefix, env.NPM_CONFIG_PREFIX].filter(Boolean)
+  const places = [path.join(npmPrefix(path.resolve(cwd)), 'node_modules')]
+  for (const p of prefixes) places.push(path.join(p, 'lib', 'node_modules'), path.join(p, 'node_modules'))
+  return places.some(nm => fs.existsSync(path.join(nm, '.bin', name)) || fs.existsSync(path.join(nm, name, 'package.json'))) ||
+    prefixes.some(p => !name.includes('/') && fs.existsSync(path.join(p, 'bin', name)))
+}
+
 /** What one tool call would install without a pin, plus the pinned ones whose age to check. */
 export function check(call) {
   if (call?.tool_name !== 'Bash') return { loose: [], pinned: [] }
@@ -85,15 +104,18 @@ export function check(call) {
       }
     }
   }
-  // npx: only when it may download (-y/--yes, or @latest/@range asked for).
+  // npx: when it may download. -y/--yes or a version asked for always; a bare `npx PKG` too unless PKG is already
+  // installed: without a terminal (an agent's Bash) npx assumes --yes and fetches the newest release.
   for (const m of cmd.matchAll(new RegExp(AT + String.raw`npx\s+`, 'g'))) {
     const words = argsAfter(cmd, m.index + m[0].length)
     const yes = words.some(w => w === '-y' || w === '--yes')
     const first = packages(words)[0]
+    // --no (before the package; after it the word is the tool's): npx refuses to fetch.
+    const no = words.slice(0, Math.max(0, words.findIndex(w => w.replace(/^['"]|['"]$/g, '') === first))).some(w => w === '--no' || w === '--no-install')
     if (!first || local(first)) continue
     const v = npmVersion(first)
     if (exact(v)) pinned.push({ eco: 'npm', name: npmName(first), version: v })
-    else if (yes || v) loose.push(`npx ${first}`)
+    else if (yes || v || (!no && !npxInstalled(first, call?.cwd))) loose.push(`npx ${first}`)
   }
   npmLike('npm install -g', String.raw`npm\s+(?:i|install|add)\s+`, { needs: ['-g', '--global'] })
   npmLike('pnpm add -g', String.raw`pnpm\s+(?:add|install|i)\s+`, { needs: ['-g', '--global'] })
