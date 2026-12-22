@@ -37,6 +37,7 @@ test('a row model finds its list entry: Claude Code ids, dated ids, OpenRouter i
   close(priceIn(l, 'claude-opus-5-5')!.o, 20);
   close(priceIn(l, 'moonshotai/kimi-k3.1-pro')!.i, 0.253);
   close(priceIn(l, 'kimi-k3.1-pro')!.i, 0.253);
+  close(priceIn(l, ' kimi-k3.1-pro[1m] ')!.i, 0.253);
   assert.equal(priceIn(l, 'abliterated-model'), null);
 });
 
@@ -56,6 +57,7 @@ test('long prompts: the override price from its threshold on', () => {
 
 test('without a list: built-in Claude prices, nothing for other models', () => {
   close(priceIn(null, 'claude-fable-5-2')!.o, 40);
+  close(priceIn(null, 'Claude-Opus-5-5')!.o, 20);
   close(priceIn(null, 'claude-sonnet-5-5')!.cr, 0.1);
   assert.equal(priceIn(null, 'deepseek/deepseek-v4-pro'), null);
 });
