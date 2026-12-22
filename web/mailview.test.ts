@@ -90,6 +90,15 @@ test("linkify: brackets that belong to an address stay in it, the ones around it
   assert.deepEqual(links("(https://example.com/x)"), ["https://example.com/x"]);
 });
 
+test("linkify: Chinese punctuation separates a bare URL from the rest of the sentence", () => {
+  const url = "https://example.org/报告?日期=今天";
+  const text = `请看 ${url}，明天确认。备用：https://example.org。`;
+  const parts = linkify(text);
+  assert.deepEqual(parts.filter((part) => part.href).map((part) => part.href), [url, "https://example.org"]);
+  assert.equal(parts.map((part) => part.text).join(""), text);
+  assert.deepEqual(linkify(`<${url}，附录>`), [{ text: `${url}，附录`, href: `${url}，附录` }]);
+});
+
 test("linkify: an apostrophe inside an address stays in it, one around it does not", () => {
   const links = (text: string) => linkify(text).filter((x) => x.href).map((x) => x.href);
   assert.deepEqual(links("Write to sean.o'brien@example.com please"), ["mailto:sean.o'brien@example.com"]);
