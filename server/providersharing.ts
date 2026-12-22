@@ -35,7 +35,8 @@ export class ProviderAccountSharing {
     fs.renameSync(temp, this.file);
   }
 
-  /** Record an actual account only after its own person checks its status. New team accounts start shared with everyone. */
+  /** Record an actual account only after its own person checks its status. New team accounts start shared with everyone.
+   *  Another identity of the same person (a new email) gets a new id but keeps the owner and grants an admin set. */
   observe(provider: string, source: string, email?: string) {
     const clean = email?.trim() || undefined;
     const entries = this.read();
@@ -49,7 +50,7 @@ export class ProviderAccountSharing {
       }
       entries.splice(entries.indexOf(old), 1);
     }
-    entries.push({ id: randomUUID(), provider, source, owner: COMPANY, sharedWith: ['*'], ...(clean ? { email: clean } : {}) });
+    entries.push({ id: randomUUID(), provider, source, owner: old?.owner ?? COMPANY, sharedWith: old ? [...old.sharedWith] : ['*'], ...(clean ? { email: clean } : {}) });
     this.write(entries);
   }
 

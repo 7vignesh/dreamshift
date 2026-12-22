@@ -408,7 +408,8 @@ function openRouterResult(res: http.ServerResponse, status: number, message: str
   return true;
 }
 
-/** Each provider that points to this key must start private after the key is replaced or cleared. */
+/** A cleared key is no account any more: each provider that points to it forgets the person's sharing entry. A replaced
+ *  key keeps it (the admin's owner and grants stay; providersharing.ts observe). */
 function forgetGrantsForKey(key: string, person: string) {
   for (const p of listProviders()) if (p.key === key) providerShares.forget(p.id, person);
 }
@@ -433,7 +434,6 @@ export async function finishOpenRouter(person: string | null, flow: { provider: 
   try {
     const key = await exchangeOpenRouterCode(code, flow.verifier);
     if (mp() && person) {
-      forgetGrantsForKey(provider.key, person);
       storeKeyFor(person, provider.key, key);
     } else setLocalKey(provider.key, key);
     completedLogin(provider, person, 'browser');
@@ -732,7 +732,7 @@ export function register(router: Router) {
       const localLoopback = isLocalDirect(req);
       try {
         if (parts.length === 4 && method === 'POST') {
-          if (person) providerShares.forget(p.id, person);
+          // The sharing entry stays: the same account comes back as it was, another one keeps its sharing (observe).
           duplicateNotices.delete(loginKey(person, p.id));
           recentLogins.set(loginKey(person, p.id), Date.now());
           const flow = await startCodexLogin({
@@ -829,8 +829,8 @@ export function register(router: Router) {
         const body = await readBody(req);
         const value = typeof body.value === 'string' ? body.value : '';
         try {
-          // A replacement may belong to a different account. Its access must be granted again.
-          forgetGrantsForKey(p.key, ctx.person);
+          // A replaced key keeps the account's sharing as an admin set it; a cleared one drops it.
+          if (!value.trim()) forgetGrantsForKey(p.key, ctx.person);
           storeKeyFor(ctx.person, p.key, value);
           if (p.kind === 'acp' && p.agent) forgetProbe(p.agent);
           if (value) completedLogin(p, ctx.person, 'key');
@@ -918,7 +918,7 @@ export function register(router: Router) {
           const who = isMultiplayer() && ctx.person ? getPerson(ctx.person) : undefined;
           // Another Codex or Antigravity account (accountOf): the wrapper gives the terminal that account's folder.
           const account = who ? providerAccount(p) : undefined;
-          if (who) providerShares.forget(p.id, who.id);
+          // The sharing entry stays (observe keeps it for the same account and carries it over to another one).
           if (p.kind === 'codex' || p.kind === 'antigravity') {
             duplicateNotices.delete(loginKey(ctx.person, p.id));
             recentLogins.set(loginKey(ctx.person, p.id), Date.now());

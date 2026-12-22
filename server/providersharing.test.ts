@@ -59,11 +59,11 @@ test('grants stay bound to the exact provider and preserve sharing when email is
   assert.throws(() => registry.change('antigravity', id, admin, people, { sharedWith: ['*'] }));
   assert.throws(() => registry.change('antigravity-2', id, admin, people, { owner: 'company', sharedWith: ['unknown'] }));
   assert.equal(current().owner, admin.id);
-  // A different email replaces the grant with a new id (defaulting back to shared with everyone).
+  // A different email replaces the grant with a new id, keeping the owner and grants the admin set.
   registry.observe('antigravity-2', admin.id, 'second@example.com');
   assert.notEqual(current().id, id);
-  assert.equal(current().owner, 'company');
-  assert.deepEqual(current().sharedWith, ['*']);
+  assert.equal(current().owner, admin.id);
+  assert.deepEqual(current().sharedWith, ['bob']);
   assert.throws(() => registry.change('antigravity-2', id, admin, people, { sharedWith: ['*'] }));
   registry.forget('antigravity-2');
   assert.deepEqual(registry.list('antigravity-2', admin, people), []);

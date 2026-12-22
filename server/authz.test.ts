@@ -772,6 +772,31 @@ describe('service: server mode refuses requests from this machine', () => {
     assert.equal((await list('bob')).length, 1);
   });
 
+  test('provider sharing: a restricted account stays restricted when its person replaces the key or signs in again', async (t) => {
+    const as = (login: string, method: string, url: string, body?: unknown) => req({ socketPath: svc.sock }, method, url, serve(REMOTE, { 'Tailscale-User-Login': login }), body);
+    t.after(() => fs.writeFileSync(path.join(svc.td, 'providers.json'), '[]'));
+    fs.writeFileSync(path.join(svc.td, 'providers.json'), JSON.stringify([{ id: 'vendor-key', kind: 'anthropic', name: 'Keyed test', baseUrl: 'https://llm.example.com', key: 'VENDOR_TEST_KEY', models: ['m'] }]));
+    const action = (who: string, method: string, body: unknown) => as(who + '@taskdesk.invalid', 'POST', '/api/providers/vendor-key/' + method, body);
+    const grants = async (who: string) => {
+      const r = await as(who + '@taskdesk.invalid', 'GET', '/api/providers');
+      assert.equal(r.status, 200, r.body);
+      return (r.json().providers.find((p: { id: string }) => p.id === 'vendor-key').accountGrants ?? []) as { id: string; source: string; owner: string; sharedWith: string[] }[];
+    };
+    assert.equal((await action('bob', 'key', { value: 'key-1' })).status, 200);
+    const bobs = (await grants('ann')).find((g) => g.source === 'bob');
+    assert.ok(bobs, "bob's key shows as an account");
+    assert.equal((await action('ann', 'sharing', { accountId: bobs.id, owner: 'bob', sharedWith: [] })).status, 200);
+    assert.equal((await grants('ann')).find((g) => g.source === 'bob')?.owner, 'bob');
+    // A new key and a sign-in started again keep the admin's choice.
+    assert.equal((await action('bob', 'key', { value: 'key-2' })).status, 200);
+    await action('bob', 'login', {});
+    await grants('bob');
+    const after = (await grants('ann')).find((g) => g.source === 'bob');
+    assert.equal(after?.id, bobs.id);
+    assert.equal(after?.owner, 'bob');
+    assert.deepEqual(after?.sharedWith, []);
+  });
+
   test('a request from another device on the Dreamshift network acts as its login', async () => {
     const r = await req({ socketPath: svc.sock }, 'GET', '/api/me', serve(REMOTE));
     assert.equal(r.status, 200, r.body);

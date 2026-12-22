@@ -449,7 +449,6 @@ export function updateProvider(id: string, patch: Partial<Pick<Provider, 'name' 
   if (patch.models) next.models = patch.models.map((m) => m.trim()).filter((m, j, a) => (m || next.kind === 'codex' || next.kind === 'antigravity' || next.kind === 'acp') && a.indexOf(m) === j);
   const dup = duplicateProviderError(next, list, id);
   if (dup) throw new Error(dup);
-  if (next.baseUrl !== list[i].baseUrl || next.key !== list[i].key || next.keyless !== list[i].keyless) providerShares.forget(id);
   invalidateProviderStatus(id);
   list[i] = next;
   save(list);
