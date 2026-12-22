@@ -454,6 +454,16 @@ test('Excel conditional number formats keep the minus sign on fallback sections'
   assert.equal(formatNumber(-5, '[<0]"neg "0;0'), 'neg 5');
 });
 
+test('Excel conditional number formats keep the minus sign unless only negative numbers meet the condition', () => {
+  assert.equal(formatNumber(-1500, '[<999950]0.0,"K";[<999950000]0.0,,"M";0.0,,,"B"'), '-1.5K');
+  assert.equal(formatNumber(-30, '[<999950]0.0,"K";[<999950000]0.0,,"M";0.0,,,"B"'), '0.0K', 'no minus on a zero');
+  assert.equal(formatNumber(-0.2, '[Red][<0.5]0%;[Green]0%'), '-20%');
+  assert.equal(formatNumber(-5, '[<=0]0;0'), '-5');
+  assert.equal(formatNumber(-5, '[<>0]0;"none"'), '-5');
+  assert.equal(formatNumber(-5, '[<0]0;0'), '5', 'as Excel: the section is for negative numbers alone');
+  assert.equal(formatNumber(-0.004, '0.00'), '-0.00', 'a format without conditions is as before');
+});
+
 test('xlsx: custom text formats label stored strings and cached formula results', () => {
   const formats = ['0;-0;0;"SKU; "@', '0;"Order "@', '"["@"]"', '0;"literal @"0', '0;-0;0;'];
   const buf = zip({

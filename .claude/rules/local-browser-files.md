@@ -28,7 +28,7 @@ Empty sections of an Excel number format (`formatNumber` in `server/docview.ts`)
 
 Conditions in an Excel number format take precedence over the usual positive, negative and zero sections. The preview uses the first matching comparison or the remaining numeric section, so `[>=1000000]0.0,,"M";[>=1000]0.0,"K";0` shows `1.2K` for 1200 and `999` for 999. Test `server/docview.test.ts`.
 
-A negative number that falls through to an unconditional section in a conditional Excel format keeps its minus sign (e.g. `-5` with `[>=1000000]0.0,,"M";[>=1000]0.0,"K";0` shows `-5`), unless the section itself already formats negatives with `-` or parentheses; a section matched by a condition keeps its own formatting. Test `server/docview.test.ts`.
+A negative number keeps its minus sign in a conditional Excel format, both in a section picked by its condition (`-1500` with `[<999950]0.0,"K";0.0,,"M"` shows `-1.5K`) and in an unconditional one (`-5` with `[>=1000000]0.0,,"M";[>=1000]0.0,"K";0` shows `-5`). A section with its own `-` or parentheses gets no second sign, and one picked by a condition that only negative numbers meet (`[<0]0`) shows none, as in Excel. Test `server/docview.test.ts`.
 
 Excel hour-only clock formats show just the hour. `h` shows `6` and `hh` shows `06` for a time in the sixth hour (`server/docview.test.ts`).
 

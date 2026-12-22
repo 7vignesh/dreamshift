@@ -540,13 +540,13 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   // zero values) hides a zero and `0;` a negative number.
   let pick = v < 0 && sec.length > 1 ? sec[1] : v === 0 && sec.length > 2 ? sec[2] : sec[0]!;
   let negativeSection: string | undefined = sec[1];
+  let matched = false; // the section was picked by its own condition
   const firstMatches = numberFormatCondition(sec[0]!, v);
   const secondMatches = numberFormatCondition(sec[1] ?? '', v);
   if (firstMatches !== undefined || secondMatches !== undefined) {
     // Excel tests conditions in order. The remaining numeric section handles values outside the conditions.
     const numericCount = sec.length;
     let index: number;
-    let matched = false;
     if (firstMatches) {
       index = 0;
       matched = true;
@@ -558,9 +558,11 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     else index = 2;
     if (index >= numericCount) return general();
     pick = sec[index]!;
-    // A negative number that fell through to an unconditional section keeps its minus sign, as in Excel.
+    // A negative number keeps its minus sign, as in Excel: -5 is -5 with `[<10]0;0`. A section picked by a condition that
+    // only negative numbers meet (`[<0]0`) shows it without one.
     const barePick = pick.replace(BRACKETS, '');
-    negativeSection = matched || /[(-]/.test(barePick) ? barePick : undefined;
+    const onlyNegative = matched && !numberFormatCondition(pick, 0) && !numberFormatCondition(pick, -v);
+    negativeSection = onlyNegative || /[(-]/.test(barePick) ? barePick : undefined;
   }
   const bare = pick.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(BRACKETS, '');
   if (/^general$/i.test(bare.trim())) return general();
@@ -656,11 +658,13 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const cur = /\[\$([^\]-]+)/.exec(pick)?.[1] ?? /["]?([€$£¥₹])["]?/.exec(pick.replace(BRACKETS, ''))?.[1];
   // Text around the number stays: `0.0,"K"` is 1.2K, `0 "items"` 3 items, `"USD "#,##0` USD 1,234.
   if (pct) s += '%';
+  // In a section picked by its condition a number that rounds to zero has no minus: -30 is 0.0K with `[<999950]0.0,"K"`.
+  const zero = matched && !/[1-9]/.test(s);
   const [before, after, lead] = textAround(pick, cur);
   s = before + s + after;
   // The sign goes where the format puts it: "+$#,##0" is +$1,234.
   if (cur && !(before + after).includes(cur)) s = lead === null ? `${s} ${cur}` : `${lead}${cur}${s.slice(lead.length)}`;
-  const neg = v < 0 && !negativeSection;
+  const neg = v < 0 && !negativeSection && !zero;
   const paren = v < 0 && negativeSection && /\(/.test(negativeSection);
   return paren ? `(${s})` : neg || (v < 0 && negativeSection && !paren && /-/.test(negativeSection)) ? `-${s}` : s;
 }
