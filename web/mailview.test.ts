@@ -61,6 +61,13 @@ test("plain-text mail folds 'Mit ... Grüßen' sign-offs", () => {
   }
 });
 
+test("plain-text mail folds Swiss sign-offs, written with ss for ß", () => {
+  for (const signoff of ["Freundliche Grüsse", "Mit freundlichen Grüssen", "Herzliche Grüsse", "Liebe Grüsse", "Gruss"]) {
+    const t = `Hoi Max,\n\nsiehe unten.\n\n${signoff}\nJane Muster\nMuster AG`;
+    assert.equal(trimText(t).rest, "Jane Muster\nMuster AG", signoff);
+  }
+});
+
 test("trimText keeps a message that goes on after its thanks", () => {
   for (const next of ["Could you send me the signed contract by Friday?", "Kannst du mir den Vertrag bis Freitag schicken?", "One more thing: the meeting moved to\n3pm.\n\nSam", "See attached.", "Can you call me"]) {
     const t = `Hi Max,\n\nThanks!\n\n${next}`;

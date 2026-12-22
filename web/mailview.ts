@@ -77,9 +77,10 @@ export function recipientsLine(to: string | undefined, cc: string | undefined, m
   return `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
 }
 
-// Sign-off lines after which a mail's tail (name, title, address, legal footer) folds away. One short line.
+// Sign-off lines after which a mail's tail (name, title, address, legal footer) folds away. One short line. "ß" is
+// also "ss", as Swiss German writes it ("Freundliche Grüsse", "Mit freundlichen Grüssen").
 const SIGNOFF =
-  /^(viele|beste|liebe|herzliche|freundliche|schöne|sonnige) grüße[,.!]?$|^(mit (freundlichen|besten|herzlichen) grüßen|mfg|vg|lg|bg|gruß|grüße|danke( dir| euch| ihnen)?|vielen dank|besten dank|beste grüsse|viele grüsse|liebe grüsse)[,.!]?$|^(best|kind|warm|many thanks and best)( regards| wishes)?[,.!]?$|^(regards|best regards|kind regards|warm regards|cheers|thanks|thank you|many thanks|all the best|best wishes|sincerely|yours|talk soon|speak soon)[,.!]?$/i;
+  /^(viele|beste|liebe|herzliche|freundliche|schöne|sonnige) grü(ß|ss)e[,.!]?$|^(mit (freundlichen|besten|herzlichen) grü(ß|ss)en|mfg|vg|lg|bg|gru(ß|ss)|grü(ß|ss)e|danke( dir| euch| ihnen)?|vielen dank|besten dank)[,.!]?$|^(best|kind|warm|many thanks and best)( regards| wishes)?[,.!]?$|^(regards|best regards|kind regards|warm regards|cheers|thanks|thank you|many thanks|all the best|best wishes|sincerely|yours|talk soon|speak soon)[,.!]?$/i;
 
 /** Whether one line is a sign-off ("Viele Grüße", "Best,", "Cheers"). */
 // "Gruß Reiner", "Viele Grüße, Jakob", "Best, Jane Doe": a sign-off with the name on the same line.

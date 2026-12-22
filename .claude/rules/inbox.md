@@ -68,3 +68,5 @@ Gmail's HTML mail can reference an inline image by Content-ID even when the imag
 Gmail body selection skips attached message parts and their descendants, even when they appear before the outer message body. The attachment still appears in the file list when Gmail gives it a filename.
 
 Calendar (`web/inboxcalendar.ts`): when two accounts contain the same provider event and occurrence, the agenda prefers a copy the person has not declined. The row opens that copy in its own account. Test `web/inboxcalendar.test.ts`.
+
+A plain-text mail folds its tail after a sign-off (`trimText` and `SIGNOFF` in `web/mailview.ts`); a German one is also known in Swiss spelling, "ss" for "ß" ("Freundliche Grüsse", "Mit freundlichen Grüssen", "Gruss"), as the Email channel's `SIGNOFF` in `server/email.ts` reads it. Test in `web/mailview.test.ts`.
