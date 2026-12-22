@@ -42,7 +42,12 @@ export function removeSpeechFillerWords(
     `(?<![\\p{L}\\p{N}_])(?:(${cuePattern || "(?!)"})(?![\\p{L}\\p{N}_])|(?:${words.map(escapeRegex).join("|")})(?![\\p{L}\\p{N}_])[,.]?)`,
     "giu",
   );
-  const filtered = text.replace(pattern, (_match, cue: string | undefined) => cue ?? "");
+  const filtered = text.replace(pattern, (match, cue: string | undefined, at: number) => {
+    const word = match.replace(/[,.]$/, "");
+    const name = word === word.toUpperCase(); // HM Revenue, UM
+    const unit = /^(?:hm|ah)$/i.test(word) && /\p{N}[^\S\r\n]$/u.test(text.slice(0, at)); // 800 hm, 100 Ah
+    return cue ?? (name || unit ? match : "");
+  });
   return filtered
     .replace(/[^\S\r\n]{2,}/g, " ")
     .replace(/[^\S\r\n]*([\r\n])[^\S\r\n]*/g, "$1")

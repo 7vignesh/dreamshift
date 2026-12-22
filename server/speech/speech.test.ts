@@ -105,6 +105,11 @@ test('a custom speech address keeps a version inside its path (DeepInfra: …/v1
   assert.equal(customUrl('https://api.groq.com/openai'), 'https://api.groq.com/openai/v1/audio/transcriptions');
 });
 
+test('words: a name in capitals and a unit after a number are not filler words', () => {
+  for (const [s, lang] of [['Send it to HM Revenue and Customs', 'en'], ['I go to UM in Michigan', 'en'], ['Die Tour hat 800 hm und 12 km', 'de'], ['A 100 Ah battery', 'en']]) assert.equal(removeSpeechFillerWords(s, lang), s);
+  assert.equal(removeSpeechFillerWords('Take 3, hm, or uh 4', 'en'), 'Take 3, or 4');
+});
+
 test('words: filler words out, the dictionary spells names', () => {
   assert.equal(removeSpeechFillerWords('Um, I think, uh, we should go.', 'en'), 'I think, we should go.');
   assert.equal(removeSpeechFillerWords('Hm, ähm, ich wollte öhm kurz fragen, ähem.', 'de'), 'ich wollte kurz fragen,');
