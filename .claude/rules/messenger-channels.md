@@ -41,6 +41,8 @@ See also (notes that name the same files; read them before you change shared rul
 
 Discord inline code and deep headings (`toDiscord` in `server/discord.ts`): inline code is set aside like fenced code blocks so image links inside backticks stay verbatim, and `####`–`######` headings pass through `unbold` so `#### **Summary**` becomes `**Summary**` instead of `****Summary****`; test in `server/discord.test.ts`.
 
+Code in a mail of the Email channel (`toEmail` in `server/email.ts`) goes out as written, fenced and inline: a link, an image or blank lines in it are part of the code, as on the other messengers. Test in `server/email.test.ts`.
+
 A dead line (the computer slept, a VPN or NAT dropped it): Node's WebSocket sends no `close` until the other side answers, so Slack and Discord give the socket up 5 s after they close it (`drop` in `connect` of `server/slack.ts` and `server/discord.ts`) and open a new one; Slack then fetches what it missed (`catchUp`). Test in `server/slack.test.ts`.
 
 The conversion's own marks (`toTelegram`, `toDiscord`, `toSlack`): the message loses `\u0000` (the mark a part set aside carries) before anything else, as it already does in `toChatText`, and on Slack `\u0001` (bold, until it becomes `*`) with it. A message of the agent's or the person's that holds one of them — bytes of a file, a terminal capture, a log line — was read as such a mark and came back carrying another part's text, or `undefined`; the restore step also keeps text it finds no part for. Tests in `server/telegram.test.ts`, `server/discord.test.ts` and `server/slack.test.ts`.
