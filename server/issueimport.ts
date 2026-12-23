@@ -311,9 +311,11 @@ export async function importGithub(personId: string | null, repos: string[]): Pr
   for (const id of gone) {
     const [repo, n] = id.split('#');
     try {
-      items.push(fromGithub(repo, JSON.parse(await ghApi(person, [`repos/${repo}/issues/${n}`, '--jq', GH_ISSUE])) as GithubIssue, personOf));
+      const g = JSON.parse(await ghApi(person, [`repos/${repo}/issues/${n}`, '--jq', GH_ISSUE])) as GithubIssue;
+      // Moved to another repository: GitHub answers with the issue there, whose number is another issue's here.
+      if (g.number === Number(n)) items.push(fromGithub(repo, g, personOf));
     } catch {
-      // deleted or moved there: it stays as it is here
+      // deleted there: it stays as it is here
     }
   }
   return importIssues(personId, items);

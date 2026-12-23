@@ -410,6 +410,18 @@ test('GitHub: the repository picker lists every page, not only the first 100', a
   assert.ok(fs.readFileSync(asked, 'utf8').split('\n').includes('--paginate'));
 });
 
+test('GitHub: an issue moved to another repository stays as it is, and never closes the one with its new number', async () => {
+  const issue = (number: number, state: 'open' | 'closed') => ({ number, title: `Issue ${number}`, state, labels: [], assignees: [], url: '', created: '2026-01-01T00:00:00Z' });
+  issues.importIssues(null, [7, 12].map((n) => fromGithub('acme/moved', issue(n, 'open'), () => null)));
+  // #7 is no longer in the open list; asked for it, GitHub follows the move and answers with #12 of the other repository.
+  const bin = path.join(dir, '.local', 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\ncase "$*" in *state=open*) echo '${JSON.stringify(issue(12, 'open'))}' ;; *issues/7*) echo '${JSON.stringify(issue(12, 'closed'))}' ;; esac\n`, { mode: 0o755 });
+  const { importGithub } = await import('./issueimport.ts');
+  assert.equal((await importGithub(null, ['acme/moved'])).updated, 0);
+  assert.deepEqual(issues.openImported(null, 'github').map((e) => e.github).filter((id) => id?.startsWith('acme/moved')), ['acme/moved#7', 'acme/moved#12']);
+});
+
 test('CSV: a label or a group name cut at its limit is kept whole, never half an emoji', () => {
   const { items } = fromCsv(parseCsv(`Title,Labels,Project\nShip it,"${'a'.repeat(29)}🚀x","${'g'.repeat(59)}🚀x"\n`), 'x.csv');
   assert.deepEqual(items[0].labels, ['a'.repeat(29)]);
