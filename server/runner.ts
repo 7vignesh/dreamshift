@@ -501,14 +501,16 @@ function couldTakeOver(task: Task, except: string): boolean {
   return subscriptionsFor(person).some((p) => p.id !== except && !blocksReloginProvider(task, p) && fitsTask(p, task) && looksReady(p, person) && task.providerRetryAt?.[p.id] !== null);
 }
 
-/** The model a task runs on after it moved to `to`: the one it had there before (back from a limit), else for an
- *  automatic task the same tier (strong or fast) on `to`, else `to`'s first model. */
+/** The model a task runs on after it moved to `to`: for an automatic task its tier now (strong or fast) on `to`, else
+ *  the one it had there before (back from a limit), else `to`'s first model. */
 async function modelOn(to: Provider, task: Task): Promise<string> {
-  if (task.limitFrom?.provider === to.id) return task.limitFrom.model;
-  if (task.route && task.route.pick !== 'pending') {
+  const before = task.limitFrom?.provider === to.id ? fitModel(to, task.limitFrom.model) : null;
+  const pick = task.route?.pick;
+  if (pick && pick !== 'pending') {
     const tiers = await tierModelsFor(to, task.owner ?? null);
-    return task.route.pick === 'sonnet' ? tiers.fast : tiers.strong;
+    return (pick === 'sonnet' ? tiers.fast : tiers.strong) || (before ?? '');
   }
+  if (before !== null) return before;
   if (to.kind === 'claude') return 'opus';
   const saved = to.models[0] ?? KINDS[to.kind].models[0] ?? '';
   if (saved || !LOOP_KINDS.has(to.kind)) return saved;
@@ -8743,9 +8745,9 @@ async function moveUp(id: string): Promise<boolean> {
       }
     }
     const goesBack = to.id === was.home;
-    const between = goesBack ? '' : await modelOn(to, t);
+    const model = await modelOn(to, t);
     // These run only with a model named (claudeEnv): without one the next turn would fail.
-    if (!goesBack && !between && LOOP_KINDS.has(to.kind)) {
+    if (!goesBack && !model && LOOP_KINDS.has(to.kind)) {
       out.add(to.id);
       continue;
     }
@@ -8753,7 +8755,6 @@ async function moveUp(id: string): Promise<boolean> {
     const now = getTask(id);
     if (!now || now.provider !== was.provider || (now.owner ?? null) !== was.owner || now.limitFrom?.provider !== was.home || wayUp(now, out)?.id !== to.id) return false;
     const limitFrom = now.limitFrom;
-    const model = goesBack ? fitModel(to, limitFrom.model) : between;
     updateTask(id, { provider: to.id === 'claude' ? undefined : to.id, model, limitFrom: goesBack ? null : limitFrom });
     activity(id, 'provider', `${goesBack ? 'Back on' : 'Moved up to'} ${to.name}${model ? ` (${model})` : ''}: it has room again`);
     // It waited for a limit on the other provider too: it goes on now.
