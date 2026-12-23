@@ -18,6 +18,7 @@ import path from 'node:path'
 import { loadConnectors, saveConnectors } from './connectors.mjs'
 import { readJson, writeJson } from './util.mjs'
 import { GOOGLE_KEYS } from './googleclient.mjs'
+import { emailOf } from './signin.mjs'
 
 /** The day the phone-held kind goes (server/vault.ts PHONE_ACCOUNTS_UNTIL): until then old ones still run here. */
 export const PHONE_ACCOUNTS_UNTIL = '2027-06-30'
@@ -63,7 +64,7 @@ export function grantEnv(c, token, { dir, expiresAt, scopes, account } = {}) {
   if (p === 'google') {
     // workspace-mcp reads its login from a file: one with this access token only (no refresh token), in a folder of
     // this approval that goes when the approval's server stops.
-    const email = String(c.protected?.email ?? account ?? c.email ?? '').trim().toLowerCase()
+    const email = String(c.protected?.email ?? account ?? emailOf(c) ?? '').trim()
     if (!email || /[/\\\0]/.test(email) || email.startsWith('.')) throw new Error('No account address for this sign-in.')
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
     const file = path.join(dir, `${email}.json`)
