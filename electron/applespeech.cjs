@@ -216,6 +216,7 @@ function create(o = {}) {
     let streamOk = false;
     let pcmChunks = [];
     let pcmBytes = 0;
+    let totalPcmBytes = 0;
     let lastFallbackBytes = 0;
     let fallbackBusy = false;
     let fallbackTimer = null;
@@ -232,9 +233,9 @@ function create(o = {}) {
     });
 
     const runFallback = () => {
-      if (stopped || fallbackBusy || pcmBytes <= lastFallbackBytes || pcmBytes < 16000) return;
+      if (stopped || fallbackBusy || totalPcmBytes <= lastFallbackBytes || pcmBytes < 16000) return;
       fallbackBusy = true;
-      lastFallbackBytes = pcmBytes;
+      lastFallbackBytes = totalPcmBytes;
       const wav = pcmToWav(Buffer.concat(pcmChunks));
       const p = transcribe(wav, wanted, detect)
         .then((r) => {
@@ -264,6 +265,7 @@ function create(o = {}) {
               streamOk = true;
               pcmChunks = [];
               pcmBytes = 0;
+              totalPcmBytes = 0;
             }
             if (!stopped) onText(v.live);
           }
@@ -286,6 +288,7 @@ function create(o = {}) {
         if (!streamOk) {
           pcmChunks.push(b);
           pcmBytes += b.length;
+          totalPcmBytes += b.length;
           while (pcmBytes > LIVE_MAX_BYTES && pcmChunks.length > 1) {
             pcmBytes -= pcmChunks.shift().length;
           }
@@ -305,6 +308,7 @@ function create(o = {}) {
         }
         pcmChunks = [];
         pcmBytes = 0;
+        totalPcmBytes = 0;
         try {
           child.stdin.end();
         } catch {}

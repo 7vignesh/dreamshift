@@ -153,3 +153,27 @@ esac`);
     await live.stop();
   }
 });
+
+test('startLive: fallback transcription keeps updating past the 60 s buffer cap', async () => {
+  const o = {
+    ...fake(`case "$1" in
+  available) echo '{"value":"de-DE"}' ;;
+  prepare) echo '{"value":"de-DE"}' ;;
+  transcribe) echo '{"value":"tick"}' ;;
+  *) exit 1 ;;
+esac`),
+    liveFallbackMs: 30,
+  };
+  const seen = [];
+  const live = await create(o).startLive(['de'], [], (t) => seen.push(t));
+  assert.ok(live);
+  try {
+    const sec = Buffer.alloc(32000, 1);
+    for (let i = 0; i < 60; i++) live.push(sec);
+    await until('first fallback at 60 s cap', () => seen.length >= 1, 10_000);
+    live.push(sec);
+    await until('second fallback after 60 s cap', () => seen.length >= 2, 10_000);
+  } finally {
+    await live.stop();
+  }
+});
