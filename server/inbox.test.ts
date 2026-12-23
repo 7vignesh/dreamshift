@@ -847,3 +847,10 @@ test('an Inbox label cut at its limit keeps whole characters', () => {
   assert.equal(source.label, 'a'.repeat(79));
   assert.ok(!/[\uD800-\uDBFF]$/.test(source.label));
 });
+
+test('the Inbox manager runs on the model the person picks in Channels and style, also once it is there', async () => {
+  const mgr = await manager.ensureManager(null);
+  await api('POST', '/api/inbox/auto', { model: 'opus' });
+  assert.equal(getTask(mgr.id)!.model, 'opus');
+  await api('POST', '/api/inbox/auto', { model: '' });
+});

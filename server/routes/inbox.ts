@@ -44,6 +44,7 @@
 //   DELETE /api/inbox/threads/:id
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
+import { setTaskModel } from './tasks.ts';
 import { composeInCode, composeTooLong, fetchInCode, gmailInCode, gmailLabels, searchInCode, type GmailOp, mirrorActions, mirrorInCode, type MirrorState, readableConnectors, readMailInCode, readSlackInCode, sendInCode, slackMembersInCode, slackReactInCode, sendInput, type SendHow, sendsInCode, startInboxSync, syncPerson, syncSoon } from '../inboxsync.ts';
 import { briefThread as brief, threadOfTask, addSource, autoOf, rulesOf, setRules, findThread, linkThreadTask, markResearching, markSent, markStudying, readInbox, recordSent, restoreHeldDraft, setAuto, removeSource, removeThread, requestSend, setStyle, updateSource, updateThread, upsertThread, snoozeSession, wakeSnoozed, type InboxSource, type InboxThread } from '../inbox.ts';
 import { channelName, slackReplyTarget, styleStudyPrompt } from '../../web/inbox-rules.ts';
@@ -390,11 +391,21 @@ export function register(router: Router) {
       if (parts[2] === 'auto' && parts.length === 3 && method === 'POST') {
         if (by === 'agent') return json(res, 403, { error: 'Only the person changes how drafts are made.' });
         const was = autoOf(person).on;
-        const a = setAuto(person, await readBody(req));
+        const body = await readBody(req);
+        const a = setAuto(person, body);
+        const resolved = await draftModel(person, a).catch(() => null);
+        // The manager that is already there moves too; a way back from a usage limit would undo the pick.
+        const mgr = getTask(readInbox(person).manager ?? '');
+        if (mgr && resolved && (body.provider !== undefined || body.model !== undefined)) {
+          if ((mgr.provider ?? 'claude') !== resolved.provider || mgr.model !== resolved.model) {
+            setTaskModel(ctx, mgr, resolved.provider, resolved.model);
+          }
+          if (mgr.limitFrom) updateTask(mgr.id, { limitFrom: null });
+        }
         // On: the Inbox manager (made now) starts its first round. Off: a round that runs stops.
         if (a.on && !was) void managerRound(person).catch((e: Error) => console.error(`[inbox-manager] ${e.message}`));
         if (!a.on && was) stopManager(person);
-        return json(res, 200, { ...a, resolved: await draftModel(person, a).catch(() => null) });
+        return json(res, 200, { ...a, resolved });
       }
       if (parts[2] === 'rules' && parts.length === 3 && method === 'POST') {
         // The person or any of their agents (the person's choice: agents do everything a person can).

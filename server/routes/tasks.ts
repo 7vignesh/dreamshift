@@ -444,7 +444,7 @@ const LOCAL_ONLY = 'On a shared server chats run on this server only.';
 
 /** Move a task to another provider and/or model. The next turn starts a new session on it (with a handover). `back`:
  *  the name of the subscription it goes back to once that has room (a move at a usage limit). */
-function setTaskModel(ctx: Ctx, task: Task, provider: string, model: string, back?: string) {
+export function setTaskModel(ctx: Ctx, task: Task, provider: string, model: string, back?: string) {
   const p = getProvider(provider);
   // A model picked by hand (or by the task's agent) wins: Automatic routing ends for this task.
   updateTask(task.id, {
