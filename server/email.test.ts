@@ -16,7 +16,7 @@ process.env.HOME = path.join(dir, 'home');
 process.env.TASKDESK_KIT_HOME = path.join(dir, 'kit');
 process.env.TASKDESK_KIT_SECRETS = 'file';
 
-const { commandOf, internalAddress, isAutomatic, senderVerified, serversFor, splitMail, toEmail, withRest, isAddress } = await import('./email.ts');
+const { commandOf, internalAddress, isAutomatic, resultClauses, senderVerified, serversFor, splitMail, toEmail, withRest, isAddress } = await import('./email.ts');
 
 const headers = (h: Record<string, string>) => ({ headers: new Map(Object.entries(h)) }) as never;
 
@@ -71,6 +71,29 @@ test('a sender counts only when the provider confirmed the From domain', () => {
   const icloud = (dmarc: string) => ['bimi.icloud.com; bimi=none', 'arc.icloud.com; arc=none', `dmarc.icloud.com; dmarc=${dmarc} header.from=example.com`];
   assert.equal(senderVerified(icloud('pass'), from, ['icloud.com']), true, 'the verdict below bimi and arc');
   assert.equal(senderVerified([...icloud('fail'), ...icloud('pass')], from, ['icloud.com']), false, 'a forged pass below that verdict');
+});
+
+test('Authentication-Results is read by its RFC 8601 tokens, not by every ";"', () => {
+  const from = 'ada@example.com';
+  const G = ['google.com'];
+  const no = (h: string[], why: string) => assert.equal(senderVerified(h, from, G), false, why);
+  // A ";" or a space inside a quoted string (a local part the sender chose) never starts a clause or a property.
+  no(['mx.google.com; spf=pass smtp.mailfrom="a;dmarc=pass header.from=example.com b"@evil.test; dmarc=fail header.from=example.com'], 'a ";" in a quoted local part');
+  no(['mx.google.com; spf=pass smtp.mailfrom="a; dkim=pass header.d=example.com"@evil.test; dmarc=fail header.from=example.com'], 'a "; " in a quoted local part');
+  no(['mx.google.com; spf=pass smtp.mailfrom="a\\";dmarc=pass header.from=example.com b"@evil.test; dmarc=fail header.from=example.com'], 'an escaped quote does not end the quoted string');
+  // An escaped ")" (a quoted-pair) does not end a comment, nested comments are dropped whole.
+  no(['mx.google.com; spf=pass (domain of "x\\) \; dmarc=pass header.from=example.com y"@evil.test designates 192.0.2.1) smtp.mailfrom=evil.test; dmarc=fail header.from=example.com'], 'an escaped ")" in a comment');
+  no(['mx.google.com; spf=pass (a (b) ; dmarc=pass header.from=example.com) smtp.mailfrom=evil.test; dmarc=fail header.from=example.com'], 'a nested comment');
+  no(['mx.google.com; spf=pass (a \\( b) ; dmarc=pass header.from=example.com) smtp.mailfrom=evil.test'], 'an escaped "(" does not open a nested comment');
+  // "none" (the provider checked nothing) is the provider's verdict: a header below it never decides.
+  no(['mx.google.com; none', 'mx.google.com; dkim=pass header.d=example.com'], 'a forged pass below the provider\'s "none"');
+  no(['mx.google.com; none'], '"none" alone');
+  // What providers really write still counts.
+  const yes = (h: string[], why: string) => assert.equal(senderVerified(h, from, G), true, why);
+  yes(['mx.google.com; spf=pass (google.com: domain of "a;b"@example.com designates 192.0.2.1 as permitted sender) smtp.mailfrom="a;b"@example.com'], 'a quoted local part of the From domain');
+  yes(['mx.google.com;\r\n       dkim=pass header.i=@example.com header.s=s1 header.b=AbC;\r\n       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=example.com'], 'a folded header');
+  yes(['mx.google.com 1; dkim = pass header.d = example.com'], 'an authserv-id with a version, spaces around "="');
+  assert.deepEqual(resultClauses('MX.Example.com; spf=pass (a "(b)" \\) c) smtp.mailfrom="x;y z"@Example.com; none'), [['mx.example.com'], ['spf=pass', 'smtp.mailfrom="x;y z"@example.com'], ['none']]);
 });
 
 test('a forged Authentication-Results header in a parsed mail does not confirm the sender', async () => {

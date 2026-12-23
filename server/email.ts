@@ -272,12 +272,53 @@ export function commandOf(own: string): string | null {
   return `/${lines[0].replace(/^\//, '').toLowerCase()}`;
 }
 
-/** A header without its RFC 5322 comments, "(…)", which the sender can partly fill. */
-const noComments = (h: string) => {
-  let t = h;
-  for (let k = 0; k < 10 && /\([^()]*\)/.test(t); k++) t = t.replace(/\([^()]*\)/g, ' ');
-  return t.replace(/\s+/g, ' ').trim().toLowerCase();
-};
+/**
+ * An Authentication-Results header as its clauses, each a list of words in lower case (RFC 8601 §2.2 with the lexical
+ * rules of RFC 5322 §3.2): a ";" or a space splits only outside a quoted string and outside a comment, comments "(…)"
+ * are dropped (also nested ones), and a backslash escapes the next character in both (a quoted-pair), so "\)" never
+ * ends a comment and "\"" never ends a quoted string. A quoted string stays one word with its quotes, also with a ";"
+ * or a space inside, and spaces around "=" are left out. Everything in a header that the sender could fill (a local part, a comment) thus stays inside its
+ * own word and can never read as a result or a property of its own.
+ */
+export function resultClauses(h: string): string[][] {
+  const clauses: string[][] = [[]];
+  let word = '';
+  let inQuote = false;
+  let comment = 0;
+  const flush = () => {
+    const c = clauses[clauses.length - 1];
+    // Spaces around "=" are allowed (RFC 8601 "dkim = pass"): such parts are one word, "dkim=pass".
+    if (word && c.length && (word.startsWith('=') || c[c.length - 1].endsWith('='))) c[c.length - 1] += word.toLowerCase();
+    else if (word) c.push(word.toLowerCase());
+    word = '';
+  };
+  for (let i = 0; i < h.length; i++) {
+    const ch = h[i];
+    if (ch === '\\' && (inQuote || comment > 0)) {
+      // A quoted-pair: the next character is taken as it is (and left out with the comment it is in).
+      if (inQuote) word += h[i + 1] ?? '';
+      i++;
+    } else if (comment > 0) {
+      if (ch === '(') comment++;
+      else if (ch === ')') comment--;
+    } else if (inQuote) {
+      word += ch;
+      if (ch === '"') inQuote = false;
+    } else if (ch === '"') {
+      word += ch;
+      inQuote = true;
+    } else if (ch === '(') {
+      flush();
+      comment = 1;
+    } else if (ch === ';') {
+      flush();
+      clauses.push([]);
+    } else if (/\s/.test(ch)) flush();
+    else word += ch;
+  }
+  flush();
+  return clauses;
+}
 
 /**
  * Whether the receiving provider confirmed that this mail comes from the From address's domain. Only the
@@ -285,7 +326,7 @@ const noComments = (h: string) => {
  * one of `trusted` or a host under it (RFC 8601 says a provider removes such headers that come from outside). Each
  * result counts only with the properties of its own clause: dmarc=pass for header.from, dkim=pass for header.d/i,
  * spf=pass for smtp.mailfrom, each for the From domain or a domain under it.
- * Of those, only the topmost with a dmarc, dkim or spf result counts (`headers` are in mail order, top first): the
+ * Of those, only the topmost with a dmarc, dkim or spf result (or "none") counts (`headers` are in mail order, top first): the
  * provider adds its verdict above the headers the mail came with, so one below it that names the provider was written
  * by the sender. iCloud and Fastmail write others (bimi, arc, x-csa) above their verdict.
  */
@@ -295,23 +336,24 @@ export function senderVerified(headers: string[], from: string, trusted: string[
   const under = (x: string, base: string) => x === base || x.endsWith(`.${base}`);
   const sameOrSub = (x: string) => x.includes('.') && d.includes('.') && (under(x, d) || under(d, x));
   for (const raw of headers) {
-    const [id, ...clauses] = noComments(raw).split(';').map((c) => c.trim());
-    const authserv = id.split(' ')[0];
+    const [id = [], ...clauses] = resultClauses(raw);
+    const authserv = id[0] ?? '';
     if (!trusted.some((t) => !isSuffix(t) && under(authserv, t))) continue;
-    if (!clauses.some((c) => /^(dmarc|dkim|spf)\b/.test(c))) continue;
-    for (const c of clauses) {
-      // The whole value up to the next space (a quoted one without its quotes), its domain after the last "@": a value
-      // with anything else in it (header.d=example.com_x.evil.test) is no domain, never its first part, and an empty
-      // one (''), so a header.d that is no domain does not fall back to header.i.
+    // A result of dmarc, dkim or spf, or "none" (RFC 8601: the provider checked nothing), is the provider's verdict.
+    if (!clauses.some((c) => /^(dmarc|dkim|spf)\b/.test(c[0] ?? '') || c[0] === 'none')) continue;
+    for (const [result = '', ...props] of clauses) {
+      // A property is a whole word of its own clause. Its value (a quoted one without its quotes), its domain after the
+      // last "@": a value with anything else in it (header.d=example.com_x.evil.test) is no domain, never its first
+      // part, and an empty one (''), so a header.d that is no domain does not fall back to header.i.
       const prop = (k: string) => {
-        const v = new RegExp(`(?:^|\\s)${k.replace('.', '\\.')}=("[^"]*"|\\S+)(?=\\s|$)`).exec(c)?.[1];
-        if (v === undefined) return undefined;
-        const dom = v.replace(/^"(.*)"$/, '$1').replace(/^.*@/, '');
+        const w = props.find((x) => x.startsWith(`${k}=`));
+        if (w === undefined) return undefined;
+        const dom = w.slice(k.length + 1).replace(/^"(.*)"$/, '$1').replace(/^.*@/, '');
         return /^[a-z0-9.-]+$/.test(dom) ? dom : '';
       };
-      if (/^dmarc=pass\b/.test(c) && sameOrSub(prop('header.from') ?? '')) return true;
-      if (/^dkim=pass\b/.test(c) && sameOrSub(prop('header.d') ?? prop('header.i') ?? '')) return true;
-      if (/^spf=pass\b/.test(c) && sameOrSub(prop('smtp.mailfrom') ?? '')) return true;
+      if (result === 'dmarc=pass' && sameOrSub(prop('header.from') ?? '')) return true;
+      if (result === 'dkim=pass' && sameOrSub(prop('header.d') ?? prop('header.i') ?? '')) return true;
+      if (result === 'spf=pass' && sameOrSub(prop('smtp.mailfrom') ?? '')) return true;
     }
     // Checks on first trusted header did not confirm the sender. headers further down cannot overrule it.
     return false;
