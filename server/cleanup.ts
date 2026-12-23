@@ -11,14 +11,16 @@
 // - Every process of a task carries TASKDESK_TASK=<id> in its environment: the session gets it (runner.ts, and
 //   through the Mac channel macplace.ts / macagent.ts) and every child inherits it, also across setsid and daemons.
 // - A task is live while its Claude Code session runs here: a session process (`claude … stream-json`,
-//   TASKDESK_SESSION=1) with that tag whose parent is a running service (PPID ≠ 1).
+//   TASKDESK_SESSION=1) with that tag whose parent is a running service (PPID ≠ 1). The other engines (Codex,
+//   Antigravity, ACP agents, Dreamshift's own loop) have no such process, so a task is also live while a turn of it
+//   runs in the service (Task.busy).
 // - A session process whose service is gone (PPID 1: the service restarted or crashed) is ended at once: recover()
 //   starts a new one for the task, and two must never work on one session file.
 // - The other processes of a task end GRACE_MS after the task stopped being live (the next turn usually follows
 //   within seconds: a dev server survives turn to turn, not a task that is done or waits for the person).
-// - A simulator that boots while tasks are live belongs to them; it is shut down once none of them has been live for
-//   GRACE_MS, never while Simulator.app is in front. One that boots while no task is live, or was booted before the
-//   first sweep ever, is the person's and is never touched.
+// - A simulator that boots while Claude Code sessions run belongs to their tasks; it is shut down once none of those
+//   has been live for GRACE_MS, never while Simulator.app is in front. One that boots while no session runs, or was
+//   booted before the first sweep ever, is the person's and is never touched.
 //
 // Only processes of this user, read with `ps -E`. A process can opt out with `env -u TASKDESK_TASK …`.
 // State (when each task was last live, who owns which simulator boot) is kept in <data>/cleanup.json, so a restart
@@ -27,7 +29,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { DATA_DIR } from './store.ts';
+import { DATA_DIR, listTasks } from './store.ts';
 
 export const GRACE_MS = 10 * 60_000;
 const TICK_MS = 30_000;
@@ -74,10 +76,12 @@ export type Plan = { state: CleanupState; kill: { pid: number; why: string }[]; 
 
 /**
  * One sweep, pure. `first`: no saved state yet (simulators booted now are the person's). `uid`: this user.
+ * `working`: the tasks whose turn runs in the service now, whatever their engine.
  */
-export function plan(prev: CleanupState, procs: Proc[], boots: Boot[], o: { now: number; uid: number; simulatorFront: boolean; first: boolean }): Plan {
+export function plan(prev: CleanupState, procs: Proc[], boots: Boot[], o: { now: number; uid: number; simulatorFront: boolean; first: boolean; working?: string[] }): Plan {
   const mine = procs.filter((p) => p.uid === o.uid);
-  const liveNow = new Set(mine.filter((p) => p.session && p.task && p.ppid !== 1).map((p) => p.task!));
+  const sessions = mine.filter((p) => p.session && p.task && p.ppid !== 1).map((p) => p.task!);
+  const liveNow = new Set([...sessions, ...(o.working ?? [])]);
   const live: Record<string, number> = {};
   const lastLive = (t: string) => (liveNow.has(t) ? o.now : (prev.live[t] ?? o.now));
   const kill: Plan['kill'] = [];
@@ -94,7 +98,7 @@ export function plan(prev: CleanupState, procs: Proc[], boots: Boot[], o: { now:
   const shutdown: Plan['shutdown'] = [];
   for (const b of boots) {
     const k = bootKey(b);
-    const owners = prev.sims[k] ?? (o.first ? [] : [...liveNow]);
+    const owners = prev.sims[k] ?? (o.first ? [] : [...new Set(sessions)]);
     sims[k] = owners;
     for (const t of owners) live[t] = lastLive(t);
     if (owners.length && !o.simulatorFront && owners.every((t) => !liveNow.has(t) && o.now - live[t] >= GRACE_MS)) shutdown.push({ boot: b, tasks: owners });
@@ -166,6 +170,7 @@ export async function sweep(wait = false): Promise<number> {
       uid: os.userInfo().uid,
       simulatorFront: boots.length ? await simulatorFront() : false,
       first,
+      working: listTasks().filter((t) => t.busy).map((t) => t.id),
     });
     for (const k of p.kill) {
       console.log(`cleanup: ending ${k.pid}, ${k.why}`);

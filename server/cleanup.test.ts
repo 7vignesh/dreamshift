@@ -10,7 +10,7 @@ const session = (pid: number, ppid: number, task: string) => `${pid} ${ppid} ${M
 const child = (pid: number, ppid: number, task: string, cmd = 'node vite dev') => `${pid} ${ppid} ${ME} ${cmd} PATH=/usr/bin TASKDESK_TASK=${task}`;
 const sim = (pid: number) => `${pid} 1 ${ME} /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/bin/launchd_sim /Users/j/Library/Developer/CoreSimulator/Devices/${SIM}/data/var/run/launchd_bootstrap.plist`;
 const empty: CleanupState = { live: {}, sims: {} };
-const at = (now: number, extra: Partial<{ simulatorFront: boolean; first: boolean }> = {}) => ({ now, uid: ME, simulatorFront: false, first: false, ...extra });
+const at = (now: number, extra: Partial<{ simulatorFront: boolean; first: boolean; working: string[] }> = {}) => ({ now, uid: ME, simulatorFront: false, first: false, ...extra });
 
 test('parsePs reads tags, sessions and booted simulators', () => {
   const { procs, boots } = parsePs(ps([session(10, SVC, 'a'), child(11, 1, 'a'), sim(700), `900 1 ${ME} /Applications/Claude.app/x/claude --output-format stream-json HOME=/Users/j`]));
@@ -55,6 +55,19 @@ test('a simulator booted while a task works is shut down GRACE_MS after the task
   assert.deepEqual(p.shutdown, []);
   assert.deepEqual(plan(p.state, [], [boot], at(GRACE_MS, { simulatorFront: true })).shutdown, []);
   assert.deepEqual(plan(p.state, [], [boot], at(GRACE_MS)).shutdown.map((s) => s.boot), [boot]);
+});
+
+test('a task whose turn runs in the service is live without a Claude Code session (Codex, Antigravity, ACP, the own loop)', () => {
+  const left = parsePs(ps([child(11, 1, 'a'), child(12, 1, 'b')])).procs;
+  let p = plan(empty, left, [], at(0, { working: ['a'] }));
+  // A turn longer than the grace period: its dev server stays, the finished task's goes.
+  p = plan(p.state, left, [], at(GRACE_MS * 3, { working: ['a'] }));
+  assert.deepEqual(p.kill.map((k) => k.pid), [12]);
+  // The grace period counts from the last sweep that saw the turn.
+  const mine = parsePs(child(11, 1, 'a')).procs;
+  p = plan(p.state, mine, [], at(GRACE_MS * 4 - 1));
+  assert.deepEqual(p.kill, []);
+  assert.deepEqual(plan(p.state, mine, [], at(GRACE_MS * 4)).kill.map((k) => k.pid), [11]);
 });
 
 test("the person's simulators are never touched", () => {
