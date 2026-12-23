@@ -229,7 +229,7 @@ export function gatewayServer(person: Pick<Person, 'id' | 'linuxUser' | 'gateway
 const NAME = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
 const known = new Map<string, { at: number; names: Promise<string[]> }>();
 /** The person's registered connectors, from their kit (cached for a minute; null when the kit cannot be asked). */
-async function personServerNames(person: KitPerson): Promise<string[] | null> {
+export async function personServerNames(person: KitPerson): Promise<string[] | null> {
   const hit = known.get(person.id);
   if (hit && Date.now() - hit.at < 60_000) return hit.names.catch(() => null);
   const names = listConnectors(person, false).then((l) => l.filter((c) => c.state === 'registered').map((c) => c.name));

@@ -63,6 +63,7 @@ import { openTerminal, terminalOutput } from '../terminal.ts';
 import { ACTIONS, applyAction, isItemId, sessionItems, isMailConnector, itemsFor, loadStored, localCuaState, loginsState, openItems, phoneState, resolve, saveStored, serverCuaState, messengerState, type Action, type Detected, type ItemId, type Platform } from '../setupitems.ts';
 import { createServerPreset, desktopOpen } from '../desktopwindows.ts';
 import { kitLink } from '../kitcmd.ts';
+import { personServerNames } from '../mcp.ts';
 
 /** The messenger item (id 'whatsapp'): WhatsApp's cheap summary of `GET /api/whatsapp` and every other messenger's
  *  `GET /api/channels/<id>`; done once any of them is linked with someone allowed. */
@@ -108,7 +109,10 @@ async function detect(ctx: Ctx): Promise<Partial<Record<ItemId, Detected>>> {
     ? { ok: true, detail: [login || (server.length ? plural(server.length, 'Claude account') : ''), ...others.map((p) => p.name)].filter(Boolean).join(', ') }
     : { ok: false };
   const places = listPlaces(person).filter((p) => p.id !== 'mac');
-  const conns = s.connections.filter((c) => !/^taskdesk$/i.test(c));
+  // A shared server: the person's own connectors, from their kit (the service's ~/.claude.json holds none of them).
+  const me = isMultiplayer() ? ctxPerson(ctx) : undefined;
+  const names = me ? ((await personServerNames(me)) ?? []) : s.connections;
+  const conns = names.filter((c) => !/^taskdesk$/i.test(c));
   const wa = messengersState(person);
   const phones = phonesOf(person);
   const ui = s.caps;
@@ -122,7 +126,7 @@ async function detect(ctx: Ctx): Promise<Partial<Record<ItemId, Detected>>> {
     iphone: phoneState({ mesh: ui.mesh, phones: phones.map((d) => d.name ?? ''), seen: phoneSeen(person) }),
     whatsapp: wa,
     desktop: stored.desktopAt ? { ok: true, detail: 'Desktop app seen' } : { ok: false },
-    mail: mailState(person, s.connections),
+    mail: mailState(person, names),
   };
   // The GitHub CLI's login (as the person): known within a minute of a sign-in; the app asks again by itself.
   const gh = await githubLoginSettled(isMultiplayer() ? ctxPerson(ctx) : undefined);
