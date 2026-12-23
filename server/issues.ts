@@ -811,6 +811,19 @@ export function syncFromTask(task: Task) {
   for (const i of pushed) pushToCard(i);
 }
 
+/** Merge: the other task goes on with this one's work, so the to-dos this one does go with it (open ones a person
+ *  handed over; its own `auto` issue closes with its Archive). Else that Archive would set them Done (`syncFromTask`)
+ *  and start what waits for them (`checkWaiting`). */
+export function issuesMerged(from: string, into: string) {
+  const f = load();
+  const moved = f.issues.filter((i) => i.agentTask === from && !i.auto && !closed(i.status));
+  if (!moved.length) return;
+  for (const i of moved) apply(f, i, { agentTask: into }, 'taskdesk');
+  save(f);
+  // A done card's to-do follows, else the next sync writes the merged task back.
+  for (const i of moved) pushToCard(i);
+}
+
 /** The task is gone: an issue Dreamshift made for it goes too; one handed to it goes back to the list, undone. */
 export function taskGone(taskId: string) {
   const f = load();

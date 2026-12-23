@@ -12,7 +12,7 @@ import { promptTitle } from '../firsttitle.ts';
 import { isAuto, ROUTE_MODES, ROUTE_START, type RouteMode } from '../modelroute.ts';
 import { dropStaleGrants } from '../vaultmcp.ts';
 import { cardTodoFields, getTodo } from '../todos.ts';
-import { doneBlockers, issueForTask, issueOfCard, remindsWhom, setWaitHooks, startedByAgent } from '../issues.ts';
+import { doneBlockers, issueForTask, issueOfCard, issuesMerged, remindsWhom, setWaitHooks, startedByAgent } from '../issues.ts';
 import { sideChatNote, todoTaskPrompt, type DoneBlocker } from '../prompts.ts';
 import fs from 'node:fs';
 import { answerOffer, buildReport, getStored, mask, previewOf, reportRepo, reportUrl, saveStored, sendReport, SUPPORT_EMAIL, type BuildInput, type ClientInfo, type Report } from '../bugreport.ts';
@@ -936,6 +936,8 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
     stop(task.id);
     const message = mergeMessage(task, into, undefined, takeUnread(task.id));
     activity(task.id, 'merge', 'Merged into', { ref: refOf(into.id) });
+    // Its to-dos go on in the other chat: not Done with this Archive.
+    issuesMerged(task.id, into.id);
     updateTask(task.id, { status: 'archived', pending: null, remindAt: null, workflow: null });
     archiveSideChats(task);
     activity(into.id, 'merge', 'Merged in', { ref: refOf(task.id) });
