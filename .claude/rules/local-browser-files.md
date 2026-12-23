@@ -36,6 +36,8 @@ A negative number keeps its minus sign in a conditional Excel format, both in a 
 
 Excel hour-only clock formats show just the hour. `h` shows `6` and `hh` shows `06` for a time in the sixth hour (`server/docview.test.ts`).
 
+Crossed-out text (`strike` on an Excel font or a PowerPoint run, `server/docview.ts`) shows crossed out, next to an underline when it has both. A cell's style counts, not formatting of single words in it. Test `server/docview.test.ts`.
+
 Excel custom formats apply the text section to shared strings, inline strings, and cached text from formulas. An unescaped `@` inserts the cell text, so `0;-0;0;"SKU "@` displays `SKU 0042` for the string `0042`. Test `server/docview.test.ts`.
 
 Shapes a slide takes over (`showMasterSp` in `slideHtml`, `server/docview.ts`): a slide with `showMasterSp="0"` shows neither its layout's nor its master's shapes; a layout with it hides only the master's. Test `server/docview.test.ts`.

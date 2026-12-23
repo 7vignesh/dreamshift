@@ -425,6 +425,18 @@ test('xlsx: sheets as tabs, shared strings, styles, merges; hidden sheets left o
   assert.ok(html.includes('>second<'));
 });
 
+test('xlsx: a crossed-out cell shows crossed out', () => {
+  const fonts = ['<b/>', '<strike/>', '<strike val="0"/>', '<strike val="1"/><u/>', '<u/>'];
+  const html = xlsxPage('s.xlsx', zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Orders" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `<styleSheet><fonts><font/>${fonts.map((f) => `<font>${f}</font>`).join('')}</fonts><cellXfs><xf/>${fonts.map((_, i) => `<xf fontId="${i + 1}"/>`).join('')}</cellXfs></styleSheet>`,
+    'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${fonts.map((_, i) => `<row r="${i + 1}"><c r="A${i + 1}" s="${i + 1}"><v>${i + 1}</v></c></row>`).join('')}</sheetData></worksheet>`,
+  }), '');
+  const line = (row: number) => /text-decoration:([^;"]*)/.exec(new RegExp(`<tr><th>${row}</th><td[^>]*>`).exec(html)![0])?.[1];
+  assert.deepEqual([1, 2, 3, 4, 5].map(line), [undefined, 'line-through', undefined, 'underline line-through', 'underline']);
+});
+
 test('xlsx: a missing boolean formula result stays blank while cached zero means false', () => {
   const buf = zip({
     'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Check" sheetId="1" r:id="rId1"/></sheets></workbook>`,
@@ -608,6 +620,15 @@ test('pptx: a numbered list shows its numbers, level by level', () => {
   const shown = [...html.matchAll(/<p style="[^"]*">([^<]*)<\/p>/g)].map((m) => m[1]!.replace('\u2002', ' ')).filter((x) => x !== '&#8203;');
   assert.deepEqual(shown, ['1. Plan', 'a) Design', 'b) Review', '2. Build', 'a) Test', '• A note', '1. Again', 'V. Fifth', 'VI. Sixth', '1. In a text box', 'No number']);
   assert.deepEqual([autoNumber(28, 'alphaUcPeriod'), autoNumber(1994, 'romanLcParenBoth'), autoNumber(3, 'arabicPlain'), autoNumber(3, 'circleNumDbPlain')], ['AB.', '(mcmxciv)', '3', '3.']);
+});
+
+test('pptx: crossed-out text shows crossed out', () => {
+  const html = pptxPage('d.pptx', zip({
+    'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide1.xml"/></Relationships>`,
+    'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a" xmlns:r="${R}"><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:rPr strike="sngStrike"/><a:t>$100</a:t></a:r><a:r><a:rPr strike="noStrike"/><a:t>$80</a:t></a:r><a:r><a:rPr u="sng" strike="dblStrike"/><a:t>both</a:t></a:r><a:r><a:rPr u="sng"/><a:t>under</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+  }), '');
+  assert.ok(html.includes('<span style="text-decoration:line-through">$100</span>$80<span style="text-decoration:underline line-through">both</span><span style="text-decoration:underline">under</span>'));
 });
 
 test('docx: a viewer page that lays the document out in the page, from the libraries under the token', () => {

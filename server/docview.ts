@@ -740,7 +740,9 @@ export function xlsxPage(name: string, buf: Buffer, shim: string): string {
       if (font && Number(xf.attrs.fontId ?? 0) !== 0) {
         if (child(font, 'b') && child(font, 'b')!.attrs.val !== '0') css.push('font-weight:600');
         if (child(font, 'i') && child(font, 'i')!.attrs.val !== '0') css.push('font-style:italic');
-        if (child(font, 'u')) css.push('text-decoration:underline');
+        const struck = child(font, 'strike');
+        const lines = [child(font, 'u') ? 'underline' : '', struck && !/^(?:0|false)$/.test(struck.attrs.val ?? '') ? 'line-through' : ''].filter(Boolean);
+        if (lines.length) css.push(`text-decoration:${lines.join(' ')}`);
         const c = rgbOf(child(font, 'color'), theme);
         if (c && c !== '#000000') css.push(`color:${c}`);
       }
@@ -1164,7 +1166,8 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         if (size !== base) css.push(`font-size:${fs(size)}`);
         if (rPr?.attrs.b === '1') css.push('font-weight:700');
         if (rPr?.attrs.i === '1') css.push('font-style:italic');
-        if (rPr?.attrs.u && rPr.attrs.u !== 'none') css.push('text-decoration:underline');
+        const lines = [rPr?.attrs.u && rPr.attrs.u !== 'none' ? 'underline' : '', /^(?:sng|dbl)Strike$/.test(rPr?.attrs.strike ?? '') ? 'line-through' : ''].filter(Boolean);
+        if (lines.length) css.push(`text-decoration:${lines.join(' ')}`);
         const c = color(rPr);
         if (c) css.push(`color:${c}`);
         const text = esc(child(r, 't')?.text ?? '');
