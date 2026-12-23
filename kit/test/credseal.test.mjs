@@ -356,3 +356,22 @@ test('"Fills at once" leaves nothing marked sealed (its sign-in is back in the c
   assert.equal(saved.mail.sealed, undefined)
   assert.equal(saved.mail.level, undefined)
 })
+
+test('sealed connectors answer notifications with 202 without spawning or calling upstream', async () => {
+  const dir = fs.mkdtempSync(path.join(root, 'notify-'))
+  let spawned = 0, fetched = 0
+  fs.writeFileSync(path.join(dir, 'connectors.json'), JSON.stringify({ connectors: { mail: { ...google, level: 'approval', sealed: { at: 'x' } }, remote: { type: 'http', url: 'https://example.invalid/mcp', level: 'approval', sealed: { at: 'x' } } } }))
+  fs.writeFileSync(path.join(dir, 'secrets.json'), JSON.stringify({ taskdesk: { TASKDESK_KIT_GATEWAY_TOKEN: TOKEN } }))
+  const g = gw.serve({ hosts: ['127.0.0.1'], port: 0, single: { name: 'alice', dir }, log: () => {}, runCommand: () => (spawned++, [process.execPath, fake]), f: async () => (fetched++, new Response('{}')) })
+  await listening(g.servers[0])
+  const u = `http://127.0.0.1:${g.servers[0].address().port}/u/alice`
+  try {
+    const note = { jsonrpc: '2.0', method: 'notifications/initialized' }
+    assert.equal((await post(`${u}/mcp/remote`, note)).status, 202)
+    assert.equal((await post(`${u}/mcp/remote`, [note])).status, 202)
+    assert.equal((await post(`${u}/mcp/mail`, note)).status, 202)
+    assert.deepEqual([spawned, fetched], [0, 0])
+  } finally {
+    await g.close()
+  }
+})
