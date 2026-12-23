@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 
 // No DOM in these tests: a tiny Element whose closest() matches by tag name, class or attribute along its parents.
 class El {
@@ -28,12 +30,30 @@ class El {
   }
 }
 (globalThis as any).Element = El;
-const doc = { activeElement: null as El | null };
+const doc = { activeElement: null as El | null, querySelector: () => null };
 (globalThis as any).document = doc;
-const { guardComposing, inField, inOverlay, isTyping, isWebKit } = await import('./typing.ts');
+const { guardComposing, inField, inOverlay, isTyping, isWebKit, ownEsc } = await import('./typing.ts');
 
 const body = new El('BODY');
 const key = (target: El) => ({ target }) as unknown as Event;
+
+test('Esc in a new group or tag field reaches the field, with the To-dos page\'s own listener active', () => {
+  // The page's real listener (Issues.tsx): it runs before the fields (capture), and a field it blurs saves.
+  const src = readFileSync(new URL('./Issues.tsx', import.meta.url), 'utf8');
+  const code = src.slice(src.indexOf('const typing = () => isTyping();'), src.indexOf('window.addEventListener("keydown", on, true)'));
+  const scope = { isTyping, inField, inOverlay, ownEsc, orderOpen: false, active: { current: true }, searchRef: { current: null }, keyState: { current: {} } };
+  const on = new Function(...Object.keys(scope), `${stripTypeScriptTypes(code)}; return on;`)(...Object.values(scope));
+  const press = (attrs: Record<string, string>) => {
+    const did: string[] = [];
+    const field = Object.assign(new El('INPUT', new El('DIV', body, 'issues-pg'), '', attrs), { blur: () => did.push('blur') });
+    doc.activeElement = field;
+    on({ key: 'Escape', target: field, preventDefault: () => {}, stopImmediatePropagation: () => did.push('stop') });
+    doc.activeElement = null;
+    return did;
+  };
+  assert.deepEqual(press({ 'data-own-esc': '' }), [], 'the field cancels by itself');
+  assert.deepEqual(press({}), ['stop', 'blur'], 'any other field: the page leaves it');
+});
 
 test('text fields, selects, editable text and the terminal are fields', () => {
   for (const el of [new El('INPUT', body), new El('TEXTAREA', body), new El('SELECT', body), new El('DIV', body, '', { contenteditable: 'true' }), new El('SPAN', new El('DIV', body, 'term'))])

@@ -30,6 +30,12 @@ export function inOverlay(e?: Event | null): boolean {
   return !!key && OPEN_KEYS.has(key) && (inside(e?.target, OPENER) || (typeof document !== "undefined" && inside(document.activeElement, OPENER)));
 }
 
+/** Esc in a field that cancels by itself (`data-own-esc`: a new group or a tag, which save when they lose the focus).
+ *  A handler in the capture phase runs before the field, so it leaves this key alone. */
+export function ownEsc(e: KeyboardEvent): boolean {
+  return e.key === "Escape" && e.target instanceof Element && !!e.target.closest("[data-own-esc]");
+}
+
 /** Whether a key now is typing: the event's target or the focused element is a field or an embedded page. */
 export function isTyping(e?: Event | null): boolean {
   return inField(e?.target) || (typeof document !== "undefined" && inField(document.activeElement)) || inOverlay(e);

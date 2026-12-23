@@ -29,6 +29,8 @@ Waits for (docs/todos.md "Waits for"): `blockedBy` (ids) and `agentWhenReady` on
 
 If the store cannot read a chat's history, `syncCardTodos` keeps its linked issues until it can read the history again. Rewinding a card still reconciles its to-dos. A card to-do a newer card leaves out becomes Won't do only while nobody touched it: still To do, no activity line by anyone but `taskdesk`, and no due date, reminders or notes; else it stays as a plain to-do without its card.
 
+Esc in the new-group and "+ tag" fields cancels only that field: it carries `data-own-esc`, and the key handlers of the page and of the to-do dialog, which run first (capture), leave the key to it (`ownEsc` in `web/typing.ts`, `typing.test.ts`). Without it the page takes the focus away, which saves a new group or tag, and the dialog closes.
+
 Linear reimport: prioritize the selected teams before capping the missing-ID lookups, or other teams can fill the 1,000-ID budget and leave the selected team's closures forever open. Use the last team key from Linear (the original issue URL for older imports), not Dreamshift's editable group or key. Spare capacity can still find issues that moved; the provider's team filter and the response check decide what may change. Tests in `server/issueimport.test.ts`.
 
 GitHub import: GitHub ignores case in owner and repository names. Compare owner/repo#number without regard to case both when matching a to-do (`extKey` in `server/issues.ts`) and when checking for closures (`missingGithubIssues` in `server/issueimport.ts`). Keep the spelling stored on the to-do. Tests in `server/issueimport.test.ts`.
