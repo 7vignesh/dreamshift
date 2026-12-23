@@ -9,6 +9,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { relayStatus } from './relaystatus.ts';
 import net from 'node:net';
 import path from 'node:path';
 import { personHome } from './authz.ts';
@@ -512,7 +513,7 @@ export function proxyShare(
         headers['content-security-policy'] = 'sandbox allow-forms allow-scripts';
       }
       headers['cache-control'] = headers['cache-control'] ?? 'no-store';
-      res.writeHead(upRes.statusCode ?? 502, headers);
+      res.writeHead(relayStatus(upRes.statusCode), headers);
       upRes.on('error', () => {
         if (!res.destroyed) res.destroy();
       });

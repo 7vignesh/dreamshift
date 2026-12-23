@@ -6,6 +6,7 @@
 // network login), only these two paths. The gateway still checks its bearer key (the gateway key) on every call, as
 // before; Dreamshift passes it on and never reads it.
 import http from 'node:http';
+import { relayStatus } from './relaystatus.ts';
 
 const PATH = /^\/gateway(\/u\/([a-z0-9][a-z0-9-]{0,62})\/(?:connectors|mcp\/[a-z0-9][a-z0-9-]*)\/?)$/;
 export const DEFAULT_GATEWAY_PORT = 7391;
@@ -65,7 +66,7 @@ export function proxyGateway(req: http.IncomingMessage, res: http.ServerResponse
     }
     r.on('error', fail);
     r.on('aborted', fail);
-    res.writeHead(r.statusCode ?? 502, r.headers);
+    res.writeHead(relayStatus(r.statusCode), r.headers);
     r.pipe(res);
   });
   up.on('error', fail);

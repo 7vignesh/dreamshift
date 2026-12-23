@@ -16,6 +16,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import tls from 'node:tls';
+import { relayStatus } from './relaystatus.ts';
 import { domainToASCII } from 'node:url';
 
 export type ProxyConfig = {
@@ -260,7 +261,7 @@ export class SiteProxy {
     upReq.on('response', (up) => {
       const out: http.OutgoingHttpHeaders = {};
       for (const [k, v] of Object.entries(up.headers)) if (!HOP.has(k) && v !== undefined) out[k] = v;
-      res.writeHead(up.statusCode ?? 502, up.statusMessage, out);
+      res.writeHead(relayStatus(up.statusCode), up.statusMessage, out);
       up.pipe(res);
     });
     upReq.on('error', () => {
