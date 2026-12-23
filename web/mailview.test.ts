@@ -241,3 +241,10 @@ test("linkify: Amharic punctuation ends a bare URL", () => {
   const url = "https://example.org/report";
   assert.deepEqual(linkify(`ሪፖርቱን ${url}፣ ነገ`), [{ text: "ሪፖርቱን " }, { text: url, href: url }, { text: "፣ ነገ" }]);
 });
+
+test("linkify: Hindi, Urdu and Arabic punctuation ends a bare URL", () => {
+  const url = "https://example.org/report";
+  for (const mark of ["\u0964", "\u0965", "\u06d4", "\u060c", "\u061b", "\u061f"]) {
+    assert.deepEqual(linkify(`रिपोर्ट ${url}${mark} कल`), [{ text: "रिपोर्ट " }, { text: url, href: url }, { text: `${mark} कल` }]);
+  }
+});

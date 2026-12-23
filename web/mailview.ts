@@ -140,9 +140,10 @@ export function trimText(text: string): { body: string; rest: string } {
 export type Seg = { text: string; href?: string };
 
 // A web address in plain text. Brackets count after the host and in pairs ("…/wiki/Mercury_(planet)"), so the ")" of
-// "(see https://example.com/x)" and the "(" of "https://example.com(new)" stay text, like the punctuation after it.
+// "(see https://example.com/x)" and the "(" of "https://example.com(new)" stay text, like the punctuation after it,
+// also that of Chinese, Japanese, Amharic, Arabic, Urdu (its full stop, U+06D4) and Hindi (the danda, U+0964).
 const PAIR = String.raw`\((?:[^\s<>()]|\([^\s<>()]*\))*\)`;
-const URL_BREAK = String.raw`\s<>()，。；：！？、【】（）「」『』《》〈〉“”‘’\u1361-\u1368`;
+const URL_BREAK = String.raw`\s<>()，。；：！？、【】（）「」『』《》〈〉“”‘’\u1361-\u1368\u060c\u061b\u061f\u06d4\u0964\u0965`;
 const URL_END = String.raw`[^${URL_BREAK}.,;:!?'"]`;
 const WEB_URL = String.raw`https?:\/\/(?:[^${URL_BREAK}/?#]+[/?#](?:[^${URL_BREAK}]|${PAIR})*(?:${URL_END}|${PAIR})|[^${URL_BREAK}]+${URL_END})`;
 
