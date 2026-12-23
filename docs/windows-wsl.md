@@ -46,10 +46,10 @@ To edit from Windows, run `code .` in the folder: VS Code opens it through its W
 ## 4. Start the server and open it in Windows
 
 ```bash
-env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_DATA=/tmp/td-dev TASKDESK_PORT=5271 TASKDESK_MOBILE=0 node server/index.ts
+env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_REPORT_URL=off TASKDESK_DATA=/tmp/td-dev TASKDESK_PORT=5271 TASKDESK_MOBILE=0 node server/index.ts
 ```
 
-Open http://127.0.0.1:5271 in your browser on Windows: WSL passes 127.0.0.1 through to Windows. Ctrl+C stops the server. `/tmp/td-dev` holds all data of this instance; delete it to start fresh.
+Open http://127.0.0.1:5271 in your browser on Windows: WSL passes 127.0.0.1 through to Windows. Ctrl+C stops the server. `/tmp/td-dev` holds all data of this instance; delete it to start fresh. `TASKDESK_REPORT_URL=off` keeps its bug reports on this computer, so a dev instance never sends one to the Dreamshift team (without a GitHub login, the nightly check-up sends failure reports there by itself: [care.md](care.md#4-report-upstream)).
 
 The `[push] no Apple push key` and `[push] no Firebase key` lines are normal here.
 
@@ -62,7 +62,7 @@ This is on purpose. A Windows program an agent starts (WSL can run Windows progr
 To try these actions on a throwaway dev instance, start it with the check off:
 
 ```bash
-env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_LOCAL_CALLERS=off TASKDESK_DATA=/tmp/td-dev TASKDESK_PORT=5271 TASKDESK_MOBILE=0 node server/index.ts
+env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_REPORT_URL=off TASKDESK_LOCAL_CALLERS=off TASKDESK_DATA=/tmp/td-dev TASKDESK_PORT=5271 TASKDESK_MOBILE=0 node server/index.ts
 ```
 
 Then every local caller is the person, agents too. Use it only on an instance whose agents you don't run on anything that matters.

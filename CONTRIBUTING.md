@@ -32,14 +32,14 @@ nvm install                     # only with nvm: the Node version in .nvmrc
 corepack enable pnpm            # pnpm in the version package.json names
 pnpm install
 pnpm build                      # the web UI into dist/
-env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_DATA=/tmp/td-dev TASKDESK_PORT=5271 TASKDESK_MOBILE=0 node server/index.ts
+env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_REPORT_URL=off TASKDESK_DATA=/tmp/td-dev TASKDESK_PORT=5271 TASKDESK_MOBILE=0 node server/index.ts
 ```
 
 If `corepack` is missing (Node 25 and newer no longer ship it) or fails with `Cannot find matching keyid` (a `corepack` older than 0.31.0 ahead on `PATH`), run `npm install -g corepack@latest` and then `corepack enable pnpm` (or install pnpm directly with `npm install -g pnpm`).
 
 On Linux, `pnpm install` builds `node-pty` from source (it ships no Linux build), so it needs Python 3, make and a C++ compiler: `sudo apt install build-essential python3` on Debian and Ubuntu, `sudo dnf install make gcc-c++ python3` on Fedora. It also needs `node-gyp`, which corepack's pnpm brings; with another pnpm, `npm i -g node-gyp` first (otherwise the build stops with `node-gyp: command not found`).
 
-Open http://127.0.0.1:5271. The UI, settings and most pages work at once; agents need a model account (a Claude Code login, or another provider in Settings). `/tmp/td-dev` holds all data of this instance: delete it to start fresh. `pnpm typecheck` and `pnpm test` (about a minute) need no Mac and no model login. Some tests call `jq`, `openssl`, `sqlite3`, `cmp`, `ps` and `unzip`, which a minimal install or a container may lack: `sudo apt install jq openssl sqlite3 diffutils procps unzip` or `sudo dnf install jq openssl sqlite diffutils procps-ng unzip`. Run the tests as a normal user, not root: a few check file ownership and fail as root.
+Open http://127.0.0.1:5271. The UI, settings and most pages work at once; agents need a model account (a Claude Code login, or another provider in Settings). `/tmp/td-dev` holds all data of this instance: delete it to start fresh. `TASKDESK_REPORT_URL=off` keeps its bug reports on this computer, so a dev instance never sends one to the Dreamshift team (without a GitHub login, the nightly check-up sends failure reports there by itself: [docs/care.md](docs/care.md#4-report-upstream)). `pnpm typecheck` and `pnpm test` (about a minute) need no Mac and no model login. Some tests call `jq`, `openssl`, `sqlite3`, `cmp`, `ps` and `unzip`, which a minimal install or a container may lack: `sudo apt install jq openssl sqlite3 diffutils procps unzip` or `sudo dnf install jq openssl sqlite diffutils procps-ng unzip`. Run the tests as a normal user, not root: a few check file ownership and fail as root.
 
 Looking for something to start with? Issues labelled [good first issue](https://github.com/dreamshiftdev/dreamshift/labels/good%20first%20issue) are small and name the files to look at. Comment on one so nobody else picks it, and ask in the issue when you are stuck.
 
@@ -56,7 +56,7 @@ You need Node 22.18 or newer and pnpm (`pnpm install`, then `pnpm typecheck` and
 Try things without touching your real chats on a second instance:
 
 ```bash
-env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_DATA=/tmp/td-test TASKDESK_PORT=5271 node server/index.ts   # then open http://127.0.0.1:5271
+env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_REPORT_URL=off TASKDESK_DATA=/tmp/td-test TASKDESK_PORT=5271 node server/index.ts   # then open http://127.0.0.1:5271
 ```
 
 `env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET` keeps a second instance off the running service's unix sockets (on a server they are in the service's environment). A test instance must never use them; give it socket paths of its own under a fresh tmp dir when you test the sockets. A test instance still runs as you and sees your own Claude Code setup (`~/.claude`, your memory); it never changes your `~/.claude/settings.json`, but only a separate `HOME` (`HOME=/tmp/td-home`) isolates it fully.
