@@ -100,6 +100,10 @@ export function recordUsage(input, now = Date.now()) {
   if (!limits || typeof input.session_id !== 'string') return null
   const u = readUsage()
   for (const [id, e] of Object.entries(u.sessions)) if (!(now - Date.parse(e.at) < KEEP)) delete u.sessions[id]
+  // The same values again are the timed re-run of a session without a new answer: they stay as old as they are, or an
+  // idle terminal's 40% would count as newer than the 99% another session just reported.
+  const had = u.sessions[input.session_id]
+  if (had && WINDOWS.every(([k]) => had[k]?.used === limits[k]?.used && had[k]?.resetsAt === limits[k]?.resetsAt)) return limits
   u.sessions[input.session_id] = {
     entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT || 'cli',
     source: 'terminal',

@@ -1,5 +1,9 @@
-// Pure parsers in lib/usage.mjs (no files touched). Run: node --test test/usage.test.mjs
+// lib/usage.mjs: the pure parsers, and what is recorded (in a home folder of its own). Run: node --test test/usage.test.mjs
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import { currentUsage, overThreshold, parseRateLimits, parseWindows } from '../lib/usage.mjs'
 
@@ -109,6 +113,29 @@ test('currentUsage: takes the newest entry per window and tags its session and s
   assert.equal(cur.fiveHour.session, 'new')
   assert.equal(cur.fiveHour.source, 'desktop')
   assert.equal(cur.sevenDay, undefined)
+})
+
+test('recordUsage: an idle terminal repeating its old values does not hide what another session reported since', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'td-usage-'))
+  const script = `
+    import { currentUsage, recordUsage } from ${JSON.stringify(new URL('../lib/usage.mjs', import.meta.url).href)}
+    const NOW = ${NOW}
+    const used = []
+    const say = (session_id, used_percentage, seconds) => {
+      recordUsage({ session_id, rate_limits: { five_hour: { used_percentage, resets_at: ${inFuture} } } }, NOW + seconds * 1000)
+      used.push(currentUsage(NOW + seconds * 1000).fiveHour.used)
+    }
+    say('idle', 40, 0)
+    say('busy', 99, 30)
+    say('idle', 40, 60) // the status line's timed re-run, no new answer
+    say('idle', 100, 90) // a new answer
+    console.log(JSON.stringify(used))`
+  try {
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, HOME: home, USERPROFILE: home, TASKDESK_KIT_HOME: home, DREAMSHIFT_KIT_HOME: home }, encoding: 'utf8' })
+    assert.deepEqual(JSON.parse(out), [40, 99, 99, 100])
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
 })
 
 test('currentUsage: drops windows that already reset, but keeps ones without a reset time', () => {
