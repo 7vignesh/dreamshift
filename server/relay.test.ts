@@ -429,8 +429,9 @@ test('relay: a last line without a newline keeps the frames after it: the exit c
   const killed = await run('k.sock', `process.stdout.write('{"a":1}\\n{"type":"resu',()=>process.kill(process.pid,'SIGKILL'));`);
   assert.equal(killed.code, 137, 'the kill is seen, not exit 0');
   assert.deepEqual(killed.got, ['{"a":1}', '{"type":"resu']);
-  // stdout ends first, stderr and the exit come later.
-  const late = await run('l.sock', `process.stdout.write('not signed in',()=>{require('fs').closeSync(1);setTimeout(()=>{process.stderr.write('oops\\n',()=>setTimeout(()=>process.exit(3),200));},200);});`);
+  // stdout ends first, stderr and the exit come later. /dev/null takes fd 1 at once: on macOS libuv's next own fd got
+  // number 1, and closing it aborted the child (uv__close asserts fd > STDERR_FILENO), exit 134 instead of 3.
+  const late = await run('l.sock', `process.stdout.write('not signed in',()=>{const fs=require('fs');fs.closeSync(1);fs.openSync('/dev/null','w');setTimeout(()=>{process.stderr.write('oops\\n',()=>setTimeout(()=>process.exit(3),200));},200);});`);
   assert.equal(late.code, 3);
   assert.deepEqual(late.got, ['not signed in']);
   assert.ok(late.errs.includes('oops'), 'stderr after the last line');
