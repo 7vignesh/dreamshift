@@ -292,3 +292,9 @@ test('an address taken off the list is no longer the reply address; one still on
   assert.equal(cfg().to, null);
   assert.deepEqual(cfg().allow, ['ada@example.com']);
 });
+
+test('a parsed mail from a mailing list is automatic (mailparser keeps the List-* headers under one key)', async () => {
+  const parsed = (line: string) => simpleParser(`From: Ada <ada@example.com>\r\nTo: agent@example.com\r\nSubject: Hi\r\n${line}\r\n\r\nHello`);
+  for (const line of ['List-Id: Team <team.example.com>', 'List-Unsubscribe: <mailto:leave@example.com>']) assert.equal(isAutomatic(await parsed(line), 'ada@example.com'), true, line);
+  assert.equal(isAutomatic(await parsed('X-Test: 1'), 'ada@example.com'), false);
+});

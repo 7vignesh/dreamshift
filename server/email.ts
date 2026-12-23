@@ -366,7 +366,8 @@ export function isAutomatic(mail: Pick<ParsedMail, 'headers'>, from: string): bo
   const h = (k: string) => String(mail.headers.get(k) ?? '').toLowerCase();
   if (h('auto-submitted') && h('auto-submitted') !== 'no') return true;
   if (/^(bulk|list|junk|auto_reply)$/.test(h('precedence'))) return true;
-  if (h('list-id') || h('list-unsubscribe') || h('x-autoreply') || h('x-autorespond') || mail.headers.has('x-auto-response-suppress') && /all|oof|autoreply/.test(h('x-auto-response-suppress'))) return true;
+  // mailparser keeps every List-* header under one key, `list`.
+  if (mail.headers.has('list') || h('list-id') || h('list-unsubscribe') || h('x-autoreply') || h('x-autorespond') || mail.headers.has('x-auto-response-suppress') && /all|oof|autoreply/.test(h('x-auto-response-suppress'))) return true;
   return /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply)@/i.test(from);
 }
 
