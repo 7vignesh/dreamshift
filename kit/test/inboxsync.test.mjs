@@ -291,6 +291,11 @@ test('slackText, slackHits, slackConversations', () => {
   assert.equal(s.slackPlain('Plan *Friday* _x_ snake_case ~old~ 2*3*4'), 'Plan Friday x snake_case old 2*3*4')
   assert.equal(s.slackText('hi <@U2> see <https://example.com|this> in <#C1|general> &amp; more', { U2: 'Tim' }), 'hi @Tim see this (https://example.com) in #general & more')
   assert.equal(s.slackText('write to <mailto:jane@example.com|jane@example.com> or <mailto:ops@example.com>'), 'write to jane@example.com or ops@example.com')
+  // User groups, dates and broadcasts read as in the thread view (web/slackview.ts `entity`), never as Slack's markup.
+  assert.equal(s.slackText('<!subteam^S1|@design> and <!subteam^S2|ops>, <!subteam^S3>: due <!date^1392734382^{date_short}|Feb 18, 2014>'), '@design and @ops, @group: due Feb 18, 2014')
+  assert.equal(s.slackText('<!here|here> <!channel|@channel> <!everyone> in <#C1> and <#C2|>'), '@here @channel @everyone in #C1 and #C2')
+  assert.equal(s.slackText('typed: &lt;!subteam^S1|@design&gt;'), 'typed: <!subteam^S1|@design>')
+  { const t = Date.now(); s.slackText('<!subteam^S'.repeat(30_000) + '<!date^1|'.repeat(30_000) + '<#C1|'.repeat(30_000)); assert.ok(Date.now() - t < 500, 'groups and dates stay linear too') }
   { const t = Date.now(); s.slackText('<@A|'.repeat(30_000) + '<https:x'.repeat(30_000)); assert.ok(Date.now() - t < 500, 'slackText stays linear without a closing >') }
   const im = { id: 'D1', is_im: true }
   const ch = { id: 'C1', name: 'eng' }
