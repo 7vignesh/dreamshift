@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Hire a Bot (web/HireBot.tsx, android ui/HireBot.kt): pick a template or start from scratch, edit the job,
-/// optionally set company and team, and start the Bot's setup chat via POST /api/bots/brief + POST /api/tasks.
+/// optionally set a team, and start the Bot's setup chat via POST /api/bots/brief + POST /api/tasks.
 struct HireBotSheet: View {
     var initial: String = ""
     let onCreated: (String) -> Void
@@ -12,7 +12,6 @@ struct HireBotSheet: View {
     @State private var loading = true
     @State private var selectedId = ""
     @State private var want: String
-    @State private var company = ""
     @State private var unit = ""
     @State private var busy = false
     @State private var error: String?
@@ -26,11 +25,6 @@ struct HireBotSheet: View {
     }
 
     private var ownBots: [BotStats] { store.bots.filter { !$0.isFixed } }
-    private var companySuggestions: [String] {
-        let names = Set(ownBots.compactMap { $0.bot.company?.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && $0.lowercased() != "personal" })
-        return names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } + ["Personal"]
-    }
     private var unitSuggestions: [String] {
         var out: [String] = []
         for b in ownBots {
@@ -77,8 +71,6 @@ struct HireBotSheet: View {
                         .lineLimit(3 ... 8)
                 }
                 Section {
-                    TextField(tr("Company"), text: $company)
-                    suggestionRow(companySuggestions, current: company) { company = $0 }
                     TextField(tr("Team"), text: $unit)
                     suggestionRow(unitSuggestions, current: unit) { unit = $0 }
                 } footer: {
@@ -112,7 +104,6 @@ struct HireBotSheet: View {
                 }
             }
             .onChange(of: want) { _, _ in draftId = String(UUID().uuidString.lowercased().prefix(8)) }
-            .onChange(of: company) { _, _ in draftId = String(UUID().uuidString.lowercased().prefix(8)) }
             .onChange(of: unit) { _, _ in draftId = String(UUID().uuidString.lowercased().prefix(8)) }
             .task {
                 defer { loading = false }
@@ -152,7 +143,7 @@ struct HireBotSheet: View {
         Task {
             defer { busy = false }
             do {
-                let task = try await api.hireBot(id: draftId, want: trimmed, template: selectedId, bots: store.bots, company: company.trimmingCharacters(in: .whitespaces), unit: unit.trimmingCharacters(in: .whitespaces))
+                let task = try await api.hireBot(id: draftId, want: trimmed, template: selectedId, bots: store.bots, company: "", unit: unit.trimmingCharacters(in: .whitespaces))
                 await store.refresh()
                 dismiss()
                 onCreated(task.id)
