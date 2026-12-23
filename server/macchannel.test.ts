@@ -838,6 +838,10 @@ test('one computer under two names', () => {
   assert.equal(mc.sameComputer({ name: 'janes-macbook-pro' }, { name: 'janes-macbook-pro-2', hostName: 'Janes-MacBook-Pro' }), true);
   assert.equal(mc.sameComputer({ name: 'x', hostName: 'Janes-MacBook-Pro.local' }, { name: 'janes-macbook-pro-2' }), true);
   assert.equal(mc.sameComputer({ name: 'janes-macbook-pro' }, { name: 'janes-macbook-air' }), false);
+  // Numbered computers are different ones; the number a network adds to the same host name is not.
+  assert.equal(mc.sameComputer({ name: 'desktop-1', hostName: 'DESKTOP-1' }, { name: 'desktop-2', hostName: 'DESKTOP-2' }), false);
+  assert.equal(mc.sameComputer({ name: 'office-2', hostName: 'office' }, { name: 'office-3', hostName: 'office' }), true);
+  assert.equal(mc.sameComputer({ name: '小明的电脑' }, { name: '李雷的电脑' }), false);
   // The network writes a dotted host name with dashes.
   assert.equal(mc.sameComputer({ name: 'x', hostName: 'Janes-MacBook-Pro.example.box' }, { name: 'janes-macbook-pro-example-box' }), true);
 });
