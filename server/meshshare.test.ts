@@ -466,6 +466,26 @@ test('proxyShare reports closed ports with x-taskdesk-share-error: not_listening
   }
 });
 
+test('proxyShare reaches a server that listens only on ::1 (Vite, recent Node)', async () => {
+  const upstream = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => res.end(req.method === 'POST' && req.url === '/v6' && body === 'hi' ? 'got it' : 'wrong request'));
+  });
+  await new Promise<void>((r) => upstream.listen(0, '::1', r));
+  const share = createShare({ port: (upstream.address() as { port: number }).port, label: 'Vite', owner: 'alice' });
+  const front = http.createServer((req, res) => proxyShare(req, res, share, req.url || '/', '', { prefix: false }));
+  await new Promise<void>((r) => front.listen(0, '127.0.0.1', r));
+  try {
+    const res = await fetch(`http://127.0.0.1:${(front.address() as { port: number }).port}/v6`, { method: 'POST', body: 'hi' });
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), 'got it');
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
 test('paused shares refuse proxying even when another server listens on the port, and resume on createShare', async () => {
   const upstream = http.createServer((_req, res) => res.writeHead(200).end('other-app'));
   await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));

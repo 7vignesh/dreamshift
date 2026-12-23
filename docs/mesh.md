@@ -206,6 +206,7 @@ it names, behind the same login as Dreamshift itself, never public.
   it with `ui` open_local_browser; every app opens it in its local browser.
 - **Dev servers** (`server/devservers.ts`): on a server with the Dreamshift network the start call shares the server's
   port by itself and answers with the share link (the same link across restarts; it ends when the chat is archived).
+  The proxy reaches a shared port on `127.0.0.1` and, when that refuses, on `::1` (servers such as Vite listen only there).
 - **The desktop app** opens it at the share's own origin on its proxy, `http://<id>.share.localhost:<port>` (the
   local browser's webview gets the secret for those origins only, `withShareSecret` in `electron/mesh.cjs`). The proxy sends
   such a request to the server's own name with `X-Taskdesk-Share: <id>` (the server's node answers only its own names,

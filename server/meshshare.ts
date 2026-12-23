@@ -438,11 +438,21 @@ export function shareUpstreamError(port: number, err: unknown): { status: number
   return { status: 502, kind: 'upstream', message: `The server on port ${port} returned an invalid or broken response (${why}).` };
 }
 
+/**
+ * How the proxies reach the shared port: 127.0.0.1 first and `::1` when that refuses, since some local servers (Vite,
+ * recent Node) listen only on `::1`. The address list is fixed here, never resolved through DNS or /etc/hosts.
+ */
+const LOOPBACK: Pick<net.TcpNetConnectOpts, 'host' | 'lookup' | 'autoSelectFamily'> = {
+  host: 'localhost',
+  autoSelectFamily: true,
+  lookup: (_host, _opts, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }, { address: '::1', family: 6 }]),
+};
+
 /** Response headers that act on a whole origin rather than one page; the same-origin fallback drops them. */
 const ORIGIN_WIDE = ['set-cookie', 'clear-site-data', 'strict-transport-security', 'alt-svc'];
 
 /**
- * Proxies an authenticated HTTP request to `127.0.0.1:<share.port>`.
+ * Proxies an authenticated HTTP request to `127.0.0.1:<share.port>` (or `[::1]:<share.port>`, see LOOPBACK).
  * - `prefix: false` (default on `<id>.share.*` origins): forwards paths directly at `/`.
  * - `prefix: true` (fallback `/s/<id>/`): rewrites root-relative redirects under `/s/<id>/`.
  * - `sandbox: true` (same-origin fallback on hosts without share subdomains): applies a strict CSP sandbox without
@@ -479,7 +489,7 @@ export function proxyShare(
   const upstreamPath = `${rest.startsWith('/') ? rest : `/${rest}`}${search}`;
   const up = http.request(
     {
-      hostname: '127.0.0.1',
+      ...LOOPBACK,
       port: share.port,
       method: req.method,
       path: upstreamPath,
@@ -540,7 +550,7 @@ export function proxyShare(
   req.pipe(up);
 }
 
-/** Proxies a WebSocket upgrade on a per-share origin (`<id>.share.*`) to `127.0.0.1:<share.port>` (e.g. Vite HMR). */
+/** Proxies a WebSocket upgrade on a per-share origin (`<id>.share.*`) to the shared port on loopback (LOOPBACK, e.g. Vite HMR). */
 export function proxyShareUpgrade(
   req: http.IncomingMessage,
   socket: import('node:stream').Duplex,
@@ -569,7 +579,7 @@ export function proxyShareUpgrade(
     if (Array.isArray(v)) for (const item of v) lines.push(`${k}: ${item}`);
     else lines.push(`${k}: ${v}`);
   }
-  const up = net.connect(share.port, '127.0.0.1', () => {
+  const up = net.connect({ ...LOOPBACK, port: share.port }, () => {
     up.write(`${lines.join('\r\n')}\r\n\r\n`);
     if (head.length) up.write(head);
     up.pipe(socket);
