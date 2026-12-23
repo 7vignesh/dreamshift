@@ -95,7 +95,13 @@ export const FILL_FN = `function (req) {
     last = pw;
   } else if (otps.length && req.otp) {
     // One field, or one box per digit.
-    const boxes = otps.filter((e) => e.maxLength === 1);
+    let boxes = otps.filter((e) => e.maxLength === 1);
+    // Often only the first box says it is a code ("Digit 2" does not): then the one-character boxes right after it.
+    if (boxes.length < req.otp.length && otps[0].maxLength === 1) {
+      const after = inputs.slice(inputs.indexOf(otps[0]));
+      const end = after.findIndex((e) => e.maxLength !== 1 || e.form !== otps[0].form || !['text', 'tel', 'number', ''].includes(e.type));
+      boxes = end < 0 ? after : after.slice(0, end);
+    }
     if (boxes.length >= req.otp.length) boxes.slice(0, req.otp.length).forEach((e, i) => put(e, req.otp[i]));
     else put(otps[0], req.otp);
     out.filled.push('otp');

@@ -344,6 +344,25 @@ test('a child frame on the same registrable domain as the tab may get the login,
   assert.equal(run({ top: true, hostname: 'appstoreconnect.apple.com' }).r.ok, true, 'the tab page itself');
 });
 
+/** Runs the page function on a page of these text inputs (a password one: `type`), without a window. */
+function fillPage(fields: Record<string, unknown>[], req: Record<string, unknown>) {
+  const inputs = fields.map((f) => ({ type: 'text', name: '', id: '', placeholder: '', autocomplete: '', disabled: false, readOnly: false, maxLength: -1, value: '', form: null, labels: [{ textContent: f.label ?? '' }], getAttribute: () => null, getBoundingClientRect: () => ({ width: 100, height: 20 }), focus: () => {}, dispatchEvent: () => {}, compareDocumentPosition: () => 4, ...f }));
+  const proto = Object.defineProperty({}, 'value', { set(this: object, v: string) { Object.defineProperty(this, 'value', { value: v, writable: true, configurable: true }); } });
+  const fn = new Function('location', 'document', 'getComputedStyle', 'HTMLInputElement', 'Event', 'KeyboardEvent', 'req', `return (${FILL_FN})(req);`);
+  fn({ hostname: 'example.com', protocol: 'https:' }, { querySelectorAll: () => inputs, querySelector: () => null }, () => ({ visibility: 'visible', display: 'block' }), { prototype: proto }, class {}, class {}, { hosts: ['example.com'], submit: false, ...req });
+  return inputs.map((i) => i.value);
+}
+
+test('a code goes one digit per box when only the first box says it is a code', () => {
+  const box = (label: string, extra = {}) => ({ label, maxLength: 1, ...extra });
+  const rest = [2, 3, 4, 5, 6].map((n) => box(`Digit ${n}`));
+  const digits = ['1', '2', '3', '4', '5', '6'];
+  assert.deepEqual(fillPage([box('Digit 1', { autocomplete: 'one-time-code' }), ...rest], { otp: '123456' }), digits);
+  assert.deepEqual(fillPage([box('Verification code, digit 1'), ...rest], { otp: '123456' }), digits);
+  // Only the boxes right after it: a one-character field before or after them gets nothing.
+  assert.deepEqual(fillPage([box('Middle initial'), box('Verification code'), ...rest, box('Middle initial')], { otp: '123456' }), ['', ...digits, '']);
+});
+
 test('the page function sends the form only to https on the same site, else fills and leaves it', () => {
   const run = (action: string | null, formaction: string | null, req: Record<string, unknown> = {}) => {
     const sent = { submit: 0, click: 0 };

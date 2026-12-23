@@ -48,7 +48,7 @@ Everything outside these vaults cannot be reached (service accounts cannot read 
 4. The fill: Dreamshift's own CDP client attaches to the tab, makes an isolated world in its main frame and calls one
    function there with the values as its argument. The function checks `location` again (a navigation since the
    server's check gets nothing), fills username + password, or the one-time code when the page shows a 2FA field
-   (also one box per digit), or only the username on a first step, fires input/change events and sends the form. The
+   (also one box per digit, even when only the first box says it is a code), or only the username on a first step, fires input/change events and sends the form. The
    isolated world keeps the function from the page's own scripts, not from the agent: an agent with DevTools on the
    same tab sees the world's context and could use it. The form is sent only when it goes to https on the tab's site
    (the button's `formaction`, else the form's `action`: the tab's host, the item's hosts or the same registrable
