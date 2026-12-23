@@ -105,11 +105,17 @@ test('only: renews just the one account the service asks for, under the same loc
 })
 
 test('account add finds Claude Code by its full path (a fresh PATH often lacks ~/.local/bin)', () => {
-  assert.equal(accounts.claudeCli({}, root), 'claude')
+  // The system places are temp paths too: a Claude Code installed by Homebrew or npm on the computer that runs the
+  // tests (/opt/homebrew/bin/claude) must not change the answer.
+  const system = path.join(root, 'system/claude')
+  assert.equal(accounts.claudeCli({}, root, [system]), 'claude')
+  fs.mkdirSync(path.dirname(system), { recursive: true })
+  fs.writeFileSync(system, '#!/bin/sh\n', { mode: 0o755 })
+  assert.equal(accounts.claudeCli({}, root, [system]), system)
   fs.mkdirSync(path.join(root, '.local/bin'), { recursive: true })
   fs.writeFileSync(path.join(root, '.local/bin/claude'), '#!/bin/sh\n', { mode: 0o755 })
-  assert.equal(accounts.claudeCli({}, root), path.join(root, '.local/bin/claude'))
-  assert.equal(accounts.claudeCli({ TASKDESK_CLAUDE: '/x/claude' }, root), '/x/claude')
+  assert.equal(accounts.claudeCli({}, root, [system]), path.join(root, '.local/bin/claude'))
+  assert.equal(accounts.claudeCli({ TASKDESK_CLAUDE: '/x/claude' }, root, [system]), '/x/claude')
   assert.match(accounts.CLAUDE_MISSING, /not installed/)
 })
 

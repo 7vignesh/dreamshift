@@ -47,13 +47,18 @@ const user = () => process.env.USER ?? os.userInfo().username
 /** Environment without the desktop app's session login, so `claude` uses the terminal's own login. */
 const terminalEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE_CODE_|ANTHROPIC_)/.test(k)))
 
+/** Where Homebrew and a global npm install put Claude Code, outside the home folder. */
+const SYSTEM_CLAUDE = ['/opt/homebrew/bin/claude', '/usr/local/bin/claude', '/usr/bin/claude']
+
 /**
  * Claude Code itself, by its full path: Anthropic's installer puts it into ~/.local/bin, which a fresh computer's
  * PATH often lacks (a launchd job, a shell started before the install). By name only as the last resort.
+ * `system`: the places outside the home folder (tests pass their own, so a Claude Code on the computer that runs
+ * them does not count).
  */
-export function claudeCli(env = process.env, home = HOME) {
+export function claudeCli(env = process.env, home = HOME, system = SYSTEM_CLAUDE) {
   if (env.TASKDESK_CLAUDE) return env.TASKDESK_CLAUDE
-  return [path.join(home, '.local/bin/claude'), path.join(home, '.claude/local/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude', '/usr/bin/claude'].find(p => fs.existsSync(p)) ?? 'claude'
+  return [path.join(home, '.local/bin/claude'), path.join(home, '.claude/local/claude'), ...system].find(p => fs.existsSync(p)) ?? 'claude'
 }
 export const CLAUDE_MISSING = 'Claude Code is not installed on this computer. Install it first (the welcome tour does it, or: curl -fsSL https://claude.ai/install.sh | bash), then sign in again.'
 
