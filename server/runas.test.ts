@@ -340,7 +340,8 @@ test('codex-nocopy: a brokered start (--no-copy) in a shared Codex folder remove
   assert.equal(fs.existsSync(path.join(codexHome, 'auth.json')), false, 'the copy is gone before Codex starts');
   assert.equal(fs.existsSync(path.join(codexHome, 'config.toml')), true, 'nothing else goes');
   const fresh = path.join(home, 'shared-td-bob');
-  assert.equal(spawnSync('/bin/sh', ['-c', branch[1], 'codex-home', '/bin/true'], { env: { CODEX_HOME: fresh } }).status, 0, 'a new folder is made, no copy to remove');
+  // `/bin/sh -c :`, not /bin/true: macOS has only /usr/bin/true.
+  assert.equal(spawnSync('/bin/sh', ['-c', branch[1], 'codex-home', '/bin/sh', '-c', ':'], { env: { CODEX_HOME: fresh } }).status, 0, 'a new folder is made, no copy to remove');
   assert.ok(fs.statSync(fresh).isDirectory());
   fs.rmSync(home, { recursive: true });
 });
