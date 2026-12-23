@@ -1045,6 +1045,7 @@ export const FR_SETTINGS: Record<string, string> = {
   // Server Security (web/ServerSecurity.tsx)
   "Server security": "Sécurité du serveur",
   "Comes with the next server update": "Arrive avec la prochaine mise à jour du serveur",
+  "An admin of this server sets it up": "Un admin de ce serveur s'en charge",
   "No scan yet: the first runs within the hour": "Pas encore d’analyse : la première s’exécute dans l’heure",
   "nothing needs action": "aucune action requise",
   "{n} needs action": "{n} requiert une action",

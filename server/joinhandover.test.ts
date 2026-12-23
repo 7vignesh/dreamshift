@@ -436,3 +436,16 @@ test('fresh server person completing join handover with a finished tour sets bra
   assert.ok(getSettings('kim').onboardedAt !== null);
   assert.equal(getSettings('kim').brandRevealed, true);
 });
+
+test('a server not hardened yet: only an admin is asked to harden it', async (t) => {
+  const status = process.env.TASKDESK_SECURITY_STATUS!;
+  fs.writeFileSync(status, JSON.stringify({ state: 'done', action: 'check', hardened: false }));
+  t.after(() => fs.rmSync(status));
+  for (const [who, state, asked] of [['kim', 'na', false], ['admin', 'todo', true]] as const) {
+    const { items } = (await callApi(ctx(who), 'GET', '/api/setup-items')).body as { items: { id: string; state: string }[] };
+    assert.equal(items.find((i) => i.id === 'security')?.state, state, who);
+    const r = await callApi(ctx(who), 'POST', '/api/join-handover', { bundle: bundle({ id: `move-security-${who}` }) });
+    const events = store.getEvents((r.body as { task: string }).task);
+    assert.equal(/api\/server-security/.test(JSON.stringify(events)), asked, who);
+  }
+});

@@ -133,7 +133,7 @@ async function detect(ctx: Ctx): Promise<Partial<Record<ItemId, Detected>>> {
   if (platform === 'server') {
     out.logins = loginsState(vaultsOf(isMultiplayer() ? (person ?? '') : ''));
     const sec = serverSecurity();
-    out.security = !sec.installed ? { ok: false, na: 'Comes with the next server update' } : securityDone(sec) ? { ok: true, detail: `Firewall on, SSH ${sec.ssh === 'private' ? 'only over the Dreamshift network' : sec.ssh === 'public' ? 'public' : 'off'}` } : { ok: false };
+    out.security = !sec.installed ? { ok: false, na: 'Comes with the next server update' } : securityDone(sec) ? { ok: true, detail: `Firewall on, SSH ${sec.ssh === 'private' ? 'only over the Dreamshift network' : sec.ssh === 'public' ? 'public' : 'off'}` } : isAdmin(ctx) ? { ok: false } : { ok: false, na: 'An admin of this server sets it up' };
     const mac = macStatus(person);
     out.mac = mac.online ? { ok: true, detail: 'Online' } : mac.macs.length || macGuardShown(person) ? { ok: true, detail: 'Paired, offline now' } : mac.pending ? { ok: false, detail: `${computerLabel(mac.pending)} waits for your OK (⇧D)` } : { ok: false };
     // Computer use on the person's computer (a yes in the tour comes back here as an open item the agent installs).

@@ -1055,6 +1055,7 @@ export const ES_SETTINGS: Record<string, string> = {
   // Server Security (web/ServerSecurity.tsx)
   "Server security": "Seguridad del servidor",
   "Comes with the next server update": "Llega con la próxima actualización del servidor",
+  "An admin of this server sets it up": "Un admin de este servidor lo configura",
   "No scan yet: the first runs within the hour": "Aún sin escaneo: el primero se ejecuta en la próxima hora",
   "nothing needs action": "nada requiere acción",
   "{n} needs action": "{n} requiere acción",
