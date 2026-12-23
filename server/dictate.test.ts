@@ -144,6 +144,23 @@ test('merge: same text, a failed or far too short merge keep Voxtral\'s transcri
   }
 });
 
+test('merge: transcripts that differ only in vowel signs (Hindi, Lao) are not the same text', async () => {
+  process.env.TASKDESK_SECRET_OPENROUTER_KEY = 'or-key';
+  try {
+    for (const [first, second] of [['मुझे दान में फोन करना', 'मुझे दिन में फोन करना'], ['ມື້ນີ້ມີປາ', 'ມື້ນີ້ມືປາ']]) {
+      const calls = fakeOpenAI({ [VOX]: first, 'gpt-transcribe': second, merge: second });
+      assert.equal(await transcribe(wav(3), 'auto', { voice: true }), second);
+      assert.ok(calls.includes('merge'));
+    }
+    // The same text with an accent written as its own character needs no merge.
+    const calls = fakeOpenAI({ [VOX]: 'Schönen Gruß', 'gpt-transcribe': 'Scho\u0308nen Gruß' });
+    assert.equal(await transcribe(wav(3), 'auto', { voice: true }), 'Schönen Gruß');
+    assert.ok(!calls.includes('merge'));
+  } finally {
+    delete process.env.TASKDESK_SECRET_OPENROUTER_KEY;
+  }
+});
+
 test('OpenRouter down: the voice message goes to OpenAI; a cut Voxtral transcript gets a second try there', async () => {
   process.env.TASKDESK_SECRET_OPENROUTER_KEY = 'or-key';
   try {
