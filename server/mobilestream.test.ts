@@ -56,6 +56,7 @@ function open(token: string | null, query = ''): Promise<Open> {
         events: () =>
           text
             .split('\n\n')
+            .slice(0, -1) // what follows the last blank line is a message still on its way
             .map((b) => ({ event: /^event: (.+)$/m.exec(b)?.[1] ?? '', data: /^data: (.+)$/m.exec(b)?.[1] ?? '' }))
             .filter((e) => e.event),
         end: () => req.destroy(),
