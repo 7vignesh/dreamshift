@@ -37,15 +37,18 @@ fs.writeFileSync(path.join(data, 'people.json'), JSON.stringify({ people: [perso
 import type { ChatEvent } from './store.ts';
 const store = await import('./store.ts');
 const s = await import('./streams.ts');
-test('oneLine keeps a whole emoji at its length limit', () => {
-  assert.equal(s.oneLine(`${'a'.repeat(158)}📅tail`), `${'a'.repeat(158)}…`);
-  assert.equal(s.oneLine('short'), 'short');
-});
 const { dreamshiftTools, callApi, resolveSelfPath } = await import('./tools.ts');
 const { register } = await import('./routes/tasks.ts');
 const { Router } = await import('./routes/router.ts');
 const { Readable } = await import('node:stream');
 const { send, stateFileOf } = await import('./runner.ts');
+
+// Below the last top-level await: a test above one lets --test-force-exit end the file before the others are registered.
+test('oneLine keeps a whole emoji at its length limit, and the underscores of names and links', () => {
+  assert.equal(s.oneLine(`${'a'.repeat(158)}📅tail`), `${'a'.repeat(158)}…`);
+  assert.equal(s.oneLine('short'), 'short');
+  assert.equal(s.oneLine('**Renamed** `parse_config` in [the PR](https://example.com/my_branch)'), 'Renamed parse_config in [the PR](https://example.com/my_branch)');
+});
 
 type AskEv = Extract<ChatEvent, { kind: 'ask' }>;
 const settle = () => new Promise((r) => setTimeout(r, 80));

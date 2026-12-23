@@ -19,11 +19,11 @@ import { computerWord } from './macchannel.ts';
 import { standingBot } from './bots.ts';
 import { clip } from '../web/imagerefs.ts';
 
-/** One line of text (markdown marks and line breaks out), at most `max` characters. */
+/** One line of text (markdown marks and line breaks out; underscores stay, they belong to names and links), at most `max` characters. */
 export function oneLine(text: string | undefined, max = 160): string {
   const line = (text ?? '')
     .split('\n')
-    .map((l) => l.replace(/^[#>*\-\s]+/, '').replace(/[*_`]/g, '').trim())
+    .map((l) => l.replace(/^[#>*\-\s]+/, '').replace(/[*`]/g, '').trim())
     .find(Boolean) ?? '';
   // clip, not slice: the cut never leaves half an emoji before the "…".
   return line.length > max ? `${clip(line, max - 1)}…` : line;
