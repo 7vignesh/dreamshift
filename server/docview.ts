@@ -1039,6 +1039,20 @@ export function withMods(hex: string, n: XmlNode): string {
 type Pics = Map<string, { cls: string; css: string }> & { bytes: number };
 const MAX_PIC_BYTES = 40 * 1024 * 1024;
 
+/** A picture's crop (`a:srcRect`: the part cut off at each edge, in 1/100,000) as CSS for its background, '' for none.
+ *  A negative edge leaves room around the picture. Pure. */
+export function cropCss(src: XmlNode | undefined): string {
+  const edge = (k: string) => (Number(src?.attrs[k]) || 0) / 100_000;
+  const [l, t, r, b] = [edge('l'), edge('t'), edge('r'), edge('b')];
+  const w = 1 - l - r;
+  const h = 1 - t - b;
+  if ((!l && !t && !r && !b) || w < 0.001 || h < 0.001) return '';
+  const pct = (n: number) => `${Number((n * 100).toFixed(3))}%`;
+  // Where the cut-off part splits between the two edges is where CSS puts the larger picture behind its frame.
+  const at = (a: number, z: number) => (Math.abs(a + z) < 1e-9 ? '0%' : pct(a / (a + z)));
+  return `background-size:${pct(1 / w)} ${pct(1 / h)};background-position:${at(l, r)} ${at(t, b)}`;
+}
+
 /** The number of a numbered list's paragraph as PowerPoint writes it (`a:buAutoNum`'s type): "3.", "c)", "(iii)", "C.".
  *  The East Asian and circled kinds read as plain "3.". Pure. */
 export function autoNumber(n: number, type = 'arabicPeriod'): string {
@@ -1214,7 +1228,8 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
           pics.bytes += data.length;
           pics.set(target.target, (pic = { cls: `im${pics.size}`, css: `.${`im${pics.size}`}{background-image:url(data:${type};base64,${data.toString('base64')})}` }));
         }
-        h += `<div class="pic ${pic.cls}" style="${esc(pct(map(box)))}"></div>`;
+        const crop = cropCss(child(child(n, 'blipFill'), 'srcRect'));
+        h += `<div class="pic ${pic.cls}" style="${esc(`${pct(map(box))}${crop ? `;${crop}` : ''}`)}"></div>`;
       } else if (n.name === 'graphicFrame') {
         const box = xfrmOf(child(n, 'xfrm'));
         // A chart: its own part, drawn from the values it keeps (pptxchart.ts).
