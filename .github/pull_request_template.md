@@ -11,3 +11,8 @@
 - [ ] New actions have a key, a tooltip and an entry in `?` and ⌘K
 
 - [ ] Checked the same behavior on web, desktop, iPhone/iPad and Android, updated the manifests and rechecked affected entries in `design/parity-exceptions.json`
+
+## AI use
+
+- [ ] I used an AI tool for this PR. Which one: ______
+- [ ] I read every changed line myself, understand it, and ran it (not only the tests)
