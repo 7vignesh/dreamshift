@@ -68,3 +68,18 @@ test('a completion without a saved file is canceled and releases its frame', asy
   assert.equal(list[0]?.path, undefined);
   assert.deepEqual(busy, []);
 });
+
+test('a second logs.tar.gz keeps both extensions: logs (2).tar.gz', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-downloads-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const cdp: CdpCaller = new CdpCaller(text => cdp.receive(JSON.stringify({ id: JSON.parse(text).id, result: {} })));
+  let list: Download[] = [];
+  await watchDownloads({ cdp, dir, taskOf: () => undefined, onChange: items => (list = items) });
+  for (const name of ['logs.tar.gz', 'logs.tar.gz', 'notes.gz', 'notes.gz']) {
+    const guid = `file-${list.length}`;
+    fs.writeFileSync(path.join(dir, guid), 'x');
+    cdp.emit('event', 'Browser.downloadWillBegin', { guid, suggestedFilename: name });
+    cdp.emit('event', 'Browser.downloadProgress', { guid, state: 'completed', receivedBytes: 1, totalBytes: 1 });
+  }
+  assert.deepEqual(list.map(d => d.name), ['logs.tar.gz', 'logs (2).tar.gz', 'notes.gz', 'notes (2).gz']);
+});
