@@ -297,7 +297,7 @@ apps only read `accounts`. A manifest's `_meta.accounts` only names the env that
 - Rename (Settings › Connectors, a row's menu, N on the row under the pointer; web, iPhone and Android alike):
   `POST /api/connectors/rename { name, account }` gives the connector another account name (`linear` → `linear-work`,
   "" back to `linear`; kit `taskdesk rename <name> --account <short name>`). Its sign-in, keys (name, level, vault)
-  and level stay; its folder rules and a failed sign-in move along. Rows say `account` and `canRename` (every
+  and level stay; its folder rules, a failed sign-in and scheduled chats that name it move along. Rows say `account` and `canRename` (every
   connector but GitHub's one sign-in and a sign-in still on the phone).
 - "Do it for me" on a connected service: the brief (`others` in `connectPrompt`) says it is another account, asks the
   person for a short name on a card and adds it with `--account <short name>`, never over the connected one.
