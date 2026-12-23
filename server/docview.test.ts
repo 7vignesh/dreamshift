@@ -705,6 +705,18 @@ test('an xlsx of a few hundred bytes cannot keep the service busy', () => {
   assert.equal((fits + long).match(/>1,234\.50<\/td>/g)?.length, 2, 'a real format on the same sheet still applies');
 });
 
+test('pptx: a shape without a fill of its own has the one of its style', () => {
+  const shapes = [['', '1', 'Default'], ['', '3', ''], ['<a:solidFill><a:srgbClr val="00AA00"/></a:solidFill>', '1', 'Own'], ['<a:noFill/>', '1', 'No fill'], ['<a:gradFill/>', '1', 'Gradient'], ['', '0', 'None'], ['', '1000', 'None either']];
+  const html = pptxPage('d.pptx', zip({
+    'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide1.xml"/></Relationships>`,
+    'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a" xmlns:r="${R}"><p:cSld><p:spTree>${shapes.map(([fill, idx, text]) => `<p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm><a:prstGeom prst="rect"/>${fill}</p:spPr><p:style><a:lnRef idx="2"><a:srgbClr val="010101"/></a:lnRef><a:fillRef idx="${idx}"><a:srgbClr val="4472C4"/></a:fillRef><a:fontRef idx="minor"><a:srgbClr val="FFFFFF"/></a:fontRef></p:style><p:txBody><a:p>${text ? `<a:r><a:t>${text}</a:t></a:r>` : ''}</a:p></p:txBody></p:sp>`).join('')}</p:spTree></p:cSld></p:sld>`,
+  }), '');
+  const boxes = [...html.matchAll(/<div class="sh[^"]*" style="([^"]*)">/g)].map((m) => [/background:([^;]*)/.exec(m[1]!)?.[1], /;color:([^;]*)/.exec(m[1]!)?.[1]]);
+  assert.deepEqual(boxes[0], ['#4472C4', '#FFFFFF'], 'white text on the blue of the style');
+  assert.deepEqual(boxes.map((b) => b[0]), ['#4472C4', '#4472C4', '#00AA00', undefined, undefined, undefined, undefined]);
+});
+
 test('a picture on every slide goes into the page once', () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   const slide = '<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree/></p:cSld></p:sld>';

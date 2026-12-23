@@ -1206,7 +1206,13 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         const info = ph ? lookup(ph) : {};
         const box = xfrmOf(n) ?? info.box;
         const body = child(n, 'txBody');
-        const fill = color(child(n, 'spPr'));
+        const spPr = child(n, 'spPr');
+        // Without a fill of its own ("No fill" is one too), a shape has the one of its style: PowerPoint's default shapes
+        // are filled only so. Index 0 and 1000 of the theme's fills mean none.
+        const ownFill = spPr?.children.some((c) => /^(?:noFill|solidFill|gradFill|blipFill|pattFill|grpFill)$/.test(c.name));
+        const fillRef = ownFill ? undefined : child(child(n, 'style'), 'fillRef');
+        const styleFill = fillRef && Number(fillRef.attrs.idx) % 1000 ? color({ name: 'solidFill', attrs: {}, text: '', children: fillRef.children }) : undefined;
+        const fill = color(spPr) ?? styleFill;
         if (!box || (!body && !fill)) continue;
         const kind = ph ? (/title/i.test(ph.attrs.type ?? '') ? 'title' : 'body') : 'other';
         const anchor = find(body, 'bodyPr')?.attrs.anchor ?? info.anchor ?? (kind === 'title' ? 'ctr' : 't');
