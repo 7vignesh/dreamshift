@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { homeData } from './datahome.ts';
-import { buildSiteReport, flushSiteReports, queueSiteReport } from './sitereport.ts';
+import { buildSiteReport, flushSiteReports, queueSiteReport, startSiteReports } from './sitereport.ts';
 import { until } from './testuntil.ts';
 
 test('the site reports file is in the home folder, also where HOME is not set (Windows)', async () => {
@@ -56,6 +56,23 @@ test('a report ticked while an earlier flush waits on the receiver is kept, not 
     assert.equal(sent, 1);
     assert.deepEqual(queued(), ['second.example']);
   } finally {
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
+
+test('a report kept before a restart is sent once the server starts again', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'td-siterestart-'));
+  const file = path.join(data, 'site-reports.json');
+  const key = 'a'.repeat(64);
+  fs.writeFileSync(file, JSON.stringify({ key, queue: [{ report: buildSiteReport(key, { site: 'kept.example', how: 'cloudflare', exit: 'server' }), at: Date.now() - 2 * 3600_000, tries: 1 }], days: {} }));
+  let hits = 0;
+  const srv = http.createServer((_req, res) => (hits++, res.writeHead(200).end()));
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+  try {
+    startSiteReports({ TASKDESK_DATA: data, TASKDESK_SITE_REPORT_URL: `http://127.0.0.1:${(srv.address() as { port: number }).port}/v1/report` });
+    await until('the kept report is sent', () => hits === 1 && JSON.parse(fs.readFileSync(file, 'utf8')).queue.length === 0);
+  } finally {
+    srv.close();
     fs.rmSync(data, { recursive: true, force: true });
   }
 });

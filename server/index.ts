@@ -99,6 +99,7 @@ import * as peopleAdminRoutes from './routes/peopleadmin.ts';
 import { dropInvited, watchAddStatus } from './invites.ts';
 import * as reportRoutes from './routes/reports.ts';
 import { startReportTimers } from './bugreport.ts';
+import { startSiteReports } from './sitereport.ts';
 import * as mobilePair from './routes/mobile.ts';
 import * as siteLogins from './routes/sitelogins.ts';
 import * as passwordRoutes from './routes/passwords.ts';
@@ -888,6 +889,7 @@ server.listen(PORT, '127.0.0.1', () => {
   // A fresh server with no speech to text downloads the recommended local model once (dictate.ts speechFirstRun).
   if (!DEMO) setTimeout(() => void speechFirstRun().catch((e) => console.error('[speech] first run failed', e)), 60_000).unref();
   startReportTimers();
+  startSiteReports();
   startOpenModelRefresh();
   if (!DEMO) refreshService.start(3_600_000, 60_000); // every provider's logins renewed on schedule (server/auth/refresh.ts)
   // Every person's nightly care task (retro.ts; new people too, so it checks again every hour).

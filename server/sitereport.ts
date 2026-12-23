@@ -78,6 +78,7 @@ export async function flushSiteReports(env: NodeJS.ProcessEnv = process.env, fet
     if (s.queue.length) save({ ...s, queue: [] }, env);
     return 0;
   }
+  if (!s.queue.length) return 0;
   let sent = 0;
   const keep: Queued[] = [];
   for (const q of s.queue) {
@@ -103,7 +104,11 @@ export async function flushSiteReports(env: NodeJS.ProcessEnv = process.env, fet
   return sent;
 }
 
-let timer: NodeJS.Timeout | null = null;
+/** Sends what waits: once at start (a report kept before a restart) and every hour. */
+export function startSiteReports(env: NodeJS.ProcessEnv = process.env) {
+  void flushSiteReports(env).catch(() => {});
+  setInterval(() => void flushSiteReports(env).catch(() => {}), RETRY_MS).unref();
+}
 
 /** A ticked blocked-site card: the report goes out now (or later, when the receiver does not answer). */
 export function queueSiteReport(r: { site: string; how: BlockHow; exit: BlockExit }, env: NodeJS.ProcessEnv = process.env, now = Date.now()): boolean {
@@ -117,7 +122,5 @@ export function queueSiteReport(r: { site: string; how: BlockHow; exit: BlockExi
   const report = buildSiteReport(s.key, r);
   save({ key: s.key, queue: [...s.queue, { report, at: now, tries: 0 }], days: { [day]: [...today, what] } }, env);
   void flushSiteReports(env).catch(() => {});
-  timer ??= setInterval(() => void flushSiteReports().catch(() => {}), RETRY_MS);
-  timer.unref?.();
   return true;
 }
