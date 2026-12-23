@@ -16,7 +16,9 @@ const word = (names: string, eat: { before: string; after: string } = { before: 
 const OPENING = { before: ',?', after: '[,.]?' };
 const CLOSING = { before: '[,.]?', after: '' };
 const after = (words: string) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${words})[ \\t]*$`, 'iu');
-const EN_PHRASE = after('a|an|the|this|that|each|every|another|any');
+// "My new line manager", but "Oh my" can stand alone. Not "his" and "her", which can end a sentence ("I told her"), as
+// the German ones can ("das ist deine").
+const EN_PHRASE = after('a|an|the|this|that|each|every|another|any|(?<!\\boh )my|your|our|their|its');
 // Before a one-word mark only articles that never end a sentence: "this", "that", and the German "das" and "ein" do
 // ("Who did that question mark", "Was kostet das Fragezeichen", "Steigst du ein Fragezeichen"), so a German one-word
 // mark has no `named`.
