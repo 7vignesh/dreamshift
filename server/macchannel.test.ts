@@ -417,6 +417,20 @@ test('queued while the Mac is away, it still runs when a message answered its ca
   await until('the agent hears it', () => heard.some((h) => /answered meanwhile/.test(h.text)));
 });
 
+test('Dreamshift restarted while a card command ran on the Mac: the card ends and the agent hears it, and it never runs twice', async () => {
+  agent.stopMacAgent();
+  await until('offline', () => !mc.macConnected('ann'));
+  const ask = card('echo must not run again');
+  // What the start after a restart finds on disk: the card says running, and no run of this process belongs to it.
+  store.patchEvent(task.id, ask.id, { mac: { 0: { state: 'running', by: 'Ann' } } });
+  heard.length = 0;
+  agent.startMacAgent();
+  await until('the card ends', () => runsOf(ask.id).length === 1);
+  assert.equal((runsOf(ask.id)[0] as { exitCode: number | null }).exitCode, null);
+  assert.deepEqual((store.getEvents(task.id).find((e) => e.id === ask.id) as { mac?: unknown }).mac, {});
+  assert.ok(heard.some((h) => /its result is lost/.test(h.text)));
+});
+
 test('a handover or archive drops a command queued for the away Mac: it never runs later', async () => {
   agent.stopMacAgent();
   await until('offline', () => !mc.macConnected('ann'));

@@ -1831,20 +1831,30 @@ export function approveCardCommand(taskId: string, askId: string, index: number,
   return 'running';
 }
 
+/** Card commands this server process is running right now (`taskId:askId:index`). */
+const liveCards = new Set<string>();
+const cardKey = (taskId: string, askId: string, index: number) => `${taskId}:${askId}:${index}`;
+
 async function runCard(taskId: string, askId: string, index: number, approver: string) {
   const ask0 = findAsk(taskId, askId);
   const cmd = ask0?.commands[index];
   const task = getTask(taskId);
   if (!ask0 || !cmd || !task) return;
-  setState(taskId, ask0, index, { state: 'running', by: approver });
-  const owner = task.owner ?? null;
-  const r = await runOnMac(owner, taskId, cmd, approver);
-  const ask = findAsk(taskId, askId);
-  // Queued again only for the same owner: after a handover the approval was the old owner's (endTaskMacQueue).
-  const isOffline = r.exitCode === null && (r.offline || r.error === 'The computer is not connected.') && (getTask(taskId)?.owner ?? null) === owner;
-  if (ask) setState(taskId, ask, index, isOffline ? { state: 'queued', by: approver } : null);
-  if (isOffline) return;
-  cardDone(taskId, cmd, r, { askId, index }, approver);
+  const key = cardKey(taskId, askId, index);
+  liveCards.add(key);
+  try {
+    setState(taskId, ask0, index, { state: 'running', by: approver });
+    const owner = task.owner ?? null;
+    const r = await runOnMac(owner, taskId, cmd, approver);
+    const ask = findAsk(taskId, askId);
+    // Queued again only for the same owner: after a handover the approval was the old owner's (endTaskMacQueue).
+    const isOffline = r.exitCode === null && (r.offline || r.error === 'The computer is not connected.') && (getTask(taskId)?.owner ?? null) === owner;
+    if (ask) setState(taskId, ask, index, isOffline ? { state: 'queued', by: approver } : null);
+    if (isOffline) return;
+    cardDone(taskId, cmd, r, { askId, index }, approver);
+  } finally {
+    liveCards.delete(key);
+  }
 }
 
 /** The command event and what the agent hears, as for a terminal command of a card. */
@@ -1916,8 +1926,14 @@ async function runQueued(person: string | null, macId?: string) {
           if (target.ok && target.id !== macId) continue;
         }
         // Read again right before: a second runQueued (the Mac reconnected meanwhile) may have run it already.
-        const now = (findAsk(t.id, e.id) as { mac?: MacState } | undefined)?.mac?.[idx];
+        const fresh = findAsk(t.id, e.id);
+        const now = (fresh as { mac?: MacState } | undefined)?.mac?.[idx];
         if (s.state === 'queued' && now?.state === 'queued') await runCard(t.id, e.id, idx, s.by);
+        else if (s.state === 'running' && now?.state === 'running' && !liveCards.has(cardKey(t.id, e.id, idx)) && fresh && cmd) {
+          // Saved as running before a server restart; the job lived only in memory, so end it without running again.
+          setState(t.id, fresh, idx, null);
+          cardDone(t.id, cmd, { exitCode: null, output: '', ms: 0, error: 'Dreamshift restarted while it ran; its result is lost. It may still finish there.' }, { askId: e.id, index: idx }, s.by);
+        }
       }
     }
   }
