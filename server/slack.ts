@@ -133,7 +133,8 @@ export function fromSlack(t: string): string {
     .replace(/<@([UW][A-Z0-9]+)(?:\|([^>]+))?>/g, (_m, id: string, name?: string) => `@${name ?? id}`)
     .replace(/<#C[A-Z0-9]+\|([^>]*)>/g, '#$1')
     .replace(/<!subteam\^[^|>]+\|([^>]+)>/g, (_m, label: string) => (label.startsWith('@') ? label : `@${label}`))
-    .replace(/<!(here|channel|everyone)>/g, '@$1')
+    .replace(/<!(here|channel|everyone)(?:\|[^>]*)?>/g, '@$1')
+    .replace(/<!date\^[^|>]+\|([^>]+)>/g, '$1')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
