@@ -139,6 +139,11 @@ test("compose: mention query, match, insert, Slack's form, wrap", async () => {
   assert.equal(toSlackText("> quoted\nsee <https://x.example> and <@U9>", ms), "> quoted\nsee <https://x.example> and <@U9>");
   assert.deepEqual(wrapSelection("make bold", 5, 9, "*"), { text: "make *bold*", s: 6, e: 10 });
   assert.deepEqual(wrapSelection("make *bold*", 6, 10, "*"), { text: "make bold", s: 5, e: 9 });
+  // Spaces at the ends of the selection stay outside, or Slack shows the markers as text.
+  assert.deepEqual(wrapSelection("say hello now", 4, 10, "*"), { text: "say *hello* now", s: 5, e: 10 });
+  assert.deepEqual(wrapSelection("say hello now", 3, 9, "_"), { text: "say _hello_ now", s: 5, e: 10 });
+  assert.deepEqual(wrapSelection("say *hello* now", 5, 10, "*"), { text: "say hello now", s: 4, e: 9 });
+  assert.deepEqual(wrapSelection("a ", 2, 2, "*"), { text: "a **", s: 3, e: 3 }, "nothing selected: the cursor goes between the markers");
   assert.equal(hasMarkup("plain words"), false);
   assert.equal(hasMarkup("a *b*"), true);
 });

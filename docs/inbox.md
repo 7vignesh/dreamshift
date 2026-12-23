@@ -106,7 +106,7 @@ A Slack conversation looks like in Slack (`web/SlackBody.tsx`, pure rules in `we
 The reply box of a Slack conversation works like Slack's (`web/SlackCompose.tsx`, pure rules in `web/slackview.ts`):
 
 - @ opens the workspace's people (accents do not count: @jose finds José; ↑↓, ↵ or Tab picks, Esc closes): the conversation's own people first, then everyone of the workspace (`GET /api/inbox/threads/:id/slack-members`, `members` in `kit/lib/slackview.mjs`: `users.list` without deleted users, apps and Slackbot, up to 3000, cached a day per workspace; avatars through the image proxy). The pick stays "@Name" in the box and becomes a real mention (`<@U…>`) when it is sent (`toSlackText`); @here, @channel and @everyone become Slack's own; `&`, `<` and `>` are escaped.
-- ⌘B, ⌘I and ⌘⇧X wrap the selection in `*`, `_` and `~`. While the text has Slack formatting, a preview under the box shows how it will look.
+- ⌘B, ⌘I and ⌘⇧X wrap the selection in `*`, `_` and `~`; spaces at its ends stay outside the markers, or Slack would show them as text. While the text has Slack formatting, a preview under the box shows how it will look.
 - "Also send to #channel" (a thread reply only): the reply shows in the channel too (`reply_broadcast`, `broadcast` of the send route; off after each send).
 
 ## Drafts and Send

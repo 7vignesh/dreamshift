@@ -260,8 +260,14 @@ export function toSlackText(text: string, people: Member[]): string {
   return out.replace(/\u0000(\d+)\u0000/g, (_, i: string) => keep[Number(i)]);
 }
 
-/** ⌘B, ⌘I, ⌘⇧X: the selection wrapped in Slack's marker (or the marker taken off again). */
+/** ⌘B, ⌘I, ⌘⇧X: the selection wrapped in Slack's marker (or the marker taken off again). Spaces at the selection's ends
+ *  stay outside the marker (a double click on Windows selects the space after the word): Slack shows "*word *" as it is. */
 export function wrapSelection(text: string, s: number, e: number, mark: string): { text: string; s: number; e: number } {
+  const picked = text.slice(s, e);
+  if (picked.trim()) {
+    s += picked.length - picked.trimStart().length;
+    e -= picked.length - picked.trimEnd().length;
+  }
   const inner = text.slice(s, e);
   if (text.slice(s - mark.length, s) === mark && text.slice(e, e + mark.length) === mark) return { text: text.slice(0, s - mark.length) + inner + text.slice(e + mark.length), s: s - mark.length, e: e - mark.length };
   return { text: text.slice(0, s) + mark + inner + mark + text.slice(e), s: s + mark.length, e: e + mark.length };
