@@ -116,7 +116,7 @@ object FolderRefs {
     fun folderLabel(path: String): String = "@${path.trimEnd('/')}/"
 
     fun homePath(path: String): String =
-        path.replace(Regex("^/(Users|home)/[^/]+(?=/|$)"), "~")
+        path.replace(Regex("^/(?:Users/(?!Shared(?:/|$))|home/)[^/]+(?=/|$)"), "~")
 
     fun insertFolder(text: String, label: String, replaceTrailingAt: Boolean): String {
         val base = if (replaceTrailingAt && text.endsWith("@")) text.dropLast(1) else text

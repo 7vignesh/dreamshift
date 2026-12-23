@@ -40,6 +40,7 @@ final class ComposerExtrasTests: XCTestCase {
         XCTAssertEqual(FolderRefRules.folderLabel("src/ui/"), "@src/ui/")
         XCTAssertEqual(FolderRefRules.homePath("/home/alex/project"), "~/project")
         XCTAssertEqual(FolderRefRules.homePath("/Users/alex/project"), "~/project")
+        XCTAssertEqual(FolderRefRules.homePath("/Users/Shared/projects/site"), "/Users/Shared/projects/site")
         XCTAssertEqual(FolderRefRules.insertFolder("check @", label: "@src/ui/", replaceTrailingAt: true), "check @src/ui/ ")
         XCTAssertEqual(FolderRefRules.insertFolder("check", label: "@src/ui/", replaceTrailingAt: false), "check @src/ui/ ")
         XCTAssertEqual(FolderRefRules.matchFolders(["docs/guide", "src/ui"], query: "ui"), ["src/ui", "docs/guide"])

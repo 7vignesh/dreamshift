@@ -24,6 +24,7 @@ test('folderLabel and homePath', () => {
   assert.equal(homePath('/home/td-alice/Source/app'), '~/Source/app');
   assert.equal(homePath('/Users/alice'), '~');
   assert.equal(homePath('/srv/app'), '/srv/app');
+  assert.equal(homePath('/Users/Shared/projects/site'), '/Users/Shared/projects/site');
 });
 
 test('matchFolders: every word, name starts first, then shallow', () => {

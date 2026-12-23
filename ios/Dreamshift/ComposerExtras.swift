@@ -247,6 +247,7 @@ enum FolderRefRules {
         for prefix in ["/Users/", "/home/"] {
             if path.hasPrefix(prefix) {
                 let rest = path.dropFirst(prefix.count)
+                if prefix == "/Users/", rest == "Shared" || rest.hasPrefix("Shared/") { return path }
                 if let slash = rest.firstIndex(of: "/") {
                     return "~" + rest[slash...]
                 }

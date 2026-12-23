@@ -48,6 +48,7 @@ class ComposerExtrasTest {
         assertEquals("@src/ui/", FolderRefs.folderLabel("src/ui/"))
         assertEquals("~/project", FolderRefs.homePath("/home/alex/project"))
         assertEquals("~/project", FolderRefs.homePath("/Users/alex/project"))
+        assertEquals("/Users/Shared/projects/site", FolderRefs.homePath("/Users/Shared/projects/site"))
         assertEquals("check @src/ui/ ", FolderRefs.insertFolder("check @", "@src/ui/", replaceTrailingAt = true))
         assertEquals("check @src/ui/ ", FolderRefs.insertFolder("check", "@src/ui/", replaceTrailingAt = false))
         assertEquals(listOf("src/ui", "docs/guide"), FolderRefs.matchFolders(listOf("docs/guide", "src/ui"), "ui"))
