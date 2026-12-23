@@ -15,7 +15,6 @@
   "server/cardfill.test.ts": 7,
   "server/careful.test.ts": 2,
   "server/chromebridge.test.ts": 4,
-  "server/chrometabs.test.ts": 6,
   "server/closing.test.ts": 1,
   "server/closingflow.test.ts": 2,
   "server/compact.test.ts": 2,

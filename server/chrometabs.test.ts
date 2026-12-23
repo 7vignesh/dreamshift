@@ -7,6 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
+import { until } from './testuntil.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-chrometabs-test-'));
 process.env.TASKDESK_DATA = path.join(dir, 'data');
@@ -25,7 +26,6 @@ test.after(() => {
 });
 
 type Frame = Record<string, unknown>;
-const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
 test('chrome tabs: agents list and share the owner\'s tabs, late clients get the share, unshare detaches', async () => {
   cb._resetChromeBridges();
@@ -65,9 +65,11 @@ test('chrome tabs: agents list and share the owner\'s tabs, late clients get the
     } else if (m.unshareTab != null) {
       ext.send(JSON.stringify({ cid: m.cid, method: 'Target.detachedFromTarget', params: { sessionId: `c${m.cid}t${m.unshareTab}`, reason: 'unshared' } }));
       ext.send(JSON.stringify({ ctlReply: m.ctl, result: { ok: true } }));
+    } else if (m.method === 'Target.getTargets') {
+      ext.send(JSON.stringify({ cid: m.cid, id: m.id, result: { targetInfos: [] } }));
     }
   });
-  await wait();
+  await until('the extension said hello', () => cb.chromeBridgeOnline('alice').version === 'Chrome/145.0');
 
   const asAgent = { person: 'alice', actor: { kind: 'agent' as const, taskId: mine.id, person: 'alice' } };
   const call = (ctx: unknown, method: string, p: string) => callApi(ctx as never, method as never, p) as Promise<{ status: number; body: Record<string, unknown> }>;
@@ -116,21 +118,22 @@ test('chrome tabs: agents list and share the owner\'s tabs, late clients get the
   };
   const a = await connect(mine.id);
   const b = await connect(other.id);
-  await wait();
+  /** A client's own call, there and back: whatever was sent to the extension or to this client before it has arrived. */
+  const roundTrip = async (c: typeof a, id: number, more: Frame = {}) => {
+    c.ws.send(JSON.stringify({ id, method: 'Target.getTargets', ...more }));
+    await until(`the answer to call ${id}`, () => c.frames.some((f) => f.id === id));
+    return got.find((m) => m.method === 'Target.getTargets' && m.id === id) as Frame;
+  };
+  await until('the shared tab reaches the task\'s client', () => a.frames.some((f) => f.method === 'Target.attachedToTarget'));
+  // A client cannot share or unshare tabs itself: the control keys never reach the extension.
+  const fwd = await roundTrip(b, 1, { shareTab: 11, unshareTab: 11, ctl: 5, listTabs: true });
+  for (const k of ['shareTab', 'unshareTab', 'ctl', 'listTabs']) assert.equal(k in fwd, false, k);
   const shares = got.filter((m) => m.shareTab != null);
   assert.equal(shares.length, 1);
   const cidA = (got.find((m) => (m.helloClient as { label?: string } | undefined)?.label === mine.id) as Frame).cid;
   assert.equal(shares[0].cid, cidA);
   assert.equal(shares[0].shareTab, 11);
-  assert.ok(a.frames.some((f) => f.method === 'Target.attachedToTarget'), 'the shared tab reaches the task\'s client');
   assert.ok(!b.frames.some((f) => f.method === 'Target.attachedToTarget'), 'another task\'s client never sees it');
-
-  // A client cannot share or unshare tabs itself: the control keys never reach the extension.
-  b.ws.send(JSON.stringify({ id: 1, method: 'Target.getTargets', shareTab: 11, unshareTab: 11, ctl: 5, listTabs: true }));
-  await wait();
-  const fwd = got.find((m) => m.method === 'Target.getTargets') as Frame;
-  assert.ok(fwd);
-  for (const k of ['shareTab', 'unshareTab', 'ctl', 'listTabs']) assert.equal(k in fwd, false, k);
 
   const listed = await call(asAgent, 'GET', '/api/chromebridge/tabs');
   assert.equal((listed.body.tabs as { id: number; shared: boolean }[]).find((t) => t.id === 11)?.shared, true);
@@ -139,19 +142,18 @@ test('chrome tabs: agents list and share the owner\'s tabs, late clients get the
   const un = await call(asAgent, 'DELETE', '/api/chromebridge/tabs/11/share');
   assert.equal(un.status, 200);
   assert.equal(un.body.wasShared, true);
-  await wait();
+  await until('the client hears the unshare', () => a.frames.some((f) => f.method === 'Target.detachedFromTarget'));
   assert.equal(got.filter((m) => m.unshareTab === 11 && m.cid === cidA).length, 1);
-  assert.ok(a.frames.some((f) => f.method === 'Target.detachedFromTarget'));
 
   // A new client of the task after the unshare gets nothing.
   const before = got.filter((m) => m.shareTab != null).length;
   const a2 = await connect(mine.id);
-  await wait();
+  await roundTrip(a2, 2);
   assert.equal(got.filter((m) => m.shareTab != null).length, before);
 
   // Without the extension: a clear error, no hang.
   ext.close();
-  await wait();
+  await until('the extension is gone', () => !cb.chromeBridgeOnline('alice').online);
   const off = await call(asAgent, 'GET', '/api/chromebridge/tabs');
   assert.equal(off.status, 409);
   assert.match(String(off.body.error), /not connected/);
