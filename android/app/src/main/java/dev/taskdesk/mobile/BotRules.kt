@@ -192,10 +192,14 @@ object BotRules {
             val now = botTitle(face, name)
             return now.takeIf { old == botTitle(b.face, b.name) && it != old }
         }
-        /** A person on or off the team; a manager who leaves it gives the role back to the owner (web `Team.flip`). */
+        /** A person on or off the team; a manager or handover pick who leaves it goes back to the owner. */
         fun flip(person: String): Edit {
             val next = if (person in team) team - person else team + person
-            return copy(team = next, manager = if (manager !in next && manager != taskOwner) taskOwner.orEmpty() else manager)
+            return copy(
+                team = next,
+                manager = if (manager !in next && manager != taskOwner) taskOwner.orEmpty() else manager,
+                owner = if (owner !in next && owner != taskOwner) taskOwner.orEmpty() else owner,
+            )
         }
         /** The people the Owner row offers: the owner (or the person an offer goes to) and the team. */
         fun ownerChoices(): List<String> = (listOfNotNull(taskOwner) + team).distinct()

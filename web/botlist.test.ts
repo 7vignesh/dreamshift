@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Task } from './api.ts';
-import { archivedBots, botsBehind, isGoalTrackingActive } from './botlist.ts';
+import { archivedBots, botsBehind, isGoalTrackingActive, ownerAfterTeam } from './botlist.ts';
 
 const bot = { name: 'Testbot', face: '🤖', job: 'keep it green', budget: 0, level: 1 as const, dir: '/tmp/b', since: 1 };
 const task = (id: string, extra: Partial<Task>) => ({ id, title: id, status: 'archived', updatedAt: 1, ...extra }) as Task;
@@ -48,4 +48,10 @@ test('isGoalTrackingActive requires an unpaused check job', () => {
   assert.equal(isGoalTrackingActive({ workflow: { jobs: [{ id: 'g1', paused: true } as never] } }, goal), false);
   assert.equal(isGoalTrackingActive({ workflow: { jobs: [{ id: 'g1' } as never] } }, goal), true);
   assert.equal(isGoalTrackingActive({ workflow: { jobs: [{ id: 'g1' } as never] } }, { id: 'g1', tracking: false }), false);
+});
+
+test('ownerAfterTeam resets handover pick when that member leaves the team', () => {
+  assert.equal(ownerAfterTeam('td-bob', 'td-alice', []), 'td-alice');
+  assert.equal(ownerAfterTeam('td-bob', 'td-alice', ['td-bob', 'td-carol']), 'td-bob');
+  assert.equal(ownerAfterTeam('td-alice', 'td-alice', []), 'td-alice');
 });

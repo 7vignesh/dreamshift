@@ -22,6 +22,7 @@ import { Page } from "./Page.tsx";
 import { FolderHead, MAX_FOLDER_DEPTH } from "./BotFolders.tsx";
 import { botAlertOf, BotFace, FacePicker, faceText } from "./BotFace.tsx";
 import { agoText } from "./ago.ts";
+import { ownerAfterTeam } from "./botlist.ts";
 import { getMe, isMultiplayer, myId, personName } from "./team.ts";
 
 // LEVELS, LEVEL_HINT, WAKES, NEEDS and TEMPLATES keep their English words (the Bot's own prompt reads them, botdir.ts); the UI translates them as it shows them (tr).
@@ -856,6 +857,10 @@ function BotSettingsForm({ task, onClose, flash }: { task: Task; onClose: () => 
   const [manager, setManager] = useState<string>(bot.manager ?? task.owner ?? "");
   const [notify, setNotify] = useState<"manager" | "team">(bot.notify ?? "manager");
   const [busy, setBusy] = useState(false);
+  const updateTeam = (next: string[]) => {
+    setTeam(next);
+    setOwner((cur) => ownerAfterTeam(cur, task.owner, next));
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -899,7 +904,7 @@ function BotSettingsForm({ task, onClose, flash }: { task: Task; onClose: () => 
         budgetId={`bot-budget-${task.id}`}
         level={level} setLevel={setLevel}
         budget={budget} setBudget={setBudget}
-        team={team} setTeam={setTeam}
+        team={team} setTeam={updateTeam}
         manager={manager} setManager={setManager}
         notify={notify} setNotify={setNotify}
         showRouting={showRouting} setShowRouting={setShowRouting}

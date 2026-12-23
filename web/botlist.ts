@@ -25,3 +25,8 @@ export function isGoalTrackingActive(task: Pick<Task, 'workflow'>, goal: Pick<No
   const job = task.workflow?.jobs.find((j) => j.id === goal.id);
   return !!job && !job.paused;
 }
+
+/** Keeps the handover owner pick valid after a team change: if the picked person left the team, resets to the Bot's owner. */
+export function ownerAfterTeam(owner: string, taskOwner: string | undefined, team: readonly string[]): string {
+  return taskOwner && owner !== taskOwner && !team.includes(owner) ? taskOwner : owner;
+}

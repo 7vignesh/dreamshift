@@ -81,6 +81,14 @@ class BotSettingsTest {
         assertFalse(BotRules.Edit.of(info, shared = false, taskOwner = null, offerTo = null).copy(owner = "x").offers)
     }
 
+    @Test fun removingHandoverPickResetsOwner() {
+        val e = BotRules.Edit.of(info, shared = true, taskOwner = "td-alice", offerTo = null)
+        val picked = e.copy(owner = "td-bob").flip("td-bob")
+        assertEquals("td-alice", picked.owner)
+        assertFalse(picked.offers)
+        assertFalse("owner" in picked.body())
+    }
+
     @Test fun budgetAsked() {
         assertEquals("Asked Alice for $80 a month.", BotRules.budgetAsked("""{"ok":true,"bot":{},"budgetAsked":true,"text":"Asked Alice for $80 a month."}"""))
         assertNull(BotRules.budgetAsked("""{"ok":true,"bot":{}}"""))
