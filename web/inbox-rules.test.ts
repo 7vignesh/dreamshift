@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answeredMessage, avatarHue, channelLogo, firstMessages, focusDm, foldThread, initials, isSlackDm, mailReplyFields, readable, type ShownMessage } from "./inbox-rules.ts";
+import { answeredMessage, avatarHue, channelLogo, firstMessages, focusDm, foldThread, initials, isSlackDm, mailReplyFields, previewText, readable, type ShownMessage } from "./inbox-rules.ts";
 
 test("channelLogo: brand logos, mail by connector or address", () => {
   assert.equal(channelLogo("slack"), "slack");
@@ -74,6 +74,14 @@ test("a mail reply sends the id of the message To came from, and stays with it w
   assert.deepEqual(sent, { mode: "reply", msg: "a" });
   assert.equal(answeredMessage([ann, bob], sent.msg)?.id, "a");
   assert.equal(answeredMessage([ann, bob])?.id, "b", "no message named: the newest from someone else");
+});
+
+test("previewText: one line, Slack's emoji names as emoji, never half a name at the end", () => {
+  const emoji = { tada: "🎉" };
+  assert.equal(previewText("Shipped :tada:\n thanks &amp; bye", emoji), "Shipped 🎉 thanks & bye");
+  assert.equal(previewText("Mail with :tada:"), "Mail with :tada:", "only Slack writes emoji by name");
+  assert.equal(previewText("Meet at 10:30:45 :nope:", emoji), "Meet at 10:30:45 :nope:");
+  assert.equal(previewText("ab :tada: cd", emoji, 6), "ab 🎉 ");
 });
 
 test("readable: mail text without entities, invisible filler or blank runs", () => {

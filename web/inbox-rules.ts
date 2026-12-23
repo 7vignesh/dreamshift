@@ -4,6 +4,7 @@
 //
 // The Inbox's pure rules (docs/inbox.md), shared by the service (server/inbox.ts) and the page (web/InboxPage.tsx).
 // Not web/inbox.ts: that one is the "Up next" rule of the task list.
+import { emojify } from "./slackview.ts";
 
 export type ThreadState = "needs" | "draft" | "handled" | "fyi" | "done";
 export const THREAD_STATES: ThreadState[] = ["needs", "draft", "handled", "fyi", "done"];
@@ -403,6 +404,10 @@ export function styleStudyPrompt(s: Pick<InboxSource, "id" | "channel" | "accoun
     `Every draft you write for this channel follows this profile. Say in one line what you found; no card.`,
   ].join("\n");
 }
+
+/** One line of a message for a list row. `emoji` (a Slack channel): its :shortcodes: as emoji, before the cut, so no name
+ *  is left in half. Pure. */
+export const previewText = (text: string, emoji: Record<string, string> | null = null, max = 200): string => emojify(readable(text), emoji).replace(/\s+/g, " ").slice(0, max);
 
 /** Text as a person reads it: character references decoded, invisible filler (mail preheaders) gone,
  * no runs of blank lines or layout indentation. The sync stores mail this way (kit/lib/inboxsync.mjs `tidyText`); this

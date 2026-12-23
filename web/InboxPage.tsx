@@ -33,6 +33,7 @@ import {
   neighbour,
   sourceName,
   STYLE_SECTIONS,
+  previewText,
   readable,
   replyAfterSave,
   threadOrder,
@@ -205,8 +206,8 @@ function rowTag(t: InboxThread, view: string, tr: (k: string) => string) {
 }
 
 /** The row's gray text: what the agent is doing or needs, else its summary, else the newest message. */
-const rowLine = (t: InboxThread, last?: InboxMessage) =>
-  t.researching && !t.draft ? t.summary || tMod("Its agent reads the conversation…") : t.waits && !t.draft ? t.waits : readable(t.summary || last?.text || "").replace(/\s+/g, " ").slice(0, 200);
+const rowLine = (t: InboxThread, last: InboxMessage | undefined, emoji: Record<string, string> | null) =>
+  t.researching && !t.draft ? t.summary || tMod("Its agent reads the conversation…") : t.waits && !t.draft ? t.waits : previewText(t.summary || last?.text || "", emoji);
 
 const typing = () => isTyping();
 
@@ -699,6 +700,7 @@ export function InboxList(props: {
   /** One conversation's row: the list's and the search's (`marks`: the searched words, `line`: the found text). */
   const threadRow = (t: InboxThread, o: { rowView: string; sel: boolean; hover: () => void; marks?: string[]; line?: string | null; head?: string | null; leaving?: boolean }) => {
     const s = byId.get(t.source);
+    const emoji = s?.channel === "slack" ? slackEmoji : null;
     const last = t.messages.at(-1);
     const mark = t.task ? props.markOf?.(t.task) : null;
     const m = o.marks ?? [];
@@ -716,10 +718,10 @@ export function InboxList(props: {
             {mark && <StatusMark className="row-mark" state={mark} label={tr(ROW_MARK_TEXT[mark])} title={tr(ROW_MARK_TEXT[mark])} />}
             {later ? <Tag>{tr("Later")}</Tag> : noReply.has(t.id) && o.rowView !== "done" ? <Tag tone="warn">{tr("No reply yet")}</Tag> : rowTag(t, o.rowView, tr)}
             <span className="ib-subj">
-              <Hi text={(s?.channel === "slack" && t.subject ? emojify(t.subject, slackEmoji) : t.subject) || (last && readable(last.text).replace(/\s+/g, " ").slice(0, 120)) || tr("Conversation")} marks={m} />
+              <Hi text={emojify(t.subject ?? "", emoji) || (last && previewText(last.text, emoji, 120)) || tr("Conversation")} marks={m} />
             </span>
             <span className="ib-pv">
-              — <Hi text={o.line ?? rowLine(t, last)} marks={m} />
+              — <Hi text={o.line ? emojify(o.line, emoji) : rowLine(t, last, emoji)} marks={m} />
             </span>
           </span>
           {/* The date, or on hover and the selected row the quiet actions: done, remind, its agent. */}
