@@ -1011,6 +1011,18 @@ export function splitAddresses(v) {
 const mimeWord = s => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, 'utf8').toString('base64')}?=`)
 const noBreaks = s => String(s ?? '').replace(/[\r\n]+/g, ' ').trim()
 
+/** An address header of the thread view: split while still encoded, as gmailReply does, and a decoded name with a comma
+ *  quoted, so "Müller, Jürgen" stays one person when the compose sends the To it shows. */
+function addressHeader(p, name) {
+  const raw = rawHeader(p, name)
+  if (!raw.includes('=?')) return raw
+  return splitAddresses(noBreaks(raw)).map(a => {
+    const d = decodeWords(a)
+    const m = /^([^"].*?)\s*<([^<>]+)>$/.exec(d)
+    return m && /[",:;<>@]/.test(m[1]) ? `"${m[1].replace(/["\\]/g, '')}" <${m[2]}>` : d
+  }).join(', ')
+}
+
 /** Gmail's plain-text "Forwarded message" block of one message (headers + body), as Gmail writes it. Pure. */
 export function forwardBlock(m) {
   const h = n => noBreaks(header(m?.payload, n))
@@ -1428,11 +1440,11 @@ export async function readMail(a, { fetcher = fetch, dir = CONFIG_DIR } = {}) {
         id: m.id,
         html: html ?? undefined,
         text: html ? undefined : clip(tidyText(parts.text ?? '')) || undefined,
-        from: cutText(header(m.payload, 'From'), 400),
+        from: cutText(addressHeader(m.payload, 'From'), 400),
         // Where a reply goes (gmailReply answers Reply-To before From): the compose shows it in To.
-        replyTo: cutText(header(m.payload, 'Reply-To'), 400) || undefined,
-        to: cutText(header(m.payload, 'To'), 2000) || undefined,
-        cc: cutText(header(m.payload, 'Cc'), 2000) || undefined,
+        replyTo: cutText(addressHeader(m.payload, 'Reply-To'), 400) || undefined,
+        to: cutText(addressHeader(m.payload, 'To'), 2000) || undefined,
+        cc: cutText(addressHeader(m.payload, 'Cc'), 2000) || undefined,
         files: parts.files.slice(0, 30).map(f => ({ name: f.name, size: f.size, mime: f.mime })),
       })
     }
