@@ -89,6 +89,16 @@ test('shortNum: a rounded 1000 reads in the next unit, and the sign does not cha
   assert.equal(shortNum(-12345), '-12.3k');
 });
 
+test('shortNum: ticks closer than 0.0001, or a small step on large values, still get different labels', () => {
+  const labels = (lo: number, hi: number) => {
+    const ticks = niceTicks(lo, hi);
+    return ticks.map((v) => shortNum(v, false, ticks[1]! - ticks[0]!));
+  };
+  assert.deepEqual(labels(0, 0.00004), ['0', '0.00001', '0.00002', '0.00003', '0.00004']);
+  assert.deepEqual(labels(1_000_000, 1_000_050), ['1M', '1.00001M', '1.00002M', '1.00003M', '1.00004M', '1.00005M']);
+  assert.deepEqual(labels(1000, 1000.00004), ['1,000', '1,000.00001', '1,000.00002', '1,000.00003', '1,000.00004']);
+});
+
 test('chartSvg: a line chart’s axis labels keep the tick step, so each label is its gridline', () => {
   const labels = (vals: number[]) => {
     const svg = chartSvg({ groups: [{ kind: 'line', horizontal: false, grouping: 'standard', series: [{ name: 'S', cats: vals.map((_, i) => `Q${i + 1}`), vals, points: new Map() }] }] }, 16, 9, []);
