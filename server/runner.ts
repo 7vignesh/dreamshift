@@ -9037,7 +9037,7 @@ function quietNight(t: Task, job: WorkflowJob, lastRun: number | undefined, now:
   const off = nightlyOffHere();
   if (!off && process.env.TASKDESK_NIGHTLY_ALWAYS === '1') return false;
   try {
-    if (!off && nightWork(nightSignals(t.owner ?? null, lastRun, now), now)) return false;
+    if (!off && nightWork(nightSignals(t.owner ?? null, lastRun, now, t.id), now)) return false;
   } catch (e) {
     console.error(`nightly: ${t.id}:`, (e as Error).message);
     return false;

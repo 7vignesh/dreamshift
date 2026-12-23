@@ -50,7 +50,8 @@ Its runs follow `kit/retro/NIGHTLY.md` as before, and Dreamshift adds the care s
 Cost: it runs on Sonnet on Claude (`NIGHTLY_MODEL`; a chat Dreamshift had put on Opus moves once, `sonnetFix`; a model
 the person picks stays). A quiet night costs no model call: before the run Dreamshift checks in code (`nightSignals`,
 `nightWork` in `server/retro.ts`, `quietNight` in `runner.ts`) whether there is anything since the last run:
-interruptions, the person's messages (for the memory step), open failures, a failed or clearly late update. With none,
+interruptions, the person's messages (for the memory step), open failures, a failed or clearly late update. Nightly
+care's own chat (its morning card and the answer to it) does not count. With none,
 the run is skipped and counted like a gate's no; it still runs once a week (`NIGHTLY_MAX_GAP`).
 `TASKDESK_NIGHTLY_ALWAYS=1` runs it every night.
 
