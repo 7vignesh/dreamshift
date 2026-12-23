@@ -84,6 +84,19 @@ test('a person’s job: fresh runs with every connector; the same cron again rep
   assert.ok(store.getEvents(t.id).some((e) => e.kind === 'activity' && e.text.startsWith('Scheduled 0 9 * * 1-5')));
 });
 
+test('New task’s Repeat is no forgotten monitor, also once the schedule tool changes it; a job the agent adds is', async () => {
+  const { activeNonBotJobs } = await import('./straycron.ts');
+  const t = store.createTask({ prompt: 'Summarize my inbox', cwd: dir, model: 'sonnet' });
+  // What POST /api/tasks does with `repeat` (routes/tasks.ts).
+  addJob(t.id, { cron: '0 9 * * 1-5', prompt: 'Summarize my inbox', fresh: true, connectors: null, ranNow: true });
+  const schedule = dreamshiftTools(t.id, () => ({ ask: null, done: null }) as never).find((x) => x.name === 'schedule')!;
+  await schedule.handler({ cron: '0 9 * * 1-5', prompt: 'Summarize my inbox and my calendar' });
+  await schedule.handler({ cron: '0 * * * *', prompt: 'Check the CI run' });
+  assert.deepEqual(store.getTask(t.id)!.workflow!.jobs.map((j) => j.prompt), ['Summarize my inbox and my calendar', 'Check the CI run']);
+  // Only the agent's own job gets "call unschedule" (report_done, the turn's instructions, ask_user).
+  assert.deepEqual(activeNonBotJobs(store.getTask(t.id)).map((j) => j.cron), ['0 * * * *']);
+});
+
 test('schedule tool: the same cron adds a connector to a frequent gated job and keeps its gate', async () => {
   const f = store.createTask({ prompt: 'p', cwd: dir, model: 'sonnet' });
   addJob(f.id, { cron: '*/15 * * * *', prompt: 'Watch', gate: 'echo TASKDESK_SKIP', fresh: true, connectors: ['slack'], title: 'Watch' });
