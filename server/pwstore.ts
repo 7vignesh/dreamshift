@@ -810,8 +810,9 @@ function publish(person: string, v: StoredVault, token: string) {
   if (had && had.tier !== tier) removeLoginVault(person, v.slug);
   if (!tier) return;
   const index = indexOf(person, v, v.level === 'free' ? keyOfToken(token).priv : null);
+  const cards = cardsOf(v);
   // The slug stays the vault's id after a rename (renameVault): never the slug of its name now.
-  if (tier === 'free') putVault(person, { slug: v.slug, name: v.name, account: 'Taskdesk', tier, manager: 'taskdesk', token, index });
+  if (tier === 'free') putVault(person, { slug: v.slug, name: v.name, account: 'Taskdesk', tier, manager: 'taskdesk', token, index, cards });
   else {
     putVault(person, {
       slug: v.slug,
@@ -823,6 +824,7 @@ function publish(person: string, v: StoredVault, token: string) {
       ...(computers.length ? { sealedMac: computers.map((m) => seal(m.publicKey, token, aadFor('release', person, v.slug))) } : {}),
       tokenHash: tokenHashOf(token),
       index,
+      cards,
     });
   }
 }

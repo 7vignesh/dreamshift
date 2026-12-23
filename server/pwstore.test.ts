@@ -94,6 +94,18 @@ test('levels: up works here, down only with the key', () => {
   assert.ok(readLoginToken(P, v.slug));
 });
 
+test('setLevel preserves the vault card index across tier changes', () => {
+  const v = pw.createVault(P, { name: 'CardsMove', level: 'free' });
+  pw.putItem(P, v.slug, { kind: 'card', title: 'Amex', card: { number: '4111 1111 1111 4242', expMonth: '8', expYear: '30', cvc: '123' } });
+  pw.setLevel(P, v.slug, 'approval');
+  assert.deepEqual(sl.vaultsOf(P).find((x) => x.slug === v.slug)?.cards?.map((c) => c.last4), ['4242']);
+  pw.setLevel(P, v.slug, 'never');
+  const keep = pw.storedVaults(P).find((x) => x.slug === v.slug)!.keep!;
+  const token = sealed.open(phone.getPrivateKey(), phonePub, keep, sealed.aadFor('keep', P, v.slug));
+  pw.setLevel(P, v.slug, 'approval', token);
+  assert.deepEqual(sl.vaultsOf(P).find((x) => x.slug === v.slug)?.cards?.map((c) => c.last4), ['4242']);
+});
+
 test('agent changes: create with a generated password, an edit keeps the history, a delete archives', () => {
   const made = pw.agentChange(P, { op: 'create', vault: 'agents', fields: { url: 'https://app.example.com/signup', username: 'bot', generate: true } });
   assert.match(made.text, /new strong password/);
