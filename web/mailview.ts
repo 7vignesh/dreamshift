@@ -170,10 +170,17 @@ export function linkify(text: string): Seg[] {
     const i = m.index ?? 0;
     const before = src.slice(last, i);
     const line = before.slice(before.lastIndexOf("\n") + 1);
-    // A mention: from its "@" (up to 6 words back); else the last word.
+    // A mailto mention: from its nearest "@" (up to 6 words back); else the last word.
     const words = line.match(/\S+\s*/g) ?? [];
     let k = words.length - 1;
-    for (let j = words.length - 1; j >= Math.max(0, words.length - 6); j--) if (words[j].startsWith("@")) k = j;
+    if (/^mailto:/i.test(m[1])) {
+      for (let j = words.length - 1; j >= Math.max(0, words.length - 6); j--) {
+        if (words[j].startsWith("@")) {
+          k = j;
+          break;
+        }
+      }
+    }
     const label = words.slice(Math.max(0, k)).join("").trimEnd();
     if (!label || /\s$/.test(line)) {
       plain(before);

@@ -248,3 +248,20 @@ test("linkify: Hindi, Urdu and Arabic punctuation ends a bare URL", () => {
     assert.deepEqual(linkify(`रिपोर्ट ${url}${mark} कल`), [{ text: "रिपोर्ट " }, { text: url, href: url }, { text: `${mark} कल` }]);
   }
 });
+
+test("linkify: an earlier @mention does not swallow a later web link or another mailto mention", () => {
+  assert.deepEqual(linkify("Hi @Alice, see docs<https://example.com/docs>"), [
+    { text: "Hi @Alice, see " },
+    { text: "docs", href: "https://example.com/docs" },
+  ]);
+  assert.deepEqual(linkify("Ask @Alice and @Bob Smith<mailto:bob@example.com>"), [
+    { text: "Ask @Alice and " },
+    { text: "@" },
+    { text: "Bob Smith", href: "mailto:bob@example.com" },
+  ]);
+  assert.deepEqual(linkify("Ask @Alice and @Bob Smith<MAILTO:bob@example.com>"), [
+    { text: "Ask @Alice and " },
+    { text: "@" },
+    { text: "Bob Smith", href: "MAILTO:bob@example.com" },
+  ]);
+});
