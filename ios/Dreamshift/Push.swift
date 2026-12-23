@@ -232,6 +232,12 @@ final class Push: NSObject, ObservableObject {
         ]
     }
 
+    /// What a failed button says: the server's own reason when it answered.
+    nonisolated static func failureText(_ error: Error) -> String {
+        if case APIError.http = error { return error.localizedDescription }
+        return tr("Dreamshift was not reachable. Open the chat to answer.")
+    }
+
     /// Runs a notification button against the paired Dreamshift (the app may only be woken in the background for it).
     /// The button goes to the server the notification came from (`sid`), with that server's saved token, also when the
     /// app is on another one. A server on the Dreamshift network that is not the current one while the app is in front:
@@ -273,7 +279,7 @@ final class Push: NSObject, ObservableObject {
             // Not sent: say so, so the answer is not silently lost (a tap opens the task).
             let c = UNMutableNotificationContent()
             c.title = tr("Not sent")
-            c.body = tr("Dreamshift was not reachable. Open the chat to answer.")
+            c.body = failureText(error)
             c.userInfo = sid.map { ["taskId": id, "sid": $0] } ?? ["taskId": id]
             c.threadIdentifier = PushBadges.thread(sid: sid, taskId: id)
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "failed-\(PushBadges.thread(sid: sid, taskId: id))", content: c, trigger: nil))
