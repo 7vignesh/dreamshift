@@ -107,6 +107,25 @@ test('scatter axes use only complete pairs, even when all x values are missing',
   assert.doesNotMatch(empty, /<circle |NaN|Infinity/);
 });
 
+test('chartSvg: lying bars start at the bottom and columns at the left; a reversed category axis turns them around', () => {
+  const draw = (dir: string, orientation: string) => {
+    const colors = ['#111111', '#222222'];
+    const tree = parseXml(`<c:chartSpace ${C}><c:chart><c:plotArea><c:barChart><c:barDir val="${dir}"/>${ser('A', [1, 2, 3])}${ser('B', [3, 2, 1])}<c:axId val="7"/><c:axId val="8"/></c:barChart><c:catAx><c:axId val="7"/><c:scaling><c:orientation val="${orientation}"/></c:scaling></c:catAx><c:valAx><c:axId val="8"/></c:valAx></c:plotArea></c:chart></c:chartSpace>`);
+    const svg = chartSvg(readChart(tree, noColor)!, 16, 9, colors);
+    const at = dir === 'bar' ? 2 : 1;
+    const byPlace = (re: RegExp) => [...svg.matchAll(re)].sort((a, b) => Number(a[at]) - Number(b[at])).map((m) => m[3]);
+    return {
+      labels: byPlace(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>(Q\d)</g).join(' '),
+      series: byPlace(/<rect x="([\d.]+)" y="([\d.]+)"[^>]*fill="#(\d)/g).join(''),
+    };
+  };
+  // Top to bottom for bars, left to right for columns.
+  assert.deepEqual(draw('bar', 'minMax'), { labels: 'Q3 Q2 Q1', series: '212121' });
+  assert.deepEqual(draw('bar', 'maxMin'), { labels: 'Q1 Q2 Q3', series: '121212' });
+  assert.deepEqual(draw('col', 'minMax'), { labels: 'Q1 Q2 Q3', series: '121212' });
+  assert.deepEqual(draw('col', 'maxMin'), { labels: 'Q3 Q2 Q1', series: '212121' });
+});
+
 test('a literal series name reaches the legend and the automatic chart title', () => {
   const literal = ser('unused', [10]).replace(/<c:tx>.*?<\/c:tx>/, '<c:tx><c:v>Sales &amp; returns</c:v></c:tx>');
   const tree = parseXml('<c:chartSpace><c:chart><c:plotArea><c:barChart>' + literal + '</c:barChart></c:plotArea><c:legend/></c:chart></c:chartSpace>');
