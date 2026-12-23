@@ -285,6 +285,26 @@ test('markdown out, readable text in', () => {
   assert.ok(!dc.isBotToken('xoxb-1'));
 });
 
+test('markdown out: a table goes as a code block without marks, its columns lined up', () => {
+  assert.equal(
+    dc.toDiscord('Result:\n\n| Check | State |\n|---|:---:|\n| `pnpm test` | **green** |\n| [CI](https://example.com/1) | ~~red~~ a \\| b |\n\n**Done**'),
+    [
+      'Result:',
+      '',
+      '```',
+      '| Check                      | State     |',
+      '| -------------------------- | --------- |',
+      '| pnpm test                  | green     |',
+      '| CI (https://example.com/1) | red a | b |',
+      '```',
+      '',
+      '**Done**',
+    ].join('\n'),
+  );
+  // Stars and underscores that belong to code stay; a row with too few cells is no problem.
+  assert.equal(dc.toDiscord('| File | Note |\n|---|---|\n| `src/**/*.ts` |\n| `__init__` | a |'), '```\n| File        | Note |\n| ----------- | ---- |\n| src/**/*.ts |\n| __init__    | a    |\n```');
+});
+
 test('heartbeat interval starts after initial jitter so high jitter does not double-beat and drop', async () => {
   const realRandom = Math.random;
   Math.random = () => 0.95;

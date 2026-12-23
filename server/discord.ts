@@ -18,7 +18,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, type Channel } from './channels.ts';
+import { botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, BOLD, BOLD_ITALIC, BOLD_UNDER, type Channel } from './channels.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -80,12 +80,35 @@ async function call<T = Record<string, unknown>>(token: string, method: string, 
 
 // ---------- text ----------
 
+/** A table's cell for a code block, where Discord reads no marks: without the marks of bold, strike and inline code, a
+ *  link as "label (url)", `\|` as `|`. `back` gives the inline code set aside before. */
+const cellText = (cell: string, back: (t: string) => string): string =>
+  cell
+    .replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, label: string, url: string) => (label === url ? url : `${label} (${url})`))
+    .replace(BOLD_ITALIC, '$1$2$3$4')
+    .replace(BOLD, '$1')
+    .replace(BOLD_UNDER, '$1')
+    .replace(/~~(.+?)~~/g, '$1')
+    .replace(/\u0000\d+\u0000/g, (m) => back(m).replace(/^`([^`]+)`$/, '$1'))
+    .replace(/\\\|/g, '|')
+    .trim();
+
+/** A Markdown table as text, its columns padded to line up: without their marks the cells are shorter than written. */
+function tableText(table: string, back: (t: string) => string): string {
+  const rows = table.trim().split('\n').map((r) => r.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => cellText(c, back)));
+  const len = (c: string) => [...c].length;
+  // The second row is the line under the head: as wide as its column.
+  const widths = rows[0].map((_c, i) => Math.max(3, ...rows.map((r, n) => (n === 1 ? 0 : len(r[i] ?? '')))));
+  return rows.map((r, n) => `| ${r.map((c, i) => (n === 1 ? '-'.repeat(widths[i] ?? 3) : c + ' '.repeat(Math.max(0, (widths[i] ?? 0) - len(c))))).join(' | ')} |`).join('\n');
+}
+
 /** Markdown as Discord shows it: nearly the same; images become their address, deep headings bold, tables code.
  *  `\u0000` goes first, as in `toChatText`: it is the mark a part set aside carries, so a message that holds one of its
  *  own would be read as such a part and come back as another part's text. */
 export function toDiscord(md: string): string {
   const blocks: string[] = [];
   const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
+  const back = (t: string) => t.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m);
   let s = md
     .replace(/[\r\u0000]/g, '')
     .replace(/```[\s\S]*?```/g, aside)
@@ -94,9 +117,9 @@ export function toDiscord(md: string): string {
     .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, '$1')
     .replace(/^#{4,6}\s+(.+)$/gm, (_m, h: string) => `**${unbold(h)}**`)
     // A markdown table: Discord draws none, so it goes as a code block (columns stay aligned).
-    .replace(/(^\|.*\|[ \t]*\n\|[ \t:|-]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*)/gm, (t) => `\`\`\`\n${t.replace(/\n$/, '')}\n\`\`\`\n`)
+    .replace(/(^\|.*\|[ \t]*\n\|[ \t:|-]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*)/gm, (t) => `\`\`\`\n${tableText(t, back)}\n\`\`\`\n`)
     .replace(/\n{3,}/g, '\n\n');
-  return s.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m).trim();
+  return back(s).trim();
 }
 
 /** A message as Discord sends it, back to plain text: mentions readable. */
