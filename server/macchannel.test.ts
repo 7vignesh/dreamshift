@@ -306,7 +306,7 @@ test('approved while the Mac is away, it runs when the Mac is back', async () =>
 
 test('the channel drops while a command runs: it goes on, and its result arrives after the reconnect', async () => {
   const mark = path.join(dir, 'ran-once.txt');
-  const job = mc.runOnMac('ann', task.id, { command: `echo x >> ${mark}; sleep 1.5; echo long run done` }, 'Ann');
+  const job = mc.runOnMac('ann', task.id, { command: `echo x >> ${JSON.stringify(mark)}; sleep 1.5; echo long run done` }, 'Ann');
   await until('started', () => fs.existsSync(mark));
   agent._dropChannel();
   await until('dropped', () => !mc.macConnected('ann'));
@@ -392,7 +392,7 @@ test('restart-service.sh --detached hands the restart to a one-shot launchd job'
   const bin = path.join(dir, 'fakebin');
   fs.mkdirSync(bin, { recursive: true });
   const calls = path.join(dir, 'launchctl-calls');
-  fs.writeFileSync(path.join(bin, 'launchctl'), `#!/bin/sh\necho "$@" >> ${calls}\n[ "$1" = print ] && exit 1\nexit 0\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'launchctl'), `#!/bin/sh\necho "$@" >> ${JSON.stringify(calls)}\n[ "$1" = print ] && exit 1\nexit 0\n`, { mode: 0o755 });
   const script = path.resolve(import.meta.dirname, '..', 'scripts', 'restart-service.sh');
   const out = execFileSync('/bin/bash', [script, '--detached'], { env: { ...process.env, HOME: dir, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' });
   assert.match(out, /restarts in a few seconds/);

@@ -38,7 +38,7 @@ test('a rewind of a non-Claude task leaves the service free while git reads the 
   store.patchEvent(task.id, ev.id, { snapshot: parseSnapshot(execFileSync('bash', ['-c', snapshotScript(work, task.id)], { encoding: 'utf8' }))! });
   fs.writeFileSync(path.join(work, 'slow.txt'), 'after\n');
   // From now on git's clean filter waits (up to 5 s) for the go file.
-  git('config', 'filter.slow.clean', `touch ${started}; i=0; while [ ! -e ${go} ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i+1)); done; [ -e ${go} ] && echo released >> ${result} || echo gave-up >> ${result}; cat`);
+  git('config', 'filter.slow.clean', `touch ${JSON.stringify(started)}; i=0; while [ ! -e ${JSON.stringify(go)} ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i+1)); done; [ -e ${JSON.stringify(go)} ] && echo released >> ${JSON.stringify(result)} || echo gave-up >> ${JSON.stringify(result)}; cat`);
 
   const preview = rewindPreview(task.id, ev.id);
   await until('git runs the filter', () => fs.existsSync(started), 10_000);
