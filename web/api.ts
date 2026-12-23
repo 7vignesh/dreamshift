@@ -13,6 +13,7 @@ import type { ChatItem } from '../shared/contracts/chatitem.gen.ts';
 import type { DevServerList, DevServerStart } from './devservers.ts';
 import type { OptionDescriptor, Traits } from './modeloptions.ts';
 import { serverText, t as tr } from './i18n.ts';
+import { clip } from './imagerefs.ts';
 import { GATEWAY_GAP_MS, GATEWAY_WAIT_MS, gatewayDown } from './restartnotice.ts';
 // Client side of the Dreamshift service.
 import type { FeatureSettings } from './features.ts';
@@ -1555,7 +1556,7 @@ const rawApi = {
   connectorCatalog: (url: string) => call<import('./connectorBrowse.ts').CatalogAnswer>('GET', url),
   /** The brief of the task that connects one service (server/connectprompt.ts); `id` is the catalog's id. */
   connectPrompt: (id: string, failed?: string) =>
-    call<{ prompt: string }>('GET', `/api/connectors/prompt?id=${encodeURIComponent(id)}${failed ? `&failed=${encodeURIComponent(failed.slice(0, 500))}` : ''}`),
+    call<{ prompt: string }>('GET', `/api/connectors/prompt?id=${encodeURIComponent(id)}${failed ? `&failed=${encodeURIComponent(clip(failed, 500))}` : ''}`),
   /** Connect a catalog entry or a pasted address without an agent (POST /api/connectors/connect); a 400 (ApiError) names
    *  what is missing in its `data.missing`. */
   connectConnector: (body: Record<string, unknown>) => call<ConnectAnswer>('POST', '/api/connectors/connect', body),
