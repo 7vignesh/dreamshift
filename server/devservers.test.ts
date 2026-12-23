@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { devScript, devUnit, devUrl, parseLaunch, portAnswers, readLaunch, safeRel, shq } from './devservers.ts';
+import { devScript, devUnit, devUrl, parseLaunch, portAnswers, readLaunch, safeRel, shq, startDevServer, stopDevServer } from './devservers.ts';
 
 test('parseLaunch reads the configurations', () => {
   const r = parseLaunch(JSON.stringify({
@@ -164,6 +164,29 @@ test('a detached dev-server spawn failure is reported without crashing the calle
     assert.deepEqual(fs.readdirSync(elsewhere), [], 'the folder the profile went to stays untouched');
   } finally {
     for (const d of [root, data, home, elsewhere]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('stopDevServer ends the server too when its wrapper is gone first', { skip: process.platform === 'win32' }, async () => {
+  const probe = net.createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address() as net.AddressInfo;
+  probe.close();
+  await once(probe, 'close');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'td-devstop-'));
+  // The wrapper ends at SIGTERM; the server it started ignores it (and ends by itself after 30 s, should Stop miss it).
+  const server = `process.on('SIGTERM', () => {}); require('node:net').createServer().listen(${port}, '127.0.0.1'); setTimeout(() => process.exit(), 30000)`;
+  const wrapper = `trap 'exit 0' TERM; ${shq(process.execPath)} -e ${shq(server)} & wait`;
+  fs.mkdirSync(path.join(root, '.taskdesk'));
+  fs.writeFileSync(path.join(root, '.taskdesk', 'launch.json'), JSON.stringify({ configurations: [{ name: 'web', runtimeExecutable: '/bin/bash', runtimeArgs: ['-c', wrapper], port }] }));
+  const task = { id: 'stop-group-test', cwd: root } as Parameters<typeof readLaunch>[0];
+  try {
+    const started = await startDevServer(task, 'web');
+    assert.equal(started.ok, true, started.error);
+    await stopDevServer(task, 'web');
+    assert.equal(await portAnswers(port), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

@@ -273,18 +273,23 @@ async function running(e: DevEntry): Promise<boolean> {
   return e.pid ? pidAlive(e.pid) : unitActive(e.unit);
 }
 
+/** Signals a dev server's whole process group (0 only asks); false when nothing of it is left. */
+const signalGroup = (pid: number, sig: NodeJS.Signals | 0) => {
+  try {
+    process.kill(-pid, sig);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 async function stopEntry(e: DevEntry) {
   if (e.pid) {
-    try {
-      process.kill(-e.pid, 'SIGTERM');
-    } catch {
-      // gone already
-    }
-    for (let i = 0; i < 50 && pidAlive(e.pid); i++) await new Promise((r) => setTimeout(r, 100));
-    try {
-      if (pidAlive(e.pid)) process.kill(-e.pid, 'SIGKILL');
-    } catch {
-      // gone
+    // The group, not its first process: a wrapper (npm, a script) can be gone while the server it started still
+    // holds the port. After SIGKILL a moment too, so a restart finds the port free.
+    for (const [sig, tries] of [['SIGTERM', 50], ['SIGKILL', 10]] as const) {
+      if (!signalGroup(e.pid, sig)) break;
+      for (let i = 0; i < tries && signalGroup(e.pid, 0); i++) await new Promise((r) => setTimeout(r, 100));
     }
   } else {
     await stopRunAs(e.unit).catch((err) => console.log(`[devservers] stop ${e.unit}: ${(err as Error).message}`));
