@@ -103,7 +103,7 @@ import { gatewayStatus, kitHome, kitJson, kitText } from './kit.ts';
 import { findSecret, pw } from './secrets.ts';
 import { summarize as summarizeLogins, withSeal, withVaultLevels } from './logins.ts';
 import { accountsOf } from './vault.ts';
-import { CALLER, dropEngineServers, handleEngineMcp, registerEngineServers, setDreamshiftHandler, type SdkServer } from './enginemcp.ts';
+import { CALLER, dropEngineServers, engineSafeAnswer, handleEngineMcp, registerEngineServers, setDreamshiftHandler, type SdkServer } from './enginemcp.ts';
 import { WATCH_EVERY_MS, stalledFor, stalledText, turnClock } from './turnwatch.ts';
 import { CRASH_RETRIES, ENGINE_MISSING, LIMIT_ERROR, LIMIT_TEXT, SESSION_LOST, TRANSIENT_ERROR, UNIT_BUSY, acpFailure, claudeAssistantFailure, claudeResultFailure, codexFailure, crashRetryDelay, failureFromText, failurePolicy, httpFailure, localFailure, retryDelay, type TurnFailure } from './turnfailure.ts';
 import { LoopHttpError, apiMessage, askOnce, holdsMessage, lineCount, runLoop, takeBackMessage, type ExternalTool, type LoopOptions, type LoopUsage } from './agentloop.ts';
@@ -4398,7 +4398,9 @@ async function loopTools(task: Task, run: Run): Promise<ExternalTool[]> {
     const ask = (m: { id: number; method: string; params?: Record<string, unknown> }) => (server === 'taskdesk' ? handleMcp(task.id, m) : handleEngineMcp(task.id, server, m)) as Promise<ListAnswer | null>;
     try {
       await ask({ id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'taskdesk-loop', version: '1' } } });
-      return (await ask({ id: 1, method: 'tools/list' }))?.result?.tools ?? [];
+      // OpenAI and Gemini refuse the whole request over one tool with an array without `items`: no turn would get an answer.
+      const list = { id: 1, method: 'tools/list' };
+      return engineSafeAnswer(list, await ask(list))?.result?.tools ?? [];
     } catch (e) {
       console.error(`[${task.id}] loop: tools of ${server}: ${(e as Error).message}`);
       return [];
