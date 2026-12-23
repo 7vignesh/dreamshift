@@ -2,6 +2,7 @@ package dev.taskdesk.mobile.ui
 
 import dev.taskdesk.mobile.tr
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.media.MediaPlayer
 import android.util.LruCache
 import android.widget.MediaController
@@ -87,11 +88,11 @@ class MediaLoader(private val api: Api?, private val cacheDir: File) {
         images.get(path)?.let { return it }
         val f = file("path", path) ?: return null
         return withContext(Dispatchers.IO) {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(f.path, bounds)
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            uprightPicture(ImageDecoder.createSource(f), f::inputStream) { width, height ->
+                var sample = 1
+                while (maxOf(width, height) / sample > maxSide) sample *= 2
+                sample
+            }?.asImageBitmap()
         }?.also { images.put(path, it) }
     }
 
