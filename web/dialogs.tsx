@@ -18,6 +18,7 @@ import { AUTO_PICK, isAutoPick, modelName, refreshModels, setCachedUse, useModel
 import { amAdmin, isMultiplayer } from './team.ts';
 import type { ReactNode } from 'react';
 import { at, DAY, nextWeekday, suggestWhen, tomorrowAt } from './when.ts';
+import { resetDay } from './ago.ts';
 import { CloseButton, Surface, keyAway } from './surface.tsx';
 import { Input } from './components/ui/input.tsx';
 import { Checkbox } from './components/ui/checkbox.tsx';
@@ -64,10 +65,10 @@ export function resetText(ms: number | null): string {
     const at = new Intl.DateTimeFormat(uiLocale(), { hour: 'numeric', minute: '2-digit' }).format(ms);
     return t('resets in {time} · {at}', { time: minutesText(mins), at });
   }
-  return t('resets {when}', { when: new Intl.DateTimeFormat(uiLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(ms) });
+  return t('resets {when}', { when: resetDay(ms, Date.now()) });
 }
 
-/** The reset time short enough for a narrow bar's own line: "resets in 2h 10m" within a day, else "resets Fri 9:00". */
+/** The reset time short enough for a narrow bar's own line: "resets in 2h 10m" within a day, else "resets Fri 9:00" or "resets 1 Jan". */
 export function resetShort(ms: number | null): string {
   if (!ms) return '';
   const mins = Math.round((ms - Date.now()) / 60_000);

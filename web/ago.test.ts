@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agoShort, agoText, dayAndTime, dayMonth } from "./ago.ts";
+import { agoShort, agoText, dayAndTime, dayMonth, resetDay } from "./ago.ts";
 
 const SEC = 1000;
 const MIN = 60_000;
@@ -102,6 +102,13 @@ test("dayAndTime: a pause of 7 days names its day, not only the weekday it share
   const text = dayAndTime(until, "en-GB");
   assert.match(text, /25 Dec/);
   assert.match(text, /15:00/);
+});
+
+test("resetDay: a weekday only for a limit that resets within six days, else its date", () => {
+  const now = new Date(2026, 11, 3, 9, 0).getTime(); // a Thursday
+  assert.match(resetDay(new Date(2026, 11, 7, 9, 0).getTime(), now, "en-GB"), /^Mon.* 0?9:00$/);
+  assert.equal(resetDay(new Date(2026, 11, 10, 8, 0).getTime(), now, "en-GB"), "10 Dec");
+  assert.equal(resetDay(new Date(2027, 0, 1).getTime(), now, "en-GB"), "1 Jan 2027");
 });
 
 test("agoShort: now, minutes, hours, days, weeks, months, years", () => {

@@ -47,6 +47,13 @@ export function dayAndTime(at: number, locale: string | string[] | undefined = u
   return new Date(at).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+/** When a limit resets that is more than a day away: "Fri, 9:00 AM" within six days, else its day ("1 Jan"): a weekday
+ *  alone reads as this week for a monthly limit. The phones show the date too (resetText, RemindTimes.text). */
+export function resetDay(at: number, now: number, locale: string | string[] | undefined = uiLocale()): string {
+  if (at - now >= 6 * 86_400_000) return dayMonth(at, now, locale);
+  return new Intl.DateTimeFormat(locale, { weekday: "short", hour: "numeric", minute: "2-digit" }).format(at);
+}
+
 /** A compact age for a list row: "now" (< 1 min), "5m", "5h", "5d", "3w", "4mo", "2y". Floors, so "5h" means at least 5 hours. */
 export function agoShort(at: number, now: number): string {
   const m = Math.floor(Math.max(0, now - at) / 60_000);
