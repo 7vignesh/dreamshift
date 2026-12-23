@@ -1361,6 +1361,9 @@ export function register(router: Router) {
         // What the reply would refuse anyway (a slash command a teammate may not run) is refused now, not held.
         const said = action === 'reply' ? withNote(String(body.text ?? '').trim(), typeof body.note === 'string' ? body.note.trim() : '') : '';
         if (said && commandRefused(ctx, task, said)) return json(res, 403, { error: commandRefused(ctx, task, said) });
+        // A work item the list would refuse (no Bot, a bad field) is refused now too.
+        const work = action === 'work' ? (task.bot ? applyWork(task.work ?? [], body) : { error: 'Only a Bot has a work list.' }) : null;
+        if (work && 'error' in work) return json(res, 400, { error: work.error });
         return json(res, 200, holdRequest(ctx, task, action!, body));
       }
       // Incognito (incognito.ts): the task stays in its box. No other place, no terminal or command in a folder of

@@ -35,6 +35,8 @@ export const HELD_ACTIONS: ReadonlySet<string> = new Set([
   'voice-retry',
   'voice-cancel',
   'side',
+  // A Bot's work list: every wake-up reads it (tools.ts run_input), so an item is a message to the Bot.
+  'work',
 ]);
 
 export type HeldRequest = { action: string; body: Record<string, unknown>; actor: Ctx['actor']; via?: string };
@@ -104,6 +106,8 @@ export function heldText(task: Pick<Task, 'id'>, action: string, body: Record<st
       return 'Go on with a voice message.';
     case 'side':
       return ['Open a side chat.', str(body.title), str(body.brief)].filter(Boolean).join('\n\n');
+    case 'work':
+      return [body.remove === true ? 'Remove an item of the work list.' : 'An item for the work list.', str(body.title), str(body.note)].filter(Boolean).join('\n\n');
     default:
       return action;
   }

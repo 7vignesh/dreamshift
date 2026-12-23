@@ -355,7 +355,7 @@ it puts the Bot in nobody's Needs you. It closes by itself when the offer ends.
 ### A teammate's message
 
 On a shared server a chat's turns run as its owner, so what someone else sends there (a message, a card's answer, a next
-step, a stack decision, Resume, a side chat; also an admin, also their agent) starts no turn: the server holds it on a
+step, a stack decision, Resume, a side chat, an item for a Bot's work list; also an admin, also their agent) starts no turn: the server holds it on a
 card in the owner's chat (proposal kind `teammate`, `server/teammatemsg.ts` `holdRequest`), and the answer says
 `held: true`. The card ("Message from Bob", the text, **Allow** / **Decline**, keys 1 and 2, ⌘K "Allow Bob's message")
 shows only to the owner (`proposalShown`, cases `web/takeover.cases.json`) and goes first in the dock, before the agent's
