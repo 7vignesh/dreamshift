@@ -27,7 +27,7 @@ function openQuote(cmd: string): string {
   const last = toks.at(-1);
   if (last?.k !== "str") return "";
   const q = last.t[0] === "'" && toks.at(-2)?.t.endsWith("$") ? "$'" : last.t[0];
-  const closed = q === '"' ? /^"(?:[^"\\]|\\.)*"$/ : q === "'" ? /^'[^']*'$/ : /^'(?:[^'\\]|\\.)*'$/;
+  const closed = q === '"' ? /^"(?:[^"\\]|\\[\s\S])*"$/ : q === "'" ? /^'[^']*'$/ : /^'(?:[^'\\]|\\[\s\S])*'$/;
   return closed.test(last.t) ? "" : q;
 }
 const HEREDOC_WORD = /^\\?([A-Za-z_][\w.-]*)$/;
@@ -106,7 +106,7 @@ export function shellTokens(line: string): ShellTok[] {
   // variable (`$DIR#frag`) or a closing quote (`"a"#b`), where the shell keeps it as part of the word.
   // Single quotes take everything up to the next quote as it is, a backslash too (`tr '\' '/'`); only `$'…'` and double
   // quotes have escapes. Outside quotes a backslash keeps the next character in the word (`it\'s` opens no string).
-  const re = /(\s+)|((?<![^\s|;&<>])#.*$)|((?<=\$)'(?:[^'\\]|\\.)*'?|'[^']*'?|"(?:[^"\\]|\\.)*"?)|(\|\||&&|[|;&]|>>?|<)|(\$\{?\w+\}?)|((?:[^\s|;&<>'"\\]|\\.?)+)/g;
+  const re = /(\s+)|((?<![^\s|;&<>])#.*$)|((?<=\$)'(?:[^'\\]|\\[\s\S]?)*'?|'[^']*'?|"(?:[^"\\]|\\[\s\S]?)*"?)|(\|\||&&|[|;&]|>>?|<)|(\$\{?\w+\}?)|((?:[^\s|;&<>'"\\]|\\.?)+)/g;
   let start = true;
   for (let m = re.exec(line); m; m = re.exec(line)) {
     const [s, ws, com, str, op, v, word] = m;

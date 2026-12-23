@@ -37,6 +37,8 @@ test("commandOf keeps a prompted command's continuation lines and heredoc", () =
 
 test("commandOf keeps a prompted command's quoted string that spans lines", () => {
   assert.equal(commandOf('$ git commit -m "Fix login\n\nThe token expired too early."\n[main 1a2b3c4] Fix login\n$ git push', "console"), 'git commit -m "Fix login\n\nThe token expired too early."\ngit push');
+  assert.equal(commandOf('$ echo "first \\\nsecond\nthird"\nout', "console"), 'echo "first \\\nsecond\nthird"');
+  assert.equal(commandOf("$ printf $'first \\\nsecond\nthird'\nout", "console"), "printf $'first \\\nsecond\nthird'");
   // An escaped quote opens nothing; a quote that does not close before the next prompt takes no output along.
   assert.equal(commandOf("$ echo it\\'s\nit's\n$ echo that's\nout", "console"), "echo it\\'s\necho that's");
 });
