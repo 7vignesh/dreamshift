@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { meshConfig } from '../mesh.ts';
 import type { Router } from './router.ts';
-import { DEMO, DEMO_CONNECTIONS, DEMO_LOGIN, DIST, ROOT, expandHome, json, readBody, route } from './router.ts';
+import { DEMO, DEMO_CONNECTIONS, DEMO_LOGIN, DIST, ROOT, chunksOf, expandHome, json, readBody, route, tooLarge } from './router.ts';
 import { modelFor } from './accounts.ts';
 import { claudeBin } from '../runner.ts';
 import { recentFolders, subfolders } from '../folderpick.ts';
@@ -304,10 +304,10 @@ export function register(router: Router) {
     if (parts[1] === 'voice' && !parts[2] && method === 'POST') {
       const chunks: Buffer[] = [];
       let size = 0;
-      for await (const chunk of req) {
-        size += (chunk as Buffer).length;
-        if (size > 30 * 1024 * 1024) return json(res, 413, { error: 'The recording is too long.' });
-        chunks.push(chunk as Buffer);
+      for await (const chunk of chunksOf(req)) {
+        size += chunk.length;
+        if (size > 30 * 1024 * 1024) return tooLarge(req, res, 'The recording is too long.');
+        chunks.push(chunk);
       }
       if (!dictationStatus(ctx.person).installed) return json(res, 503, { error: 'Speech to text is not set up on this Dreamshift.' });
       if (!getSettings().voice) return json(res, 403, { error: 'Voice input is off (Settings › Voice).' });
@@ -337,10 +337,10 @@ export function register(router: Router) {
         if (!getSettings().voice) return json(res, 403, { error: 'Voice input is off (Settings › Voice).' });
         const chunks: Buffer[] = [];
         let size = 0;
-        for await (const chunk of req) {
-          size += (chunk as Buffer).length;
-          if (size > 30 * 1024 * 1024) return json(res, 413, { error: 'Too long' });
-          chunks.push(chunk as Buffer);
+        for await (const chunk of chunksOf(req)) {
+          size += chunk.length;
+          if (size > 30 * 1024 * 1024) return tooLarge(req, res, 'Too long');
+          chunks.push(chunk);
         }
         const lang = url.searchParams.get('lang') ?? 'auto';
         try {

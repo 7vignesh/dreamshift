@@ -3,7 +3,7 @@
 // and cloud keys. Agents may change the person's choices (every button of the app);
 // keys and the machine's own settings only the person (an admin on a shared server).
 import type { Router } from './router.ts';
-import { json, readBody, route } from './router.ts';
+import { chunksOf, json, readBody, route, tooLarge } from './router.ts';
 import { isAdmin } from '../authz.ts';
 import { isMultiplayer } from '../people.ts';
 import { caps } from '../mode.ts';
@@ -157,10 +157,10 @@ export function register(router: Router) {
     if (parts[2] === 'test' && method === 'POST') {
       const chunks: Buffer[] = [];
       let size = 0;
-      for await (const chunk of req) {
-        size += (chunk as Buffer).length;
-        if (size > 30 * 1024 * 1024) return json(res, 413, { error: 'The recording is too long.' });
-        chunks.push(chunk as Buffer);
+      for await (const chunk of chunksOf(req)) {
+        size += chunk.length;
+        if (size > 30 * 1024 * 1024) return tooLarge(req, res, 'The recording is too long.');
+        chunks.push(chunk);
       }
       const started = Date.now();
       try {
