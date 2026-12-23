@@ -304,6 +304,13 @@ test('CSV: a day without a year is in the current year, not 2001', () => {
   assert.equal(csvDate('Dec 2026'), '2026-12-01', 'a month and a year keep their year');
 });
 
+test('CSV import: "Nicht erledigt" and "Noch nicht erledigt" stay open', () => {
+  const csv = 'Title,Status\nPlan,Nicht erledigt\nCall,Noch nicht erledigt\nSend,Erledigt\nReview,Not done\n';
+  const preview = previewCsv(csv, 'Tasks.csv');
+  assert.equal(preview.open, 3);
+  assert.deepEqual(preview.sample.map((i) => i.text), ['Plan', 'Call', 'Review']);
+});
+
 test('CSV import: unchecked completion flags keep existing to-dos open', () => {
   const csv = 'Title,ID,Completed\nPlan,FL-1,N\nCall,FL-2,off\nSend,FL-3,Unchecked\nPublish,FL-4,Yes\n';
   const name = 'Flags.csv';

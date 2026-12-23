@@ -410,8 +410,8 @@ export function csvStatus(s: string): IssueStatus {
   if (/cancel|won['’]?t|wont|declined|rejected|duplicate|obsolete|not planned/.test(v)) return 'canceled';
   // "Not done", "Not completed": the word that follows says what is missing, so the task is still open.
   if (/^not\b/.test(v)) return 'todo';
-  // "To be done", "Ready to be released", "Almost done": the done word is still to come, so it does not count.
-  if (/(?<!\b(?:to be|almost|nearly|mostly|partly|partially)\s+)\b(done|closed|complete|completed|resolved|finished|shipped|released|erledigt)\b/.test(v)) return 'done';
+  // "To be done", "Almost done" and "(Noch) nicht erledigt" all describe unfinished work.
+  if (/(?<!\b(?:to be|almost|nearly|mostly|partly|partially|nicht)\s+)\b(done|closed|complete|completed|resolved|finished|shipped|released|erledigt)\b/.test(v)) return 'done';
   if (/review|qa\b|testing|to check|verify/.test(v)) return 'review';
   // Jira's "Selected for Development", "Ready", "Not started", "Unstarted": not begun yet.
   if (/^(to ?do|open|new|selected|ready|planned|next|not started|unstarted)\b/.test(v)) return 'todo';
