@@ -938,7 +938,7 @@ const SLIDE_CSS = `body{background:#e9e9ee}.slides{padding:14px;display:flex;fle
 .slide .sh{position:absolute;display:flex;flex-direction:column;overflow:hidden}.slide .sh.ctr{justify-content:center}.slide .sh.b{justify-content:flex-end}
 .slide p{margin:0;line-height:1.15;white-space:pre-wrap;overflow-wrap:break-word}.slide .pic{position:absolute;background-size:100% 100%;background-repeat:no-repeat}
 .slide .sh.chart svg{width:100%;height:100%;display:block}.slide .sh.chart .empty{font-size:1.2cqw;color:#777;padding:1cqw}
-.slide table{border-collapse:collapse;width:100%;height:100%}.slide td{border:1px solid #bbb;padding:.3cqw .6cqw;vertical-align:top}
+.slide table{border-collapse:collapse;width:100%;height:100%}.slide table.grid{table-layout:fixed}.slide td{border:1px solid #bbb;padding:.3cqw .6cqw;vertical-align:top}
 .sw .num{position:absolute;right:8px;bottom:8px;font-size:11px;line-height:1;color:#fff;background:rgba(40,40,44,.78);border-radius:4px;padding:4px 7px;pointer-events:none}
 @media (prefers-color-scheme:dark){body{background:#111113}}`;
 
@@ -1252,9 +1252,18 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         }
         const tbl = find(n, 'tbl');
         if (!box || !tbl) continue;
-        let t = '<table>';
-        for (const tr of kids(tbl, 'tr')) {
-          t += '<tr>';
+        // The widths and heights the author gave, as shares of the table. A row still grows with its text.
+        const share = (nodes: XmlNode[], k: string) => {
+          const v = nodes.map((x) => Math.max(0, Number(x.attrs[k]) || 0));
+          const sum = v.reduce((a, b) => a + b, 0);
+          return v.map((x) => (x && Number.isFinite(sum) ? `${Number(((x / sum) * 100).toFixed(3))}%` : ''));
+        };
+        const cols = share(kids(child(tbl, 'tblGrid'), 'gridCol'), 'w');
+        const trs = kids(tbl, 'tr');
+        const heights = share(trs, 'h');
+        let t = cols.some(Boolean) ? `<table class="grid"><colgroup>${cols.map((w) => (w ? `<col style="width:${w}">` : '<col>')).join('')}</colgroup>` : '<table>';
+        for (const [i, tr] of trs.entries()) {
+          t += heights[i] ? `<tr style="height:${heights[i]}">` : '<tr>';
           for (const tc of kids(tr, 'tc')) {
             if (tc.attrs.hMerge === '1' || tc.attrs.vMerge === '1') continue;
             const n = (v: string | undefined) => Math.min(100, Math.max(1, Math.floor(Number(v)) || 1));

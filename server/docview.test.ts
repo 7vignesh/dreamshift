@@ -839,6 +839,20 @@ test('Excel hour-only clocks omit minutes and honor the hour token width', () =>
   assert.equal(formatNumber(morning + 0.5, 'hh AM/PM'), '06 PM');
 });
 
+test('pptx: a table keeps the column widths and row heights of the slide', () => {
+  const table = (grid: string, h: string[]) => `<p:graphicFrame><p:xfrm><a:off x="0" y="0"/><a:ext cx="1000" cy="500"/></p:xfrm><a:graphic><a:graphicData><a:tbl>${grid}${h.map((x) => `<a:tr${x}><a:tc><a:txBody><a:p><a:r><a:t>No</a:t></a:r></a:p></a:txBody></a:tc><a:tc/></a:tr>`).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+  const html = pptxPage('d.pptx', zip({
+    'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldSz cx="1000" cy="1000"/><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide1.xml"/></Relationships>`,
+    'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a" xmlns:mc="mc" xmlns:r="${R}"><p:cSld><p:spTree>${table('<a:tblGrid><a:gridCol w="100"/><a:gridCol w="700"/></a:tblGrid>', [' h="100"', ' h="300"'])}${table('<a:tblGrid><a:gridCol w="x"/><a:gridCol w="-5"/></a:tblGrid>', [''])}</p:spTree></p:cSld></p:sld>`,
+  }), '');
+  const tables = [...html.matchAll(/<table[^>]*>(?:<colgroup>.*?<\/colgroup>)?|<tr[^>]*>/g)].map((m) => m[0]);
+  assert.deepEqual(tables, [
+    '<table class="grid"><colgroup><col style="width:12.5%"><col style="width:87.5%"></colgroup>', '<tr style="height:25%">', '<tr style="height:75%">',
+    '<table>', '<tr>',
+  ], 'a grid without usable widths is left to the browser');
+});
+
 test('fontStack keeps a long font name whole at 64 characters', () => {
   const stack = fontStack(`${'a'.repeat(63)}\u{1D400}tail`);
   assert.equal(stack.split(',')[0], 'a'.repeat(63));
