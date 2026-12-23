@@ -3887,6 +3887,7 @@ async function codexTurn(task: Task, run: Run, provider: Provider, message: stri
   const toolEvents = new Map<string, string>();
   run.toolEvents = toolEvents;
   let reused = false;
+  const turnIds: string[] = [];
   for (let attempt = 0; ; attempt++) {
     const activeTools = new Set<string>();
     let seenInitialUserMsg = false;
@@ -3908,7 +3909,8 @@ async function codexTurn(task: Task, run: Run, provider: Provider, message: stri
             ...(reasoningEffort ? { model_reasoning_effort: reasoningEffort } : {}),
           },
           session: run.session,
-          onTurnReady: () => {
+          onTurnReady: (id) => {
+            if (id && !turnIds.includes(id)) turnIds.push(id);
             seenInitialUserMsg = false;
             steerer?.ready();
           },
@@ -3965,10 +3967,10 @@ async function codexTurn(task: Task, run: Run, provider: Provider, message: stri
         handleCodexEvent(task.id, provider, e, run.outcome, toolEvents, codexChangeCounts(task, run), live);
       }
       if (steerer) await steerer.stop();
-      return { metered, history, reused };
+      return { metered, history, reused, turnIds };
     } catch (e) {
       if (steerer) await steerer.stop(true);
-      if (run.abort.signal.aborted) return { metered, history, reused, failed: e };
+      if (run.abort.signal.aborted) return { metered, history, reused, turnIds, failed: e };
       const exit = e instanceof Error ? e.message : String(e);
       // The task's unit from the turn before is still stopping (a queued message starts the next turn at once):
       // stop it and start once more, as for Antigravity.
@@ -3993,7 +3995,7 @@ async function codexTurn(task: Task, run: Run, provider: Provider, message: stri
       // There it is that machine's own sign-in, not the one Dreamshift keeps here.
       const signedOutThere = away && failure === codexSignedOut(provider, ownerName(task));
       if (signedOutThere) run.outcome.placeSetup = true;
-      return { metered, history, reused, ...(failure && { failed: new Error(signedOutThere ? codexSignedOutThere(away.place.name) : failure) }) };
+      return { metered, history, reused, turnIds, ...(failure && { failed: new Error(signedOutThere ? codexSignedOutThere(away.place.name) : failure) }) };
     } finally {
       if (steerer) await steerer.stop();
       if (live) endCodexLive(live, run);
@@ -4136,10 +4138,10 @@ async function refreshCodexContext(task: Task, provider: Provider, selected?: Co
   }
 }
 
-// Codex exec ends with totals for the whole thread. Each response of the thread's newest turn has its own
+// Codex exec ends with totals for the whole thread. Each response of every turn the process ran has its own
 // token counts and actual model in the rollout. On a shared server only the owner's kit reads that file.
 // The turn counts however it ended; its id comes back only when it completed (the point Rewind takes).
-async function completedCodexTurn(task: Task, provider: Provider, selected: CodexAccount, threadId: string, kind: UsageKind, opts: { previous?: string; metered?: boolean; replay?: boolean; operation?: string }) {
+async function completedCodexTurn(task: Task, provider: Provider, selected: CodexAccount, threadId: string, kind: UsageKind, opts: { previous?: string; metered?: boolean; replay?: boolean; operation?: string; turnIds?: string[] }) {
   let turn: Awaited<ReturnType<typeof lastCodexTurn>>;
   try {
     const child = await codexAppServer(task, provider, opts.operation ?? 'completed', selected);
@@ -4148,10 +4150,13 @@ async function completedCodexTurn(task: Task, provider: Provider, selected: Code
     if (turn.rollout) {
       const { owner, account } = selected;
       const folder = codexTurnHome(selected).account;
-      const rows = owner
-        ? await kitJson(owner, ['codex-usage', turn.rollout, threadId, turn.id, ...(folder ? ['--account', folder] : [])], { timeoutMs: 5000 }) as CodexUsageRow[]
-        : await codexUsageRows(turn.rollout, threadId, turn.id, account);
-      recordCodexUsage({ task: task.id, person: task.owner, kind }, threadId, turn.id, rows, opts);
+      const ids = opts.turnIds?.length ? [...new Set([...opts.turnIds, turn.id])] : [turn.id];
+      for (const id of ids) {
+        const rows = owner
+          ? await kitJson(owner, ['codex-usage', turn.rollout, threadId, id, ...(folder ? ['--account', folder] : [])], { timeoutMs: 5000 }) as CodexUsageRow[]
+          : await codexUsageRows(turn.rollout, threadId, id, account);
+        recordCodexUsage({ task: task.id, person: task.owner, kind }, threadId, id, rows, opts);
+      }
     }
   } catch {
     // An older kit or missing history must not change how the turn ended.
@@ -4223,7 +4228,7 @@ async function runCodex(task: Task, run: Run, provider: Provider, message: strin
       }
     }
     if (run.abort.signal.aborted) return;
-    const { metered, history, reused, failed } = await codexTurn(task, run, provider, message, evIds);
+    const { metered, history, reused, turnIds, failed } = await codexTurn(task, run, provider, message, evIds);
     // The service stops: the next one resumes this thread at once, so nothing here may hold it.
     if (run.parked) return;
     const completed = !failed && !run.outcome.error && !run.outcome.limit && !run.abort.signal.aborted;
@@ -4233,7 +4238,7 @@ async function runCodex(task: Task, run: Run, provider: Provider, message: strin
     const place = placeOf(task);
     const lookUp = completed || !(isRemote(place) || isMacPlace(place));
     if (lookUp && run.outcome.codexStarted && threadId && !task.incognito) {
-      const turnId = await completedCodexTurn(task, provider, history, threadId, run.fresh || scheduledRuns.has(task.id) ? 'workflow' : 'task', { previous: parentId, metered });
+      const turnId = await completedCodexTurn(task, provider, history, threadId, run.fresh || scheduledRuns.has(task.id) ? 'workflow' : 'task', { previous: parentId, metered, turnIds });
       if (completed && eventId && turnId && !reused) patchEvent(task.id, eventId, { codexPosition: { threadId, parentId, turnId } });
     }
     if (failed) throw failed;
@@ -4297,6 +4302,7 @@ async function codexReattach(task: Task, run: Run, provider: Provider, snap: Rel
     // lines handled before rebuild its state). It does not end by itself: its stdin closes once the turn ended.
     const mapper = eng.proto === 'appserver' ? new AppServerMapper() : null;
     const live = mapper ? codexLive(task.id) : undefined;
+    const turnIds: string[] = [];
     try {
       for await (const line of readline.createInterface({ input: child.stdout, crlfDelay: Infinity })) {
         run.lastMsgAt = Date.now();
@@ -4324,6 +4330,7 @@ async function codexReattach(task: Task, run: Run, provider: Provider, snap: Rel
             if (fresh) handleCodexEvent(task.id, provider, e, run.outcome, toolEvents, codexChangeCounts(task, run), live);
             else replayCodexOutcome(run.outcome, e, sessionZoneEnv(task).TZ);
           }
+          if (mapper.turnId && !turnIds.includes(mapper.turnId)) turnIds.push(mapper.turnId);
           if (fresh && mapper.ended) child.stdin.end();
           continue;
         }
@@ -4350,7 +4357,7 @@ async function codexReattach(task: Task, run: Run, provider: Provider, snap: Rel
       const history = eng.home ? { owner: taskOwner(task), key: null, ...eng.home } : codexAccount(task, provider);
       if (!stopped && !failure && !run.outcome.error && !run.outcome.limit && !run.fresh) await refreshCodexContext(task, provider, history);
       const threadId = runSessionId(task.id, run);
-      if (run.outcome.codexStarted && threadId) await completedCodexTurn(task, provider, history, threadId, run.fresh || scheduledRuns.has(task.id) ? 'workflow' : 'task', { metered: eng.metered, replay: true });
+      if (run.outcome.codexStarted && threadId) await completedCodexTurn(task, provider, history, threadId, run.fresh || scheduledRuns.has(task.id) ? 'workflow' : 'task', { metered: eng.metered, replay: true, turnIds });
       if (failure) throw new Error(failure);
       // The turn ended well: Codex read what the service before the restart steered into it, as at the end of a live turn.
       if (!stopped && !run.outcome.error && !run.outcome.limit) for (const p of run.inbox.takeRestored()) markTaken(task.id, p);
