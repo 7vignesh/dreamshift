@@ -31,13 +31,20 @@ test('a long name is cut before its extension, to what the file system takes, ne
   assert.equal(emoji, `${'x'.repeat(195)}.txt`);
   // No extension: the name's start, as before.
   assert.equal(safeName('b'.repeat(300)), 'b'.repeat(200));
-  assert.equal(safeName(`${'c'.repeat(250)}.tar.gz`), `${'c'.repeat(197)}.gz`);
+  assert.equal(safeName(`${'c'.repeat(250)}.tar.gz`), `${'c'.repeat(193)}.tar.gz`);
 });
 
 test('a name already in the folder gets a number', () => {
   const taken = new Set([path.join('/d', 'chat.md'), path.join('/d', 'chat (2).md')]);
   assert.equal(freePath('/d', 'chat.md', (p) => taken.has(p)), path.join('/d', 'chat (3).md'));
   assert.equal(freePath('/d', 'notes', () => false), path.join('/d', 'notes'));
+  // A packed tar has two extensions, and the number goes before both: "logs.tar (2).gz" unpacks to a file no app opens.
+  for (const ext of ['tar.gz', 'tar.bz2', 'tar.xz', 'tar.zst', 'TAR.GZ']) {
+    const first = path.join('/d', `logs.${ext}`);
+    assert.equal(freePath('/d', `logs.${ext}`, (p) => p === first), path.join('/d', `logs (2).${ext}`));
+  }
+  const dotted = path.join('/d', 'app-1.2.gz');
+  assert.equal(freePath('/d', 'app-1.2.gz', (p) => p === dotted), path.join('/d', 'app-1.2 (2).gz'));
 });
 
 function fakeItem(name) {
