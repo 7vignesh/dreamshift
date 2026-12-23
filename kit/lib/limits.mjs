@@ -85,9 +85,11 @@ function zoned(y, mo, d, h, mi, timeZone) {
 /**
  * The reset time in a limit message, as epoch ms, or null.
  * "resets 7:30am (Europe/Berlin)" is the next such time after `now`; "resets Nov 20 at 3am (…)" that date.
+ * Claude Code writes a reset more than 24 h away with a comma, the year only when it is not this year:
+ * "resets Dec 24, 11pm (…)", "resets Jan 2, 2027, 9am (…)".
  */
 export function parseReset(text, now = Date.now()) {
-  const m = String(text ?? '').match(/resets\s+(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?\s+at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?:\s*\(([^)]+)\))?/i)
+  const m = String(text ?? '').match(/resets\s+(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?(?:\s+at\s+|,\s*))?(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?:\s*\(([^)]+)\))?/i)
   if (!m) return null
   const [, mon, day, year, hh, mm = '0', ampm, tzRaw] = m
   let timeZone = tzRaw?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone

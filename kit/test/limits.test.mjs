@@ -35,6 +35,13 @@ test('parseReset reads the reset time of Claude Code limit messages', () => {
   assert.equal(limits.parseReset(null, now), null)
 })
 
+test('parseReset reads the date Claude Code writes for a reset more than a day away', () => {
+  const now = Date.parse('2026-12-23T14:00:00Z')
+  const iso = t => new Date(t).toISOString()
+  assert.equal(iso(limits.parseReset("You've hit your weekly limit · resets Dec 24, 11pm (Europe/Berlin)", now)), '2026-12-24T22:00:00.000Z')
+  assert.equal(iso(limits.parseReset("You've hit your weekly limit · resets Jan 2, 2027, 9am (UTC)", now)), '2027-01-02T09:00:00.000Z', 'year written')
+})
+
 test('pickFree skips blocked accounts and names the one free first when all are blocked', () => {
   const now = 1e12
   const all = ['a', 'b', 'c'].map(email => ({ email }))
