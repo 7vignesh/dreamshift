@@ -10,8 +10,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 type Kind = 'bar' | 'line' | 'area' | 'pie' | 'doughnut' | 'scatter';
 export type Series = { name: string; cats: string[]; vals: (number | null)[]; xs?: (number | null)[]; color?: string; points: Map<number, string>; noLine?: boolean; noMarker?: boolean };
-/** `reversed`: the category axis runs the other way ("Categories in reverse order"). */
-export type Group = { kind: Kind; horizontal: boolean; reversed?: boolean; grouping: string; series: Series[]; hole?: number };
+/** `reversed`: the category or scatter x axis runs the other way ("Categories in reverse order"). */
+export type Group = { kind: Kind; horizontal: boolean; reversed?: boolean; valueReversed?: boolean; grouping: string; series: Series[]; hole?: number };
 export type Chart = { title?: string; groups: Group[]; legend?: string; displayBlanksAs?: 'gap' | 'span' | 'zero' };
 
 const KINDS: Record<string, Kind> = {
@@ -90,9 +90,16 @@ export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => stri
     if (!series.length) continue;
     const grouping = child(g, 'grouping')?.attrs.val ?? (kind === 'bar' ? 'clustered' : 'standard');
     const axes = kids(g, 'axId').map((a) => a.attrs.val ?? '');
-    const catAxis = plot.children.find((a) => (a.name === 'catAx' || a.name === 'dateAx') && axes.includes(child(a, 'axId')?.attrs.val ?? '-'));
-    const reversed = child(child(catAxis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
-    groups.push({ kind, horizontal: child(g, 'barDir')?.attrs.val === 'bar', reversed, grouping, series, hole: Number(child(g, 'holeSize')?.attrs.val) || undefined });
+    const linked = plot.children.filter((a) => axes.includes(child(a, 'axId')?.attrs.val ?? '-'));
+    const isReversed = (axis?: XmlNode) => child(child(axis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
+    // Scatter charts have two numeric axes. Their positions distinguish x from y regardless of XML order.
+    const xAxis = kind === 'scatter'
+      ? linked.find((a) => a.name === 'valAx' && ['b', 't'].includes(child(a, 'axPos')?.attrs.val ?? ''))
+      : linked.find((a) => a.name === 'catAx' || a.name === 'dateAx');
+    const valueAxis = linked.find((a) => a.name === 'valAx' && a !== xAxis);
+    const reversed = isReversed(xAxis);
+    const valueReversed = isReversed(valueAxis);
+    groups.push({ kind, horizontal: child(g, 'barDir')?.attrs.val === 'bar', reversed, valueReversed, grouping, series, hole: Number(child(g, 'holeSize')?.attrs.val) || undefined });
   }
   if (!groups.length) return undefined;
   const t = child(chart, 'title');
@@ -279,7 +286,12 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
   const B = bottom - fs * 1.6;
   if (R - L < 20 || B - T < 20) return wrap(svg, W, H);
   // Value → position on the value axis, index → band on the category axis.
-  const vPos = (v: number) => (horizontal ? L + ((v - vMin) / (vMax - vMin)) * (R - L) : B - ((v - vMin) / (vMax - vMin)) * (B - T));
+  const fraction = (v: number, min: number, max: number, reversed = false) =>
+    (reversed ? max - v : v - min) / (max - min);
+  const vPos = (v: number) => {
+    const f = fraction(v, vMin, vMax, first.valueReversed);
+    return horizontal ? L + f * (R - L) : B - f * (B - T);
+  };
   const band = (horizontal ? B - T : R - L) / n;
   // The first category is next to the axis' start: at the left of columns, at the bottom of lying bars, as in
   // PowerPoint; a reversed axis turns either around. The series of one category follow the same way.
@@ -289,7 +301,7 @@ export function chartSvg(chart: Chart, w: number, h: number, palette: string[]):
   const xsAll = scatter ? first.series.flatMap((s) => (s.xs ?? []).filter((x, i): x is number => x != null && s.vals[i] != null)) : [];
   const xTicks = xsAll.length ? niceTicks(Math.min(...xsAll), Math.max(...xsAll)) : undefined;
   const xStep = xTicks && xTicks.length > 1 ? Math.abs(xTicks[1]! - xTicks[0]!) : 0;
-  const xPos = (x: number) => L + ((x - xTicks![0]!) / (xTicks![xTicks!.length - 1]! - xTicks![0]!)) * (R - L);
+  const xPos = (x: number) => L + fraction(x, xTicks![0]!, xTicks![xTicks!.length - 1]!, first.reversed) * (R - L);
 
   // Gridlines and value labels.
   for (const t of ticks) {

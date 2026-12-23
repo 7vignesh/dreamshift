@@ -160,3 +160,17 @@ test('a literal series name reaches the legend and the automatic chart title', (
   assert.equal(chart.groups[0]!.series[0]!.name, 'Sales & returns');
   assert.equal([...chartSvg(chart, 16, 9, []).matchAll(/>Sales &amp; returns<\/text>/g)].length, 2);
 });
+
+test('a reversed value axis puts rank 2 above rank 8', () => {
+  const axis = (id: number, reversed: boolean) =>
+    `<c:valAx><c:axId val="${id}"/><c:scaling><c:orientation val="${reversed ? 'maxMin' : 'minMax'}"/></c:scaling><c:axPos val="l"/></c:valAx>`;
+  const markers = (valAx: string) => {
+    const plot = `<c:lineChart>${ser('Rank', [8, 2])}<c:axId val="1"/><c:axId val="2"/></c:lineChart><c:catAx><c:axId val="1"/></c:catAx>${valAx}`;
+    const chart = readChart(parseXml(`<c:chartSpace ${C}><c:chart><c:plotArea>${plot}</c:plotArea></c:chart></c:chartSpace>`), noColor)!;
+    return [...chartSvg(chart, 16, 9, ['#123456']).matchAll(/<circle cx="[^"]+" cy="([^"]+)"/g)].map((m) => Number(m[1]));
+  };
+  const [normal8, normal2] = markers(axis(3, true) + axis(2, false)); // a reversed axis of another chart changes nothing
+  const [reversed8, reversed2] = markers(axis(2, true));
+  assert.ok(normal8! < normal2!);
+  assert.ok(reversed8! > reversed2!, 'rank 2 should be above rank 8');
+});
