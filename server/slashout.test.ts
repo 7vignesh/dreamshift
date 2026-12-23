@@ -54,5 +54,6 @@ test('/todos and /agents, also empty', () => {
   assert.match(slashOutput('todos', { ...base, steps: [{ content: 'Read', status: 'completed' }, { content: 'Fix', status: 'in_progress' }, { content: 'Test', status: 'pending' }] }, now), /☒ Read\n▶ Fix\n☐ Test/);
   assert.match(slashOutput('todos', base, now), /No step list/);
   assert.match(slashOutput('agents', { ...base, subagents: [{ description: 'Search the code', type: 'Explore', status: 'running', startedAt: now - 120_000, toolUses: 5 }] }, now), /● Search the code \(Explore\)\n {2}running 2 min · 5 tools/);
+  assert.match(slashOutput('agents', { ...base, subagents: [{ description: 'Find the config', type: 'Explore', status: 'completed', startedAt: now - 20_000, endedAt: now - 2_000, toolUses: 1 }] }, now), /completed · took 18 s · 1 tool$/m);
   assert.match(slashOutput('agents', base, now), /No subagents/);
 });

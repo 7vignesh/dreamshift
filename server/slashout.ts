@@ -70,6 +70,7 @@ export function resetIn(at: number | null, now: number): string | null {
 }
 
 const ago = (t: number, now: number) => {
+  if (now - t < 60_000) return `${Math.max(1, Math.round((now - t) / 1000))} s`;
   const min = Math.max(0, Math.round((now - t) / 60_000));
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
@@ -156,7 +157,7 @@ function agentsText(d: SlashData, now: number): string {
   const out: string[] = [];
   for (const a of list) {
     const how = a.status === 'running' ? `running ${ago(a.startedAt, now)}` : `${a.status}${a.endedAt ? ` · took ${ago(a.startedAt, a.endedAt)}` : ''}`;
-    const extra = [a.toolUses ? `${a.toolUses} tools` : '', a.tokens ? `${tok(a.tokens)} tokens` : ''].filter(Boolean).join(' · ');
+    const extra = [a.toolUses ? `${a.toolUses} tool${a.toolUses === 1 ? '' : 's'}` : '', a.tokens ? `${tok(a.tokens)} tokens` : ''].filter(Boolean).join(' · ');
     out.push(`${a.status === 'running' ? '●' : '○'} ${a.description}${a.type ? ` (${a.type})` : ''}`, `  ${how}${extra ? ` · ${extra}` : ''}`);
   }
   return out.join('\n');
