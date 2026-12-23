@@ -75,6 +75,7 @@ test('failureFromText: the known words only, everything else unknown', () => {
   assert.equal(kind('Your workspace is out of credits. Ask your workspace owner to refill in order to continue.'), 'quota');
   assert.equal(kind("You've hit your session limit · resets 3pm"), 'quota');
   assert.equal(kind('402 Insufficient credits. Add more using https://openrouter.ai/settings/credits'), 'quota');
+  assert.equal(kind('You exceeded your current quota, please check your plan and billing details.'), 'quota', 'OpenAI without credits');
   assert.equal(kind('Claude Code process exited with code 1'), 'unknown', 'a bare crash names no cause');
   assert.equal(kind('INVALID_ARGUMENT (code 400): missing field.'), 'unknown');
   assert.equal(kind('Invalid input for the selected model.'), 'unknown');
@@ -184,6 +185,10 @@ test('own loop: the HTTP status, a 429 a pause unless its body says the credits 
   assert.equal(kind(429, '{"error":{"message":"Rate limit exceeded: too many requests per minute"}}'), 'transient');
   assert.equal(kind(429, '{"error":{"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"}}'), 'quota');
   assert.equal(kind(429, 'Your monthly budget is used up'), 'quota');
+  // OpenAI's answer to a key without credits: also a 429, and waiting does not help.
+  assert.equal(kind(429, '{"error":{"message":"You exceeded your current quota, please check your plan and billing details.","type":"insufficient_quota","param":null,"code":"insufficient_quota"}}'), 'quota');
+  assert.equal(kind(429, '{"error":{"code":"insufficient_quota"}}'), 'quota');
+  assert.equal(kind(429, '{"error":{"message":"Rate limit reached for requests","type":"requests","code":"rate_limit_exceeded"}}'), 'transient');
   for (const s of [408, 500, 502, 503, 504]) assert.equal(kind(s), 'transient', String(s));
   for (const s of [400, 404, 413]) assert.equal(kind(s), 'request', String(s));
   assert.equal(httpFailure(429, 'slow down', 20_000).retryAfterMs, 20_000);

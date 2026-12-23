@@ -60,8 +60,10 @@ export const TRANSIENT_ERROR =
 export const UNIT_BUSY = /already loaded or has a fragment file/i;
 /** Claude Code's own words for a usage limit. */
 export const LIMIT_TEXT = /you['’]ve hit your .*limit|usage limit reached/i;
-/** No more credits or budget: the account has nothing left until it is topped up or its window resets. */
-const QUOTA_ERROR = /\b402\b|insufficient (credits|balance|quota)|quota exceeded|credit balance|credit.?limit/i;
+/** No more credits or budget: the account has nothing left until it is topped up or its window resets. OpenAI, and the
+ *  APIs that copy its errors, say "You exceeded your current quota, please check your plan and billing details" with the
+ *  code `insufficient_quota`. */
+const QUOTA_ERROR = /\b402\b|insufficient[ _](credits|balance|quota)|quota exceeded|exceeded your (current )?quota|credit balance|credit.?limit/i;
 /** Too many requests for a moment: the API asks to slow down, the quota itself is not gone. */
 const RATE_LIMITED = /rate.?limit|too many requests|\b429\b/i;
 /** Errors of other providers that mean "no more credits or quota" (or "too many requests"): read where an engine
