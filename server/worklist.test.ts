@@ -110,3 +110,9 @@ test('the last words of a run are cut at 160: a whole emoji, never half of one',
   const last = jobLast(`${'a'.repeat(158)}📅tail`);
   assert.equal(last.text, `${'a'.repeat(158)}…`);
 });
+
+test('a routine\'s last words leave out the Quiet or Failed word with its marks', () => {
+  assert.deepEqual(jobLast('**Quiet:** no **new** mail.', 1), { at: 1, end: 'quiet', text: 'no **new** mail.' });
+  assert.deepEqual(jobLast('**Failed: no login.**', 1), { at: 1, end: 'failed', text: 'no login.' });
+  assert.deepEqual(jobLast('Failed: no login.', 1), { at: 1, end: 'failed', text: 'no login.' });
+});

@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-gate-'));
 process.env.TASKDESK_DATA = path.join(dir, 'data');
 fs.mkdirSync(process.env.TASKDESK_DATA, { recursive: true });
 
-const { gateDecision, runGate, gateFailure, isQuietEnd, workflowEnd, quietNote, doneBackToWorkflows, quietLineToHide } = await import('./schedgate.ts');
+const { gateDecision, runGate, gateFailure, isFailedEnd, isQuietEnd, workflowEnd, quietNote, doneBackToWorkflows, quietLineToHide } = await import('./schedgate.ts');
 const store = await import('./store.ts');
 const { tick } = await import('./runner.ts');
 const { cleanEnv } = await import('./env.ts');
@@ -119,6 +119,20 @@ test('quiet end: one line that starts with "Quiet:", or no text', () => {
   assert.equal(isQuietEnd('Nothing new: the listings are unchanged.'), false);
   assert.equal(isQuietEnd('Quiet: nothing new.\nBut should I also watch the other repo?'), false);
   assert.equal(isQuietEnd('Alice asked whether Tuesday works. Should I answer yes?'), false);
+});
+
+test('quiet and failed ends count in bold, italics or code too', () => {
+  for (const t of ['**Quiet:** nothing new.', '**Quiet**: nothing new.', '**Quiet: nothing new.**', '_Quiet: nothing new._', '`Quiet: nothing new.`']) {
+    assert.equal(isQuietEnd(t), true, t);
+    assert.equal(workflowEnd(t, 0), null, t);
+    assert.equal(quietLineToHide([{ id: 'a', kind: 'assistant', text: t }], t), 'a', t);
+  }
+  for (const t of ['**Failed:** no login.', '**Failed**: no login.', '**Failed: no login.**']) assert.equal(isFailedEnd(t), true, t);
+  assert.equal(isQuietEnd('Merged #12.\n\n**Quiet:** #12 merged.', true), true);
+  // A text that only has the word in it, or more lines, is a report as before.
+  assert.equal(isQuietEnd('**Quiet** week: three mails need you.'), false);
+  assert.equal(isQuietEnd('**Quiet:** nothing new.\nShould I watch the other repo?'), false);
+  assert.equal(isFailedEnd('The deploy **failed:** please look.'), false);
 });
 
 test('a run with something for the person surfaces; only the quiet end stays in Workflows', () => {
