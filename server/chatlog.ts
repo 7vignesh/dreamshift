@@ -16,6 +16,7 @@ import { Worker } from 'node:worker_threads';
 import { readTextSafe } from './safefile.ts';
 import { DATA_DIR, getEvents, listTasks, type ChatEvent } from './store.ts';
 import { clip } from '../web/imagerefs.ts';
+import { fold } from '../web/search.ts';
 import { instantOf } from '../web/wallclock.ts';
 
 export type ChatEntry = {
@@ -115,13 +116,9 @@ export function renderChat(entries: ChatEntry[], name: string, max = 60_000, tz?
   return out.reverse().join('\n');
 }
 
-/** Case and accents do not count: "Müller" matches "muller" (not "mueller"; the agent tries spellings itself). */
-export const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ß/g, 'ss');
+/** The app's search rule (docs/search.md): "Müller" matches "muller" (not "mueller"; the agent tries spellings itself).
+ *  NFC first: a Mac's file names come with Korean and Japanese letters taken apart. */
+const plain = (s: string) => fold(s.normalize('NFC'));
 
 export type SearchOpts = {
   /** Words that must all be in a message (any order), or a regular expression with `regex`. */
@@ -184,11 +181,11 @@ export async function searchChat(person: string | null, o: SearchOpts, name: str
     const words = o.query
       .split(/\s+/)
       .filter(Boolean)
-      .map((w) => w.split('|').map(fold).filter(Boolean))
+      .map((w) => w.split('|').map(plain).filter(Boolean))
       .filter((alts) => alts.length > 0);
     test = (t) => {
       if (!words.length) return false;
-      const f = fold(t);
+      const f = plain(t);
       return words.every((alts) => alts.some((a) => f.includes(a)));
     };
   }

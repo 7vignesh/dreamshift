@@ -58,6 +58,11 @@ test('search: all words, either word, accents, sender and dates, context, regex'
   assert.equal((await log.searchChat('ann', { query: 'zebra' }, 'Ann')).text, 'No message matches.');
 });
 
+test('search: a word with ı is found when typed with i', async () => {
+  log.appendChat('ali', { at: at('2026-12-03T10:00'), from: 'person', text: 'Kadıköy ofisinde toplantı' });
+  assert.equal((await log.searchChat('ali', { query: 'kadikoy' }, 'Ali')).hits, 1);
+});
+
 test('search: a regex runs off the main thread with a time limit, a broken one fails at once', async () => {
   // Nested quantifiers on one long run of a letter: exponential backtracking (seconds to hours). Built at run time,
   // so code scanning does not take the test's own pattern for a slow regex in the product.
