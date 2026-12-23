@@ -450,7 +450,8 @@ export function parseUtcExpiry(s) {
   return Date.parse(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(v) ? `${v}Z` : v)
 }
 
-/** A fresh access token for a Google connector: the cached one, the token file's own, or a refresh. */
+/** A fresh access token for a Google connector: the token file's own (a new sign-in counts at once), the cached one, or
+ *  a refresh. */
 async function googleToken(c, fetcher, dir) {
   const file = tokenFile(c, dir)
   if (!file) throw new Error('not a Google account connector')
@@ -459,9 +460,9 @@ async function googleToken(c, fetcher, dir) {
   const cacheFile = path.join(CACHE, `google-${path.basename(file)}`)
   const cached = readJson(cacheFile, null)
   const now = Date.now()
-  if (cached?.token && cached.exp - now > 120_000) return cached.token
   const own = parseUtcExpiry(t.expiry)
   if (t.token && Number.isFinite(own) && own - now > 120_000) return t.token
+  if (cached?.token && cached.exp - now > 120_000) return cached.token
   const r = await fetcher(t.token_uri || 'https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },

@@ -1360,6 +1360,27 @@ test('parseUtcExpiry and googleToken: naive UTC expiry from google-auth refreshe
   }
 })
 
+test('googleToken: a new sign-in is used at once, not the token cached before it', async () => {
+  const kitDir = path.join(fs.mkdtempSync(path.join(root, 'signin-')), 'kit')
+  fs.mkdirSync(path.join(kitDir, 'google'), { recursive: true })
+  fs.writeFileSync(path.join(kitDir, 'connectors.json'), JSON.stringify({ connectors: {
+    'google-again': { recipe: 'google', type: 'stdio', email: 'again@example.com', env: { USER_GOOGLE_EMAIL: 'again@example.com', WORKSPACE_MCP_CREDENTIALS_DIR: '${TASKDESK_KIT_HOME}/google' } },
+  } }))
+  const signIn = (token, expiry) => fs.writeFileSync(path.join(kitDir, 'google', 'again@example.com.json'), JSON.stringify({ token, expiry, refresh_token: 'r', client_id: 'c', token_uri: 'https://oauth2.googleapis.com/token' }))
+  const used = []
+  const fetcher = async (url, init = {}) => {
+    if (new URL(url).hostname === 'oauth2.googleapis.com') return new Response(JSON.stringify({ access_token: 'ya29.cached', expires_in: 3600 }))
+    used.push(new Headers(init.headers).get('authorization'))
+    return new Response(JSON.stringify({ items: [] }))
+  }
+  const read = () => s.readAgenda({ connector: 'google-again', from: '2026-12-10T23:00:00Z', to: '2026-12-11T23:00:00Z' }, { fetcher, dir: kitDir })
+  signIn('ya29.old', '2020-01-01T00:00:00Z')
+  assert.equal((await read()).ok, true)
+  signIn('ya29.new', '2999-01-01T00:00:00Z')
+  assert.equal((await read()).ok, true)
+  assert.deepEqual(used, ['Bearer ya29.cached', 'Bearer ya29.new'])
+})
+
 test('readMail: blank HTML falls back to plain text and an image-only body stays HTML', async () => {
   fs.writeFileSync(path.join(dir, 'connectors.json'), JSON.stringify({ connectors: { 'google-work': { recipe: 'google', type: 'stdio', email: 'me@example.com', env: { USER_GOOGLE_EMAIL: 'me@example.com', WORKSPACE_MCP_CREDENTIALS_DIR: '${TASKDESK_KIT_HOME}/google' } } } }))
   fs.mkdirSync(path.join(dir, 'google'), { recursive: true })
