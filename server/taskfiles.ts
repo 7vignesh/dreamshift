@@ -108,10 +108,11 @@ if git -c core.fsmonitor=false rev-parse --is-inside-work-tree >/dev/null 2>&1; 
 else find . -mindepth 1 \\( -name .git -o -name node_modules \\) -prune -o -type f -print0 2>/dev/null; fi | ${SWAP} | head -n ${MAX_ALL + 1} | ${SWAP}`;
 // Text search in the folder's files ($3, fixed text, any case): git grep in a repository (tracked and untracked, not
 // ignored), else grep. Each hit: path NUL line NUL text (grep: path NUL line:text), one more than MAX_HITS to tell
-// there are more, lines cut at 4096 (the longest Linux path) so a long path keeps its line number.
+// there are more, lines cut at 4096 bytes (the longest Linux path) so a long path keeps its line number. LC_ALL=C: a Mac's
+// cut stops at the first line that is not UTF-8.
 const GREP = `cd -- "$p" || exit 4
 if git -c core.fsmonitor=false rev-parse --is-inside-work-tree >/dev/null 2>&1; then git -c core.fsmonitor=false -c grep.fallbackToNoIndex=false grep -z -I -n -i -F --untracked --no-color -e "$3" -- . 2>/dev/null
-else grep -rIniF --null --exclude-dir=.git --exclude-dir=node_modules -e "$3" . 2>/dev/null; fi | head -n ${MAX_HITS + 1} | cut -c1-4096`;
+else grep -rIniF --null --exclude-dir=.git --exclude-dir=node_modules -e "$3" . 2>/dev/null; fi | head -n ${MAX_HITS + 1} | LC_ALL=C cut -c1-4096`;
 
 export const SCRIPTS = {
   all: `${RESOLVE}

@@ -239,6 +239,18 @@ test('search keeps long paths and says more only past MAX_HITS', async () => {
   assert.equal((await grepFiles(undefined, dir, 'hit')).more, true);
 });
 
+test('search in a repository goes on past a line that is not UTF-8 (a Mac\'s cut stops there)', async (t) => {
+  const { grepFiles } = await import('./taskfiles.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-latin-'));
+  execFileSync('git', ['init', '-q', dir]);
+  fs.writeFileSync(path.join(dir, 'a.ini'), Buffer.from('caf\xe9 invoice\n', 'latin1'));
+  fs.writeFileSync(path.join(dir, 'b.txt'), 'invoice\n');
+  const was = process.env.LC_ALL;
+  process.env.LC_ALL = 'en_US.UTF-8'; // the Mac app's language setting
+  t.after(() => (was === undefined ? delete process.env.LC_ALL : (process.env.LC_ALL = was)));
+  assert.deepEqual((await grepFiles(undefined, dir, 'invoice')).hits.map((h) => h.path), ['a.ini', 'b.txt']);
+});
+
 test('the file list script keeps its exit codes and NUL-ended paths without GNU-only options', () => {
   assert.equal(runScript(SCRIPTS.all, 'missing').code, 4);
   const all = runScript(SCRIPTS.all, 'docs');
