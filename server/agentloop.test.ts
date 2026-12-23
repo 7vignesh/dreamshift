@@ -2,6 +2,7 @@
 // a session, a failed tool, compaction near the context window, and the provider glue (loopturn.ts, ownLoop).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -715,6 +716,16 @@ test('Edit refuses Latin-1 without changing the file', async () => {
   const result = await runBuiltin('Edit', { file_path: file, old_string: 'false', new_string: 'true' }, { cwd: dir });
   assert.equal(result.isError, true);
   assert.deepEqual(fs.readFileSync(file), before);
+});
+
+test('Read, Write and Edit refuse a FIFO and never block the service', { skip: process.platform === 'win32' }, () => {
+  const fifo = path.join(dir, 'fifo');
+  assert.equal(spawnSync('mkfifo', [fifo]).status, 0);
+  // In a child: a call that blocks would hang this process for good.
+  const code = `const { runBuiltin } = await import(${JSON.stringify(path.resolve('server/agentloop.ts'))}); for (const tool of ['Read', 'Write', 'Edit']) await runBuiltin(tool, { file_path: process.argv[1], content: 'x', old_string: 'a', new_string: 'b' }, { cwd: '/' }).catch((e) => console.log(tool, e.message));`;
+  const r = spawnSync(process.execPath, ['--import', './server/testenv.ts', '--input-type=module', '-e', code, fifo], { encoding: 'utf8', timeout: 10_000 });
+  assert.equal(r.signal, null, `the tools came back (${r.stdout.trim() || 'none did'})`);
+  assert.equal(r.stdout, ['Read', 'Write', 'Edit'].map((tool) => `${tool} ${fifo} is not a regular file.\n`).join(''));
 });
 
 test('a long command reports the whole omitted count in the text sent to the model', async () => {

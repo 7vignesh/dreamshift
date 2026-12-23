@@ -17,6 +17,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { clip } from '../web/imagerefs.ts';
+import { readSafe } from './safefile.ts';
 import { retryAfterMs } from './turnfailure.ts';
 
 /** Lines in a text; a final newline ends the last line and starts none ("a\nb\n" is 2, as git and `wc -l` count). */
@@ -669,6 +670,13 @@ function binaryKind(b: Buffer): string {
 
 let hasRg: boolean | null = null;
 
+/** Throws for a named pipe, socket or device: opening one can block the whole service (#7549). Gives `file` back. */
+function notSpecial(file: string): string {
+  const st = fs.statSync(file, { throwIfNoEntry: false });
+  if (st && !st.isFile() && !st.isDirectory()) throw new Error(`${file} is not a regular file.`);
+  return file;
+}
+
 export async function runBuiltin(name: string, a: Record<string, unknown>, o: { cwd: string; env?: Record<string, string>; signal?: AbortSignal }): Promise<ToolResult> {
   const abs = (p: unknown) => {
     const s = str(p);
@@ -690,7 +698,7 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
     }
     case 'Read': {
       const file = abs(a.file_path);
-      const bytes = fs.readFileSync(file);
+      const bytes = readSafe(file) ?? fs.readFileSync(notSpecial(file));
       // A binary file (a NUL byte near the start, git's test) would reach the model as thousands of characters of
       // mojibake: say what it is instead, as Claude Code's Read does for files it cannot show.
       if (bytes.subarray(0, 8000).includes(0)) return { text: `${file} is a binary file (${bytes.length} bytes${binaryKind(bytes)}): Read shows only text. Look at it with Bash (file, xxd, a converter) if you need to.`, isError: true };
@@ -722,14 +730,14 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
       if (typeof a.content !== 'string') return { text: 'Write requires content as a string.', isError: true };
       const file = abs(a.file_path);
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, a.content);
+      fs.writeFileSync(notSpecial(file), a.content);
       return { text: `Wrote ${file} (${lineCount(a.content)} lines).` };
     }
     case 'Edit': {
       if (typeof a.old_string !== 'string' || typeof a.new_string !== 'string') return { text: 'Edit requires old_string and new_string as strings.', isError: true };
       if (a.replace_all !== undefined && typeof a.replace_all !== 'boolean') return { text: 'replace_all must be a boolean.', isError: true };
       const file = abs(a.file_path);
-      const bytes = fs.readFileSync(file);
+      const bytes = readSafe(file) ?? fs.readFileSync(notSpecial(file));
       if (!isUtf8(bytes)) return { text: 'Edit requires valid UTF-8. The file was left unchanged.', isError: true };
       const raw = bytes.toString('utf8');
       // A file whose every line ends in CRLF is matched and edited with LF line ends and written back with CRLF, so a
@@ -744,7 +752,7 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
       if (!count) return { text: `old_string not found in ${file}. Read the file and copy the text exactly.`, isError: true };
       if (count > 1 && !a.replace_all) return { text: `old_string is found ${count} times in ${file}: give more context, or set replace_all.`, isError: true };
       const out = a.replace_all ? text.split(old).join(neu) : text.replace(old, () => neu);
-      fs.writeFileSync(file, crlf ? out.replace(/\n/g, '\r\n') : out);
+      fs.writeFileSync(notSpecial(file), crlf ? out.replace(/\n/g, '\r\n') : out);
       return { text: `Edited ${file} (${a.replace_all ? count : 1} replacement${a.replace_all && count > 1 ? 's' : ''}).` };
     }
     case 'Glob': {
