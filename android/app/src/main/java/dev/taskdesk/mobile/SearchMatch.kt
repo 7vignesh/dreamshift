@@ -14,12 +14,16 @@ object SearchMatch {
     /** A highlight: [start, end) in the original text. */
     data class Hit(val start: Int, val end: Int)
 
-    /** Letters that do not come apart under NFD, and the final sigma (web/search.ts SPECIAL). */
+    /** Letters that do not come apart under NFD, the final sigma, and Lao and Thai letters also typed as two (web/search.ts SPECIAL). */
     private val SPECIAL = mapOf(
         0xDF to "ss", 0x1E9E to "ss", 0xE6 to "ae", 0xC6 to "ae", 0x153 to "oe", 0x152 to "oe", 0xF8 to "o", 0xD8 to "o",
         0x142 to "l", 0x141 to "l", 0x111 to "d", 0x110 to "d", 0xF0 to "d", 0xD0 to "d", 0xFE to "th", 0xDE to "th",
         0x131 to "i", 0x130 to "i", 0x3C2 to "σ",
+        0xEB3 to "\u0ECD\u0EB2", 0xEDC to "\u0EAB\u0E99", 0xEDD to "\u0EAB\u0EA1", 0xE33 to "\u0E4D\u0E32",
     )
+
+    /** Lao and Thai "am" with a tone mark: the tone goes before the ring (web/search.ts toneFirst). */
+    private val RING_TONE = Regex("([\u0E4D\u0ECD])([\u0E48-\u0E4B\u0EC8-\u0ECB])(?=[\u0E32\u0EB2])")
 
     /** The combining accents NFD splits off Latin, Greek and Cyrillic letters; only these are dropped. */
     private fun isAccent(u: Int) = u in 0x300..0x36F
@@ -58,7 +62,8 @@ object SearchMatch {
     }
 
     /** `fold` with the way back to the original (web/search.ts foldMap). */
-    fun foldMap(s: String, collapseSpaces: Boolean = false): FoldMap {
+    fun foldMap(original: String, collapseSpaces: Boolean = false): FoldMap {
+        val s = RING_TONE.replace(original, "$2$1")
         val text = StringBuilder()
         val from = ArrayList<Int>()
         val to = ArrayList<Int>()

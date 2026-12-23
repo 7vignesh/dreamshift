@@ -11,11 +11,22 @@ enum SearchMatch {
         var to: [Int] = []
     }
 
-    /// Letters that do not come apart under NFD, and the final sigma (web/search.ts SPECIAL).
+    /// Letters that do not come apart under NFD, the final sigma, and Lao and Thai letters also typed as two (web/search.ts SPECIAL).
     private static let special: [UInt32: String] = [
         0xDF: "ss", 0x1E9E: "ss", 0xE6: "ae", 0xC6: "ae", 0x153: "oe", 0x152: "oe", 0xF8: "o", 0xD8: "o", 0x142: "l", 0x141: "l",
         0x111: "d", 0x110: "d", 0xF0: "d", 0xD0: "d", 0xFE: "th", 0xDE: "th", 0x131: "i", 0x130: "i", 0x3C2: "\u{3C3}",
+        0xEB3: "\u{ECD}\u{EB2}", 0xEDC: "\u{EAB}\u{E99}", 0xEDD: "\u{EAB}\u{EA1}", 0xE33: "\u{E4D}\u{E32}",
     ]
+
+    /// Lao and Thai "am" with a tone mark: the tone before the ring (web/search.ts toneFirst).
+    private static func toneFirst(_ s: String) -> [Unicode.Scalar] {
+        var u = Array(s.unicodeScalars)
+        for i in u.indices.dropLast(2) where u[i].value == 0xE4D || u[i].value == 0xECD {
+            let tone = u[i + 1].value, next = u[i + 2].value
+            if (0xE48...0xE4B).contains(tone) || (0xEC8...0xECB).contains(tone), next == 0xE32 || next == 0xEB2 { u.swapAt(i, i + 1) }
+        }
+        return u
+    }
 
     /// The combining accents NFD splits off Latin, Greek and Cyrillic letters; only these are dropped.
     private static func isAccent(_ u: UInt32) -> Bool { u >= 0x300 && u <= 0x36F }
@@ -54,7 +65,7 @@ enum SearchMatch {
     static func foldMap(_ s: String, collapseSpaces: Bool = false) -> FoldMap {
         var m = FoldMap()
         var i = 0
-        for sc in s.unicodeScalars {
+        for sc in toneFirst(s) {
             let end = i + sc.utf16.count
             let out = foldScalar(sc)
             if out.isEmpty {

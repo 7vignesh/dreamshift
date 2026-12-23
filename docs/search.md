@@ -13,7 +13,8 @@ The rule lives in `web/search.ts`. `ios/Dreamshift/SearchMatch.swift` and
 
 - **fold(text)** ignores case and accents. Unicode NFD with the combining accents (U+0300 to U+036F) taken off,
   plus the letters that do not come apart: ß/ẞ → ss, æ → ae, œ → oe, ø → o, ł → l, đ/ð → d, þ → th, ı/İ → i,
-  final ς → σ. Then lower case. Every whitespace becomes a plain space. Kana voicing marks and Hangul stay as they
+  final ς → σ, and the Lao and Thai letters keyboards also type as two (ຳ, ໜ, ໝ, ำ; with a tone mark in either
+  order). Then lower case. Every whitespace becomes a plain space. Kana voicing marks and Hangul stay as they
   are. `foldMap` keeps the way back to the original text, so a highlight lands on the original letters (the "ss"
   of "ß" marks the ß).
 - **terms(query)** cuts the folded query at whitespace. A "quoted phrase" (also “…” or „…“, as phone keyboards

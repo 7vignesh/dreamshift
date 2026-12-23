@@ -76,6 +76,13 @@
     { "name": "offsets count an emoji as two units", "text": "🚀 Deploy", "q": "deploy", "ranges": [[3, 9]] },
     { "name": "ae and o highlight æ and ø", "text": "Ærøskøbing", "q": "aero", "ranges": [[0, 3]] },
     { "name": "th highlights þ", "text": "Thor Þór", "q": "thor", "ranges": [[0, 4], [5, 8]] },
-    { "name": "highlight with dotless ı", "text": "Kırmızı", "q": "kirmizi", "ranges": [[0, 7]] }
+    { "name": "highlight with dotless ı", "text": "Kırmızı", "q": "kirmizi", "ranges": [[0, 7]] },
+
+    { "name": "Lao am typed as one character or as two", "fields": ["\u0eaa\u0eb3\u0ea5\u0eb1\u0e9a"], "q": "\u0eaa\u0ecd\u0eb2\u0ea5\u0eb1\u0e9a", "score": 0 },
+    { "name": "Lao am with the tone mark typed after its ring", "fields": ["\u0e99\u0ec9\u0eb3"], "q": "\u0e99\u0ecd\u0ec9\u0eb2", "score": 0 },
+    { "name": "Lao ho no typed as one letter or as two", "fields": ["\u0edc\u0ebd\u0ea7"], "q": "\u0eab\u0e99\u0ebd\u0ea7", "score": 0 },
+    { "name": "Lao ho mo typed as one letter or as two", "fields": ["\u0edd\u0eb2"], "q": "\u0eab\u0ea1\u0eb2", "score": 0 },
+    { "name": "Thai am with the tone mark typed after its ring", "fields": ["\u0e19\u0e49\u0e33"], "q": "\u0e19\u0e4d\u0e49\u0e32", "score": 0 },
+    { "name": "highlight covers the original Lao letters", "text": "\u0e94\u0eb7\u0ec8\u0ea1 \u0e99\u0ecd\u0ec9\u0eb2", "q": "\u0e99\u0ec9\u0eb3", "ranges": [[5, 9]] }
   ]
 }
