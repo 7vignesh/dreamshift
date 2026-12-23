@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import xterm from '@xterm/xterm';
 import { isServer } from './mode.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-terminal-'));
@@ -190,4 +191,36 @@ test('the shell a terminal runs and what it runs a command with', () => {
     assert.deepEqual(shellArgs(undefined), ['-l']);
     assert.deepEqual(shellArgs('sleep 30'), ['-lic', 'sleep 30']);
   }
+});
+
+/** A pane as web/Terminal.tsx makes it: xterm.js shows the output, and what it answers goes back as input. */
+function pane(id: string) {
+  const term = new xterm.Terminal({ cols: 100, rows: 24 });
+  const socket = ws();
+  const answers: string[] = [];
+  // xterm.js answers while it reads the output, so once the first message is written its answers are in.
+  let written = () => {};
+  const shown = new Promise<void>((resolve) => (written = resolve));
+  socket.send = ((raw: string) => term.write(JSON.parse(raw).data, written)) as typeof socket.send;
+  term.onData((data) => {
+    answers.push(data);
+    socket.emit('message', JSON.stringify({ type: 'input', data }));
+  });
+  attachTerminal(id, socket);
+  return { answers, shown, close: () => (socket.close(), term.dispose()) };
+}
+
+test('a query sent while no pane was open is answered when one opens', { skip: process.platform === 'win32' }, async () => {
+  const { until } = await import('./testuntil.ts');
+  const id = openTerminal({ cwd: dir, command: `printf '\\033[6n'; read -rsd R a; echo "got:\${#a}"; ${SLEEP}` });
+  await until('the query', () => (terminalOutput(id)?.output ?? '').includes('\x1b[6n'), 5_000);
+  const first = pane(id);
+  await until('the answer', () => /got:\d/.test(terminalOutput(id)?.output ?? ''), 5_000);
+  first.close();
+  const second = pane(id);
+  await second.shown;
+  assert.equal(first.answers.length, 1);
+  assert.deepEqual(second.answers, []);
+  second.close();
+  killTerminal(id);
 });
