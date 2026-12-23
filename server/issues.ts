@@ -773,6 +773,8 @@ export function syncFromTask(task: Task) {
   const pushed: Issue[] = [];
   for (const i of f.issues) {
     if (i.agentTask !== task.id) continue;
+    // Opened again after its chat was archived: it stays open, whatever changes on the archived chat later.
+    const closes = task.status === 'archived' && !closed(i.status) && (task.archivedAt ?? 0) >= i.updatedAt;
     if (i.auto && task.bot) {
       // It became a Bot: Bots are not issues.
       f.issues.splice(f.issues.indexOf(i), 1);
@@ -793,7 +795,7 @@ export function syncFromTask(task: Task) {
         changed = true;
       }
     }
-    if (task.status === 'archived' && !closed(i.status)) {
+    if (closes) {
       apply(f, i, { status: 'done' }, 'taskdesk');
       pushed.push(i);
       changed = true;

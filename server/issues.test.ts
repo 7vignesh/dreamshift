@@ -271,6 +271,20 @@ test('a task a person starts gets its issue; it follows the task: title, folder 
   assert.ok(issues.listIssues('bob').groups.some((g) => g.name === 'Examplecorp'), "a Bot's company is a shared group");
 });
 
+test('a to-do opened again after its chat was archived stays open when the chat changes later', () => {
+  issues.watchTasks();
+  const i = issues.addIssue(ann, { title: 'Fix the invoice template' });
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);
+  issues.startedByAgent('ann', i.id, t.id);
+  store.updateTask(t.id, { status: 'archived' });
+  assert.equal(issues.findIssue('ann', i.id)!.status, 'done', 'Archive is done');
+  store.getTask(t.id)!.archivedAt = Date.now() - 1000;
+  issues.updateIssue(ann, i.id, { status: 'todo' });
+  // Any later change of the archived chat (here a new title; after a restart also just opening it).
+  store.updateTask(t.id, { title: 'Invoice template' });
+  assert.equal(issues.findIssue('ann', i.id)!.status, 'todo');
+});
+
 test('done-card to-dos are issues of the task\'s person: once each, ticked both ways, a newer card keeps them, old phones see no doubles', async () => {
   issues.watchTasks();
   const task = store.createTask({ prompt: 'Plan the trip', cwd: dir, model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);
