@@ -1259,7 +1259,7 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         const chartRef = find(child(n, 'graphic'), 'chart')?.attrs.id;
         const chartPart = chartRef ? partRels.get(chartRef) : undefined;
         if (box && chartPart && !chartPart.external && zip.has(chartPart.target)) {
-          const chart = readChart(parseXml(zip.text(chartPart.target) ?? ''), (x) => color(x && (x.name === 'solidFill' ? x : child(x, 'solidFill'))));
+          const chart = readChart(parseXml(zip.text(chartPart.target) ?? ''), (x) => color(x && (x.name === 'solidFill' ? x : child(x, 'solidFill'))), formatNumber);
           const palette = [scheme.accent1, scheme.accent2, scheme.accent3, scheme.accent4, scheme.accent5, scheme.accent6].filter((c): c is string => !!hex6(c));
           h += `<div class="sh chart" style="${esc(pct(map(box)))}">${chart ? chartSvg(chart, box.w, box.h, palette) : '<div class="empty">This chart type is not shown here.</div>'}</div>`;
           continue;

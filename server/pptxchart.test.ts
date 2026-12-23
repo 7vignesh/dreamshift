@@ -27,6 +27,22 @@ test('a chart title linked to a cell uses its cached text', () => {
   assert.match(chartSvg(chart, 16, 9, []), />Revenue &amp; costs<\/text>/);
 });
 
+test('readChart: numbers on the category axis are shown with their format, a scatter keeps its x values', () => {
+  const format = (v: number, code: string, date1904: boolean) => `${v}|${code}|${date1904}`;
+  const nums = (tag: string, code: string, pts: string) => `<c:${tag}><c:numRef><c:numCache>${code}<c:ptCount val="2"/>${pts}</c:numCache></c:numRef></c:${tag}>`;
+  const two = '<c:pt idx="0"><c:v>45292</c:v></c:pt><c:pt idx="1" formatCode="yyyy"><c:v>45323</c:v></c:pt>';
+  const cats = (group: string, x: string, y: string, code: string, head = '') =>
+    readChart(parseXml(`<c:chartSpace ${C}>${head}<c:chart><c:plotArea><c:${group}><c:ser>${nums(x, code, two)}${nums(y, code, two)}</c:ser></c:${group}></c:plotArea></c:chart></c:chartSpace>`), noColor, format)!.groups[0]!.series[0]!;
+  const date = '<c:formatCode>m/d/yyyy</c:formatCode>';
+  const line = cats('lineChart', 'cat', 'val', date);
+  assert.deepEqual(line.cats, ['45292|m/d/yyyy|false', '45323|yyyy|false'], 'a point’s own format before the cache’s');
+  assert.deepEqual(line.vals, [45292, 45323], 'the values stay numbers');
+  assert.equal(cats('lineChart', 'cat', 'val', date, '<c:date1904 val="1"/>').cats[0], '45292|m/d/yyyy|true');
+  assert.equal(cats('lineChart', 'cat', 'val', date, '<c:date1904 val="0"/>').cats[0], '45292|m/d/yyyy|false');
+  assert.equal(cats('lineChart', 'cat', 'val', '<c:formatCode>General</c:formatCode>').cats[0], '45292', 'General: the number itself (a year)');
+  assert.deepEqual(cats('scatterChart', 'xVal', 'yVal', date).xs, [45292, 45323]);
+});
+
 test('chartSvg: a long title cut at an emoji keeps it whole', () => {
   const svg = chartSvg({ title: `${'T'.repeat(88)}📈 more`, groups: [{ kind: 'bar', horizontal: false, grouping: 'clustered', series: [{ name: 'S', cats: ['Q1'], vals: [1], points: new Map() }] }] }, 16, 9, []);
   assert.ok(svg.includes(`>${'T'.repeat(88)}…</text>`));

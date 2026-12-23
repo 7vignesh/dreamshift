@@ -813,6 +813,12 @@ test('pptx: a chart frame is drawn from its chart part as an SVG', () => {
   assert.ok(html.includes('<svg class="chart"') && html.includes('<path d="M'), 'the line of the series');
 });
 
+test('pptx: a chart over dates names its days, not their serial numbers', () => {
+  const html = pptxPage('dates.pptx', pptxWithChart('<c:chartSpace xmlns:c="c"><c:date1904 val="0"/><c:chart><c:plotArea><c:lineChart><c:ser><c:cat><c:numRef><c:numCache><c:formatCode>m/d/yyyy</c:formatCode><c:ptCount val="2"/><c:pt idx="0"><c:v>45292</c:v></c:pt><c:pt idx="1"><c:v>45323</c:v></c:pt></c:numCache></c:numRef></c:cat><c:val><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>3</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:lineChart><c:dateAx/></c:plotArea></c:chart></c:chartSpace>'), '');
+  assert.match(html, />2024-01-01<\/text>.*>2024-02-01<\/text>/s);
+  assert.ok(!html.includes('45292'));
+});
+
 test('pptx: columns in a line-first combination chart start at a visible zero line', () => {
   const series = (values: number[]) => `<c:ser><c:val><c:numLit><c:ptCount val="${values.length}"/>${values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}</c:numLit></c:val></c:ser>`;
   const axes = '<c:axId val="1"/><c:axId val="2"/>';

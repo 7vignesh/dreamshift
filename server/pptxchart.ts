@@ -20,24 +20,39 @@ const KINDS: Record<string, Kind> = {
   scatterChart: 'scatter', bubbleChart: 'scatter',
 };
 
-/** Points of a str/num cache (or a ref holding one), by their idx; `ptCount` sets the length. */
-function cache(n: XmlNode | undefined): { pts: Map<number, string>; count: number } {
+/** A number as its Excel format shows it (docview.ts `formatNumber`). */
+export type NumberFormat = (v: number, code: string, date1904: boolean) => string;
+
+/** Points of a str/num cache (or a ref holding one), by their idx; `ptCount` sets the length. `format`: a number is
+ *  shown with its point's format, else the cache's. */
+function cache(n: XmlNode | undefined, format?: (v: number, code: string) => string): { pts: Map<number, string>; count: number } {
   const c = find(n, 'numCache') ?? find(n, 'strCache') ?? find(n, 'numLit') ?? find(n, 'strLit') ?? find(n, 'lvl');
   const pts = new Map<number, string>();
-  for (const pt of findAll(c, 'pt')) pts.set(Number(pt.attrs.idx) || 0, child(pt, 'v')?.text ?? '');
+  const common = child(c, 'formatCode')?.text;
+  for (const pt of findAll(c, 'pt')) {
+    const raw = child(pt, 'v')?.text ?? '';
+    const code = pt.attrs.formatCode ?? common;
+    // Excel keeps a format to 255 characters; a longer one is no spreadsheet app's.
+    const shown = format && code && code.length <= 255 && !/^general$/i.test(code) && raw.trim() && Number.isFinite(Number(raw));
+    pts.set(Number(pt.attrs.idx) || 0, shown ? format(Number(raw), code) : raw);
+  }
   const count = Math.min(5000, Number(child(c, 'ptCount')?.attrs.val) || (pts.size ? Math.max(...pts.keys()) + 1 : 0));
   return { pts, count };
 }
 
 const text = (n: XmlNode | undefined): string => findAll(n, 't').map((t) => t.text).join('');
 
-/** Reads a chart part. `color` turns an spPr (or anything with a solidFill) into a checked colour. Pure. */
-export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => string | undefined): Chart | undefined {
+/** Reads a chart part. `color` turns an spPr (or anything with a solidFill) into a checked colour; `format` writes the
+ *  numbers of a category axis (dates are serial numbers in the file). Pure. */
+export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => string | undefined, format?: NumberFormat): Chart | undefined {
   const plot = find(tree, 'plotArea');
   if (!plot) return undefined;
   const chart = find(tree, 'chart');
   const blanks = child(chart, 'dispBlanksAs')?.attrs.val;
   const displayBlanksAs = blanks === 'span' || blanks === 'zero' ? blanks : 'gap';
+  const epoch = child(find(tree, 'chartSpace'), 'date1904');
+  const date1904 = !!epoch && !/^(?:0|false)$/.test(epoch.attrs.val ?? '1');
+  const label = format && ((v: number, code: string) => format(v, code, date1904));
   const groups: Group[] = [];
   for (const g of plot.children) {
     const kind = KINDS[g.name];
@@ -49,7 +64,7 @@ export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => stri
       const name = child(tx, 'v')?.text ?? cache(tx).pts.get(0) ?? (text(tx) || `Series ${series.length + 1}`);
       const catN = child(s, 'cat') ?? child(s, 'xVal');
       const valN = child(s, 'val') ?? child(s, 'yVal');
-      const c = cache(catN);
+      const c = cache(catN, kind === 'scatter' ? undefined : label); // a scatter's x values are places on its axis
       const v = cache(valN);
       const len = Math.max(c.count, v.count);
       const num = (x: string | undefined) => (x === undefined || x.trim() === '' || !Number.isFinite(Number(x)) ? null : Number(x));

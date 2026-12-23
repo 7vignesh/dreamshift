@@ -22,7 +22,7 @@ PowerPoint chart previews (`server/pptxchart.ts`): literal series names appear i
 
 Numbered lists on a slide (`a:buAutoNum`, `autoNumber` in `server/docview.ts`) show their numbers, letters or Roman numerals, in a plain text box too. Each level counts on past the levels under it and starts again after another kind of paragraph; `startAt` sets the first number. Test `server/docview.test.ts`.
 
-A PowerPoint chart uses the earliest series label at each category position. Longer series supply labels for categories beyond those in the earlier series. Test `server/docview.test.ts`.
+A PowerPoint chart uses the earliest series label at each category position. Longer series supply labels for categories beyond those in the earlier series. Numbers there (dates are serial numbers in the file) are shown with their Excel format, as in a sheet: 45292 with `m/d/yyyy` is 2024-01-01. Tests `server/docview.test.ts` and `server/pptxchart.test.ts`.
 
 The categories of a PowerPoint chart run as on the slide (`fromEnd` in `chartSvg`): lying bars from the bottom up, columns from left to right, and the other way around with "Categories in reverse order" (`c:orientation` `maxMin` on the category axis); the series within a category too. Test `server/pptxchart.test.ts`.
 
