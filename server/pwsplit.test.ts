@@ -48,6 +48,11 @@ test('classifyItem and suggestProtected: cards, banking, and shopping only; ordi
   assert.equal(classifyItem({ id: '12', kind: 'login', title: 'Research', hosts: ['saturn.example.org'] }), null);
   assert.equal(classifyItem({ id: '13', kind: 'login', title: 'Smile', hosts: ['smile.amazon.de'] }), 'shopping');
   assert.equal(classifyItem({ id: '14', kind: 'login', title: 'UK Store', hosts: ['www.amazon.co.uk'] }), 'shopping');
+  // "depot" is a securities account in German: a known shop's address decides before a word of the title.
+  assert.equal(classifyItem({ id: '15', kind: 'login', title: 'Home Depot', hosts: ['www.homedepot.com'] }), 'shopping');
+  assert.equal(classifyItem({ id: '16', kind: 'login', title: 'Office Depot', hosts: ['www.officedepot.com'] }), 'shopping');
+  assert.equal(classifyItem({ id: '17', kind: 'login', title: 'Comdirect Depot', hosts: ['www.comdirect.de'] }), 'banking');
+  assert.equal(classifyItem({ id: '18', kind: 'login', title: 'Depot', hosts: ['broker.example.com'] }), 'banking');
 
   const s = suggestProtected([
     { id: 's1', kind: 'login', title: 'Amazon', hosts: ['amazon.com'] },

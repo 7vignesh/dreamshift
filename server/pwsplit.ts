@@ -104,6 +104,7 @@ const SHOPPING_DOMAINS = [
   'ikea.com',
   'wayfair.com',
   'homedepot.com',
+  'officedepot.com',
   'lowes.com',
   'instacart.com',
   'doordash.com',
@@ -152,12 +153,12 @@ export function classifyItem(item: SplitCandidate): SplitCategory | null {
   for (const h of hosts) {
     if (matchesDomain(h, BANKING_DOMAINS)) return 'banking';
   }
-  const text = `${item.title} ${item.folder ?? ''} ${hosts.join(' ')}`;
-  if (BANKING_TEXT.test(text)) return 'banking';
-
+  // A known shop's address before a word of the title: "Home Depot" is no German securities account (Depot).
   for (const h of hosts) {
     if (matchesDomain(h, SHOPPING_DOMAINS) || matchesBrand(h, SHOPPING_BRANDS)) return 'shopping';
   }
+  const text = `${item.title} ${item.folder ?? ''} ${hosts.join(' ')}`;
+  if (BANKING_TEXT.test(text)) return 'banking';
   if (SHOPPING_TEXT.test(`${item.title} ${item.folder ?? ''}`)) return 'shopping';
 
   return null;
