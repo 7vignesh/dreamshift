@@ -265,6 +265,38 @@ test('a keyed send without an answer keeps its request for the outbox; any answe
   assert.deepEqual(keptRequest('web-kr3'), { method: 'POST', url: '/api/tasks/t1/reply', body: { text: 'z', mode: 'continue', askId: undefined } });
 });
 
+test('exportMarkdown falls back to filename when filename* has a malformed percent escape', async () => {
+  const realFetch = globalThis.fetch;
+  const realDocument = (globalThis as { document?: unknown }).document;
+  const realCreate = URL.createObjectURL;
+  const realRevoke = URL.revokeObjectURL;
+  const realTimeout = globalThis.setTimeout;
+  const anchor = { href: '', download: '', click() {}, remove() {} };
+  globalThis.fetch = (async () =>
+    new Response('# hi\n', {
+      status: 200,
+      headers: { 'content-disposition': `attachment; filename="fallback.md"; filename*=UTF-8''%ZZ` },
+    })) as typeof fetch;
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => anchor,
+    body: { appendChild() {} },
+  };
+  URL.createObjectURL = () => 'blob:mock';
+  URL.revokeObjectURL = () => {};
+  globalThis.setTimeout = ((fn: () => void) => (fn(), 0 as unknown as ReturnType<typeof setTimeout>)) as typeof setTimeout;
+  try {
+    await api.exportMarkdown('t1');
+    assert.equal(anchor.download, 'fallback.md');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realDocument === undefined) delete (globalThis as { document?: unknown }).document;
+    else (globalThis as { document?: unknown }).document = realDocument;
+    URL.createObjectURL = realCreate;
+    URL.revokeObjectURL = realRevoke;
+    globalThis.setTimeout = realTimeout;
+  }
+});
+
 test('api.connectPrompt keeps emojis whole at the 500-character limit instead of throwing URIError', async () => {
   const realFetch = globalThis.fetch;
   let seen = '';

@@ -1029,7 +1029,13 @@ const rawApi = {
     }
     const disposition = res.headers.get('content-disposition') ?? '';
     const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
-    const name = (encoded && decodeURIComponent(encoded)) || /filename="([^"]+)"/.exec(disposition)?.[1] || 'task.md';
+    let decoded = '';
+    if (encoded) {
+      try {
+        decoded = decodeURIComponent(encoded);
+      } catch {}
+    }
+    const name = decoded || /filename="([^"]+)"/.exec(disposition)?.[1] || 'task.md';
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
     a.href = url;
