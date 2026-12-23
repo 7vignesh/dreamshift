@@ -189,10 +189,11 @@ export function nextField(text: string, from: number, fields: string[], back = f
   return hits.find(([a]) => a >= from) ?? hits[0];
 }
 
-/** ";name" typed right before the cursor, at the start of a word: where it starts and what is typed after the ";". */
+/** ";name" typed right before the cursor, at the start of a word: where it starts and what is typed after the ";".
+ *  Vowel signs, separate accents and the invisible joiners inside a word belong to the name. */
 export function triggerAt(text: string, caret: number): { start: number; query: string } | null {
   const before = text.slice(0, caret);
-  const m = /(^|\s);([\p{L}\p{N}_-]{0,40})$/u.exec(before);
+  const m = /(^|\s);([\p{L}\p{M}\p{N}\u200c\u200d_-]{0,40})$/u.exec(before);
   if (!m) return null;
   return { start: caret - m[2].length - 1, query: m[2] };
 }

@@ -52,6 +52,8 @@ test("triggerAt: ';' at a word's start before the cursor", () => {
   assert.equal(triggerAt("a;b", 3), null, "inside a word");
   assert.equal(triggerAt("Hi ;fo bar", 10), null, "a space ended it");
   assert.equal(triggerAt("Hi ;fo", 5)?.query, "f");
+  // Vowel signs, a separate accent and an invisible joiner are part of the name.
+  for (const name of ["नमस्ते", "ధన్యవాదాలు", "రాజ్\u200cకుమార్", "Gru\u0308ße"]) assert.equal(triggerAt(`Hi ;${name}`, 4 + name.length)?.query, name);
 });
 
 test("matchSnippets: name start, word start, fuzzy letters, then the text", () => {
