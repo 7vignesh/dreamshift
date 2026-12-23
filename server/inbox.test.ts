@@ -678,6 +678,10 @@ test('isSentCopy: only a recorded send with the same words, close in time', () =
   assert.equal(inbox.isSentCopy(mine('171.0', 'Hallo'), mine('171.1', 'Hallo')), false, 'a real message is never replaced');
   assert.equal(inbox.isSentCopy(mine('sent-1', 'Hallo'), mine('171.1', 'Hallo du')), false);
   assert.equal(inbox.isSentCopy(mine('sent-1', 'Hallo'), mine('171.1', 'Hallo', 1_000_000 + 20 * 60_000)), false);
+  // Slack gives an emoji back by its name.
+  for (const [sent, read] of [['Done 👍', 'Done :+1:'], ['On it 🙏🏽', 'On it :pray::skin-tone-4:'], ['👍', ':+1:']]) assert.equal(inbox.isSentCopy(mine('sent-1', sent), mine('171.1', read)), true, read);
+  assert.equal(inbox.isSentCopy(mine('sent-1', '👍'), mine('171.1', '')), false, 'a file without text');
+  assert.equal(inbox.isSentCopy(mine('sent-1', 'At 10:30:45'), mine('171.1', 'At 10:31:45')), false, 'a time is no emoji');
 });
 
 test('the conversation agent is told to record its own sends', () => {

@@ -339,10 +339,14 @@ function cleanMessage(m: Record<string, unknown>, i: number): InboxMessage | nul
   };
 }
 
-const plain = (x: string) => x.toLowerCase().replace(/&amp;/g, '&').replace(/[^\p{L}\p{N}]+/gu, '');
+/** Slack writes an emoji by its name (":tada:", ":+1:", ":pray::skin-tone-4:"): like the emoji itself it is no word. */
+const EMOJI_NAME = /:(?:[+-]1|100|[\d_'+-]*[a-z][\w'+-]*):/gi;
+const plain = (x: string) => x.toLowerCase().replace(/&amp;/g, '&').replace(EMOJI_NAME, ' ').replace(/[^\p{L}\p{N}]+/gu, '');
 /** A message Dreamshift recorded when it was sent (`sent-…` id, /sent) that the sync now reads with its real id. Pure. */
 export function isSentCopy(local: InboxMessage, read: InboxMessage): boolean {
-  return !!local.fromMe && local.id.startsWith('sent-') && Math.abs(read.at - local.at) < 15 * 60_000 && !!plain(read.text) && plain(local.text) === plain(read.text);
+  if (!local.fromMe || !local.id.startsWith('sent-') || Math.abs(read.at - local.at) >= 15 * 60_000 || plain(local.text) !== plain(read.text)) return false;
+  // No words at all ("👍"): the same signs, or Slack's name for them; never a message without text.
+  return !!plain(read.text) || (!!read.text.trim() && (local.text.trim() === read.text.trim() || read.text.search(EMOJI_NAME) >= 0));
 }
 
 /**
