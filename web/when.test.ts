@@ -329,6 +329,11 @@ test('an explicit zone determines today and selects a future occurrence of a rep
   assert.equal(remindAtOf('tomorrow 02:30', Date.parse('2027-03-13T20:00:00Z'), la), Date.parse('2027-03-14T10:30:00Z'));
 });
 
+test('autocomplete: a time with a dot offers that time first', () => {
+  for (const s of ['17.30', '9.30']) assert.equal(suggestWhen(s, NOW)[0].at, parseWhen(s, NOW), s);
+  assert.equal(suggestWhen('1.5', NOW)[0].at, NOW + 1.5 * H);
+});
+
 test('autocomplete: short forms complete, unclear input lists every reading', () => {
   const labels = (q: string) => suggestWhen(q, NOW).map((s) => s.label);
   assert.deepEqual(suggestWhen('2d', NOW), [{ label: 'In 2 days', at: NOW + 48 * H }]);

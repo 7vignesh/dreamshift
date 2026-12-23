@@ -91,6 +91,8 @@ export function suggestWhen(text: string, nowMs = Date.now(), max = 8): Suggesti
     const n = NUMBERS[rel[1]] ?? Number(rel[1].replace(',', '.'));
     const prefix = rel[2];
     const word = rel[1] === 'an' ? 'a' : rel[1].replace(',', '.');
+    // Two digits after a dot are a time first: "17.30" is 17:30, then 17.3 hours.
+    if (/[.,]\d\d$/.test(s) && exact !== null) add(labelFor(s, exact, now), exact);
     // A unit typed in full or as its short form comes first: "2 m" → minutes, then months.
     const units = [...REL_UNITS].sort((a, b) => Number(b.aliases.some(alias => alias === prefix)) - Number(a.aliases.some(alias => alias === prefix)));
     for (const u of units) {
