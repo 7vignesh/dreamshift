@@ -212,7 +212,7 @@ export function mentionPool(view: SlackView | null, members: Member[] | null): M
 /** The @word the caret is in: where its @ starts and what is typed after it; null when the caret is not in one. */
 export function mentionQuery(text: string, caret: number): { start: number; q: string } | null {
   const before = text.slice(0, caret);
-  const m = /(^|[\s(\[{"'>])@([\p{L}\p{N}._-]{0,40})$/u.exec(before);
+  const m = /(^|[\s(\[{"'>])@([\p{L}\p{M}\p{N}._-]{0,40})$/u.exec(before);
   return m ? { start: caret - m[2].length - 1, q: m[2] } : null;
 }
 
@@ -229,7 +229,7 @@ export function matchMembers(members: Member[], q: string, limit = 8): Member[] 
 /** Puts "@Name " in place of the typed @word; the new text and where the caret goes. */
 export function insertMention(text: string, start: number, caret: number, name: string): { text: string; caret: number } {
   const ins = `@${name} `;
-  const after = text.slice(caret).replace(/^[\p{L}\p{N}._-]*/u, "").replace(/^ /, "");
+  const after = text.slice(caret).replace(/^[\p{L}\p{M}\p{N}._-]*/u, "").replace(/^ /, "");
   return { text: text.slice(0, start) + ins + after, caret: start + ins.length };
 }
 
@@ -248,7 +248,7 @@ export function toSlackText(text: string, people: Member[]): string {
   out = out.replace(/https?:\/\/[^\s<>]+/gi, (url) => url.replace(/@/g, () => `\u0000${keep.push("@") - 1}\u0000`));
   out = out.replace(/(?<![\p{L}\p{N}_@.])@([\p{L}\p{N}_-][^\n@]{0,80})/gu, (all, rest: string) => {
     const low = rest.toLowerCase();
-    const hit = sorted.find((n) => low.startsWith(n) && !/[\p{L}\p{N}_]/u.test(rest.charAt(n.length)));
+    const hit = sorted.find((n) => low.startsWith(n) && !/[\p{L}\p{M}\p{N}_]/u.test(rest.charAt(n.length)));
     if (hit) return preserve(`<@${names.get(hit)}>`) + rest.slice(hit.length);
     const special = /^(here|channel|everyone)(?![\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])/u.exec(low);
     if (special) return preserve(`<!${special[1]}>`) + rest.slice(special[1].length);

@@ -227,3 +227,12 @@ test("toSlackText: a package scope starting with here, channel or everyone stays
   assert.equal(toSlackText("thanks @here.", []), "thanks <!here>.");
   assert.equal(toSlackText("@everyone, deploy at 5", []), "<!everyone>, deploy at 5");
 });
+
+test("compose: a vowel sign belongs to the name", async () => {
+  const { insertMention, mentionQuery, toSlackText } = await import("./slackview.ts");
+  const people = [{ id: "U1", name: "राम" }, { id: "U2", name: "प्रिया" }];
+  assert.equal(toSlackText("@रामू hello", people), "@रामू hello", "another name, not राम");
+  assert.equal(toSlackText("@प्रिया hello @राम", people), "<@U2> hello <@U1>");
+  assert.deepEqual(mentionQuery("hi @प्रि", 8), { start: 3, q: "प्रि" });
+  assert.deepEqual(insertMention("hi @प्रिया ok", 3, 5, "प्रिया"), { text: "hi @प्रिया ok", caret: 11 });
+});
