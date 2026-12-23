@@ -430,11 +430,13 @@ export function classify(snap, config, { now = Date.now() } = {}) {
       items.push({ ...base, class: 'manual', reason: 'matches a container pattern, no worktree to compare' })
       continue
     }
-    const wt = linked.find(w => {
+    const matches = linked.filter(w => {
       const b = path.basename(w.path)
       const br = w.branch ?? ''
       return b === slug || b.endsWith(`-${slug}`) || br === slug || br.endsWith(`/${slug}`) || br.endsWith(`-${slug}`)
     })
+    // "login" also matches the worktree "fix-login": one still in use keeps the container running.
+    const wt = matches.find(w => fromWorktree(w).class !== 'orphan') ?? matches[0]
     if (wt) items.push({ ...base, worktree: wt.path, ...fromWorktree(wt) })
     else if (snap.repos.length) items.push({ ...base, class: 'orphan', reason: `no worktree for "${slug}" any more` })
     else items.push({ ...base, class: 'manual', reason: `no repo configured to look for a "${slug}" worktree` })

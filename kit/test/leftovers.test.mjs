@@ -224,6 +224,18 @@ test('classification: containers and worktrees', () => {
   assert.equal(w('/w/app'), undefined) // the main checkout is never a candidate
 })
 
+test('a container whose name fits two worktrees is kept while one of them is in use', () => {
+  const snap = gather(CONFIG, { sh: fakeSh(), exists, uid: 501, cacheFile: null })
+  snap.exists = exists
+  snap.containers = [{ name: 'app-login-electric', status: 'Up 1 hour', dir: null }]
+  const wt = (name, state) => ({ path: `/w/app-wt-${name}`, branch: `alice/${name}`, state, reason: state })
+  const container = worktrees => find(classify({ ...snap, repos: [{ repo: '/w/app', worktrees }] }, CONFIG), 'container', 'app-login-electric')
+  const kept = container([wt('fix-login', 'merged'), wt('login', 'open')])
+  assert.equal(kept.class, 'active')
+  assert.equal(kept.worktree, '/w/app-wt-login')
+  assert.equal(container([wt('fix-login', 'merged'), wt('login', 'merged')]).class, 'orphan')
+})
+
 test('without repos in the config a slug container is only "check manually"', () => {
   const cfg = mergeConfig([{ containers: ['^app-(?<slug>[a-z0-9-]+?)-electric$'] }])
   const sh = fakeSh()
