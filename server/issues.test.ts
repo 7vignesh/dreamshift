@@ -176,6 +176,13 @@ test('labels: Bob cannot rename, recolour or remove a label on Ann\'s private is
   assert.ok(!issues.listIssues('ann').labels.some((l) => l.name === 'secret'), 'gone once nobody uses it');
 });
 
+test('labels: renaming a label into an existing one merges into it once, in its own case', () => {
+  const urgent = issues.setLabel('ann', { name: 'MergeUrgent', color: '#abcdef' });
+  const both = issues.addIssue(ann, { title: 'Both labels', labels: ['MergeUrgent', 'merge-rush'] });
+  assert.deepEqual(issues.setLabel('ann', { was: 'merge-rush', name: 'mergeurgent' }), urgent);
+  assert.deepEqual(issues.findIssue('ann', both.id)!.labels, ['MergeUrgent']);
+});
+
 test('the board: lanes and what a drop changes', () => {
   assert.equal(rules.laneOf({ status: 'backlog', assignee: null }), 'backlog');
   assert.equal(rules.laneOf({ status: 'backlog', assignee: 'ann' }), 'people');

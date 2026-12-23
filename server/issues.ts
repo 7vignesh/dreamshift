@@ -678,8 +678,14 @@ export function setLabel(person: string | null, body: Record<string, unknown>): 
     throw new Error(`"${l.name}" is also in use by someone else, so its colour stays.`);
   }
   if (was && was.name !== n) {
+    // Merging into an existing label keeps that label's canonical casing and deduplicates issues that carry both.
+    const next = l && l !== was ? l.name : n;
     was.savedFor = was.savedFor?.filter((id) => id !== me);
-    for (const i of f.issues) if (sees(f, me, i)) i.labels = i.labels.map((x) => (x === was.name ? n : x));
+    for (const i of f.issues) {
+      if (sees(f, me, i) && i.labels.includes(was.name)) {
+        i.labels = [...new Set(i.labels.map((x) => (x === was.name ? next : x)))];
+      }
+    }
     if (l === was) was.name = n;
     else if (!hiddenUse(f, me, was)) f.labels.splice(f.labels.indexOf(was), 1);
   }
