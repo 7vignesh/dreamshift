@@ -50,4 +50,14 @@ function statusFor(platform, read) {
  */
 const wantsFnHelper = ({ platform, voiceOff = false, quitting = false }) => platform === 'darwin' && !voiceOff && !quitting;
 
-module.exports = { PANES, KINDS, paneUrl, describe, statusFor, wantsFnHelper };
+// Pages from outside (the local browser, a shared page) get no permissions: Electron grants every request when a
+// session has no handler. Full screen and writing to the clipboard stay, like a browser tab without prompts.
+const WEB_ALLOWED = new Set(['fullscreen', 'clipboard-sanitized-write']);
+/** Sets the handlers of an Electron session so that only WEB_ALLOWED permissions pass. */
+function denyPermissions(ses) {
+  ses.setPermissionRequestHandler((_wc, permission, cb) => cb(WEB_ALLOWED.has(permission)));
+  ses.setPermissionCheckHandler((_wc, permission) => WEB_ALLOWED.has(permission));
+  ses.setDevicePermissionHandler(() => false);
+}
+
+module.exports = { WEB_ALLOWED, denyPermissions, PANES, KINDS, paneUrl, describe, statusFor, wantsFnHelper };

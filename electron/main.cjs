@@ -305,10 +305,7 @@ function setupArtifactSession() {
   // the clipboard stay, like a browser tab without prompts.
   const web = session.fromPartition(WEB_PARTITION);
   web.setUserAgent(ua);
-  const WEB_ALLOWED = new Set(['fullscreen', 'clipboard-sanitized-write']);
-  web.setPermissionRequestHandler((_wc, permission, cb) => cb(WEB_ALLOWED.has(permission)));
-  web.setPermissionCheckHandler((_wc, permission) => WEB_ALLOWED.has(permission));
-  web.setDevicePermissionHandler(() => false);
+  perms.denyPermissions(web);
 }
 
 // The page may ask to copy the claude.ai sign-in of a Chrome profile into the preview session.
@@ -2525,6 +2522,8 @@ function openShareWindow(shareId) {
   if (!URL) return;
   const partition = `share:${shareId}`;
   hookDownloads(session.fromPartition(partition));
+  // A shared page is outside content too: no microphone, camera, location or other permission without a handler.
+  perms.denyPermissions(session.fromPartition(partition));
   const shareUrl = mesh.shareOrigin(URL, shareId);
   const shareWin = new BrowserWindow({
     width: 1120,
