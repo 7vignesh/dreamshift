@@ -260,6 +260,15 @@ export function updateSource(person: string | null, id: string, body: Record<str
   return s;
 }
 
+/** A renamed connector (routes/connectors.ts) keeps its channels: the sync, sends and search find it by its name. */
+export function renameSourceConnector(person: string | null, from: string, to: string) {
+  const data = readInbox(person);
+  const mine = data.sources.filter((s) => s.connector === from);
+  if (!mine.length) return;
+  for (const s of mine) s.connector = to;
+  save(person, data);
+}
+
 export function removeSource(person: string | null, id: string) {
   const data = readInbox(person);
   data.sources = data.sources.filter((s) => s.id !== id);

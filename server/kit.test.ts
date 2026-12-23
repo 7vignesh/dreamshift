@@ -368,6 +368,16 @@ test('rename: a scheduled chat whose runs name the connector keeps it', async ()
   assert.deepEqual(getTask(id)?.workflow?.jobs[0].connectors, ['notion-acme', 'browser']);
 });
 
+test('rename: an Inbox channel read through the connector keeps it', async () => {
+  const { addSource, readInbox } = await import('./inbox.ts');
+  const { connectors } = (await call('carol', 'GET', '/api/connectors/list')).json as { connectors: { name: string }[] };
+  const name = connectors.find((c) => c.name.startsWith('notion'))!.name;
+  addSource('carol', { channel: 'email', account: 'carol@example.com', connector: name });
+  const to = (await call('carol', 'POST', '/api/connectors/rename', { name, account: 'mail' })).json.name;
+  assert.equal(to, 'notion-mail');
+  assert.equal(readInbox('carol').sources[0].connector, to);
+});
+
 test('folder rules are per person; a session gets its own gateway only under a limit', async () => {
   const saved = await call('alice', 'POST', '/api/connectors', { rules: [{ folder: '~/Source/site', servers: ['notion', 'missing'] }], default: null });
   assert.equal(saved.status, 200);

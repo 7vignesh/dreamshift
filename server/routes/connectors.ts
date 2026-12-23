@@ -21,6 +21,7 @@ import { markWebReturn, signinReturnBase, signinReturnOrigin, signinReturnProble
 import { KitError, addConnector, deleteKey, gatewayStatus, keyNames, listConnectors, loginFinish, loginStart, removeConnector, renameConnector, searchConnectors, setKey } from '../kit.ts';
 import { forgetCatalog } from './connectorcatalog.ts';
 import { listTasks, updateTask } from '../store.ts';
+import { renameSourceConnector } from '../inbox.ts';
 import { clip } from '../../web/imagerefs.ts';
 
 /** The signed-in person (multiplayer, a person and not an agent), or null. */
@@ -150,9 +151,10 @@ async function kitRoutes(p: Person, req: http.IncomingMessage, res: http.ServerR
       if (c.protected) return json(res, 400, { error: 'A sign-in on your phone keeps its name: sign it in again on the server first.' });
       const to = await renameConnector(p, name, typeof body.account === 'string' ? body.account : '');
       if (to !== name) {
-        // What Dreamshift keeps by the connector's name goes along: folder rules, a failed sign-in and scheduled chats.
+        // What Dreamshift keeps by the connector's name goes along: folder rules, a failed sign-in, Inbox channels and scheduled chats.
         savePersonRules(p.id, renameInRules(personRules(p.id), name, to));
         renameSigninFailed(p.id, name, to);
+        renameSourceConnector(p.id, name, to);
         for (const t of listTasks()) {
           if (t.owner !== p.id || !t.workflow?.jobs.some((j) => j.connectors?.includes(name))) continue;
           updateTask(t.id, { workflow: { jobs: t.workflow.jobs.map((j) => (j.connectors ? { ...j, connectors: j.connectors.map((n) => (n === name ? to : n)) } : j)) } });
