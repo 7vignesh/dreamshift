@@ -280,6 +280,13 @@ test('re2SafePattern and engineSafeSchema drop Perl-only regexes (Canva lookahea
   assert.deepEqual(safe.patternProperties, { '^ok_': { type: 'array', items: {} } });
 });
 
+test('re2SafePattern drops what JavaScript takes and Go refuses: more than 1000 copies, other Unicode classes, odd character classes', () => {
+  const zodEmoji = '^(\\p{Extended_Pictographic}|\\p{Emoji_Component})+$'; // z.emoji() of zod 4.0 to 4.4
+  for (const bad of ['^.{1,2000}$', '^[\\s\\S]{1,2048}$', '.{1001,}', '^([a-z0-9]{1,63}\\.){1,20}[a-z]{2,63}$', '((a{100})*b){11}', zodEmoji, '[\\p{Emoji}]', '\\p{Letter}', '[\\b]', '[\\1]', '^[0-9+-\\s()]+$', '^[^[:]+:[^:]+$', '([^])[a]']) assert.equal(re2SafePattern(bad), false, bad);
+  // The same limits from the other side: up to 1000 copies, braces that are plain characters, a `-` that makes no range.
+  for (const good of ['^.{1,1000}$', '^(a{100}){10}$', '(a{600}){0,}', '(a{600})b{2}', '(a{600})\\){2}', '\\{2000\\}', '[{2000}]', 'a{2000', 'x{,2000}', '[\\p{L}\\p{Nd}_-]+', '\\P{Lu}\\pN', '\\p{Any}', '[^^]', '[\\w-\\.]+', '[a-z-\\d]', '[\\d-]']) assert.equal(re2SafePattern(good), true, good);
+});
+
 test('a connector hears once that its turn ended, also when a newer turn replaced it', async () => {
   let closed = 0;
   const heard = fake('heard');
