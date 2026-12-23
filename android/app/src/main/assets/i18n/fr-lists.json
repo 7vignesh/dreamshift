@@ -669,7 +669,7 @@
   "Waits for {keys}": "En attente de {keys}",
   "{keys} won't be done": "{keys} ne sera pas faite",
   "Waits for": "Attend",
-  "A to-do you don't see": "Une tâche que tu ne vois pas",
+  "A to-do you don't see": "Une tâche que vous ne voyez pas",
   "Stop waiting for {key}": "Ne plus attendre {key}",
   "Add a to-do it waits for": "Ajouter une tâche qu’elle attend",
   "Don't start it by itself": "Ne pas la démarrer toute seule",

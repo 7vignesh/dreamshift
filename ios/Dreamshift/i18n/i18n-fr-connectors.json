@@ -14,7 +14,7 @@
   "{name} (optional)": "{name} (facultatif)",
   "Needed": "Manquant",
   "Open the key page": "Ouvrir la page de la clé",
-  "Do it for me": "Fais-le pour moi",
+  "Do it for me": "Le faire pour moi",
   "The https address of an MCP server, or of a connector manifest.": "L’adresse https d’un serveur MCP ou d’un manifeste de connecteur.",
   "{name} was added, but its sign-in did not start: {error}": "{name} a été ajouté, mais sa connexion n’a pas démarré : {error}",
   "{name} is added. Sign it in: run this in a terminal on {where}.": "{name} est ajouté. Connectez-le : lancez ceci dans un terminal sur {where}.",
@@ -66,6 +66,6 @@
   "Still needed: {what}": "Encore nécessaire : {what}",
   "Your account's address, then the provider's sign-in": "L’adresse de votre compte, puis la connexion chez le fournisseur",
   "Make an OAuth app at the service with this redirect address, then paste its client id and secret.": "Créez une app OAuth chez le service avec cette adresse de redirection, puis collez son identifiant client et son secret.",
-  "Shown once the connector is added; Do it for me sets the app up for you.": "Affichée une fois le connecteur ajouté ; « Fais-le pour moi » configure l’app pour vous.",
+  "Shown once the connector is added; Do it for me sets the app up for you.": "Affichée une fois le connecteur ajouté ; « Le faire pour moi » configure l’app pour vous.",
   "Connected already as {names}. Give this account a short name of its own, like work or a client's name.": "Déjà connecté en tant que {names}. Donnez à ce compte un nom court à lui, comme work ou le nom d'un client."
 }
