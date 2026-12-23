@@ -825,7 +825,8 @@ export async function compactSession(o: LoopOptions, s: Session, instructions = 
   const tail = keepTail ? s.messages.slice(last) : [];
   const text = asText(head, Math.floor(window * 0.5 * 4));
   const focus = instructions.trim() ? `Focus on: ${instructions.trim()}\n\n` : '';
-  const ans = await complete({ ...o, maxTokens: 4000 }, [
+  // No output limit of its own: a reasoning model's thinking counts against it and can leave no room for the summary.
+  const ans = await complete(o, [
     { role: 'system', content: SUMMARY_SYSTEM },
     { role: 'user', content: `The conversation so far:\n\n${text}\n\n${focus}Write the summary now.` },
   ], []);

@@ -15,8 +15,8 @@ import { until } from './testuntil.ts';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-loop-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-type Reply = { text?: string; calls?: { name: string; args: unknown }[]; usage?: { prompt: number; completion: number }; status?: number; plain?: boolean; raw?: unknown[]; finish?: string; hang?: boolean };
-type Req = { messages: Msg[]; tools?: { function: { name: string } }[]; model: string; stream: boolean; usage?: unknown };
+type Reply = { text?: string; calls?: { name: string; args: unknown }[]; usage?: { prompt: number; completion: number }; status?: number; plain?: boolean; raw?: unknown[]; finish?: string; hang?: boolean; thinks?: number };
+type Req = { messages: Msg[]; tools?: { function: { name: string } }[]; model: string; stream: boolean; usage?: unknown; max_tokens?: number };
 
 /** A fake chat completions server: answers from `script` in order (streamed as SSE), records every request. */
 async function fakeServer(script: Reply[]) {
@@ -27,7 +27,9 @@ async function fakeServer(script: Reply[]) {
     req.on('data', (d) => (body += d));
     req.on('end', () => {
       seen.push({ req: JSON.parse(body) as Req, auth: req.headers.authorization, url: req.url ?? '' });
-      const r = script[n++] ?? { text: 'done' };
+      let r = script[n++] ?? { text: 'done' };
+      // A reasoning model's thinking counts against the output limit: nothing is left for the answer.
+      if (r.thinks && r.thinks >= (seen.at(-1)!.req.max_tokens ?? Infinity)) r = { text: '', finish: 'length' };
       if (r.status) {
         res.writeHead(r.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: 'Insufficient credits' } }));
         return;
@@ -497,6 +499,16 @@ test('compaction: a new turn starts from the size the API counted, not from 4 ch
   await s.close();
   assert.equal(n, 1);
   assert.equal(s.seen.length, 4);
+});
+
+test('compaction: a reasoning model has room for the summary after its thinking', async () => {
+  const file = path.join(dir, 'thinks.json');
+  fs.writeFileSync(file, JSON.stringify({ id: 'loop-th', updatedAt: 1, messages: [{ role: 'user', content: 'Build it' }, { role: 'assistant', content: 'Built.' }] }));
+  const s = await fakeServer([{ text: 'SUMMARY: it is built.', thinks: 6000 }]);
+  let summary = '';
+  await runLoop({ ...base(s.url, 'thinks'), onCompact: (_before, _after, text) => (summary = text) }, '/compact', 'loop-th');
+  await s.close();
+  assert.equal(summary, 'SUMMARY: it is built.');
 });
 
 test('compaction: a summary cut at its output limit never replaces the conversation', async () => {
