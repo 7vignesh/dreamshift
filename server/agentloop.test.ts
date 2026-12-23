@@ -472,6 +472,32 @@ test('compaction: an empty summary is not asked for again at every later step (#
   assert.equal(r.lastText, 'done');
 });
 
+test('compaction: a new turn starts from the size the API counted, not from 4 characters a token', async () => {
+  const file = path.join(dir, 'counted.json');
+  // Urdu, about one token per character here: the estimate says a quarter of it.
+  const long = 'یہ ایک لمبی گفتگو ہے۔ '.repeat(100);
+  fs.writeFileSync(file, JSON.stringify({ id: 'loop-ct', updatedAt: 1, messages: [{ role: 'user', content: long }, { role: 'assistant', content: long }] }));
+  const s = await fakeServer([
+    { text: 'one', usage: { prompt: 7000, completion: 5 } },
+    { plain: true, text: 'SUMMARY: two asks.' },
+    { text: 'two', usage: { prompt: 500, completion: 5 } },
+    { text: 'three', usage: { prompt: 600, completion: 5 } },
+  ]);
+  let n = 0;
+  const o = { ...base(s.url, 'counted'), contextWindow: 8000, onCompact: () => n++ };
+  await runLoop(o, 'First', 'loop-ct');
+  assert.equal(n, 0);
+  // The next turn is over 75 % of the window before its first call: it compacts first, else the API refuses the chat.
+  await runLoop(o, 'Second', 'loop-ct');
+  assert.equal(n, 1);
+  assert.ok(!JSON.stringify(s.seen[2].req.messages).includes(long));
+  // The old count went with the messages it counted.
+  await runLoop(o, 'Third', 'loop-ct');
+  await s.close();
+  assert.equal(n, 1);
+  assert.equal(s.seen.length, 4);
+});
+
 test('compaction: a summary cut at its output limit never replaces the conversation', async () => {
   const file = path.join(dir, 'cut-summary.json');
   const old: Msg[] = [];

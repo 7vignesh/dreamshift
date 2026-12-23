@@ -29,7 +29,13 @@ export type Msg =
   | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[]; reasoning_details?: unknown[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
-export type Session = { id: string; messages: Msg[]; updatedAt: number };
+export type Session = {
+  id: string;
+  messages: Msg[];
+  updatedAt: number;
+  /** What the API counted for the last call (system prompt and tools included) and how many of the messages it had. */
+  counted?: { tokens: number; messages: number };
+};
 
 /** A tool the runner hands in (taskdesk tools, connectors). `name` is the function name the model sees. */
 export type ExternalTool = { name: string; description: string; parameters: Record<string, unknown>; call: (args: Record<string, unknown>) => Promise<ToolResult> };
@@ -122,7 +128,7 @@ export function chatUrl(base: string): string {
 export function loadSession(file: string, id: string): Session {
   try {
     const s = JSON.parse(fs.readFileSync(file, 'utf8')) as Session;
-    if (s && Array.isArray(s.messages)) return { id: s.id || id, messages: repair(s.messages), updatedAt: s.updatedAt ?? 0 };
+    if (s && Array.isArray(s.messages)) return { id: s.id || id, messages: repair(s.messages), updatedAt: s.updatedAt ?? 0, ...(s.counted ? { counted: s.counted } : {}) };
   } catch {
     /* a new session */
   }
@@ -770,6 +776,15 @@ const SUMMARY_SYSTEM = 'You write the handover summary of a coding agent\'s conv
 /** Rough token count of messages (4 characters a token) when no usage came yet. */
 export const estimate = (messages: Msg[]) => Math.ceil(JSON.stringify(messages).length / 4);
 
+/** The context a turn starts with: what the API counted for the last call plus an estimate of the messages since. The
+ *  estimate alone is far too low for Chinese, Hindi or Urdu text, lockfiles and hashes (1 to 2 characters a token): the
+ *  chat would pass its window without a compaction. A session cut shorter than the last call (a fork) is estimated. */
+function startSize(s: Session, fixed: number): number {
+  const all = estimate(s.messages) + fixed;
+  if (!s.counted || s.counted.messages >= s.messages.length) return all;
+  return Math.max(all, s.counted.tokens + estimate(s.messages.slice(s.counted.messages)));
+}
+
 /** Messages as text for the summary, the oldest cut first when it does not fit. */
 function asText(messages: Msg[], max: number): string {
   const parts = messages.map((m) => {
@@ -813,6 +828,7 @@ export async function compactSession(o: LoopOptions, s: Session, instructions = 
   if (!summary || ans.finish === 'length') return null;
   const note: Msg = { role: 'user', content: `[Dreamshift: the earlier part of this conversation was compacted. Its summary:\n${summary}\n]${keepTail ? '' : '\n\nGo on with the task from where the summary ends.'}` };
   s.messages = keepTail ? [note, { role: 'assistant', content: 'Understood.' }, ...tail] : [note];
+  delete s.counted; // it counted the messages the summary replaced
   const after = estimate(s.messages) + fixed;
   o.onCompact?.(before, after, summary);
   return { before, after, summary };
@@ -860,7 +876,7 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
   const builtinNames = new Set(builtins.map((t) => t.name));
   // The part of every call compaction cannot shrink: the system prompt and the tools.
   const fixed = Math.ceil((o.system.length + JSON.stringify(tools).length) / 4);
-  let used = estimate(s.messages) + fixed;
+  let used = startSize(s, fixed);
   // The messages' size right after the last compaction: the next one only when they grew a tenth of the window since.
   let compactedAt = -Infinity;
   let lastText = '';
@@ -886,6 +902,7 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
     if (ans.usage) {
       o.onUsage?.(uniqueUsage(ans.usage, `${s.id}:${turn}:${step}`));
       used = ans.usage.prompt + ans.usage.completion;
+      s.counted = { tokens: ans.usage.prompt, messages: s.messages.length };
       o.onContext?.(used, window);
     } else used = estimate(s.messages) + fixed + Math.ceil(ans.content.length / 4);
     const wasCut = ans.finish === 'length';
