@@ -21,12 +21,13 @@ import { undoable } from "./undo.ts";
 import { Button, Dot, Empty, IconButton, StatusMark } from "./ui.tsx";
 import { TaskPageSkeleton } from "./skeletons.tsx";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "./components/ui/dropdown-menu.tsx";
+import { cutLine } from "./imagerefs.ts";
 
 /** A short name for a job: its title, else its prompt up to the first "run." or sentence end (like the panel's). */
 export function jobName(j: WorkflowJob) {
   if (j.title?.trim()) return tidyJobTitle(j.title);
   const t = j.prompt.trim().split(/\s+run\b|(?<=[.!?])\s/)[0] ?? j.prompt;
-  return t.length > 60 ? `${t.slice(0, 57)}…` : t;
+  return cutLine(t, 60);
 }
 
 type Common = {
