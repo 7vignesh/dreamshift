@@ -85,7 +85,7 @@ import dev.taskdesk.mobile.api.TaskItem
  * End Bot. Every change is a task action (`bot`, `rename`, `pause-job`, `resume-job`, `run-job`), the same calls as the
  * web. `run` makes one and says whether it worked. Anything can open it: the chat's ⋯ menu and a Bot's tiles.
  * `stats`: the Bot's line of GET /api/bots (null while it loads, or when the task is no longer a Bot).
- * The web's Bot settings fields too: Company and Team (its unit in the org; suggestions from `bots`, every Bot I see),
+ * The web's Bot settings fields too: Project and Subfolder (bot.company and bot.unit, the sidebar folders; suggestions from `bots`, every Bot I see),
  * and on a shared Dreamshift (`shared`) its People, who it asks, the Owner (only the owner hands it over) and, for the
  * person it is offered to, Take it over / No (task action `take-bot`). `me`: my person id; `people`: the server's
  * people; `flash`: a toast after Save or a takeover.
@@ -286,10 +286,10 @@ fun BotSheet(
                             placeholder = { Text(tr("What it owns, in one or two sentences")) }, modifier = Modifier.fillMaxWidth())
                     }
                     SheetGroup {
-                        Suggested(e.company, { edit = e.copy(company = it) }, tr("Company"), tr("e.g. Acme"), BotRules.companySuggestions(bots))
-                        Suggested(e.unit, { edit = e.copy(unit = it) }, tr("Team"), tr("e.g. Engineering / Platform"), BotRules.unitsOf(bots))
+                        Suggested(e.company, { edit = e.copy(company = it) }, tr("Project"), tr("e.g. Dreamshift"), BotRules.companySuggestions(bots))
+                        Suggested(e.unit, { edit = e.copy(unit = it) }, tr("Subfolder"), tr("e.g. Engineering / Platform"), BotRules.unitsOf(bots))
                     }
-                    SheetFoot(tr("Its team in your org. Use / for a subteam, e.g. Engineering / Platform. All Bots shows each company as a tree of teams."))
+                    SheetFoot(tr("Its project folder and subfolder in the sidebar and on All Bots. Use / for a deeper subfolder, e.g. Engineering / Platform."))
                     SheetGroup {
                         OutlinedTextField(e.budget, { edit = e.copy(budget = it) }, singleLine = true, label = { Text(tr("Budget")) }, placeholder = { Text("0") },
                             prefix = { Text("$") }, suffix = { Text(tr("a month"), color = p.inkMuted) }, isError = e.budgetValue == null,

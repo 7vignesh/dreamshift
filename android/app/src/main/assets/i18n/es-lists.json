@@ -416,10 +416,8 @@
   "Said no: it stays with {name}.": "Dijo que no: se queda con {name}.",
   "{name} is yours now.": "{name} ya es tuyo.",
   "Company": "Empresa",
-  "e.g. Acme": "p. ej. Acme",
   "Team": "Equipo",
   "e.g. Engineering / Platform": "p. ej. Ingeniería / Plataforma",
-  "Its team in your org. Use / for a subteam, e.g. Engineering / Platform. All Bots shows each company as a tree of teams.": "Su equipo en tu organización. Usa / para un subequipo, p. ej. Ingeniería / Plataforma. Todos los Bots muestra cada empresa como un árbol de equipos.",
   "People": "Personas",
   "Everyone on the team sees the Bot and writes in its thread like in a group chat; it knows who wrote what.": "Todo el equipo ve al Bot y escribe en su hilo como en un chat de grupo; sabe quién escribió cada cosa.",
   "Its cards go to {name}'s Needs you.": "Sus tarjetas van a Te necesita de {name}.",
@@ -677,5 +675,8 @@
   "Don't start it by itself": "No empezarla sola",
   "Let an agent do it when ready": "Que lo haga un agente cuando toque",
   "An agent starts it when {keys} is done": "Un agente la empieza cuando {keys} esté hecha",
-  "Connecting to {host}… Showing the list from {time}.": "Conectando con {host}… Se muestra la lista de {time}."
+  "Connecting to {host}… Showing the list from {time}.": "Conectando con {host}… Se muestra la lista de {time}.",
+  "Subfolder": "Subcarpeta",
+  "e.g. Dreamshift": "p. ej. Dreamshift",
+  "Its project folder and subfolder in the sidebar and on All Bots. Use / for a deeper subfolder, e.g. Engineering / Platform.": "Su carpeta de proyecto y subcarpeta en la barra lateral y en Todos los Bots. Usa / para una subcarpeta más profunda, p. ej. Ingeniería / Plataforma."
 }

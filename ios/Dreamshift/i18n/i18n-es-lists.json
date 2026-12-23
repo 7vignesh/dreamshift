@@ -395,11 +395,8 @@
   "Last updated": "Última actualización",
   "Last created": "Última creación",
   "Company": "Empresa",
-  "e.g. Acme": "p. ej. Acme",
   "Team": "Equipo",
   "e.g. Engineering / Platform": "p. ej. Ingeniería / Plataforma",
-  "Group Bots by company or area on All Bots and in the sidebar": "Agrupar Bots por empresa o área en Todos los Bots y en la barra lateral",
-  "Its team in your org. Use / for a subteam, e.g. Engineering / Platform. All Bots shows each company as a tree of teams.": "Su equipo en tu organización. Usa / para un subequipo, p. ej. Ingeniería / Plataforma. Todos los Bots muestra cada empresa como un árbol de equipos.",
   "Suggestions: {field}": "Sugerencias: {field}",
   "Take it over": "Hacerse cargo",
   "{name} hands this Bot over to you": "{name} te traspasa este Bot",
@@ -827,5 +824,8 @@
   "Add a to-do it waits for": "Añadir una tarea a la que espera",
   "Don't start it by itself": "No empezarla sola",
   "Let an agent do it when ready": "Que lo haga un agente cuando toque",
-  "An agent starts it when {keys} is done": "Un agente la empieza cuando {keys} esté hecha"
+  "An agent starts it when {keys} is done": "Un agente la empieza cuando {keys} esté hecha",
+  "Subfolder": "Subcarpeta",
+  "e.g. Dreamshift": "p. ej. Dreamshift",
+  "Its project folder and subfolder in the sidebar and on All Bots. Use / for a deeper subfolder, e.g. Engineering / Platform.": "Su carpeta de proyecto y subcarpeta en la barra lateral y en Todos los Bots. Usa / para una subcarpeta más profunda, p. ej. Ingeniería / Plataforma."
 }

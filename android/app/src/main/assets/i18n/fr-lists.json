@@ -416,10 +416,8 @@
   "Said no: it stays with {name}.": "Refusé : il reste chez {name}.",
   "{name} is yours now.": "{name} est à vous maintenant.",
   "Company": "Entreprise",
-  "e.g. Acme": "ex. Acme",
   "Team": "Équipe",
   "e.g. Engineering / Platform": "ex. Engineering / Platform",
-  "Its team in your org. Use / for a subteam, e.g. Engineering / Platform. All Bots shows each company as a tree of teams.": "Son équipe dans votre organisation. Utilisez / pour une sous-équipe, ex. Engineering / Platform. Tous les Bots affiche chaque entreprise sous forme d’arborescence d’équipes.",
   "People": "Personnes",
   "Everyone on the team sees the Bot and writes in its thread like in a group chat; it knows who wrote what.": "Toute l’équipe voit le Bot et écrit dans son fil comme dans une discussion de groupe ; il sait qui a écrit quoi.",
   "Its cards go to {name}'s Needs you.": "Ses cartes vont dans Vous attend de {name}.",
@@ -677,5 +675,8 @@
   "Don't start it by itself": "Ne pas la démarrer toute seule",
   "Let an agent do it when ready": "Confier à un agent le moment venu",
   "An agent starts it when {keys} is done": "Un agent la commence dès que {keys} est terminée",
-  "Connecting to {host}… Showing the list from {time}.": "Connexion à {host}… Affichage de la liste de {time}."
+  "Connecting to {host}… Showing the list from {time}.": "Connexion à {host}… Affichage de la liste de {time}.",
+  "Subfolder": "Sous-dossier",
+  "e.g. Dreamshift": "ex. Dreamshift",
+  "Its project folder and subfolder in the sidebar and on All Bots. Use / for a deeper subfolder, e.g. Engineering / Platform.": "Son dossier de projet et son sous-dossier dans la barre latérale et dans Tous les Bots. Utilisez / pour un sous-dossier plus profond, ex. Engineering / Platform."
 }

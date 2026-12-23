@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Hire a Bot (web/HireBot.tsx, android ui/HireBot.kt): pick a template or start from scratch, edit the job,
-/// optionally set a team, and start the Bot's setup chat via POST /api/bots/brief + POST /api/tasks.
+/// and start the Bot's setup chat via POST /api/bots/brief + POST /api/tasks.
 struct HireBotSheet: View {
     var initial: String = ""
     let onCreated: (String) -> Void
@@ -12,7 +12,6 @@ struct HireBotSheet: View {
     @State private var loading = true
     @State private var selectedId = ""
     @State private var want: String
-    @State private var unit = ""
     @State private var busy = false
     @State private var error: String?
     /// Stable 8-hex-char id per draft so retries keep the same Idempotency-Key.
@@ -24,18 +23,6 @@ struct HireBotSheet: View {
         _want = State(initialValue: initial)
     }
 
-    private var ownBots: [BotStats] { store.bots.filter { !$0.isFixed } }
-    private var unitSuggestions: [String] {
-        var out: [String] = []
-        for b in ownBots {
-            let parts = BotTree.units(b)
-            for i in parts.indices {
-                let u = parts.prefix(i + 1).joined(separator: " / ")
-                if !out.contains(where: { $0.localizedCaseInsensitiveCompare(u) == .orderedSame }) { out.append(u) }
-            }
-        }
-        return out.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-    }
 
     var body: some View {
         NavigationStack {
@@ -70,12 +57,6 @@ struct HireBotSheet: View {
                     TextField(tr("What it owns, in one or two sentences"), text: $want, axis: .vertical)
                         .lineLimit(3 ... 8)
                 }
-                Section {
-                    TextField(tr("Team"), text: $unit)
-                    suggestionRow(unitSuggestions, current: unit) { unit = $0 }
-                } footer: {
-                    Text(tr("Its team in your org. Use / for a subteam, e.g. Engineering / Platform. All Bots shows each company as a tree of teams."))
-                }
                 if let error {
                     Section { Text(error).foregroundStyle(Palette.danger) }
                 }
@@ -104,32 +85,11 @@ struct HireBotSheet: View {
                 }
             }
             .onChange(of: want) { _, _ in draftId = String(UUID().uuidString.lowercased().prefix(8)) }
-            .onChange(of: unit) { _, _ in draftId = String(UUID().uuidString.lowercased().prefix(8)) }
             .task {
                 defer { loading = false }
                 guard let api = store.api else { return }
                 do { templates = try await api.botTemplates() }
                 catch { self.error = error.localizedDescription }
-            }
-        }
-    }
-
-    @ViewBuilder private func suggestionRow(_ all: [String], current: String, pick: @escaping (String) -> Void) -> some View {
-        let q = current.trimmingCharacters(in: .whitespaces)
-        let shown = all.contains(where: { $0 == q }) ? [] : Array(all.filter { q.isEmpty || $0.localizedCaseInsensitiveContains(q) }.prefix(6))
-        if !shown.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(shown, id: \.self) { s in
-                        let label = s.lowercased() == "personal" ? tr("Personal") : s
-                        Button { pick(s) } label: {
-                            Text(label).font(.caption).padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(Palette.surface, in: Capsule())
-                                .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
             }
         }
     }
@@ -143,7 +103,7 @@ struct HireBotSheet: View {
         Task {
             defer { busy = false }
             do {
-                let task = try await api.hireBot(id: draftId, want: trimmed, template: selectedId, bots: store.bots, company: "", unit: unit.trimmingCharacters(in: .whitespaces))
+                let task = try await api.hireBot(id: draftId, want: trimmed, template: selectedId, bots: store.bots, company: "", unit: "")
                 await store.refresh()
                 dismiss()
                 onCreated(task.id)

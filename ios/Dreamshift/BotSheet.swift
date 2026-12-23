@@ -127,22 +127,22 @@ struct BotSheet: View {
                         TextField(tr("What it owns, in one or two sentences"), text: $job, axis: .vertical).lineLimit(2 ... 6)
                     }
                     Section {
-                        LabeledContent(tr("Company")) {
+                        LabeledContent(tr("Project")) {
                             HStack(spacing: 6) {
-                                TextField(tr("e.g. Acme"), text: $company).multilineTextAlignment(.trailing).textInputAutocapitalization(.words)
-                                    .accessibilityLabel(tr("Company"))
-                                suggestions(BotSheet.companies(ownBots) + ["Personal"], label: tr("Company")) { company = $0 }
+                                TextField(tr("e.g. Dreamshift"), text: $company).multilineTextAlignment(.trailing).textInputAutocapitalization(.words)
+                                    .accessibilityLabel(tr("Project"))
+                                suggestions(BotSheet.companies(ownBots) + ["Personal"], label: tr("Project")) { company = $0 }
                             }
                         }
-                        LabeledContent(tr("Team")) {
+                        LabeledContent(tr("Subfolder")) {
                             HStack(spacing: 6) {
                                 TextField(tr("e.g. Engineering / Platform"), text: $unit).multilineTextAlignment(.trailing).textInputAutocapitalization(.words)
-                                    .accessibilityLabel(tr("Team"))
-                                suggestions(BotSheet.units(ownBots), label: tr("Team")) { unit = $0 }
+                                    .accessibilityLabel(tr("Subfolder"))
+                                suggestions(BotSheet.units(ownBots), label: tr("Subfolder")) { unit = $0 }
                             }
                         }
                     } footer: {
-                        Text(tr("Group Bots by company or area on All Bots and in the sidebar") + ". " + tr("Its team in your org. Use / for a subteam, e.g. Engineering / Platform. All Bots shows each company as a tree of teams."))
+                        Text(tr("Its project folder and subfolder in the sidebar and on All Bots. Use / for a deeper subfolder, e.g. Engineering / Platform."))
                     }
                     Section {
                         HStack {
@@ -241,7 +241,7 @@ struct BotSheet: View {
         await store.run(taskId, "bot", body: ["goal": goal])
     }
 
-    /// The names in use as a menu next to a free-text field ("Company", "Team"); picking one fills the field.
+    /// The names in use as a menu next to a free-text field ("Project", "Subfolder"); picking one fills the field.
     @ViewBuilder private func suggestions(_ names: [String], label: String, pick: @escaping (String) -> Void) -> some View {
         if !names.isEmpty {
             Menu {

@@ -21,12 +21,11 @@ internal fun HireBot(api: Api, bots: List<BotStats>, initial: String, close: () 
     var templates by remember { mutableStateOf(emptyList<BotTemplate>()) }
     var selected by rememberSaveable { mutableStateOf("") }
     var want by rememberSaveable { mutableStateOf(initial) }
-    var unit by rememberSaveable { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val id = rememberSaveable(want, unit, selected) { UUID.randomUUID().toString().take(8) }
+    val id = rememberSaveable(want, selected) { UUID.randomUUID().toString().take(8) }
     LaunchedEffect(Unit) { runCatching { api.botTemplates() }.onSuccess { templates = it }.onFailure { error = it.message } }
     AlertDialog(
         onDismissRequest = { if (!busy) close() },
@@ -46,7 +45,6 @@ internal fun HireBot(api: Api, bots: List<BotStats>, initial: String, close: () 
                     }
                 }
                 OutlinedTextField(want, { want = it }, enabled = !busy, label = { Text(tr("Job")) }, maxLines = 6)
-                OutlinedTextField(unit, { unit = it }, enabled = !busy, singleLine = true, label = { Text(tr("Team")) })
                 error?.let { Text(it, color = LocalPalette.current.danger) }
             }
         },
@@ -54,7 +52,7 @@ internal fun HireBot(api: Api, bots: List<BotStats>, initial: String, close: () 
             TextButton(enabled = !busy && want.isNotBlank(), onClick = {
                 busy = true
                 scope.launch {
-                    try { open(api.hireBot(id, want, selected, bots, "", unit).id) }
+                    try { open(api.hireBot(id, want, selected, bots, "", "").id) }
                     catch (e: Exception) { error = e.message }
                     finally { busy = false }
                 }
