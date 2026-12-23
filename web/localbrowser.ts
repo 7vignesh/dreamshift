@@ -1,4 +1,5 @@
 // Pure parts of the Local browser rows (web/artifacts.ts, the Artifacts tab), tested in server/localbrowser-list.test.ts.
+import { siteOf } from './cardparts.ts';
 import { clip } from './imagerefs.ts';
 import { canonicalLink } from './deeplink.ts';
 import { previewUrlHere } from './netlinks.ts';
@@ -42,10 +43,8 @@ export function localBrowserTabName(p: { url: string; label: string }): string {
       } else {
         const local = /^(localhost|127\.|\[|\d{1,3}(\.\d{1,3}){3}$)/.test(u.hostname);
         if (/^https?:$/.test(u.protocol) && !local) {
-          const parts = u.hostname.replace(/^www\./, '').split('.');
-          // example.co.uk: the name is before the two-part ending.
-          const two = parts.length > 2 && parts[parts.length - 1].length === 2 && /^(co|com|org|net|gov|ac|edu)$/.test(parts[parts.length - 2]);
-          const site = parts[Math.max(0, parts.length - (two ? 3 : 2))];
+          // example.co.uk, example.gob.es: the name is before the two-part ending.
+          const site = siteOf(p.url);
           name = site.charAt(0).toUpperCase() + site.slice(1);
         } else name = local ? u.host : localBrowserName(p);
       }

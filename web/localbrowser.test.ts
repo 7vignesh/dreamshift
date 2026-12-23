@@ -7,6 +7,11 @@ test('a Local browser tab is named short, like a browser tab', () => {
   assert.equal(n('https://www.google.com/search?q=pizza'), 'Google');
   assert.equal(n('https://mail.google.com/'), 'Google');
   assert.equal(n('https://www.bbc.co.uk/news'), 'Bbc');
+  // Every two-part ending the card links know (siteOf in cardparts.ts), not only co and com.
+  assert.equal(n('https://sede.example.gob.es/tramites'), 'Example');
+  assert.equal(n('https://www.example.or.jp/'), 'Example');
+  assert.equal(n('https://www.example.nhs.uk/'), 'Example');
+  assert.equal(n('https://www.web.de/'), 'Web');
   assert.equal(n('https://example.org/docs'), 'Example');
   assert.equal(n('http://localhost:5173/'), 'localhost:5173');
   assert.equal(n('/preview/abc/report.html', 'report.html'), 'report');
