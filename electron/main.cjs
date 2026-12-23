@@ -3152,7 +3152,12 @@ async function setupJoin(code) {
   watcher = null;
   // joinServer shows its own pages (joining, or why it failed: the start page offers the setup again).
   setupOpen = false;
-  void joinServer(code);
+  const { token } = setupModel;
+  await joinServer(code);
+  // The join did not work: the setup starts again from setup.json, as after a restart of the app.
+  if (restarting || setupModel?.token !== token) return;
+  setupModel = null;
+  if (setupOpen) openSetup(null); // opened again while the join ran
 }
 
 // The one wizard for a new server: the welcome tour's "Where" screens (web/ServerWizard.tsx in web/where.tsx), loaded
