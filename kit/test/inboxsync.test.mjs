@@ -1464,3 +1464,12 @@ test('Gmail uses the outer message body even when an attached message is listed 
   assert.equal(s.bodyOf({ ...payload, parts: [{ ...attachment, filename: '' }, ...payload.parts.slice(1)] }), 'Please read the attachment.')
 
 })
+
+test('mailParts: a photo with a Content-ID that no HTML shows is an attachment', () => {
+  const p = s.mailParts({ mimeType: 'multipart/mixed', parts: [
+    { mimeType: 'text/plain', body: { data: enc('See the photo') } },
+    { mimeType: 'image/jpeg', filename: 'IMG_0042.jpeg', headers: [{ name: 'Content-ID', value: '<ABC-123>' }, { name: 'Content-Disposition', value: 'inline; filename=IMG_0042.jpeg' }], body: { attachmentId: 'A1', size: 900 } },
+  ] })
+  assert.deepEqual(p.files, [{ name: 'IMG_0042.jpeg', size: 900, mime: 'image/jpeg', id: 'A1' }])
+  assert.deepEqual(p.inline, [])
+})

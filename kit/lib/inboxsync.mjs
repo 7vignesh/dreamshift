@@ -1398,6 +1398,10 @@ export function mailParts(payload) {
   }
   walk(payload)
   out.html = bodyPart(payload, 'text/html', (p) => Boolean(p.filename))
+  // An attached photo can have a Content-ID too: a named image that the HTML does not show is an attachment.
+  const attached = f => f.name && splitCid(out.html ?? '', `cid:${f.cid}`).length === 1
+  for (const { cid: _, ...f } of out.inline.filter(attached)) out.files.push(f)
+  out.inline = out.inline.filter(f => !attached(f))
   out.text = bodyPart(payload, 'text/plain', (p) => Boolean(p.filename))
   return out
 }
