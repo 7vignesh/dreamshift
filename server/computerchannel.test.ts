@@ -218,6 +218,25 @@ test('a Linux desktop runs a command after its own local OK, which names the tas
   box.stop();
 });
 
+test('file.read brings a file whole (a Windows PC’s import reads its 180 KB parts so), and the agent reads it from its start', async (t) => {
+  from = '100.64.0.212';
+  const box = startAgent('linux');
+  t.after(() => box.stop());
+  // Paired in the test before: it connects at once.
+  await until('connected', () => box.status().state === 'connected' || box.status().state === 'waiting-for-ok');
+  if (box.status().state === 'waiting-for-ok') mc.answerPairing('ann', true, 'nLinux');
+  await until('connected', () => box.status().state === 'connected');
+  const f = path.join(dir, 'build.log');
+  const text = Array.from({ length: 6000 }, (_, i) => `step ${i + 1} of the build: done`).join('\n');
+  fs.writeFileSync(f, text);
+  const cmd = { command: `read ${f}`, action: { name: 'file.read', args: { path: f } } };
+  const r = await mc.runOnMac('ann', task.id, cmd, 'Ann');
+  assert.equal(r.output.length, text.length, 'the whole file, not its last 20,000 characters');
+  const seen = mc.resultText(cmd, r, 'ran');
+  assert.match(seen, /```\nstep 1 of the build: done\n/, 'a file from its start, not its end like a command');
+  assert.match(seen, /\n… \(\d+ more characters not shown: read the rest with a command\)\n```$/);
+});
+
 test('the person picks a Windows PC’s update channel from the web or the phone: the desktop app writes its own, no local OK', async () => {
   from = '100.64.0.211';
   let ch = 'stable';

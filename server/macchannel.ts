@@ -1939,11 +1939,19 @@ async function runQueued(person: string | null, macId?: string) {
   }
 }
 
-/** For the agent's tool result and the log: the output (or error) of a run, cut to the end. */
-export function resultText(cmd: { command: string; secret?: boolean; mac?: string }, r: MacResult, why: string): string {
+/** What the agent reads of a run's output: a command's end (its result and errors are there), but a file's start
+ *  (file.read) with how much more there is, so the end of a file is never taken for the whole file. */
+function agentOutput(cmd: { action?: MacAction }, output: string, max = 8000): string {
+  if (cmd.action?.name !== 'file.read' || output.length <= max) return outputTail(output, max);
+  const head = output.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
+  return `${head}\n… (${output.length - head.length} more characters not shown: read the rest with a command)`;
+}
+
+/** For the agent's tool result and the log: the output (or error) of a run, cut to the end (a file to its start). */
+export function resultText(cmd: { command: string; secret?: boolean; mac?: string; action?: MacAction }, r: MacResult, why: string): string {
   const on = cmd.mac && r.mac ? r.mac : 'the computer';
   if (r.exitCode === null) return `It did not run on ${on}: ${r.error ?? 'unknown error'}.`;
-  const out = cmd.secret ? '(Output not shown: secret.)' : `Output:\n\`\`\`\n${outputTail(r.output || '', 8000)}\n\`\`\``;
+  const out = cmd.secret ? '(Output not shown: secret.)' : `Output:\n\`\`\`\n${agentOutput(cmd, r.output || '')}\n\`\`\``;
   return `Ran on ${on} (${why}), exit code ${r.exitCode}.\n${out}`;
 }
 
