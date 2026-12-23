@@ -30,6 +30,17 @@ test('one retro task with the nightly job, made once', () => {
   assert.equal(retroTasks().length, 1);
 });
 
+test('nightly care turned off for the whole install: the job of an existing chat does not run', async () => {
+  const { tick } = await import('./runner.ts');
+  const [t] = retroTasks();
+  store.updateTask(t.id, { workflow: { jobs: [{ ...t.workflow!.jobs[0], nextRunAt: Date.now() - 1000 }] } });
+  process.env.TASKDESK_RETRO = 'off';
+  try { tick(); } finally { delete process.env.TASKDESK_RETRO; }
+  const [job] = store.getTask(t.id)!.workflow!.jobs;
+  assert.equal(job.skips, 1);
+  assert.equal(job.tally?.runs ?? 0, 0);
+});
+
 test('the nightly care job is no forgotten monitor; a monitor next to it still is', async () => {
   const { activeNonBotJobs, nonBotScheduleNote } = await import('./straycron.ts');
   ensureRetro();

@@ -72,7 +72,8 @@ duplicate: a chat Dreamshift named "Nightly retro" is renamed "Nightly care", an
 
 Setting **Nightly care**: off pauses the person's own nightly job(s) (the chat and its other jobs stay), on resumes them,
 or makes the chat again. Ending its schedule still turns it off for good (`retro.json` `off`), and `TASKDESK_RETRO=off`
-for everyone.
+for everyone. While `TASKDESK_RETRO=off` is set or a computer is linked to a server, Dreamshift skips any existing
+chat's nightly job, and it runs again once that ends.
 
 ## 4. Report upstream
 

@@ -64,10 +64,12 @@ function save(s: Record<string, Entry>) {
 export const isRetroJob = (prompt: string) => prompt.includes('kit/retro/NIGHTLY.md');
 const hasRetroJob = (t: Task | undefined) => !!t && !!t.workflow?.jobs?.some((j) => isRetroJob(j.prompt));
 
+/** No nightly care on this install: turned off for everyone, or a computer linked to a server (the server runs it there). */
+export const nightlyOffHere = () => process.env.TASKDESK_RETRO === 'off' || (!isServer() && !!linkedServer());
+
 /** Makes sure every person has their nightly retro task (once; never again after they turned it off). */
 export function ensureRetro(): string[] {
-  // A computer linked to a server: the server runs the person's nightly care.
-  if (process.env.TASKDESK_RETRO === 'off' || (!isServer() && linkedServer())) return [];
+  if (nightlyOffHere()) return [];
   const state = load();
   const made: string[] = [];
   const people = isMultiplayer() ? listPeople().map((p) => p.id) : [SINGLE];
