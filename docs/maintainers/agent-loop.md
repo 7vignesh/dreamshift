@@ -142,7 +142,8 @@ a cut file says so and names the file to read for the rest.
   minute.
 - Before a step, when the last call used more than 75 % of it and the messages (the call minus the system prompt and
   the tools) are what fills it (over 20 % of the window), at most once per step and again only after the messages grew a
-  tenth of the window (also after a summary that came back empty): the older part (up to the current turn's person message)
+  tenth of the window (also after a summary that came back empty or cut at its output limit, which never
+  replaces the conversation): the older part (up to the current turn's person message)
   is summarized by one call without tools; the session becomes the summary note + the current turn. When the current
   turn alone is the bulk, all is summarized and the agent is told to go on. A `compact` chat row with both sizes and the
   summary; a manual `/compact` is only that.

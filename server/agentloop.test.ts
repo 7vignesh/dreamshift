@@ -472,6 +472,19 @@ test('compaction: an empty summary is not asked for again at every later step (#
   assert.equal(r.lastText, 'done');
 });
 
+test('compaction: a summary cut at its output limit never replaces the conversation', async () => {
+  const file = path.join(dir, 'cut-summary.json');
+  const old: Msg[] = [];
+  for (let i = 0; i < 6; i++) old.push({ role: 'user', content: `Earlier ask ${i} ${'x'.repeat(800)}` }, { role: 'assistant', content: `Earlier answer ${i}` });
+  fs.writeFileSync(file, JSON.stringify({ id: 'loop-cs', updatedAt: 1, messages: old }));
+  const s = await fakeServer([{ text: 'SUMMARY: the person asked for', finish: 'length' }, { text: 'Still here.' }]);
+  let n = 0;
+  await runLoop({ ...base(s.url, 'cut-summary'), contextWindow: 1000, onCompact: () => n++ }, 'New ask', 'loop-cs');
+  await s.close();
+  assert.equal(n, 0);
+  assert.ok(JSON.stringify(s.seen[1].req.messages).includes('Earlier ask 3'));
+});
+
 test('extraBody goes into every request (OpenRouter usage)', async () => {
   const s = await fakeServer([{ text: 'x' }]);
   await askOnce({ baseUrl: s.url, model: 'm', extraBody: { usage: { include: true } } }, 'sys', 'hi');
