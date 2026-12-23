@@ -58,6 +58,13 @@ test('applySnippets: a dictation that is only the cue becomes the text', () => {
   assert.deepEqual(applySnippets('mein-Kalenderlink', s).text, 'https://cal.example/me');
 });
 
+test('applySnippets: a vowel sign or joiner after the cue is still the same word', () => {
+  const s = [{ cue: 'मेरा घर', text: '12 Main St' }, { cue: 'రాజ్', text: 'RAJ' }];
+  assert.deepEqual(applySnippets('मेरा घरेलू काम', s), { text: 'मेरा घरेलू काम', used: [] });
+  assert.equal(applySnippets('రాజ్\u200cకుమార్ వచ్చాడు', s).text, 'రాజ్\u200cకుమార్ వచ్చాడు');
+  assert.equal(applySnippets('मेरा घर यहाँ है', s).text, '12 Main St यहाँ है');
+});
+
 test('applySnippets: a cue inside a sentence, longest first, whole words only', () => {
   const s = [
     { cue: 'meine Adresse', text: 'Musterstr. 1' },
