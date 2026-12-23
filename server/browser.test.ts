@@ -1242,3 +1242,24 @@ test('live view snapshot: a pending initial snapshot does not block pointer inpu
   releaseShot();
   await snap;
 });
+
+test('live view remove: closing the last active viewer while a parked viewer remains unpauses agents and stops screencast', async () => {
+  let paused = false;
+  const mux = { get paused() { return paused; }, setPaused(on: boolean) { paused = on; }, agentActive: () => false, listClients: () => [] };
+  const calls: string[] = [];
+  const view = new LiveView('default', () => mux as any) as any;
+  view.client = { closed: false };
+  view.session = 's1';
+  view.casting = true;
+  view.cdp = { call: async (method: string) => (calls.push(method), {}) };
+  const parked = { ws: { readyState: WebSocket.OPEN, send: () => {} }, fit: null, parked: true };
+  const active = { ws: { readyState: WebSocket.OPEN, send: () => {} }, fit: { w: 390, h: 700, dpr: 2, mobile: true } };
+  view.viewers.add(parked);
+  view.viewers.add(active);
+  await view.input(active, { t: 'pause', on: true, task: 't1' });
+  assert.equal(paused, true);
+  await view.remove(active);
+  assert.deepEqual([paused, view.manualPause, view.takenFrom, view.casting], [false, false, null, false]);
+  assert.ok(calls.includes('Page.stopScreencast'));
+  assert.ok(!calls.includes('Page.startScreencast'));
+});
