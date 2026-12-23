@@ -268,7 +268,8 @@ export function channelLogo(channel: string, connector?: string, account?: strin
 
 /** Up to two initials of a name or address ("Jane Weber" → JW, "support@example.com" → SU). */
 export function initials(name: string): string {
-  const n = name.replace(/<.*?>/g, "").replace(/@.*/, "").replace(/[^\p{L}\p{N}\s._-]/gu, " ").trim();
+  // An accent joins its letter (NFC); a vowel sign left over or an invisible joiner is no initial and never splits a word.
+  const n = name.normalize("NFC").replace(/[\p{M}\u200c\u200d]/gu, "").replace(/<.*?>/g, "").replace(/@.*/, "").replace(/[^\p{L}\p{N}\s._-]/gu, " ").trim();
   // By characters, not UTF-16 units: a letter outside the basic plane (Deseret, Adlam, an astral CJK one) stays whole.
   const words = n.split(/[\s._-]+/).filter(Boolean).map((w) => [...w]);
   if (!words.length) return "?";

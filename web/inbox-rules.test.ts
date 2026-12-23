@@ -19,6 +19,10 @@ test("initials and a steady colour", () => {
   // An astral letter (here Deseret) stays whole, in one word and as a first letter.
   assert.equal(initials("A\u{10400}lex"), "A\u{10400}");
   assert.equal(initials("\u{10400}va Weber"), "\u{10400}W");
+  // A vowel sign, an invisible joiner or a separate accent never splits a word.
+  assert.equal(initials("प्रिया शर्मा"), "पश");
+  assert.equal(initials("అనిల్ రాజ్\u200cకుమార్"), "అర");
+  assert.equal(initials("Jane Mu\u0308ller"), "JM");
   assert.equal(initials(""), "?");
   assert.equal(avatarHue("Mara"), avatarHue("mara"));
 });
