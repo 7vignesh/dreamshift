@@ -32,6 +32,8 @@ A table on a slide (`slideHtml` in `server/docview.ts`) keeps the column widths 
 
 CSV preview (`guessSep` and `parseDelimited` in `server/docview.ts`): a space or tab before a quoted field still belongs to that field. Commas inside it do not turn a semicolon file into a comma file, and the preview shows the text without the quotes. When exactly one separator gives the same multi-column width across the sampled rows, it wins even if other punctuation in the header and fields occurs more often. Test `server/docview.test.ts`.
 
+A theme colour in an Excel file can carry a `tint` (Excel's "Lighter 80%" is 0.8, "Darker 25%" is -0.25). The preview applies it to the colour's lightness, in fills and text (`shaded` in `server/docview.ts`): grey text, which Excel stores as a darker white, shows grey, not white on white. Test `server/docview.test.ts`.
+
 Empty sections of an Excel number format (`formatNumber` in `server/docview.ts`): the section goes by how many there are, as in Excel (two: positive and zero; negative. Three or more: positive; negative; zero), and an empty one shows nothing: `0;-0;;@` (Microsoft's way to hide zero values) leaves a zero cell empty, `0;` a negative one. Test `server/docview.test.ts`.
 
 Conditions in an Excel number format take precedence over the usual positive, negative and zero sections. The preview uses the first matching comparison or the remaining numeric section, so `[>=1000000]0.0,,"M";[>=1000]0.0,"K";0` shows `1.2K` for 1200 and `999` for 999. Test `server/docview.test.ts`.

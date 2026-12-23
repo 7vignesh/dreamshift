@@ -693,8 +693,16 @@ function rgbOf(n: XmlNode | undefined, theme: string[] = []): string | undefined
   const rgb = n.attrs.rgb;
   if (rgb && /^[0-9a-f]{8}$/i.test(rgb)) return rgb.slice(0, 2).toUpperCase() === '00' && rgb.slice(2) === '000000' ? undefined : `#${rgb.slice(2)}`;
   if (rgb && /^[0-9a-f]{6}$/i.test(rgb)) return `#${rgb}`;
-  if (n.attrs.theme !== undefined) return hex6(theme[Number(n.attrs.theme)]);
+  if (n.attrs.theme !== undefined) return shaded(hex6(theme[Number(n.attrs.theme)]), Number(n.attrs.tint));
   return undefined;
+}
+
+/** A lighter or darker shade of a theme colour, as Excel's palette offers them: `tint` 0.8 is "Lighter 80%", -0.25
+ *  "Darker 25%". It moves the lightness that far towards white or black; hue and saturation stay. */
+function shaded(hex: string | undefined, tint: number): string | undefined {
+  if (!hex || !tint || Math.abs(tint) > 1) return hex;
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Rgb;
+  return toHex(withLightness(rgb, 1 - Math.abs(tint), Math.max(0, tint)));
 }
 
 function themeColors(zip: Zip, part: string | undefined): string[] {
@@ -1003,6 +1011,27 @@ export function fontStack(face: string): string {
   return [clean, extra, '-apple-system', 'Segoe UI', 'Helvetica', 'Arial', 'sans-serif'].filter(Boolean).map((f) => (/^[\w-]+$/.test(f!) ? f : `'${f}'`)).join(',');
 }
 
+type Rgb = [number, number, number];
+const toHex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+
+/** A colour (0 to 1 each) with its lightness times `mod`, plus `off`; hue and saturation stay. */
+function withLightness([r, g, b]: Rgb, mod: number, off: number): Rgb {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let l = (max + min) / 2;
+  const d = max - min;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  if (h < 0) h += 6;
+  l = Math.min(1, Math.max(0, l * mod + off));
+  const c = (1 - Math.abs(2 * l - 1)) * sat;
+  const x = c * (1 - Math.abs((h % 2) - 1));
+  const m = l - c / 2;
+  const [r1, g1, b1] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
+  return [r1 + m, g1 + m, b1 + m];
+}
+
 /** A colour with its DrawingML modifiers (lumMod, lumOff, tint, shade, alpha is ignored). Pure. */
 export function withMods(hex: string, n: XmlNode): string {
   if (!hex6(hex)) return '';
@@ -1018,23 +1047,8 @@ export function withMods(hex: string, n: XmlNode): string {
   if (shade !== undefined) [r, g, b] = [r, g, b].map((c) => c * shade) as [number, number, number];
   const mod = v('lumMod');
   const off = v('lumOff');
-  if (mod !== undefined || off !== undefined) {
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    let l = (max + min) / 2;
-    const d = max - min;
-    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-    let h = 0;
-    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    if (h < 0) h += 6;
-    l = Math.min(1, Math.max(0, l * (mod ?? 1) + (off ?? 0)));
-    const c = (1 - Math.abs(2 * l - 1)) * sat;
-    const x = c * (1 - Math.abs((h % 2) - 1));
-    const m = l - c / 2;
-    const [r1, g1, b1] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
-    [r, g, b] = [r1 + m, g1 + m, b1 + m];
-  }
-  return `#${[r, g, b].map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+  if (mod !== undefined || off !== undefined) [r, g, b] = withLightness([r, g, b], mod ?? 1, off ?? 0);
+  return toHex([r, g, b]);
 }
 
 /** Pictures of a deck: each once, as a CSS class with its data, with a cap on their bytes for the whole page. */

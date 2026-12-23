@@ -394,6 +394,21 @@ test('xlsx: an empty shared string index stays blank while zero selects the firs
   assert.ok(html.includes('<td>Approved</td><td></td><td></td><td>Approved</td>'));
 });
 
+test('xlsx: a lighter or darker theme colour shows as that shade, in fills and text', () => {
+  const buf = zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${R}/theme" Target="theme/theme1.xml"/></Relationships>`,
+    'xl/theme/theme1.xml': '<a:theme xmlns:a="a"><a:themeElements><a:clrScheme><a:lt1><a:sysClr lastClr="FFFFFF"/></a:lt1><a:accent1><a:srgbClr val="156082"/></a:accent1></a:clrScheme></a:themeElements></a:theme>',
+    // As Excel writes them: Accent 1 "Lighter 80%", Accent 1 itself, and text in White "Darker 50%".
+    'xl/styles.xml': '<styleSheet><fonts><font/><font><color theme="0" tint="-0.499984740745262"/></font></fonts><fills><fill/><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.79998168889431442"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor theme="4"/></patternFill></fill></fills><cellXfs><xf/><xf fillId="1"/><xf fillId="2"/><xf fontId="1"/></cellXfs></styleSheet>',
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" s="1"><v>1</v></c><c r="B1" s="2"><v>2</v></c><c r="C1" s="3"><v>3</v></c></row></sheetData></worksheet>',
+  });
+  const html = xlsxPage('s.xlsx', buf, '');
+  assert.ok(html.includes('background:#C1E5F5'), 'Lighter 80%');
+  assert.ok(html.includes('background:#156082'), 'the colour itself, unchanged');
+  assert.ok(html.includes('color:#808080'), 'grey text, not white');
+});
+
 test('xlsx: sheets as tabs, shared strings, styles, merges; hidden sheets left out', () => {
   const buf = zip({
     'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Sales &amp; more" sheetId="1" r:id="rId1"/><sheet name="Secret" sheetId="2" r:id="rId2" state="hidden"/><sheet name="Two" sheetId="3" r:id="rId3"/></sheets></workbook>`,
