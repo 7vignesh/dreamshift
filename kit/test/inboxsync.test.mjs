@@ -242,11 +242,18 @@ test('gmailThread: a long attachment name cut at 200 keeps a whole emoji', () =>
 })
 
 test('decodeEntities: a capital letter stays capital, an all-caps name still reads', () => {
-  assert.equal(s.decodeEntities('&Eacute;cole, &Egrave;re, &Agrave; bient&ocirc;t'), 'École, Ère, À bient&ocirc;t')
+  assert.equal(s.decodeEntities('&Eacute;cole, &Egrave;re, &Agrave; bient&ocirc;t'), 'École, Ère, À bientôt')
   assert.equal(s.decodeEntities('&eacute;t&eacute;'), 'été')
   assert.equal(s.decodeEntities('&AMP; &LT;b&GT;'), '& <b>')
   assert.equal(s.decodeEntities('&EUml;'), '&EUml;', 'a mixed-case name it does not know stays as it is')
   assert.equal(s.decodeEntities('&constructor;&CONSTRUCTOR;&toString;&valueOf;'), '&constructor;&CONSTRUCTOR;&toString;&valueOf;')
+})
+
+test('decodeEntities: the letters of Spanish, Portuguese and French, and signs as £ and °', () => {
+  assert.equal(s.decodeEntities('&iquest;Ma&ntilde;ana la reuni&oacute;n, Mar&iacute;a?'), '¿Mañana la reunión, María?')
+  assert.equal(s.decodeEntities('Jo&atilde;o, condi&ccedil;&otilde;es'), 'João, condições')
+  assert.equal(s.decodeEntities('No&euml;l, c&oelig;ur, re&ccedil;u, &Ccedil;a'), 'Noël, cœur, reçu, Ça')
+  assert.equal(s.decodeEntities('5 &pound;, 20 &deg;C, &frac12;'), '5 £, 20 °C, ½')
 })
 
 test('tidyText: a ZWJ/ZWNJ between characters is text, at the edges it is filler (#2315)', () => {
