@@ -363,6 +363,20 @@ test('done-card to-dos are issues of the task\'s person: once each, ticked both 
   assert.equal(kept.card, undefined);
 });
 
+test("a done card's to-do with a due date, reminder or notes stays when a newer card leaves it out", () => {
+  issues.watchTasks();
+  const task = store.createTask({ prompt: 'Trip', cwd: dir, model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);
+  store.addEvent(task.id, { kind: 'done', summary: 'Booked', links: [], todos: [{ text: 'Book the hotel' }, { text: 'Call the host' }, { text: 'Pack' }] } as never);
+  const [hotel, host, pack] = [0, 1, 2].map((i) => issues.issueOfCard(task.id, i)!);
+  issues.updateIssue(ann, hotel.id, { due: '2099-01-15T09:00', remind: [60] });
+  issues.updateIssue(ann, host.id, { notes: 'Ask about late check-in' });
+  store.addEvent(task.id, { kind: 'done', summary: 'Again', links: [], todos: [{ text: 'Print the tickets' }] } as never);
+  const kept = issues.findIssue('ann', hotel.id)!;
+  assert.deepEqual([kept.status, kept.card, kept.due, kept.remind], ['todo', undefined, '2099-01-15T09:00', [60]]);
+  assert.deepEqual([issues.findIssue('ann', host.id)!.status, issues.findIssue('ann', host.id)!.card], ['todo', undefined]);
+  assert.equal(issues.findIssue('ann', pack.id)!.status, 'canceled', "one nobody touched is still won't do");
+});
+
 test("a teammate's tick, edit and delete of a done card's to-do stay, and the owner's card follows", () => {
   // Given: Bob does one, nobody does one in a shared group, and Ann still has one there.
   const task = store.createTask({ prompt: 'Trip', cwd: dir, model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);

@@ -1008,8 +1008,8 @@ export function syncCardTodos(taskId: string): boolean {
   for (const i of mine) {
     if (used.has(i)) continue;
     // The newer card no longer lists it: won't do, but only while nobody worked on it (still To do, no edit by a
-    // person); else it stays as a plain issue, without its card.
-    const untouched = i.status === 'todo' && (i.activity ?? []).every((a) => a.by === 'taskdesk');
+    // person, no due date, reminder or notes); else it stays as a plain issue, without its card.
+    const untouched = i.status === 'todo' && !i.due && !i.remind?.length && !i.notes && (i.activity ?? []).every((a) => a.by === 'taskdesk');
     if (untouched && i.assignee === owner && !i.agentTask) apply(f, i, { status: 'canceled' }, 'taskdesk');
     delete i.card;
     changed = true;
