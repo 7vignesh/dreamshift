@@ -23,6 +23,7 @@ test('imports in code do not count: code spans, ``` and ~~~ fences; nor a mail a
   assert.deepEqual(refs('~~~\n@a.md\n~~~\n@b.md'), ['b.md'])
   assert.deepEqual(refs('````\n```\n@inner.md\n````\n@out.md'), ['out.md'], 'a shorter fence does not close a longer one')
   assert.deepEqual(refs('```\n``` not a close\n@still.md\n```\n@out.md'), ['out.md'], 'a fence line with text after it does not close')
+  assert.deepEqual(refs('```@span.md```\n@after.md'), ['after.md'], 'a backtick span on one line does not open a fence')
 })
 
 test('importTarget: ~/, relative to the file, the sentence\'s punctuation dropped only when no file has it', t => {

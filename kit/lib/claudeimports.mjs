@@ -18,7 +18,7 @@ export function importRefs(text) {
       if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !line.slice(line.indexOf(f[1]) + f[1].length).trim()) fence = null
       return
     }
-    if (f) {
+    if (f && (f[1][0] === '~' || !line.slice(f[0].length).includes('`'))) {
       fence = f[1]
       return
     }
