@@ -531,6 +531,15 @@ test('gmailReply: an encoded name with a comma stays one recipient', () => {
   assert.match(Buffer.from(r.raw, 'base64url').toString('utf8'), /^To: =\?UTF-8\?Q\?M=C3=BCller=2C_Anna\?= <anna@example\.com>$/m)
 })
 
+test('gmailReply: a name typed or shown in the compose is encoded in To and Cc, as in a new mail', () => {
+  const th = { messages: [{ id: 'a', labelIds: ['INBOX'], payload: { headers: [{ name: 'From', value: 'a@example.com' }, { name: 'Subject', value: 'Hi' }] } }] }
+  const r = s.gmailReply(th, 'me@example.com', 'x', '"Müller, Jürgen" <j@example.com>, Bob <bob@example.com>', { cc: 'José <jose@example.com>' })
+  const head = r.mime.split('\r\n\r\n')[0]
+  assert.match(head, /^[\x00-\x7f]*$/, 'a header is plain ASCII')
+  assert.match(head, /^To: =\?UTF-8\?B\?TcO8bGxlciwgSsO8cmdlbg==\?= <j@example\.com>, Bob <bob@example\.com>$/m)
+  assert.deepEqual([r.to[0], r.cc], ['"Müller, Jürgen" <j@example.com>', ['José <jose@example.com>']])
+})
+
 test('gmailReply modes: Reply only to the sender, Forward with its block, typed Cc, a picked message', () => {
   const h = (n, v) => ({ name: n, value: v })
   const b = t => Buffer.from(t, 'utf8').toString('base64url')

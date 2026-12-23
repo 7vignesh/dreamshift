@@ -1018,6 +1018,11 @@ export function splitAddresses(v) {
 
 /** A header value that is not plain ASCII as an RFC 2047 word. */
 const mimeWord = s => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, 'utf8').toString('base64')}?=`)
+/** An address as a header may hold it: a name that is not plain ASCII (as the compose shows it, decoded) as an RFC 2047 word. */
+const mimeAddress = a => {
+  const { name, email } = parseAddress(a)
+  return /^[\x20-\x7e]*$/.test(a) || name.toLowerCase() === email ? a : `${mimeWord(name)} <${email}>`
+}
 const noBreaks = s => String(s ?? '').replace(/[\r\n]+/g, ' ').trim()
 
 /** An address header of the thread view: split while still encoded, as gmailReply does, and a decoded name with a comma
@@ -1107,8 +1112,8 @@ export function gmailReply(th, me, text, to, opts = {}) {
     ? [`Content-Type: multipart/mixed; boundary="${boundary}"`, '', `--${boundary}`, ...textPart, ...files.flatMap(f => [`--${boundary}`, filePart(f)]), `--${boundary}--`, '']
     : textPart
   const lines = [
-    `To: ${primary.join(', ')}`,
-    ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []),
+    `To: ${primary.map(mimeAddress).join(', ')}`,
+    ...(cc.length ? [`Cc: ${cc.map(mimeAddress).join(', ')}`] : []),
     `Subject: ${mimeWord(subject)}`,
     ...(mid ? [`In-Reply-To: ${mid}`] : []),
     ...(refs ? [`References: ${refs}`] : []),
