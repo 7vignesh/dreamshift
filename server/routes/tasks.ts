@@ -59,7 +59,7 @@ import { AUTO_FOLDER, aboutFolder, defaultFolderOf, facts, makeRepo, mergeFolder
 import os from 'node:os';
 import { CHAT_WINDOW, FULL_WINDOW, compactWindow } from '../env.ts';
 import { SLASH_OUT, slashOutput, type SlashData, type SlashOutName } from '../slashout.ts';
-import { costOf, flushUsage, loadRows } from '../usagelog.ts';
+import { costOf, taskRows } from '../usagelog.ts';
 import { planOf } from '../../web/plan.ts';
 import { activity, byOf, refOf } from '../activity.ts';
 import { addJob, checkCron, normalizeCron } from '../addjob.ts';
@@ -287,8 +287,7 @@ async function slashData(task: Task, name: SlashOutName): Promise<SlashData> {
         };
       }
     }
-    flushUsage(false);
-    const mine = loadRows(task.createdAt).filter((r) => r.task === task.id);
+    const mine = await taskRows(task.id, task.createdAt);
     d.spend = mine.reduce((s, r) => ({ cost: s.cost + costOf(r), input: s.input + r.i, output: s.output + r.o, cacheRead: s.cacheRead + r.cr, cacheWrite: s.cacheWrite + r.cw, calls: s.calls + 1 }), { cost: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0 });
   }
   if (name === 'todos') d.steps = planOf(evs as never) ?? null;

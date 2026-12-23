@@ -434,6 +434,20 @@ test('cold Bots usage yields between days and picks up changes during the read',
   assert.deepEqual(u.loadLedgerRows(day, next).map((r) => r.t), [day, day + 1, next]);
 });
 
+test("/usage of an old chat reads its calls day by day, not the whole ledger at once (#7556)", async () => {
+  const day = Date.parse('2025-04-01T00:00:00Z');
+  const next = day + 86_400_000;
+  const file = (t: number) => path.join(u.usageDir(), new Date(t).toISOString().slice(0, 10) + '.jsonl');
+  const row = (t: number, task: string) => JSON.stringify({ t, task, k: 'task', m: 'test', i: 1, o: 1, cr: 0, cw: 0 }) + '\n';
+  fs.mkdirSync(u.usageDir(), { recursive: true });
+  for (const t of [day, next]) fs.writeFileSync(file(t), row(t, 'old') + row(t + 1, 'other'));
+  let finished = false;
+  const reading = u.taskRows('old', day, next + 1000).finally(() => { finished = true; });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(finished, false, 'other requests get a turn between the days');
+  assert.deepEqual((await reading).map((r) => r.t), [day, next]);
+});
+
 test('the classifier answer: a brace in prose around the JSON still reads it', () => {
   assert.deepEqual(u.parseCategories('Grouped by {kind}:\n{"aaaaaaaa": "coding"}', ['aaaaaaaa']), { aaaaaaaa: 'coding' });
 });

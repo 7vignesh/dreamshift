@@ -345,6 +345,31 @@ export async function warmLedger(from: number, to: number) {
   }
 }
 
+/** One task's calls from `from` to now (/usage, months for a Bot): day by day, letting other requests through in
+ *  between. A day the cache does not hold is read without being kept, so an old chat never keeps every day of the
+ *  whole server in memory. */
+export async function taskRows(task: string, from: number, to = Date.now()): Promise<UsageRow[]> {
+  flushUsage(false);
+  const rows: UsageRow[] = [];
+  const take = (r: LedgerRow) => void ('m' in r && r.task === task && r.t >= from && r.t <= to && rows.push(r));
+  for (const file of ledgerFiles(from, to)) {
+    if (fileCache.has(file)) {
+      ledgerDay(file).forEach(take);
+      continue;
+    }
+    await setImmediate();
+    let text: string;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    parseRows(text).forEach(take);
+  }
+  for (const { row } of pending.values()) take(row);
+  return rows;
+}
+
 function storedLedgerRows(from: number, to: number): LedgerRow[] {
   const rows: LedgerRow[] = [];
   for (const file of ledgerFiles(from, to)) {
