@@ -473,6 +473,16 @@ test('xlsx: a formula without a cached result keeps its cell and extends the gri
   assert.match(html, /<tr><th>70<\/th>(?:<td><\/td>){26}<td data-f="1\+2"><\/td>/);
 });
 
+test('xlsx: a filled-down formula shows in every cell, not only where Excel wrote it out (#7541)', () => {
+  const buf = zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    // As Excel saves C3 filled down to C4: the text once, then a cell that only names it.
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="3"><c r="C3"><f t="shared" ref="C3:C4" si="0">A3*$B$1</f><v>3</v></c></row><row r="4"><c r="C4"><f t="shared" si="0"/><v>4</v></c></row></sheetData></worksheet>',
+  });
+  assert.match(xlsxPage('f.xlsx', buf, ''), /<tr><th>4<\/th><td><\/td><td><\/td><td [^>]*data-f="A4\*\$B\$1">4</);
+});
+
 test('xlsx: custom number format conditions choose the displayed scale', () => {
   const fmt = '[>=1000000]0.0,,"M";[>=1000]0.0,"K";0';
   const values = [12, 999, 1000, 1200, 1000000, 2500000];

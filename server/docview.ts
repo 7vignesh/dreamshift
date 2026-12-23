@@ -773,6 +773,7 @@ export function xlsxPage(name: string, buf: Buffer, shim: string): string {
     }
   }
   const sheets: { name: string; html: string }[] = [];
+  const room = { left: MAX_SHARED_TEXT };
   for (const s of findAll(find(wb, 'sheets'), 'sheet')) {
     if (s.attrs.state === 'hidden' || s.attrs.state === 'veryHidden') continue;
     const target = wbRels.get(s.attrs.id ?? '')?.target;
@@ -786,7 +787,7 @@ export function xlsxPage(name: string, buf: Buffer, shim: string): string {
       sheets.push({ name: sheetName, html: '<div class="empty">This sheet is too big to preview. Download the file to open it.</div>' });
       continue;
     }
-    sheets.push({ name: sheetName, html: sheetHtml(parseXml(raw.toString('utf8')), shared, styles, date1904) });
+    sheets.push({ name: sheetName, html: sheetHtml(parseXml(raw.toString('utf8')), shared, styles, date1904, room) });
   }
   return tabbed(name, sheets, shim);
 }
@@ -797,13 +798,69 @@ function textOf(n: XmlNode, skip: Set<string> = new Set()): string {
   return s;
 }
 
-function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: boolean): string {
+/** The most characters Excel allows in a formula, and the most the shared formulas of one workbook may add to its page. */
+const MAX_FORMULA = 8192;
+const MAX_SHARED_TEXT = 10_000_000;
+const LAST_ROW = 1048576;
+const LAST_COL = 16384;
+
+/** A reference of a shared formula: the parts that move with the cell. Row or column is missing in `A:A` and `1:1`. */
+type FormulaRef = { col?: number; colFixed?: boolean; row?: number; rowFixed?: boolean };
+
+/** A formula cut into plain text and the references in it. Text in quotes, sheet names, table columns (`Sales[Q1]`),
+ *  functions (`LOG10(`) and names are plain text, also where they look like a cell. */
+function formulaParts(formula: string): (string | FormulaRef)[] {
+  const parts: (string | FormulaRef)[] = [];
+  const refOf = (r: string): FormulaRef => {
+    const m = /^(\$?)([A-Z]*)(\$?)(\d*)$/.exec(r)!;
+    // In `$1` the only dollar sign is the row's.
+    return { ...(m[2] ? { col: colIndex(m[2]), colFixed: !!m[1] } : {}), ...(m[4] ? { row: Number(m[4]) - 1, rowFixed: !!(m[2] ? m[3] : m[1]) } : {}) };
+  };
+  // Quotes and brackets that never close run to the end, so a crafted formula takes one pass.
+  const re = /"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*(?:'|$)|\[(?:'[\s\S]|[^[\]']|\[(?:'[\s\S]|[^\]'])*(?:\]|$))*(?:\]|$)|(\$?[A-Z]{1,3}):(\$?[A-Z]{1,3})(?![\p{L}\p{N}_.\\$(!])|(\$?\d{1,7}):(\$?\d{1,7})(?![\p{L}\p{N}_.\\$(!])|[\p{L}\p{N}_.\\$?]+/gu;
+  let at = 0;
+  const push = (from: number, r: string) => {
+    if (from > at) parts.push(formula.slice(at, from));
+    parts.push(refOf(r));
+    at = from + r.length;
+  };
+  for (const m of formula.matchAll(re)) {
+    const range = m[1] ? [m[1], m[2]!] : m[3] ? [m[3], m[4]!] : undefined;
+    if (range) {
+      push(m.index, range[0]!);
+      push(m.index + range[0]!.length + 1, range[1]!);
+    } else if (/^\$?[A-Z]{1,3}\$?[1-9]\d{0,6}$/.test(m[0]) && !/[(![]/.test(formula[m.index + m[0].length] ?? '')) push(m.index, m[0]);
+  }
+  if (at < formula.length) parts.push(formula.slice(at));
+  return parts;
+}
+
+/** The formula `down` rows and `right` columns from the cell it was written for, as filling it there gives it: `A1`
+ *  moves, `$A$1` stays, and a reference that leaves the sheet is `#REF!`. */
+function movedFormula(parts: (string | FormulaRef)[], down: number, right: number): string {
+  let out = '';
+  for (const p of parts) {
+    if (typeof p === 'string') {
+      out += p;
+      continue;
+    }
+    const col = p.col === undefined ? undefined : p.col + (p.colFixed ? 0 : right);
+    const row = p.row === undefined ? undefined : p.row + (p.rowFixed ? 0 : down);
+    if ((col !== undefined && (col < 0 || col >= LAST_COL)) || (row !== undefined && (row < 0 || row >= LAST_ROW))) out += '#REF!';
+    else out += (col === undefined ? '' : (p.colFixed ? '$' : '') + colName(col)) + (row === undefined ? '' : (p.rowFixed ? '$' : '') + (row + 1));
+  }
+  return out;
+}
+
+function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: boolean, room: { left: number }): string {
   const rows = new Map<number, Map<number, Cell>>();
   const hidden: Hidden = { rows: new Set(), cols: new Set() };
   const isOn = (v: string | undefined) => v === '1' || v === 'true';
   let nRows = 0;
   let nCols = 0;
   const data = find(t, 'sheetData');
+  // Excel writes a filled-down formula out once, as a shared formula; the other cells only name it (`si`).
+  const formulas = new Map<string, { parts: (string | FormulaRef)[]; row: number; col: number }>();
   let rowIdx = -1;
   for (const r of kids(data, 'row')) {
     rowIdx = r.attrs.r ? Number(r.attrs.r) - 1 : rowIdx + 1;
@@ -819,7 +876,17 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
       colIdx = at ? at.col : colIdx + 1;
       const type = c.attrs.t ?? 'n';
       const v = child(c, 'v')?.text ?? '';
-      const formula = child(c, 'f')?.text || undefined;
+      const f = child(c, 'f');
+      let formula = f?.text || undefined;
+      if (f?.attrs.t === 'shared' && f.attrs.si !== undefined) {
+        const first = formulas.get(f.attrs.si);
+        if (formula) {
+          if (formula.length <= MAX_FORMULA) formulas.set(f.attrs.si, { parts: formulaParts(formula), row: rowIdx, col: colIdx });
+        } else if (first && room.left > 0) {
+          formula = movedFormula(first.parts, rowIdx - first.row, colIdx - first.col);
+          room.left -= formula.length;
+        }
+      }
       const style = styles[Number(c.attrs.s ?? 0)];
       let text = '';
       let num = false;
