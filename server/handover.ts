@@ -12,6 +12,7 @@ import { MAC_PLACE } from './macplace.ts';
 import { activity, byOf } from './activity.ts';
 import { isPlacing, isRunning } from './runner.ts';
 import { botTitle } from './bots.ts';
+import { metricFields, metrics } from './goaltypes.ts';
 import { notifyPersonTask } from './push.ts';
 import { endTaskApprovals } from './taskapprovals.ts';
 import { moveCardTodos } from './issues.ts';
@@ -245,6 +246,10 @@ function moveTask(task: Task, from: string, to: string, ctx: Ctx | null): string
   const archived = task.status === 'archived' && !task.bot && !task.sideOf;
   // A place is the old owner's (their Mac): the new owner's turns run here on the server.
   const place = task.place && task.place !== MAC_PLACE && listPlaces(to).some((p) => p.id === task.place) ? task.place : undefined;
+  // The old owner's approved goal optimization runs end: resuming a paused goal check measures only until the new
+  // owner approves optimization themselves.
+  const goals = metrics(task.bot);
+  const clearGoals = goals.some((g) => g.remaining > 0 || g.paused);
   updateTask(task.id, {
     owner: to,
     cwd,
@@ -267,6 +272,7 @@ function moveTask(task: Task, from: string, to: string, ctx: Ctx | null): string
     remindThen: null,
     endedJobs: null,
     endedRemindThen: null,
+    ...(clearGoals ? { bot: { ...task.bot!, ...metricFields(goals.map((g) => ({ ...g, remaining: 0, paused: false }))) } } : {}),
     ...(jobs?.length ? { workflow: { jobs: jobs.map((j) => (j.paused ? j : { ...j, paused: at })) } } : {}),
     ...(archived ? { status: 'input' as const, pending: 'reply' as const, remindAt: null } : {}),
   });

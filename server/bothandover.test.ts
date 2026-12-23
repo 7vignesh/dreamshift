@@ -657,3 +657,17 @@ test('changing a Bot’s team or manager updates the followers of the tasks it a
     for (const id of [grandchild.id, child.id, t.id]) store.deleteTask(id);
   }
 });
+
+test('goal optimization approvals end on take-over', async () => {
+  const t = bot();
+  const goal = (id: string, remaining: number, paused: boolean) => ({
+    id, metric: id, source: 's', unit: '%', target: 90, direction: 'up' as const,
+    readings: [{ at: 1, value: 50 }], tracking: true, remaining, paused,
+  });
+  store.updateTask(t.id, { bot: { ...store.getTask(t.id)!.bot!, goal: goal('g1', 3, false), moreGoals: [goal('g2', 2, true)] } });
+  assert.equal((await offer(ctx('ann'), t.id, 'bob')).status, 200);
+  assert.equal((await take(ctx('bob'), t.id)).status, 200);
+  const moved = store.getTask(t.id)!.bot!;
+  assert.deepEqual([moved.goal!.tracking, moved.goal!.remaining, moved.goal!.paused], [true, 0, false]);
+  assert.deepEqual([moved.moreGoals![0].tracking, moved.moreGoals![0].remaining, moved.moreGoals![0].paused], [true, 0, false]);
+});
