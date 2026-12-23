@@ -12,7 +12,9 @@ const { homeMediaRoots, mediaServable, mediaProblem } = await import('./routes/m
 assert.equal(DATA_DIR, process.env.TASKDESK_DATA);
 
 test('card media in a person\'s home: both folders the tools name are served (walkthroughs and ~/.taskdesk/uploads)', () => {
-  assert.deepEqual(homeMediaRoots('/home/td-alice'), ['/home/td-alice/ui-walkthroughs', '/home/td-alice/.taskdesk/uploads']);
+  // With the system's separator (path.join): \ on Windows, where the test runs too.
+  const roots = homeMediaRoots('/home/td-alice').map((r) => r.split(path.sep).join('/'));
+  assert.deepEqual(roots, ['/home/td-alice/ui-walkthroughs', '/home/td-alice/.taskdesk/uploads']);
 });
 
 test('a card shows only media files in the media folders; another folder is refused (no broken image on the card)', () => {
@@ -40,8 +42,9 @@ test('a media file the service may not read is "unreadable", so the card tool as
   try {
     assert.equal(mediaProblem(f), null);
     fs.chmodSync(f, 0o000);
-    // root reads every file: the check only means something for a normal user.
-    if (process.getuid?.() !== 0) assert.equal(mediaProblem(f), 'unreadable');
+    // root reads every file: the check only means something for a normal user. Windows has no such mode: chmod there
+    // only sets the read-only flag, and the file stays readable.
+    if (process.getuid?.() !== 0 && process.platform !== 'win32') assert.equal(mediaProblem(f), 'unreadable');
     assert.equal(mediaProblem(path.join(DATA_DIR, 'uploads', 'missing.png')), 'invalid');
   } finally {
     // A locked file left behind made the next run fail (EACCES on writeFileSync).
