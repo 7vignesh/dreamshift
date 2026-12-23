@@ -28,6 +28,27 @@ export function matchRanges(text: string, query: string): [number, number][] {
 /** Where `query` occurs in `text`: start offsets (see `matchRanges`). */
 export const matchesIn = (text: string, query: string): number[] => matchRanges(text, query).map((r) => r[0]);
 
+/** Where `query` occurs in a text drawn in pieces (the text nodes of one paragraph or code block: bold, a link, inline
+ *  code and a shell block's colored words are pieces of their own), as the browser's own find sees it: each match's
+ *  start and end as [piece, offset], so a match may start in one piece and end in another. */
+export function pieceRanges(pieces: readonly string[], query: string): { start: [number, number]; end: [number, number] }[] {
+  const ends: number[] = [];
+  let len = 0;
+  for (const p of pieces) ends.push((len += p.length));
+  // The piece that holds the character at `at`; a match ends right after its last character, in that character's
+  // piece. Matches come in order, so the piece only moves on.
+  let i = 0;
+  const where = (at: number): [number, number] => {
+    while (ends[i]! <= at) i++;
+    return [i, at - ends[i]! + pieces[i]!.length];
+  };
+  return matchRanges(pieces.join(""), query).map(([start, end]) => {
+    const s = where(start);
+    const [p, o] = where(end - 1);
+    return { start: s, end: [p, o + 1] };
+  });
+}
+
 /** The next match index after a step (↵ = +1, ⇧↵ = -1), wrapping around; -1 when there is none. */
 export function stepMatch(current: number, count: number, step: 1 | -1): number {
   if (count <= 0) return -1;

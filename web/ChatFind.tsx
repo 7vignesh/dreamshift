@@ -8,7 +8,7 @@ import { useT } from "./i18n.ts";
 import { useOwns } from "./chatowner.ts";
 import { IconButton, Shimmer } from "./ui.tsx";
 import { Input } from "./components/ui/input.tsx";
-import { OPEN_FIND, findCount, keepMatch, matchRanges, stepMatch } from "./find.ts";
+import { OPEN_FIND, findCount, keepMatch, pieceRanges, stepMatch } from "./find.ts";
 
 const ALL = "taskdesk-find";
 const NOW = "taskdesk-find-now";
@@ -21,24 +21,43 @@ const SKIP = "script,style,textarea,input,.chat-find";
 /** How long new events wait before the matches are found again: a busy agent sent one every few ms, and each search
  *  walked the whole drawn chat and made every match again (~150 ms per event with 3,400 matches). */
 const REFIND_MS = 400;
+/** Elements whose text runs on with the text around them: bold, a link, inline code, a shell block's colored words. */
+const INLINE = new Set(["A", "B", "CODE", "DEL", "EM", "I", "KBD", "MARK", "S", "SMALL", "SPAN", "STRONG", "SUB", "SUP", "U"]);
 
-/** Every match of `query` in the text under `root`, as DOM ranges in reading order. */
+/** Every match of `query` in the text under `root`, as DOM ranges in reading order. The text nodes of one block are
+ *  searched as one text, as the browser's own find does: a match may cross formatting ("npm install" in a shell block,
+ *  "run `pnpm test`"), never a block's end or a <br>. */
 function rangesIn(root: HTMLElement, query: string): Range[] {
   const out: Range[] = [];
-  // Elements too, so a part that is not searched is skipped whole (one test per element, not a `closest` per text).
+  // Elements too, so a part that is not searched is skipped whole (one test per element, not a `closest` per text); a
+  // <br> ends the text before it.
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode: (n) =>
-      n.nodeType !== Node.ELEMENT_NODE ? NodeFilter.FILTER_ACCEPT : (n as Element).matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP,
+      n.nodeType !== Node.ELEMENT_NODE || n.nodeName === "BR"
+        ? NodeFilter.FILTER_ACCEPT
+        : (n as Element).matches(SKIP)
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_SKIP,
   });
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    const text = n.nodeValue ?? "";
-    for (const [start, end] of matchRanges(text, query)) {
+  let run: Node[] = [];
+  let block: Element | null = null;
+  const search = () => {
+    for (const { start, end } of pieceRanges(run.map((t) => t.nodeValue ?? ""), query)) {
       const r = document.createRange();
-      r.setStart(n, start);
-      r.setEnd(n, end);
+      r.setStart(run[start[0]]!, start[1]);
+      r.setEnd(run[end[0]]!, end[1]);
       out.push(r);
     }
+    run = [];
+  };
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    let b = n.parentElement;
+    while (b && INLINE.has(b.tagName)) b = b.parentElement;
+    if (b !== block || n.nodeName === "BR") search();
+    block = b;
+    if (n.nodeType === Node.TEXT_NODE) run.push(n);
   }
+  search();
   return out;
 }
 

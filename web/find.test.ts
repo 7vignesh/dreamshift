@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findCount, fold, hasFolded, keepMatch, matchRanges, matchesIn, stepMatch } from "./find.ts";
+import { findCount, fold, hasFolded, keepMatch, matchRanges, matchesIn, pieceRanges, stepMatch } from "./find.ts";
 
 test("matchesIn: case-insensitive, no overlaps, empty finds nothing", () => {
   assert.deepEqual(matchesIn("Deploy the deploy script", "deploy"), [0, 11]);
@@ -53,6 +53,15 @@ test("hasFolded: the sidebar's task search finds a title with a Turkish İ or ı
   for (const typed of ["istanbul", "İstanbul", "ISTANBUL", "ıstanbul"]) assert.ok(hasFolded("İstanbul meeting", fold(typed)), typed);
   assert.ok(hasFolded("Kırmızı button", fold("kirmizi")));
   assert.ok(!hasFolded("İzmir", fold("ankara")));
+});
+
+test("pieceRanges: a match crosses the pieces of one block, each end mapped back to [piece, offset]", () => {
+  // A shell block's line as the chat draws it: "npm" and "--save" are colored spans of their own (web/md.tsx colorShell).
+  assert.deepEqual(pieceRanges(["npm", " install ", "--save", " marked"], "npm install"), [{ start: [0, 0], end: [1, 8] }]);
+  assert.deepEqual(pieceRanges(["Run ", "pnpm test", " before you push."], "run pnpm test"), [{ start: [0, 0], end: [1, 9] }]);
+  // Folding changes the length (ß is ss); an empty piece is passed over; one word in one piece is found as before.
+  assert.deepEqual(pieceRanges(["Die Straße", "", " und Weg"], "strasse und"), [{ start: [0, 4], end: [2, 4] }]);
+  assert.deepEqual(pieceRanges(["pnpm", " test", " pnpm"], "pnpm"), [{ start: [0, 0], end: [0, 4] }, { start: [2, 1], end: [2, 5] }]);
 });
 
 test("matchRanges: accents and ß fold, the range covers the original letters", () => {
