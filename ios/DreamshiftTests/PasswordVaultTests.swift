@@ -238,4 +238,13 @@ final class PasswordVaultTests: XCTestCase {
         XCTAssertTrue(ok)
         XCTAssertEqual(body?["urls"] as? [String], ["https://login.a.example", "https://auth.a.example", "androidapp://com.a"])
     }
+
+    @MainActor
+    func testIsOpenChecksPerVaultRatherThanGlobalUnlocked() {
+        let session = PwSession()
+        session.openForTests(vault: "personal", key: P256.KeyAgreement.PrivateKey())
+        XCTAssertTrue(session.unlocked)
+        XCTAssertTrue(session.isOpen("personal"))
+        XCTAssertFalse(session.isOpen("work"))
+    }
 }

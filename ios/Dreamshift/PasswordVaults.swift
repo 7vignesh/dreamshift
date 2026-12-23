@@ -17,6 +17,7 @@ import SwiftUI
     private var plain: [String: String] = [:]
 
     var unlocked: Bool { !opened.isEmpty }
+    func isOpen(_ slug: String) -> Bool { opened[slug] != nil }
 
     /// Pages of these vaults on screen (the list and a vault pushed from it). Pushing a vault hides the list, so the
     /// list's onDisappear alone must not lock: only leaving all of them (or the app going to the background) does.
@@ -434,7 +435,7 @@ struct PwVaultView: View {
                     Picker(selection: Binding(get: { v.level }, set: { l in Task { await s.setLevel(store.api, vault: v, level: l) } })) {
                         ForEach(PwLevel.all, id: \.self) { l in Label(PwLevel.name(l), systemImage: PwLevel.icon(l)).tag(l) }
                     } label: { Text(tr("Agents")) }
-                } footer: { Text(PwLevel.detail(v.level) + (s.unlocked ? "" : " " + tr("Making it less protected needs the vault open."))) }
+                } footer: { Text(PwLevel.detail(v.level) + (s.isOpen(v.slug) ? "" : " " + tr("Making it less protected needs the vault open."))) }
                 if v.level == "free" && !suggestions.isEmpty {
                     Section {
                         Button(tr("Move to a protected vault…")) { splitting = true }
@@ -495,7 +496,7 @@ struct PwVaultView: View {
         .onDisappear { s.disappeared() }
         .toolbar {
             // Shut: a Face ID button instead of nothing, so opening (and then adding) is one tap here.
-            if s.unlocked {
+            if s.isOpen(slug) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(tr("Add item"))
             } else {
                 Button { Task { await s.unlock() } } label: { Image(systemName: Biometry.name == "Touch ID" ? "touchid" : "faceid") }
@@ -567,7 +568,7 @@ struct PwItemEditor: View {
     @State private var loaded = false
     @State private var copied = false
 
-    private var canRead: Bool { s.unlocked }
+    private var canRead: Bool { s.isOpen(vault.slug) }
     /// Secrets are typed and changed only with the vault open (a new item: sealed to the vault's public key, no key needed).
     private var secrets: Bool { canRead || item == nil }
     private var others: [PwVault] { (s.page?.vaults ?? []).filter { $0.slug != vault.slug } }
@@ -669,7 +670,7 @@ struct PwItemEditor: View {
                 folder = item?.folder ?? ""
                 fill()
             }
-            .onChange(of: s.unlocked) { _, open in if open { fill() } }
+            .onChange(of: s.isOpen(vault.slug)) { _, open in if open { fill() } }
         }
     }
 
@@ -701,7 +702,7 @@ struct PwItemEditor: View {
 
 extension PwItemEditor {
     fileprivate func fill() {
-        guard let item, s.unlocked else { return }
+        guard let item, s.isOpen(vault.slug) else { return }
         username = s.value(vault, item, "username") ?? ""
         password = s.value(vault, item, "password") ?? ""
         otp = s.value(vault, item, "otp") ?? ""
