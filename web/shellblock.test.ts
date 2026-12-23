@@ -41,6 +41,12 @@ test("commandOf keeps a prompted command's quoted string that spans lines", () =
   assert.equal(commandOf("$ echo it\\'s\nit's\n$ echo that's\nout", "console"), "echo it\\'s\necho that's");
 });
 
+test("commandOf keeps the line after a prompted command that ends in &&, || or |", () => {
+  assert.equal(commandOf("$ cd web &&\n  npm install\nadded 3 packages\n$ cat log |\n> grep x\nx", "console"), "cd web &&\n  npm install\ncat log |\ngrep x");
+  // A prompt on the next line is still dropped; an operator in quotes joins nothing.
+  assert.equal(commandOf("$ make ||\n$ echo 'a &&'\na &&", "console"), "make ||\necho 'a &&'");
+});
+
 test("shellTokens colors program, sudo, flags, strings, operators and comments", () => {
   const k = (l: string) => shellTokens(l).filter((t) => t.k).map((t) => `${t.k}:${t.t}`);
   assert.deepEqual(k("sudo xcode-select -s /Applications/Xcode.app"), ["sudo:sudo", "cmd:xcode-select", "flag:-s"]);

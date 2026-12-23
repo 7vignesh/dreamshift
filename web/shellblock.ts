@@ -16,7 +16,11 @@ const code = (line: string) =>
     .join("");
 /** Whether a command line goes on in the next one: it ends in an unescaped `\` (one in a comment ends nothing). */
 const continues = (line: string) => (/\\+$/.exec(code(line))?.[0].length ?? 0) % 2 === 1;
+/** Whether a command line ends in `&&`, `||` or `|`, so the shell reads its next command from the line after it. */
+const joins = (line: string) => /^(?:&&|\|\|?)$/.test(shellTokens(code(line).trimEnd()).at(-1)?.t ?? "");
 const PROMPT = /^\s*\$ /;
+/** The prompt a shell shows, if any, on the line after `&&`, `||` or `|`: its own again or `> `. */
+const JOINED_PROMPT = /^\s*[$>] /;
 /** The quote a command leaves open at its end (`"`, `'` or `$'`), or "": its last token is a string without its end. */
 function openQuote(cmd: string): string {
   const toks = shellTokens(cmd);
@@ -56,15 +60,16 @@ function heredocEnd(line: string): string | undefined {
 }
 
 /** The command to run from a block's text: `$ ` prompts dropped; when some lines have a prompt, only those count (the
- *  rest is output), together with the lines that belong to a prompted command: those after a line ending in `\`,
- *  those up to the end of a quoted string (when it ends before the next prompt) and a heredoc's body up to its end
- *  word. Empty when nothing is left. */
+ *  rest is output), together with the lines that belong to a prompted command: those after a line ending in `\`, `&&`,
+ *  `||` or `|`, those up to the end of a quoted string (when it ends before the next prompt) and a heredoc's body up to
+ *  its end word. Empty when nothing is left. */
 export function commandOf(text: string, lang: string): string {
   const lines = text.replace(/\n$/, "").split("\n");
   void lang;
   if (!lines.some((l) => PROMPT.test(l))) return lines.join("\n").trim();
   const kept: string[] = [];
   let more = false;
+  let joined = false;
   let until: string | undefined;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
@@ -73,8 +78,8 @@ export function commandOf(text: string, lang: string): string {
       if (l.trim() === until) until = undefined;
       continue;
     }
-    if (more || PROMPT.test(l)) {
-      let line = more ? l : l.replace(PROMPT, "");
+    if (more || joined || PROMPT.test(l)) {
+      let line = more ? l : l.replace(joined ? JOINED_PROMPT : PROMPT, "");
       let quote = openQuote(line);
       let end = i;
       while (quote && end + 1 < lines.length && !PROMPT.test(lines[end + 1])) quote = openQuote(`${quote}\n${lines[++end]}`);
@@ -84,6 +89,7 @@ export function commandOf(text: string, lang: string): string {
       }
       kept.push(line);
       more = continues(line);
+      joined = joins(line);
       until = heredocEnd(line);
     }
   }
