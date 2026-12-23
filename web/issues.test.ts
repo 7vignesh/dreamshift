@@ -2,7 +2,7 @@
 // columns each shows, the quick add, the simple checklist's sections and the sidebar's count.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boardLaneIds, cleanWho, peopleLaneName, type Who, dueSections, forPeople, lanesFor, myOpenCount, nextWho, othersShown, quickAddHow, shownFor, visibleGroupIds, mineGroupIds, todoStyleOf, whoShown, WHO } from './issues.ts';
+import { TODO_KEYS, keysReach, boardLaneIds, cleanWho, peopleLaneName, type Who, dueSections, forPeople, lanesFor, myOpenCount, nextWho, othersShown, quickAddHow, shownFor, visibleGroupIds, mineGroupIds, todoStyleOf, whoShown, WHO } from './issues.ts';
 
 const items = [
   { status: 'todo', assignee: 'me' },
@@ -256,6 +256,16 @@ test('a drop into a label column tags the label as it is written ("Bug"), not as
   assert.deepEqual(dropFields(rows[2], 'label', NO_LABEL, 'bug', 'Bug'), { labels: ['Bug'] });
   assert.deepEqual(dropFields(rows[3], 'label', 'design', 'bug', 'Bug'), { labels: ['Bug'] }, 'swaps design for Bug');
   assert.deepEqual(dropFields(rows[1], 'label', 'bug', 'design', 'design'), { labels: ['design'] }, 'Bug goes, whatever its case');
+});
+
+test('X after a search leaves a selected to-do alone that the search hides', () => {
+  const all = ['bill', 'contract'];
+  const found = ['contract'];
+  assert.equal(keysReach('bill', all, null), true, 'in the list');
+  assert.equal(keysReach('bill', found, null), false, 'hidden by the search');
+  assert.equal(keysReach('bill', found, 'bill'), true, 'hidden in the list, but open in the details pane');
+  assert.equal(keysReach('bill', found, 'contract'), false, 'another one is open');
+  for (const k of ['x', 'Backspace', 'Delete']) assert.ok(TODO_KEYS.includes(k), `${k} does not go on to the chat behind`);
 });
 
 test('Manage tags checks the name the server will save before offering Undo', () => {

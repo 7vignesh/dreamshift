@@ -132,6 +132,12 @@ export function dueSections<T extends { status: string; due?: string | null; at:
   const open = items.filter((i) => i.status !== 'done' && i.status !== 'canceled');
   return BUCKETS.map((b) => ({ bucket: b, items: open.filter((i) => bucketOf(i.due, now) === b).sort(byDue) })).filter((s) => s.items.length);
 }
+/** The page's keys that act on the selected to-do: open, tick, agent, status, priority, mine, delete. */
+export const TODO_KEYS = ['Enter', 'x', 'a', 's', 'p', 'm', 'Backspace', 'Delete'];
+/** Whether those keys may act on the selected to-do: it is in the list on screen or open in the details pane, not one
+ *  that a search or a filter hides. */
+export const keysReach = (sel: string, order: string[], open: string | null) => sel === open || order.includes(sel);
+
 /** Simple mode shows who does a to-do only when one on screen is someone else's. */
 export const othersShown = (items: { assignee: string | null }[], me: string) => items.some((i) => !!i.assignee && i.assignee !== me);
 

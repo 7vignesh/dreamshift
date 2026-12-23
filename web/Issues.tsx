@@ -63,7 +63,7 @@ const store = {
 export { TODOS_WHO, TODOS_ORDER, TODOS_GROUP, TODOS_DISPLAY } from "./issues.ts";
 export { PriorityIcon } from "./PriorityIcon.tsx";
 import { PriorityIcon } from "./PriorityIcon.tsx";
-import { TODOS_WHO, TODOS_ORDER, TODOS_GROUP, TODOS_DISPLAY, blockState, byIdOf, waitsFor, type Blocking } from "./issues.ts";
+import { TODOS_WHO, TODOS_ORDER, TODOS_GROUP, TODOS_DISPLAY, TODO_KEYS, keysReach, blockState, byIdOf, waitsFor, type Blocking } from "./issues.ts";
 import { BlockedBy, WaitChip } from "./IssueBlockers.tsx";
 
 const STATUS_ORDER: IssueStatus[] = ["backlog", "todo", "progress", "review", "done", "canceled"];
@@ -699,6 +699,8 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
       if (k === "v" && !s.simple) return take(), setView((v) => (v === "board" ? "list" : "board"));
       if (k === "d" && !s.simple) return take(), setOrderOpen((o) => !o);
       if (!i) return;
+      // Selected, but hidden by a search or a filter: do nothing, and keep the key from the chat behind (X stops its agent).
+      if (!keysReach(i.id, s.order, s.open)) return TODO_KEYS.includes(k) ? take() : undefined;
       if (k === "Enter") return take(), setOpen(i.id);
       if (k === "x") return take(), check(i);
       if (k === "a" && i.status !== "done" && i.status !== "canceled") {
