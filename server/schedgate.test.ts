@@ -13,6 +13,8 @@ fs.mkdirSync(process.env.TASKDESK_DATA, { recursive: true });
 const { gateDecision, runGate, gateFailure, isQuietEnd, workflowEnd, quietNote, doneBackToWorkflows, quietLineToHide } = await import('./schedgate.ts');
 const store = await import('./store.ts');
 const { tick } = await import('./runner.ts');
+const { cleanEnv } = await import('./env.ts');
+const { isServer } = await import('./mode.ts');
 
 const r = (code: number | null, out = '', err = '', timedOut = false) => ({ code, out, err, timedOut });
 
@@ -53,6 +55,23 @@ test('runGate runs the command in a shell with its exit code and output', async 
   assert.equal((await runGate('sleep 5', dir, null, 't1', 200)).timedOut, true);
   // A folder that is gone: the gate runs in the home folder.
   assert.equal((await runGate('pwd', path.join(dir, 'gone'), null, 't1')).out.trim(), os.homedir());
+});
+
+test('runGate gives the gate the PATH of an agent session, with the tools Dreamshift installed', async () => {
+  const tools = path.join(dir, 'tools');
+  fs.mkdirSync(tools, { recursive: true });
+  // A name no computer has, in place of the gh the welcome tour puts there.
+  fs.writeFileSync(path.join(tools, 'td-gate-tool'), '#!/bin/sh\necho found\n', { mode: 0o755 });
+  const before = process.env.TASKDESK_TOOLS;
+  process.env.TASKDESK_TOOLS = tools;
+  try {
+    assert.equal((await runGate('printf %s "$PATH"', dir, null, 't1')).out, cleanEnv().PATH);
+    // A server's sessions have no tools folder on their PATH (env.ts), so its gates have none either.
+    if (!isServer()) assert.deepEqual(await runGate('td-gate-tool', dir, null, 't1'), { code: 0, out: 'found\n', err: '', timedOut: false });
+  } finally {
+    if (before === undefined) delete process.env.TASKDESK_TOOLS;
+    else process.env.TASKDESK_TOOLS = before;
+  }
 });
 
 test('runGate: a TASKDESK_SKIP line survives a log longer than the output limit', async () => {

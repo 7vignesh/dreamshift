@@ -11,6 +11,7 @@ import type { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import type { Readable } from 'node:stream';
+import { cleanEnv } from './env.ts';
 import { runAs, type RunAsPerson } from './runas.ts';
 
 export const SKIP_CODE = 1;
@@ -44,7 +45,9 @@ export function gateFailure(r: GateResult): 'gate-timeout' | 'gate-error' | null
 }
 
 /** Runs the gate as the task's user: in multiplayer through the run-as wrapper, else as this service's user. */
-/** `TASKDESK_TASK` and `TASKDESK_JOB` (stable when the job moves to a Bot) are in the gate's environment. */
+/** `TASKDESK_TASK` and `TASKDESK_JOB` (stable when the job moves to a Bot) are in the gate's environment. Without the
+ *  wrapper the gate gets the PATH of an agent session (env.ts): the agent tries its gate there, and the service's own
+ *  PATH lacks the folder with the tools Dreamshift installed (TOOLS_DIR, the welcome tour's `gh`). */
 export function runGate(cmd: string, cwd: string, owner: RunAsPerson | null, taskId: string, timeout = GATE_TIMEOUT, jobId = ''): Promise<GateResult> {
   const dir = fs.existsSync(cwd) ? cwd : os.homedir();
   return new Promise((resolve) => {
@@ -52,7 +55,7 @@ export function runGate(cmd: string, cwd: string, owner: RunAsPerson | null, tas
     try {
       child = owner
         ? runAs(owner, 'pty', ['-c', cmd], { cwd: dir, env: { TASKDESK_TASK: taskId, TASKDESK_JOB: jobId } })
-        : spawn('/bin/bash', ['-c', cmd], { cwd: dir, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: os.homedir(), USER: os.userInfo().username, LANG: process.env.LANG ?? 'C.UTF-8', TASKDESK_TASK: taskId, TASKDESK_JOB: jobId } });
+        : spawn('/bin/bash', ['-c', cmd], { cwd: dir, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: cleanEnv().PATH, HOME: os.homedir(), USER: os.userInfo().username, LANG: process.env.LANG ?? 'C.UTF-8', TASKDESK_TASK: taskId, TASKDESK_JOB: jobId } });
     } catch (e) {
       resolve({ code: null, out: '', err: e instanceof Error ? e.message : String(e), timedOut: false });
       return;
