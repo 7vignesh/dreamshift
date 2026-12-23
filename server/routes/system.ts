@@ -28,7 +28,7 @@ import { applySnippets, spokenMarks } from '../dictformat.ts';
 import { languagesOf, speechPrefs } from '../speech/prefs.ts';
 import { saveVoice, voiceOf, voiceText } from '../voice.ts';
 import { openTerminal } from '../terminal.ts';
-import { botsShown, getSettings, userName } from '../settings.ts';
+import { botsShown, getSettings, saveSettings, userName } from '../settings.ts';
 import { systemFixPrompt } from '../prompts.ts';
 import { awakeReady, awakeStatus } from '../awake.ts';
 import { lidHeld } from '../awakehold.ts';
@@ -352,6 +352,13 @@ export function register(router: Router) {
         }
       }
     }
+    // The person closed the shared server's notice (GET /api/me `sharedChats`): on all their devices. Their own click.
+    if (parts[1] === 'me' && parts[2] === 'shared-chats-seen' && parts.length === 3 && method === 'POST') {
+      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can close this notice.' });
+      saveSettings({ sharedChatsSeen: true });
+      broadcast({ type: 'me' });
+      return json(res, 200, { ok: true });
+    }
     if (parts[1] === 'me' && method === 'GET') {
       const p = ctxPerson(ctx);
       // addsAccounts: the app (also the phone) adds Claude accounts and provider keys through the API here (a single
@@ -365,7 +372,10 @@ export function register(router: Router) {
       // hub: this server's own name ("Janik's server", servername.ts) for the phone apps' saved servers and switcher (else they show the host).
       const hubField = isServer() ? { hub: serverLabel(getSettings().language) } : {};
       if (!p) return json(res, 200, { ...cloudField, ...meshField, ...hubField, person: null, name: userName(), avatar: avatarUrl(OWNER_AVATAR), multiplayer: false, addsAccounts: !isServer() || isMultiplayer(), workingChip: getSettings().workingChip, voice: getSettings().voice, language: getSettings().language, namesInAppLanguage: getSettings().namesInAppLanguage, brandRevealed: getSettings().brandRevealed, ...chatStepsMe(), caps: uc });
-      return json(res, 200, { ...cloudField, ...meshField, ...hubField, person: p.id, name: p.name, admin: p.admin, avatar: avatarUrl(p.id), multiplayer: true, addsAccounts: true, people: withAvatars(publicPeople()), incognito: incognitoAvailable(), workingChip: getSettings().workingChip, voice: getSettings().voice, language: getSettings().language, namesInAppLanguage: getSettings().namesInAppLanguage, brandRevealed: getSettings().brandRevealed, ...chatStepsMe(), caps: uc });
+      // A shared server's one-time notice (every app shows it until the person closes it): teammates read your chats, and
+      // what they send waits for your OK (teammatemsg.ts).
+      const sharedField = getSettings().sharedChatsSeen ? {} : { sharedChats: true };
+      return json(res, 200, { ...cloudField, ...meshField, ...hubField, ...sharedField, person: p.id, name: p.name, admin: p.admin, avatar: avatarUrl(p.id), multiplayer: true, addsAccounts: true, people: withAvatars(publicPeople()), incognito: incognitoAvailable(), workingChip: getSettings().workingChip, voice: getSettings().voice, language: getSettings().language, namesInAppLanguage: getSettings().namesInAppLanguage, brandRevealed: getSettings().brandRevealed, ...chatStepsMe(), caps: uc });
     }
     // Multiplayer: who is on this Dreamshift (names and colors for owners and authors); single-user: nobody.
     if (parts[1] === 'people' && parts.length === 2 && method === 'GET') {

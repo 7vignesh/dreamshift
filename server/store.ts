@@ -368,7 +368,11 @@ export type UserBy = 'person' | 'orchestrator' | 'system' | 'coordinator';
 
 /** A card Dreamshift itself shows (streams.ts), answered by Dreamshift and not by the agent: merge this task into
  *  another one (`other`), or split a part off into its own task. */
-export type Proposal = { kind: 'merge'; other: string } | { kind: 'split'; title: string; brief: string } | { kind: 'move'; place: string } | { kind: 'mac' } | { kind: 'budget'; usd: number; from: number } | { kind: 'level'; level: Bot['level']; from: Bot['level'] } | { kind: 'bug'; report: string } | { kind: 'security'; action: 'apply-close-ssh' | 'undo' | 'confirm' } | { kind: 'security-mode' } | { kind: 'security-action'; action: string; args: Record<string, string | number>; reason: string } | { kind: 'dictation' } | { kind: 'takeover'; to: string; from: string } | HardSiteProposal | SiteBlockedProposal;
+export type Proposal = { kind: 'merge'; other: string } | { kind: 'split'; title: string; brief: string } | { kind: 'move'; place: string } | { kind: 'mac' } | { kind: 'budget'; usd: number; from: number } | { kind: 'level'; level: Bot['level']; from: Bot['level'] } | { kind: 'bug'; report: string } | { kind: 'security'; action: 'apply-close-ssh' | 'undo' | 'confirm' } | { kind: 'security-mode' } | { kind: 'security-action'; action: string; args: Record<string, string | number>; reason: string } | { kind: 'dictation' } | { kind: 'takeover'; to: string; from: string } | TeammateProposal | HardSiteProposal | SiteBlockedProposal;
+
+/** A teammate's message held for the owner's OK (teammatemsg.ts). */
+export type { TeammateProposal } from './teammatemsg.ts';
+import type { TeammateProposal } from './teammatemsg.ts';
 
 /** The card of siteblock.ts: a site refused the server browser. */
 export type { SiteBlockedProposal } from './siteblock.ts';
@@ -1572,8 +1576,9 @@ function syncPlan(taskId: string) {
 export const hasOpenCard = (taskId: string) => askEvents(taskId).some((e) => e.kind === 'ask' && !e.hidden && !e.answered && !e.closed && !e.deciding);
 
 /** A card Dreamshift itself suggests (a merge, split or move, a bug report, a budget, a level, a security or dictation step),
- *  not one that holds the agent: a Mac command card (`mac`) waits for the person like a question. */
-export const isSuggestion = (e: { proposal?: Proposal }) => !!e.proposal && e.proposal.kind !== 'mac';
+ *  not one that holds the agent: a Mac command card (`mac`) and a teammate's message held for the owner's OK
+ *  (`teammate`, teammatemsg.ts) wait for the person like a question. */
+export const isSuggestion = (e: { proposal?: Proposal }) => !!e.proposal && e.proposal.kind !== 'mac' && e.proposal.kind !== 'teammate';
 /** A task takeover card (handover.ts): it is only for the recipient, so it puts the task in nobody's Needs you and
  *  no push of the task names it (the recipient gets a push of their own). */
 export const isTakeover = (e: ChatEvent): boolean => e.kind === 'ask' && e.proposal?.kind === 'takeover';

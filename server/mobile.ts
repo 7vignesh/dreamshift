@@ -446,6 +446,8 @@ export function allowed(method: string, parts: string[]): boolean {
   if (parts[1] === 'tasks' && parts.length === 4 && parts[3] === 'linear') return method === 'GET';
   // Who the phone acts as and the people on a shared server (owners and authors in the list and chat).
   if ((parts[1] === 'me' || parts[1] === 'people') && parts.length === 2) return method === 'GET';
+  // Closing the one-time notice of a shared server (teammates read your chats; their messages wait for your OK).
+  if (parts[1] === 'me' && parts.length === 3 && parts[2] === 'shared-chats-seen') return method === 'POST';
   // The Bots section and a Bot's stat tiles (hiring stays on the web; a Bot's settings are task actions below).
   if (parts[1] === 'bots' && parts.length === 3) return (method === 'GET' && parts[2] === 'templates') || (method === 'POST' && parts[2] === 'brief');
   if (parts[1] === 'bots' && parts.length === 2) return method === 'GET';

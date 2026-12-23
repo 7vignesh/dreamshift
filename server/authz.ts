@@ -1,7 +1,8 @@
 // Who may do what to a task (multiplayer). Single-user Dreamshift (no people.json): everything, as before.
 //
 // Both people see all tasks. A teammate may read a task, reply, answer its question cards, pick a next step, tick a
-// to-do, stop and resume it, and refresh its brief; what they did is recorded with their name. Everything that
+// to-do, stop and resume it, and refresh its brief; what they did is recorded with their name. What would start or
+// feed a turn (a reply, an answer, a next step, Resume, …) waits for the owner's OK first (teammatemsg.ts). Everything that
 // changes the task itself or runs code in the owner's account is the owner's alone: archive, unarchive, delete,
 // rename, remind, schedule, model and place, command cards, terminals and "Open in Claude Code".
 // A task without an owner (written before multiplayer and not migrated yet) is shared; its owner-only actions are

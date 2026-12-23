@@ -268,7 +268,8 @@ const answersOf = (qa: CardQuestion[] | undefined, by: string | null): Said[] =>
   (qa ?? []).map((q) => ({ by, at: q.aAt ?? Infinity, files: q.media ?? [] }));
 
 /** What of an event counts as a mention, and whose: only what its author wrote. A person's message (its writer), the
- *  agent's text and its cards' text, media and links (the task's owner: their agent); of a decision stack and of the
+ *  agent's text and its cards' text, media and links (the task's owner: their agent; a teammate's held message: the
+ *  teammate); of a decision stack and of the
  *  answers on a card only the media, what the card shows. Not a question on a card, the note on a decision, tool calls,
  *  to-dos, activity rows or anything else another person or another task can put into the event. */
 function mentionsOf(ev: ChatEvent, owner: string | undefined): Said[] {
@@ -280,6 +281,8 @@ function mentionsOf(ev: ChatEvent, owner: string | undefined): Said[] {
     case 'assistant':
       return [{ by, at, text: ev.text }];
     case 'ask':
+      // A teammate's message held for the owner's OK (teammatemsg.ts): its text is the teammate's, like their message.
+      if (ev.proposal?.kind === 'teammate') return [{ by: ev.proposal.from, at, text: ev.context ?? '' }];
       return [{ by, at, text: JSON.stringify([ev.question, ev.context ?? '', ev.media ?? [], ev.links.map((l) => l.url)]) }, ...answersOf(ev.qa, by)];
     case 'done':
       return [{ by, at, text: JSON.stringify([ev.summary, ev.media ?? [], ev.links.map((l) => l.url)]) }, ...answersOf(ev.qa, by)];

@@ -743,5 +743,10 @@
   "Sends when you are back online": "Envoyé dès que vous êtes de nouveau en ligne",
   "A message is still going out. Switch when it is sent.": "Un message est encore en cours d’envoi. Changez une fois qu’il est envoyé.",
   "Edit: back into the reply box": "Modifier : remettre dans le champ de réponse",
-  "Send it again": "Envoyer à nouveau"
+  "Send it again": "Envoyer à nouveau",
+  "Message from {name}": "Message de {name}",
+  "Allowed": "Autorisé",
+  "Declined": "Refusé",
+  "Chats are shared on this server": "Les chats sont partagés sur ce serveur",
+  "Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it.": "Tes coéquipiers peuvent lire tes chats et y écrire. Ce qu'ils envoient attend ton accord : cela n'atteint ton agent qu'une fois que tu l'autorises."
 }

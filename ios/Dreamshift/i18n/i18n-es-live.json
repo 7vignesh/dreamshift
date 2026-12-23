@@ -542,5 +542,7 @@
   "Moves to {channel}…": "Cambia a {channel}…",
   "Too old to switch from here: update it there once": "Demasiado antiguo para cambiarlo desde aquí: actualízalo allí una vez",
   "the invite link has expired. Make a new one on a device that is already connected": "el enlace de invitación ha caducado. Crea uno nuevo en un dispositivo que ya esté conectado",
-  "the invite link was used already. Make a new one on a device that is already connected": "el enlace de invitación ya se ha usado. Crea uno nuevo en un dispositivo que ya esté conectado"
+  "the invite link was used already. Make a new one on a device that is already connected": "el enlace de invitación ya se ha usado. Crea uno nuevo en un dispositivo que ya esté conectado",
+  "Chats are shared on this server": "Los chats se comparten en este servidor",
+  "Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it.": "Tus compañeros pueden leer tus chats y escribir en ellos. Lo que envían espera tu OK: llega a tu agente solo cuando lo permites."
 }

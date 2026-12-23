@@ -699,4 +699,7 @@ export const ES_SERVER: Record<string, string> = {
   "Sign in with your xAI account.": "Inicia sesión con tu cuenta de xAI.",
   "Sign in with your Meta account.": "Inicia sesión con tu cuenta de Meta.",
   "Bring a key from OpenRouter or another provider.": "Trae una clave de OpenRouter u otro proveedor.",
+  "{who}'s message waits for {owner}'s OK": "El mensaje de {who} espera el OK de {owner}",
+  "{owner} allowed {who}'s message": "{owner} permitió el mensaje de {who}",
+  "{owner} declined {who}'s message": "{owner} rechazó el mensaje de {who}",
 };

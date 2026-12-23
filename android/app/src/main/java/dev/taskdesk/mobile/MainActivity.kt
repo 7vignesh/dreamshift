@@ -905,6 +905,7 @@ class MainActivity : ComponentActivity() {
         val systemHiddenDay by store.systemHiddenDay.collectAsStateWithLifecycle()
         val fixingSystem by store.fixingSystem.collectAsStateWithLifecycle()
         val meshNoticeClosed by store.meshNoticeClosed.collectAsStateWithLifecycle()
+        val sharedNoticeClosed by store.sharedNoticeClosed.collectAsStateWithLifecycle()
         val foldedProjects by store.foldedProjects.collectAsStateWithLifecycle()
         val folders by store.folders.collectAsStateWithLifecycle()
         // Until the app knows who it acts as (GET /api/me, else who it was when the list was saved) the Mine filter
@@ -950,7 +951,7 @@ class MainActivity : ComponentActivity() {
             fixingSystem = fixingSystem,
             onFixSystem = if (!Viewer.of(listMe).shared || me?.admin == true) store::fixSystem else null,
             onHideSystem = store::hideSystemNotice,
-            meshNotice = if (meshNoticeClosed) null else ServerInfo.meshNotice(me?.meshSwitch),
+            meshNotice = (if (meshNoticeClosed) null else ServerInfo.meshNotice(me?.meshSwitch)) ?: (if (sharedNoticeClosed) null else ServerInfo.sharedChatsNotice(me?.sharedChats)),
             onCloseMesh = store::closeMeshNotice,
             servers = servers,
             projects = projectsInfo, foldedProjects = foldedProjects, onFoldProject = store::toggleProject, onSort = store::setListSort,

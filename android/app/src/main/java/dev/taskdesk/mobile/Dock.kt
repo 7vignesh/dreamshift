@@ -111,10 +111,15 @@ object Cards {
 
     /**
      * Whether a card with this proposal shows to `me` (web/takeover.ts `proposalShown`, the cases of
-     * web/takeover.cases.json): a Bot takeover offer only for the person it is offered to (`me` null: single-user, no
-     * person, never); every other proposal and a plain question for everyone.
+     * web/takeover.cases.json): a Bot takeover offer only for the person it is offered to, a teammate's message held for
+     * the owner's OK (kind "teammate") only for the owner (`me` null: single-user, no person, never); every other
+     * proposal and a plain question for everyone.
      */
-    fun proposalShown(p: Proposal?, me: String?): Boolean = p?.kind != "takeover" || (me != null && p.to == me)
+    fun proposalShown(p: Proposal?, me: String?): Boolean = (p?.kind != "takeover" && p?.kind != "teammate") || (me != null && p.to == me)
+
+    /** The replies of a teammate's held message's two buttons (server teammatemsg.ts, web/takeover.ts). */
+    const val TEAMMATE_ALLOW = "teammate-allow"
+    const val TEAMMATE_DECLINE = "teammate-decline"
 
     /**
      * A handover offered to `me` that waits for their answer (web/takeover.ts `offeredToMe`, the `offered` cases of
@@ -130,6 +135,9 @@ object Cards {
         if (!live) return Dock(proposal = events.lastOrNull { askIsOpen(it) && it.proposal?.kind == "takeover" && me != null && proposalShown(it.proposal, me) })
         val closedBelow = answeredBelow(events)
         val open = events.filter { askIsOpen(it) && it.id !in closedBelow }
+        // A teammate's message that waits for my OK comes first, the oldest first: before the agent's own question,
+        // which it may answer (web/dock.ts dockOf).
+        open.firstOrNull { it.proposal?.kind == "teammate" && proposalShown(it.proposal, me) }?.let { return Dock(proposal = it) }
         open.lastOrNull { it.proposal == null }?.let { return Dock(ask = it) }
         Stacks.openStack(events)?.let { return Dock(stack = it) }
         open.lastOrNull { it.proposal != null && proposalShown(it.proposal, me) }?.let { return Dock(proposal = it) }
@@ -142,6 +150,8 @@ object Cards {
     fun proposalResult(p: Proposal?, reply: String): String = when {
         p?.kind == "takeover" && reply == TAKEOVER_YES -> tr("Taken over")
         p?.kind == "takeover" && reply == TAKEOVER_NO -> tr("Said no")
+        p?.kind == "teammate" && reply == TEAMMATE_ALLOW -> tr("Allowed")
+        p?.kind == "teammate" && reply == TEAMMATE_DECLINE -> tr("Declined")
         else -> tr("Sent")
     }
 

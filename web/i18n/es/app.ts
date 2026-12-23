@@ -854,4 +854,14 @@ export const ES_APP: Record<string, string> = {
   // Connectors: ⌘K "Connect a service…" (App.tsx).
   "Connect a service…": "Conectar un servicio…",
   "Search the whole catalog: Dreamshift's setups, your team's and the MCP registries": "Buscar en todo el catálogo: las configuraciones de Dreamshift, las de tu equipo y los registros MCP",
+  "Message from {name}": "Mensaje de {name}",
+  "Allowed. Your agent works on it.": "Permitido. Tu agente trabaja en ello.",
+  "Declined. It was not sent.": "Rechazado. No se envió.",
+  "Allow {name}'s message": "Permitir el mensaje de {name}",
+  "Decline {name}'s message": "Rechazar el mensaje de {name}",
+  "Your agent gets it and works on it as you": "Tu agente lo recibe y trabaja en ello como tú",
+  "It is not sent": "No se envía",
+  "Chats are shared on this server": "Los chats se comparten en este servidor",
+  "Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it.": "Tus compañeros pueden leer tus chats y escribir en ellos. Lo que envían espera tu OK: llega a tu agente solo cuando lo permites.",
+  "Closed the shared chats notice": "Aviso de chats compartidos cerrado",
 };

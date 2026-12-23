@@ -369,6 +369,8 @@ class Api(private val pairing: Pairing) {
     suspend fun meshJoin(kind: String): MeshJoin = json.decodeFromString(MeshJoin.serializer(), send("/api/mesh/join", "POST", mapOf("kind" to kind)))
     /** The admin closed the "now uses the Dreamshift network" notice (server/meshswitch.ts): kept per person, gone on every app. */
     suspend fun meshSwitchSeen() { send("/api/mesh/switch-seen", "POST", emptyMap()) }
+    /** Closes a shared server's one-time notice on all the person's devices (GET /api/me `sharedChats`). */
+    suspend fun sharedChatsSeen() { send("/api/me/shared-chats-seen", "POST", emptyMap()) }
     /** A desktop app's "Connect from my phone" QR code (Pairing.parseAddComputer): the server sends that computer a
      *  join code of this person's own, sealed to the computer's public key `key`, which the person confirms there. An
      *  error carries the server's sentence. */

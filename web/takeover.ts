@@ -1,11 +1,18 @@
 // A task or Bot takeover offer as a card in its chat (server handover.ts, proposal kind "takeover"): only the person it
 // is offered to sees it and answers it (Take it over / No); the owner and the rest of the team only see the activity
-// row. Pure; the cases are in takeover.cases.json (also run by the iPhone's TakeoverTests and Android's TakeoverTest).
+// row. A teammate's message held for the owner's OK (proposal kind "teammate") is the owner's card alone. Pure; the
+// cases are in takeover.cases.json (also run by the iPhone's TakeoverTests and Android's TakeoverTest).
 
 export type ProposalLike = { kind: string; to?: string } | null | undefined;
 
-/** Whether a card with this proposal shows to `me` (null: single-user, no person). */
-export const proposalShown = (p: ProposalLike, me: string | null): boolean => p?.kind !== 'takeover' || (!!me && p.to === me);
+/** Whether a card with this proposal shows to `me` (null: single-user, no person). A teammate's message held for the
+ *  owner's OK (server teammatemsg.ts, proposal kind "teammate") shows only to the owner (`to`), like a takeover offer
+ *  only to its recipient. */
+export const proposalShown = (p: ProposalLike, me: string | null): boolean => (p?.kind !== 'takeover' && p?.kind !== 'teammate') || (!!me && p.to === me);
+
+/** The replies of a held teammate message's two buttons (server teammatemsg.ts). */
+export const TEAMMATE_ALLOW = 'teammate-allow';
+export const TEAMMATE_DECLINE = 'teammate-decline';
 
 /** The replies of the card's two buttons (server routes/tasks.ts answerProposal). */
 export const TAKEOVER_YES = 'takeover-yes';
@@ -37,3 +44,10 @@ export function withOffers<T extends { id: string; ownerOffer?: { to: string; ta
 
 /** Head key of the offers' group in the sidebar (never a folder's name). */
 export const OFFER_HEAD = '\u0000offer';
+
+/** The oldest teammate's message in this chat that waits for `me`, its owner (the card the dock shows first; ⌘K's
+ *  Allow and Decline answer it). */
+export function heldMessageOf<E extends { id: string; kind: string; hidden?: unknown; answered?: boolean; closed?: unknown; deciding?: boolean; proposal?: { kind: string; to?: string; from?: unknown } | null }>(events: readonly E[], me: string | null): E | null {
+  if (!me) return null;
+  return events.find((e) => e.kind === 'ask' && !e.hidden && !e.answered && !e.closed && !e.deciding && e.proposal?.kind === 'teammate' && proposalShown(e.proposal, me)) ?? null;
+}

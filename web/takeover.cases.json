@@ -1,11 +1,15 @@
 {
-  "about": "Who sees a proposal card (web/takeover.ts proposalShown): a Bot takeover offer (proposal kind \"takeover\") only for the person it is offered to; every other proposal for everyone. me: the viewer's person id (null on a single-user Dreamshift). Run by web/takeover.test.ts, iOS TakeoverTests and Android TakeoverTest: change them together.",
+  "about": "Who sees a proposal card (web/takeover.ts proposalShown): a Bot takeover offer (proposal kind \"takeover\") only for the person it is offered to; a teammate's message held for the owner's OK (kind \"teammate\") only for the owner (to); every other proposal for everyone. me: the viewer's person id (null on a single-user Dreamshift). Run by web/takeover.test.ts, iOS TakeoverTests and Android TakeoverTest: change them together.",
   "cases": [
     { "name": "takeover, the person it is offered to", "proposal": { "kind": "takeover", "to": "td-bob", "from": "td-alice" }, "me": "td-bob", "shown": true },
     { "name": "takeover, the owner who offered it", "proposal": { "kind": "takeover", "to": "td-bob", "from": "td-alice" }, "me": "td-alice", "shown": false },
     { "name": "takeover, someone else on the team", "proposal": { "kind": "takeover", "to": "td-bob", "from": "td-alice" }, "me": "td-carol", "shown": false },
     { "name": "takeover, single-user (no person)", "proposal": { "kind": "takeover", "to": "td-bob", "from": "td-alice" }, "me": null, "shown": false },
     { "name": "takeover without a person to", "proposal": { "kind": "takeover" }, "me": "td-bob", "shown": false },
+    { "name": "teammate message, the owner", "proposal": { "kind": "teammate", "to": "td-alice", "from": "td-bob" }, "me": "td-alice", "shown": true },
+    { "name": "teammate message, the teammate who wrote it", "proposal": { "kind": "teammate", "to": "td-alice", "from": "td-bob" }, "me": "td-bob", "shown": false },
+    { "name": "teammate message, someone else", "proposal": { "kind": "teammate", "to": "td-alice", "from": "td-bob" }, "me": "td-carol", "shown": false },
+    { "name": "teammate message, single-user (no person)", "proposal": { "kind": "teammate", "to": "td-alice", "from": "td-bob" }, "me": null, "shown": false },
     { "name": "budget card", "proposal": { "kind": "budget", "usd": 50, "from": 20 }, "me": "td-carol", "shown": true },
     { "name": "merge card", "proposal": { "kind": "merge", "other": "t1" }, "me": null, "shown": true },
     { "name": "no proposal (a question card)", "proposal": null, "me": "td-bob", "shown": true }

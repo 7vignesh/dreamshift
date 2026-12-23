@@ -438,7 +438,7 @@ describe('service: multiplayer', () => {
     // incognito: whether this server can run incognito tasks (the test wrapper has no box).
     const { people, caps: annCaps, ...ann } = (await as('ann@taskdesk.invalid', 'GET', '/api/me')).json();
     // No `tailscale` field any more: the Dreamshift network is the only way in (TAS-298).
-    assert.deepEqual(ann, { person: 'ann', name: 'Ann', admin: true, multiplayer: true, addsAccounts: true, incognito: false, workingChip: false, voice: true, language: 'en', namesInAppLanguage: false, brandRevealed: false, chatSteps: 'fold', chatStepsSet: null });
+    assert.deepEqual(ann, { person: 'ann', name: 'Ann', admin: true, multiplayer: true, addsAccounts: true, incognito: false, workingChip: false, voice: true, language: 'en', namesInAppLanguage: false, brandRevealed: false, chatSteps: 'fold', chatStepsSet: null, sharedChats: true });
     // What is set up here (caps.ts), per person: the admin flag is theirs.
     assert.equal(annCaps.multiplayer, true);
     assert.equal(annCaps.admin, true);
@@ -446,8 +446,12 @@ describe('service: multiplayer', () => {
     assert.deepEqual(people.map((p: Record<string, unknown>) => Object.keys(p).filter((k) => k !== 'color').sort()), [['admin', 'id', 'name'], ['admin', 'id', 'name']]);
     assert.deepEqual(people.map((p: { id: string }) => p.id).sort(), ['ann', 'bob']);
     const { people: _p, caps: bobCaps, ...bob } = (await as('BOB@taskdesk.invalid', 'GET', '/api/me')).json();
-    assert.deepEqual(bob, { person: 'bob', name: 'Bob', admin: false, multiplayer: true, addsAccounts: true, incognito: false, workingChip: false, voice: true, language: 'en', namesInAppLanguage: false, brandRevealed: false, chatSteps: 'fold', chatStepsSet: null });
+    assert.deepEqual(bob, { person: 'bob', name: 'Bob', admin: false, multiplayer: true, addsAccounts: true, incognito: false, workingChip: false, voice: true, language: 'en', namesInAppLanguage: false, brandRevealed: false, chatSteps: 'fold', chatStepsSet: null, sharedChats: true });
     assert.equal(bobCaps.admin, false);
+    // The shared server's one-time notice (teammates read your chats; what they send waits for your OK): closed per person.
+    assert.equal((await as('bob@taskdesk.invalid', 'POST', '/api/me/shared-chats-seen')).status, 200);
+    assert.equal((await as('bob@taskdesk.invalid', 'GET', '/api/me')).json().sharedChats, undefined, 'closed for Bob');
+    assert.equal((await as('ann@taskdesk.invalid', 'GET', '/api/me')).json().sharedChats, true, 'still shown to Ann');
   });
 
   test('to-dos, issues and Bots: an ETag, and 304 while unchanged (the phones read them with every list poll)', async () => {
@@ -525,8 +529,11 @@ describe('service: multiplayer', () => {
     assert.equal((await as('ann@taskdesk.invalid', 'GET', '/api/tasks/bobt/events')).status, 200);
   });
 
-  test('a teammate replies: the message records who wrote it', async () => {
-    assert.equal((await as('ann@taskdesk.invalid', 'POST', '/api/tasks/bobt/reply', { text: 'Looks good', mode: 'wait' })).status, 200);
+  test('a teammate replies: it waits for the owner\'s OK, then the message records who wrote it', async () => {
+    const held = await as('ann@taskdesk.invalid', 'POST', '/api/tasks/bobt/reply', { text: 'Looks good', mode: 'wait' });
+    assert.equal(held.status, 200);
+    assert.equal(held.json().held, true, 'a teammate\'s message waits for the owner (teammatemsg.ts)');
+    assert.equal((await as('bob@taskdesk.invalid', 'POST', '/api/tasks/bobt/reply', { text: 'teammate-allow', askId: held.json().card })).status, 200);
     const events = (await as('bob@taskdesk.invalid', 'GET', '/api/tasks/bobt/events')).json();
     const msg = events.find((e: { kind: string; text?: string }) => e.kind === 'user' && e.text === 'Looks good');
     assert.equal(msg.by, 'person');

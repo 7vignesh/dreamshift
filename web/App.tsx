@@ -109,7 +109,7 @@ import { SideTabs } from "./SideTabs.tsx";
 import { Peek } from "./Peek.tsx";
 import { RESYNC_MS, forkedTitle, loadRetryMs, mergeLoaded, mergeSome } from "./tasksync.ts";
 import { amAdmin, canDo, filterTasks, isMine, nextWho, isMultiplayer, myBot, myId, onlyText, personName, setMe, showRowOwner, teammateNote, type Me, type OwnerAction, type Who } from "./team.ts";
-import { HANDOVER_EVENT, OFFER_HEAD, handoverShown, offeredToMe, withOffers } from "./takeover.ts";
+import { HANDOVER_EVENT, OFFER_HEAD, TEAMMATE_ALLOW, TEAMMATE_DECLINE, handoverShown, heldMessageOf, offeredToMe, withOffers } from "./takeover.ts";
 import { Avatar } from "./Team.tsx";
 import { AccountRow } from "./AccountRow.tsx";
 import { LANGUAGES, getLang, langOf, serverText, setLang, t as tr, useLang, type Lang, uiLocale, whenAt } from "./i18n.ts";
@@ -237,7 +237,7 @@ const srvBeforeOf = (): ServerBefore | undefined => {
 };
 import { dockOf, withNote } from "./dock.ts";
 import { DOCK_KEY } from "./Dock.tsx";
-import { appVersionLabel, behindLabel, meshNotice, serverVersionLabel, updateBadge, updateLabel, updateNowLabel } from "./serverinfo.ts";
+import { appVersionLabel, behindLabel, meshNotice, serverVersionLabel, sharedChatsNotice, updateBadge, updateLabel, updateNowLabel } from "./serverinfo.ts";
 import { desktopReporter, deviceId, deviceRows, type SeenDevice } from "./devices.ts";
 import { clientOs, computerLabel, computerName } from "./device.ts";
 import { isTyping, inOverlay } from "./typing.ts";
@@ -2713,8 +2713,18 @@ export function App() {
   // same words on the phones): closing the "switched" one is kept per person on the server (it goes on every app); the
   // missing-network one closes for this session only and comes back at the next start while the network is missing.
   const [meshClosed, setMeshClosed] = useState(() => sessionStorage.getItem("td-mesh-notice-closed") === "1");
-  const meshNote = meshClosed ? null : meshNotice(me?.meshSwitch);
+  const meshShown = meshClosed ? null : meshNotice(me?.meshSwitch);
+  // A shared server's one-time notice (serverinfo.ts sharedChatsNotice): teammates read my chats, their messages wait
+  // for my OK. In the same place, after the network notice; closed once on every app.
+  const [sharedClosed, setSharedClosed] = useState(false);
+  const sharedNote = sharedClosed ? null : sharedChatsNotice(me?.sharedChats);
+  const meshNote = meshShown ?? sharedNote;
   const closeMeshNote = () => {
+    if (!meshShown) {
+      void api.sharedChatsSeen().then(() => window.dispatchEvent(new Event(ME_EVENT))).catch(() => {});
+      setSharedClosed(true);
+      return;
+    }
     if (me?.meshSwitch?.state === "switched") void api.meshSwitchSeen().then(() => window.dispatchEvent(new Event(ME_EVENT))).catch(() => {});
     else sessionStorage.setItem("td-mesh-notice-closed", "1");
     setMeshClosed(true);
@@ -4682,7 +4692,7 @@ export function App() {
         const merge = card.proposal.kind === "merge" && text === "merge";
         recordCant(merge ? tr("Merged {title}", { title: quote(task.title) }) : tr("Answered “{question}”", { question: clip(card.question, 40) }), merge ? tr("The state went to the other chat; unarchive this one with Archive's Undo there.") : tr("Dreamshift already acted on it."));
         await mutate(task.id, merge ? patches.archive() : {}, () => api.reply(task.id, text, mode, askId))
-          .then(() => ((t: string) => decided(task, t.replace(/\.$/, ""), false, merge))(merge ? tr("Merged. This chat is archived.") : text === "split" ? tr("Split off into a new chat.") : text === "move" ? tr("It goes on on your computer.") : text === "move-always" ? tr("It goes on on your computer. From now on your computer runs without asking (⇧D).") : text === "mac-run" ? tr("Runs on your computer.") : text === "mac-always" ? tr("Runs on your computer. From now on without asking (⇧D to switch off).") : text === "mac-no" ? tr("Not run. The agent goes on without it.") : text === "stay" ? tr("It stays here.") : text === "takeover-yes" ? tr("Taken over. The Bot is yours now.") : text === "takeover-no" ? tr("Said no. It stays with its owner.") : tr("Got it. Dreamshift won’t ask again.")))
+          .then(() => ((t: string) => decided(task, t.replace(/\.$/, ""), false, merge))(merge ? tr("Merged. This chat is archived.") : text === "split" ? tr("Split off into a new chat.") : text === "move" ? tr("It goes on on your computer.") : text === "move-always" ? tr("It goes on on your computer. From now on your computer runs without asking (⇧D).") : text === "mac-run" ? tr("Runs on your computer.") : text === "mac-always" ? tr("Runs on your computer. From now on without asking (⇧D to switch off).") : text === "mac-no" ? tr("Not run. The agent goes on without it.") : text === "stay" ? tr("It stays here.") : text === "takeover-yes" ? tr("Taken over. The Bot is yours now.") : text === "takeover-no" ? tr("Said no. It stays with its owner.") : text === TEAMMATE_ALLOW ? tr("Allowed. Your agent works on it.") : text === TEAMMATE_DECLINE ? tr("Declined. It was not sent.") : tr("Got it. Dreamshift won’t ask again.")))
           .catch((e) => flash((e as Error).message));
         return;
       }
@@ -5159,6 +5169,8 @@ export function App() {
   // Live accesses (approved, still running): one ⌘K "End now" each (LiveAccess.tsx).
   const liveNow = useLiveAccesses();
   const prompts = useApprovalPrompts(server);
+  // A teammate's message in the open chat that waits for my OK (⌘K's Allow and Decline).
+  const held = task && task.status !== "archived" ? heldMessageOf((events[task.id] ?? []).filter((e) => e.kind === "ask"), myId()) : null;
   const commands = useMemo(() => {
     // The open task's window: its own (⇧K), else the person's Compact at.
     const taskFull = task?.contextWindow ? task.contextWindow >= 1_000_000 : fullContext;
@@ -5667,6 +5679,25 @@ export function App() {
         // An incognito task stays in its box.
         when: !task?.incognito && placesShown,
         run: () => (task ? !(!isMine(task) && denied(task, "place")) && setPlacesOpen(true) : setSettings("places")),
+      },
+      // A teammate's message that waits for my OK (server teammatemsg.ts): the card's 1 and 2, here by name.
+      {
+        id: "teammate-allow",
+        label: tr("Allow {name}'s message", { name: held ? personName(held.proposal?.from ?? "") : "" }),
+        group: "This chat",
+        keys: "1",
+        hint: tr("Your agent gets it and works on it as you"),
+        when: !!held,
+        run: () => { if (held) void reply(TEAMMATE_ALLOW, "continue", held.id); },
+      },
+      {
+        id: "teammate-decline",
+        label: tr("Decline {name}'s message", { name: held ? personName(held.proposal?.from ?? "") : "" }),
+        group: "This chat",
+        keys: "2",
+        hint: tr("It is not sent"),
+        when: !!held,
+        run: () => { if (held) void reply(TEAMMATE_DECLINE, "continue", held.id); },
       },
       {
         id: "handover",
@@ -6690,6 +6721,7 @@ export function App() {
     // Groups stay English above (they order the list); the palette shows them in the person's language.
     return c.filter((x) => x.when !== false).map((x) => ({ ...x, group: tr(x.group) }));
   }, [
+    held,
     setupTaskOpen,
     setupListOn,
     switchNote?.computer.mac,

@@ -175,6 +175,7 @@ enum InterfaceActions {
         "proposal.brief",
         "proposal.budget",
         "proposal.takeover",
+        "proposal.teammate",
         "proposal.bug",
         "proposal.tick",
         "proposal.home-ip",

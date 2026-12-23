@@ -108,7 +108,7 @@ export function OpenCards(p: DockProps) {
   const body = split ? <DockSplit key={split.id} p={p} ask={split} /> : dock.proposal ? <DockProposal key={dock.proposal.id} p={p} ask={dock.proposal} /> : dock.done ? <DockDone key={dock.done.id} p={p} done={dock.done} /> : null;
   if (!body) return null;
   return (
-    <section className="dock" aria-label={dock.done ? tr("Done") : tr("Dreamshift suggests")}>
+    <section className="dock" aria-label={dock.done ? tr("Done") : dock.proposal?.proposal?.kind === "teammate" ? tr("Message from {name}", { name: personName(dock.proposal.proposal.from) }) : tr("Dreamshift suggests")}>
       {body}
     </section>
   );
@@ -840,7 +840,7 @@ function RemindChips({ task, items, onRemind }: { task: Task; items: { at: strin
   );
 }
 
-const PROPOSAL_ICON: Partial<Record<NonNullable<AskEv["proposal"]>["kind"], typeof I.merge>> = { merge: I.merge, split: I.split, move: I.server, mac: I.server, bug: I.bug, takeover: I.user, "risky-login": I.warn, "hard-site": I.warn, "site-blocked": I.warn, "security-mode": I.shield };
+const PROPOSAL_ICON: Partial<Record<NonNullable<AskEv["proposal"]>["kind"], typeof I.merge>> = { merge: I.merge, split: I.split, move: I.server, mac: I.server, bug: I.bug, takeover: I.user, teammate: I.user, "risky-login": I.warn, "hard-site": I.warn, "site-blocked": I.warn, "security-mode": I.shield };
 
 /** "Dreamshift suggests", in the decision look: the tag (suggests, warns, a handover), the question and its first
  *  line of context, then every choice as a row with its key 1–9 (proposalButtons in dock.ts), the main one first. */
@@ -879,9 +879,10 @@ function DockProposal({ p, ask }: { p: DockProps; ask: AskEv }) {
   const warns = ask.proposal?.kind === "risky-login" || ask.proposal?.kind === "hard-site" || ask.proposal?.kind === "site-blocked";
   // A bug offer, a handover and a warning say what it means in their first line of context; Server Security's three
   // choices (server/securityguard.ts proposeGuardMode) say what each one does, in full.
-  const full = ask.proposal?.kind === "security-mode";
+  // A teammate's held message shows all of what they sent.
+  const full = ask.proposal?.kind === "security-mode" || ask.proposal?.kind === "teammate";
   const why = (ask.proposal?.kind === "bug" || ask.proposal?.kind === "takeover" || warns) && ask.context ? ask.context.split("\n\n")[0] : "";
-  const tag = ask.proposal?.kind === "takeover" ? tr("Handover from {name}", { name: personName(ask.proposal.from) }) : warns ? tr("Dreamshift warns") : tr("Dreamshift suggests");
+  const tag = ask.proposal?.kind === "takeover" ? tr("Handover from {name}", { name: personName(ask.proposal.from) }) : ask.proposal?.kind === "teammate" ? tr("Message from {name}", { name: personName(ask.proposal.from) }) : warns ? tr("Dreamshift warns") : tr("Dreamshift suggests");
   return (
     <div className={`dock-card decision proposal${warns ? " warns" : ""}`} data-card={ask.id}>
       <div className="dock-body">

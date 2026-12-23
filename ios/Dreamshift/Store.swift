@@ -243,9 +243,19 @@ final class Store: ObservableObject {
     /// The admins' Dreamshift network notice closed (ServerInfo.meshNotice): the missing-network one until the app
     /// starts again, the "switched" one for good, on every app (POST /api/mesh/switch-seen).
     @Published var meshNoticeClosed = false
-    var shownMeshNotice: ServerInfo.MeshNotice? { meshNoticeClosed ? nil : ServerInfo.meshNotice(me?.meshSwitch) }
+    /// A shared server's one-time notice closed (ServerInfo.sharedChatsNotice): for good, on every app.
+    @Published var sharedNoticeClosed = false
+    private var meshShown: ServerInfo.MeshNotice? { meshNoticeClosed ? nil : ServerInfo.meshNotice(me?.meshSwitch) }
+    /// The network notice, else a shared server's one-time notice, in the same place (web App.tsx).
+    var shownMeshNotice: ServerInfo.MeshNotice? { meshShown ?? (sharedNoticeClosed ? nil : ServerInfo.sharedChatsNotice(me?.sharedChats)) }
 
     func closeMeshNotice() {
+        if meshShown == nil {
+            sharedNoticeClosed = true
+            guard let api else { return }
+            Task { try? await api.sharedChatsSeen(); await loadMe() }
+            return
+        }
         meshNoticeClosed = true
         guard me?.meshSwitch?.state == "switched", let api else { return }
         Task { try? await api.meshSwitchSeen(); await loadMe() }

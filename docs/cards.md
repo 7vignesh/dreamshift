@@ -352,6 +352,18 @@ with **Take it over** / **No**, shown only to the person the Bot is offered to (
 cases `web/takeover.cases.json`, run by the web, iPhone and Android): for everyone else it is not in the chat at all, and
 it puts the Bot in nobody's Needs you. It closes by itself when the offer ends.
 
+### A teammate's message
+
+On a shared server a chat's turns run as its owner, so what someone else sends there (a message, a card's answer, a next
+step, a stack decision, Resume, a side chat; also an admin, also their agent) starts no turn: the server holds it on a
+card in the owner's chat (proposal kind `teammate`, `server/teammatemsg.ts` `holdRequest`), and the answer says
+`held: true`. The card ("Message from Bob", the text, **Allow** / **Decline**, keys 1 and 2, ⌘K "Allow Bob's message")
+shows only to the owner (`proposalShown`, cases `web/takeover.cases.json`) and goes first in the dock, before the agent's
+own cards. It counts as a question: Needs you and a push for the owner, also while the agent works. Only the owner's own
+click decides (`answerTeammate`; a teammate, an admin and every agent get 403): Allow sends the request as it was sent,
+in the teammate's name ("[Bob wrote this, not Ann …]"), Decline drops it; the activity row says which. The owner's own
+agents (from their other chats and Bots) and the people on a Bot's team or its manager are not held. Stop is never held.
+
 ## 2. Questions
 
 Questions and answers stay in the chat on every client (web, desktop app, iPhone); there is no Questions sheet or column.

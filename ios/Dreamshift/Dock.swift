@@ -794,9 +794,14 @@ enum Takeover {
     static let yes = "takeover-yes"
     static let no = "takeover-no"
 
-    /// Whether a card with this proposal shows to `me` (nil: single-user, no person).
+    /// The replies of a teammate's held message's two buttons (server teammatemsg.ts, web/takeover.ts TEAMMATE_ALLOW).
+    static let teammateAllow = "teammate-allow"
+    static let teammateDecline = "teammate-decline"
+
+    /// Whether a card with this proposal shows to `me` (nil: single-user, no person). A teammate's message held for the
+    /// owner's OK (kind "teammate") shows only to the owner (`to`).
     static func shown(_ p: ChatEvent.Proposal?, me: String?) -> Bool {
-        guard p?.kind == "takeover" else { return true }
+        guard p?.kind == "takeover" || p?.kind == "teammate" else { return true }
         guard let me, !me.isEmpty else { return false }
         return p?.to == me
     }
@@ -832,6 +837,7 @@ struct SuggestBar: View {
         case "move": return "arrow.right.square"
         case "bug": return "ladybug"
         case "takeover": return "person.crop.circle.badge.checkmark"
+        case "teammate": return "person.crop.circle"
         case "risky-login", "hard-site", "site-blocked": return "exclamationmark.triangle"
         case "security-mode": return "checkmark.shield"
         default: return "desktopcomputer"
@@ -840,6 +846,7 @@ struct SuggestBar: View {
 
     private var tagText: String {
         if kind == "takeover" { return tr("Handover from {name}", ["name": fromName ?? event.proposal?.from ?? ""]) }
+        if kind == "teammate" { return tr("Message from {name}", ["name": fromName ?? event.proposal?.from ?? ""]) }
         return warns ? tr("Dreamshift warns") : tr("Dreamshift suggests")
     }
 
@@ -857,7 +864,8 @@ struct SuggestBar: View {
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         // Server Security's three choices (server/securityguard.ts proposeGuardMode) say what each one does, in full; a
         // bug offer, a handover and a warning say what it means in their first paragraph.
-        if kind == "security-mode", let c = event.context, !c.isEmpty {
+        // A teammate's held message: all of what they sent.
+        if kind == "security-mode" || kind == "teammate", let c = event.context, !c.isEmpty {
             Markdown(text: c, card: true).font(.subheadline).foregroundStyle(Palette.inkMuted)
         } else if kind == "bug" || kind == "takeover" || warns, let c = event.context, !c.isEmpty {
             Text(c.components(separatedBy: "\n\n").first ?? c).font(.subheadline).foregroundStyle(Palette.inkMuted)
@@ -948,6 +956,9 @@ struct SuggestBar: View {
         }
         if event.proposal?.kind == "takeover" {
             return event.options?[safe: i]?.reply == Takeover.no ? tr("Said no") : tr("Taken over")
+        }
+        if event.proposal?.kind == "teammate" {
+            return event.options?[safe: i]?.reply == Takeover.teammateAllow ? tr("Allowed") : tr("Declined")
         }
         guard i == 0 else { return tr("Sent: {label}", ["label": event.options?[safe: i]?.label ?? ""]) }
         switch event.proposal?.kind {

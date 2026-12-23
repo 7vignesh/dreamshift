@@ -803,5 +803,8 @@
   "File not found on this server": "Archivo no encontrado en este servidor",
   "Sends when you are back online": "Se envía cuando vuelvas a estar en línea",
   "Puts the text back into the reply box": "Devuelve el texto al cuadro de respuesta",
-  "Sends the message again": "Vuelve a enviar el mensaje"
+  "Sends the message again": "Vuelve a enviar el mensaje",
+  "Message from {name}": "Mensaje de {name}",
+  "Allowed": "Permitido",
+  "Declined": "Rechazado"
 }

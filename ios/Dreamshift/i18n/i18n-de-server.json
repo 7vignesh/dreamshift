@@ -662,5 +662,8 @@
   "took off what it waited for": "hat entfernt, worauf es wartete",
   "gave it to an agent once the rest is done": "hat es einem Agenten gegeben, sobald der Rest erledigt ist",
   "took it off the agent": "hat es dem Agenten wieder abgenommen",
-  "could not start its chat: {error}": "konnte seinen Chat nicht starten: {error}"
+  "could not start its chat: {error}": "konnte seinen Chat nicht starten: {error}",
+  "{who}'s message waits for {owner}'s OK": "Die Nachricht von {who} wartet auf das OK von {owner}",
+  "{owner} allowed {who}'s message": "{owner} hat die Nachricht von {who} erlaubt",
+  "{owner} declined {who}'s message": "{owner} hat die Nachricht von {who} abgelehnt"
 }

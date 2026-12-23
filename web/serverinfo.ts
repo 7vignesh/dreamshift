@@ -116,3 +116,13 @@ export function meshNotice(s: MeshSwitchFacts | null | undefined): MeshNotice | 
     command: MESH_COMMAND,
   };
 }
+
+/**
+ * A shared server's one-time notice (GET /api/me `sharedChats`, server/teammatemsg.ts): teammates read your chats, and
+ * what they send waits for your OK. Closed once, on all the person's devices. The same words on the phones
+ * (ServerInfo.sharedChatsNotice). Null: nothing to show.
+ */
+export function sharedChatsNotice(on: boolean | undefined): MeshNotice | null {
+  if (!on) return null;
+  return { title: tr("Chats are shared on this server"), text: tr("Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it."), command: null };
+}

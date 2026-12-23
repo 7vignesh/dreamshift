@@ -179,9 +179,20 @@ class Store(app: Application) : AndroidViewModel(app) {
      *  starts again, the "switched" one for good, on every app (POST /api/mesh/switch-seen). */
     val meshNoticeClosed = MutableStateFlow(false)
 
+    /** A shared server's one-time notice closed (ServerInfo.sharedChatsNotice): for good, on every app. */
+    val sharedNoticeClosed = MutableStateFlow(false)
+
+    /** Closes the notice on top: the network notice, else a shared server's one-time notice (MainActivity shows the
+     *  first of them, as the web does). */
     fun closeMeshNotice() {
+        val p = pairing.value
+        if (meshNoticeClosed.value || ServerInfo.meshNotice(me.value?.meshSwitch) == null) {
+            sharedNoticeClosed.value = true
+            if (p != null) viewModelScope.launch { runCatching { Api(p).sharedChatsSeen() }; loadMe() }
+            return
+        }
         meshNoticeClosed.value = true
-        val p = pairing.value ?: return
+        if (p == null) return
         if (me.value?.meshSwitch?.state != "switched") return
         viewModelScope.launch { runCatching { Api(p).meshSwitchSeen() }; loadMe() }
     }

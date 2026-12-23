@@ -201,6 +201,7 @@
     {"id": "proposal.brief", "what": "See and copy a split's brief", "find": {"*": "Copy the brief"}, "on": ["web", "ios", "android"], "area": "proposal"},
     {"id": "proposal.budget", "what": "A higher budget or Bot level: apply or decline", "find": {"web": "budget", "ios": "budget", "android": "budget"}, "on": ["web", "ios", "android"], "area": "proposal"},
     {"id": "proposal.takeover", "what": "Take it over or say no", "find": {"web": "takeover", "ios": "Takeover", "android": "takeover"}, "on": ["web", "ios", "android"], "area": "proposal"},
+    {"id": "proposal.teammate", "what": "A teammate's message in my chat: allow it or decline it", "find": {"web": "TEAMMATE_ALLOW", "ios": "teammateAllow", "android": "TEAMMATE_ALLOW"}, "route": "POST /api/tasks/x/reply", "on": ["web", "ios", "android"], "area": "proposal"},
     {"id": "proposal.bug", "what": "An offered bug report: send, see it first, not now", "find": {"web": "bug-look", "ios": "bug-look", "android": "bug-look"}, "on": ["web", "ios", "android"], "area": "proposal"},
     {"id": "proposal.tick", "what": "Blocked site: Report to Dreamshift", "find": "card-tick", "route": "POST /api/tasks/x/card-tick", "on": ["web", "ios", "android"], "area": "proposal"},
     {"id": "proposal.home-ip", "what": "Set up a residential IP opens its settings", "find": {"web": "settings/residential-ip", "ios": "ResidentialIpView", "android": "ResidentialIpPage"}, "route": "GET /api/browser/home-ip", "on": ["web", "ios", "android"], "area": "proposal"},

@@ -113,7 +113,8 @@ function answeredWalk(events: ChatEvent[]): Set<string> {
 
 /** The open cards. `live`: the task is not archived (an archived task has none, but a takeover card offered to me:
  *  its owner may archive it after the offer, and it is my only way to take it). `me`: the viewer (null: single-user);
- *  a task takeover card shows only to the person it is offered to (takeover.ts). */
+ *  a task takeover card shows only to the person it is offered to, a teammate's held message only to the owner, first
+ *  of all, the oldest first (takeover.ts). The same order on the iPhone (ChatModel) and Android (Dock.kt). */
 export const dockOf = perList(dockWalk, (live: boolean, me: string | null = null) => `${live}|${me ?? ''}`);
 function dockWalk(events: ChatEvent[], live: boolean, me: string | null = null): Dock {
   if (!live) {
@@ -122,6 +123,10 @@ function dockWalk(events: ChatEvent[], live: boolean, me: string | null = null):
   }
   const byMsg = answeredBelow(events);
   const open = events.filter((e): e is AskEv => isOpenAsk(e) && !byMsg.has(e.id) && proposalShown(e.proposal, me));
+  // A teammate's message waits for my OK (takeover.ts proposalShown: mine alone): before the agent's own question, which
+  // it may answer.
+  const held = open.find((a) => a.proposal?.kind === 'teammate');
+  if (held) return { asks: [], proposal: held, done: null };
   const asks = open.filter((a) => !a.proposal);
   if (asks.length) return { asks: asks.slice(-1), proposal: null, done: null };
   const stack = openStackOf(events);

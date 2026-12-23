@@ -8,7 +8,7 @@ import { t as tr } from './i18n.ts';
 
 /** `avatar`: the address of the person's profile picture (server/avatars.ts), when they have one; else the initial. */
 export type PersonInfo = { id: string; name: string; color?: string; admin: boolean; avatar?: string };
-export type Me = { person: string | null; name?: string; admin?: boolean; avatar?: string; multiplayer: boolean; people?: PersonInfo[]; workingChip?: boolean; brandRevealed?: boolean; /** Managed Dreamshift Cloud account management URL (e.g. https://app.taskdesk.dev). */ cloudUrl?: string; /** Admins: the server's automatic switch to the Dreamshift network (server/meshswitch.ts, serverinfo.ts meshNotice). */ meshSwitch?: import('./serverinfo.ts').MeshSwitchFacts };
+export type Me = { /** a shared server's one-time notice is still open (server/teammatemsg.ts) */ sharedChats?: boolean; person: string | null; name?: string; admin?: boolean; avatar?: string; multiplayer: boolean; people?: PersonInfo[]; workingChip?: boolean; brandRevealed?: boolean; /** Managed Dreamshift Cloud account management URL (e.g. https://app.taskdesk.dev). */ cloudUrl?: string; /** Admins: the server's automatic switch to the Dreamshift network (server/meshswitch.ts, serverinfo.ts meshNotice). */ meshSwitch?: import('./serverinfo.ts').MeshSwitchFacts };
 
 const SINGLE: Me = { person: null, multiplayer: false };
 let me: Me = SINGLE;
@@ -129,6 +129,8 @@ export function answeredBy(events: ChatEvent[], askId: string, task: Pick<Task, 
   const i = events.findIndex((e) => e.id === askId);
   const ask = events[i];
   if (i === -1 || ask.kind !== 'ask' || !ask.answered || ask.byOrchestrator) return undefined;
+  // A teammate's held message: only its owner answers it, and the message after it is the teammate's own.
+  if (ask.proposal?.kind === 'teammate') return ask.proposal.to;
   for (const e of events.slice(i + 1)) if (isPersonEv(e)) return authorOf(e, task);
   return undefined;
 }

@@ -106,6 +106,15 @@ test('answered by: the first person message after the answered card', () => {
   assert.equal(answeredBy(evs, 'q3', task('t', 'ana')), 'ana');
 });
 
+test("answered by: a teammate's held message is answered by the owner, not by the teammate whose message follows", () => {
+  asAna();
+  const evs = [
+    ev({ kind: 'ask', question: 'Ben wants to send this to your agent.', options: [], links: [], commands: [], answered: true, proposal: { kind: 'teammate', from: 'ben', to: 'ana' } } as never, 'h1'),
+    ev({ kind: 'user', by: 'person', person: 'ben', text: 'B', mode: 'continue' }, 'u1'),
+  ];
+  assert.equal(answeredBy(evs, 'h1', task('t', 'ana')), 'ana');
+});
+
 test('a teammate’s reply on my task is announced; my own and replies on other tasks are not', () => {
   asAna();
   const msg = (person?: string, by: 'person' | 'system' = 'person') => ev({ kind: 'user', by, person, text: 'x', mode: 'continue' }, 'm');
