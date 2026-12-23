@@ -52,6 +52,16 @@ test('plainTail keeps the kept tail starting on a whole character', () => {
   assert.equal(plainTail(`a\u{1F680}${'b'.repeat(1999)}`, 2000), 'b'.repeat(1999));
 });
 
+test('plainTail: a line drawn again after a carriage return keeps its last state, two-character codes go', () => {
+  // git clone's progress: each update ends with \r, the last one with a line end; the next line is still being drawn.
+  assert.equal(
+    plainTail("Cloning into 'app'...\r\nReceiving objects:  50% (1/2)\rReceiving objects: 100% (2/2), done.\r\nResolving deltas:  50% (1/2)\r"),
+    "Cloning into 'app'...\nReceiving objects: 100% (2/2), done.\nResolving deltas:  50% (1/2)",
+  );
+  // tput sgr0 (ESC ( B), sc / rc (ESC 7, ESC 8), the keypad (ESC = / ESC >), a CSI with a `>` parameter.
+  assert.equal(plainTail('\x1b[32mok\x1b(B\x1b[m \x1b7\x1b[24;1Hstep 2\x1b8\x1b[?1h\x1b=\x1b[>4;1m$ \x1b[?1l\x1b>'), 'ok step 2$ ');
+});
+
 test('a terminal no pane attaches to is killed after the grace period', async () => {
   setTerminalGrace(200);
   const t = sleeper();
