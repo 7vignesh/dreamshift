@@ -214,6 +214,9 @@ test('the board: lanes and what a drop changes', () => {
   assert.equal(rules.groupKeyFor('Taskdesk', ['TAS']), 'TAS2');
   assert.equal(rules.groupKeyFor('Ünïcode Things', []), 'UT');
   assert.equal(rules.groupKeyFor('42', []), 'G42');
+  assert.equal(rules.groupKeyFor('Łódź', []), 'LOD');
+  assert.equal(rules.groupKeyFor('Ørsted', []), 'ORS');
+  assert.equal(rules.groupKeyFor('Straße', []), 'STR');
   assert.ok(rules.matches({ key: 'TD-3', text: 'Ship the board', labels: ['ui'] }, 'td-3 board'));
   assert.ok(!rules.matches({ key: 'TD-3', text: 'Ship the board', labels: ['ui'] }, 'board api'));
 });
