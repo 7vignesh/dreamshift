@@ -82,6 +82,7 @@
   "Is your computer big enough for the chats that move there?": "¿Es tu ordenador lo bastante potente para los chats que se mueven allí?",
   "Is this server big enough for its agents?": "¿Es este servidor lo bastante potente para sus agentes?",
   "Is this computer big enough for its agents?": "¿Es este ordenador lo bastante potente para sus agentes?",
+  "CPU at its limit · 1 core": "CPU al límite · 1 núcleo",
   "CPU at its limit · {n} cores": "CPU al límite · {n} núcleos",
   "memory nearly full · {n} GB": "memoria casi llena · {n} GB",
   "CPU at busy times": "CPU en las horas punta",

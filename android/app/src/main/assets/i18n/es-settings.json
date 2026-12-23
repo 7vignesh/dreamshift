@@ -427,6 +427,7 @@
   "Is this computer big enough for its agents?": "¿Es este ordenador lo bastante potente para sus agentes?",
   "this server": "este servidor",
   "this computer": "este ordenador",
+  "CPU at its limit · 1 core": "CPU al límite · 1 núcleo",
   "CPU at its limit · {n} cores": "CPU al límite · {n} núcleos",
   "memory nearly full · {n} GB": "memoria casi llena · {n} GB",
   "CPU at busy times": "CPU en las horas punta",

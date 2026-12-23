@@ -36,7 +36,7 @@ struct LoadView: View {
             if let h = history {
                 Section { verdict(h) }
                 Section {
-                    stat(pct(h.stats.cpuBusyShare), tr("CPU at its limit · {n} cores", ["n": Int(h.stats.cores)]))
+                    stat(pct(h.stats.cpuBusyShare), Int(h.stats.cores) == 1 ? tr("CPU at its limit · 1 core") : tr("CPU at its limit · {n} cores", ["n": Int(h.stats.cores)]))
                     stat(pct(h.stats.memTightShare), tr("memory nearly full · {n} GB", ["n": number(h.stats.memGb)]))
                     if onComputer {
                         stat("\(Int(h.stats.cpuP95.rounded())) %", tr("CPU at busy times"))

@@ -550,6 +550,7 @@ export const DE_APP: Record<string, string> = {
   'Hide sidebar · ⌘B': 'Seitenleiste ausblenden · ⌘B',
   '{name}: not reachable ({error})': '{name}: nicht erreichbar ({error})',
   '{name}: not reachable': '{name}: nicht erreichbar',
+  'CPU {pct}% of 1 core': 'CPU {pct}% von 1 Kern',
   'CPU {pct}% of {n} cores': 'CPU {pct}% von {n} Kernen',
   'Memory {used} of {total} used': 'Speicher {used} von {total} genutzt',
   'Disk {free} free of {total}': 'Festplatte {free} frei von {total}',

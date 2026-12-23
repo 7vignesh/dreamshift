@@ -27,6 +27,7 @@ export const FR_LOAD: Record<string, string> = {
   "In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.": "Au cours des {n} derniers jours, {machine} a suivi la cadence : le CPU et la mémoire ont rarement atteint leur limite.",
   "Next step for {machine}: {sizes}. Measure again after the upgrade.": "Prochaine étape pour {machine} : {sizes}. Mesurez à nouveau après la mise à niveau.",
   "Minutes in which the CPU was 90 % busy or more, or twice as many processes wanted a core as there are cores.": "Minutes pendant lesquelles le CPU était occupé à 90 % ou plus, ou deux fois plus de processus demandaient un cœur qu’il n’y en a de disponibles.",
+  "CPU at its limit · 1 core": "CPU à sa limite · 1 cœur",
   "CPU at its limit · {n} cores": "CPU à sa limite · {n} cœurs",
   "Minutes in which 90 % of the memory or more was used, or processes stalled waiting for memory.": "Minutes pendant lesquelles 90 % ou plus de la mémoire était utilisée, ou des processus sont restés bloqués en attente de mémoire.",
   "memory nearly full · {n} GB": "mémoire presque pleine · {n} Go",

@@ -190,7 +190,7 @@ export function LoadPage({ server }: { server: boolean }) {
           <div className="usum">
             <Card size="sm" data-tip={tr("Minutes in which the CPU was 90 % busy or more, or twice as many processes wanted a core as there are cores.")}>
               <b>{pct(s.cpuBusyShare)}</b>
-              <span className="muted">{tr("CPU at its limit · {n} cores", { n: s.cores })}</span>
+              <span className="muted">{s.cores === 1 ? tr("CPU at its limit · 1 core") : tr("CPU at its limit · {n} cores", { n: s.cores })}</span>
             </Card>
             <Card size="sm" data-tip={tr("Minutes in which 90 % of the memory or more was used, or processes stalled waiting for memory.")}>
               <b>{pct(s.memTightShare)}</b>

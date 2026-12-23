@@ -546,6 +546,7 @@ export const FR_APP: Record<string, string> = {
   "Hide sidebar · ⌘B": "Masquer la barre latérale · ⌘B",
   "{name}: not reachable ({error})": "{name} : injoignable ({error})",
   "{name}: not reachable": "{name} : injoignable",
+  "CPU {pct}% of 1 core": "CPU {pct}% sur 1 cœur",
   "CPU {pct}% of {n} cores": "CPU {pct}% sur {n} cœurs",
   "Memory {used} of {total} used": "Mémoire {used} utilisée sur {total}",
   "Disk {free} free of {total}": "Disque {free} libre sur {total}",

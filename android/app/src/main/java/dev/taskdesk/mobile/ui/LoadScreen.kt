@@ -118,7 +118,7 @@ fun LoadScreen(api: Api, server: Boolean, onBack: () -> Unit) {
         item { Panel { Verdict(r, machine) } }
         val s = r.stats
         item { Spacer8() }
-        item { InfoRow(tr("CPU at its limit · {n} cores", "n" to s.cores.roundToInt()), pct(s.cpuBusyShare)) }
+        item { InfoRow(if (s.cores.roundToInt() == 1) tr("CPU at its limit · 1 core") else tr("CPU at its limit · {n} cores", "n" to s.cores.roundToInt()), pct(s.cpuBusyShare)) }
         item { InfoRow(tr("memory nearly full · {n} GB", "n" to num(s.memGb)), pct(s.memTightShare)) }
         if (onComputer) item { InfoRow(tr("CPU at busy times"), "${s.cpuP95.roundToInt()} %") } // i18n-ignore: a number
         else item { InfoRow(tr("load at busy times"), num(s.loadP95)) }
