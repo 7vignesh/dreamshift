@@ -491,7 +491,10 @@ export function csvDate(s: string, dayFirst = false, tz?: string | null): string
   if (m) return dayFirst ? ymd(+m[4], +m[3], +m[1]) : ymd(+m[4], +m[1], +m[3]);
   m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(v);
   if (m) return ymd(+m[3], +m[2], +m[1]);
-  let t = Date.parse(v);
+  // Notion writes the zone in brackets: "December 16, 2026 11:30 PM (GMT+5:30)". Date.parse skips what is in brackets,
+  // so the time was read in the service's zone; behind an offset ("-0500 (EST)") the brackets only name it and stay.
+  const text = v.replace(/(\d:\d{2}(?::\d{2})?(?:\s*[ap]m)?\s*)\(((?:utc|gmt)(?:[+-]\d{1,2}(?::\d{2})?)?|[ecmp][sd]t)\)$/i, '$1$2');
+  let t = Date.parse(text);
   // Date.parse puts a day without a year ("Dec 16", "16 Dec") in 2001. A spreadsheet reads it in the current year;
   // so do we, the year as it is in `tz`. The only number left without the time and zone is then the day.
   const numbers = v.replace(/\d{1,2}:\d{2}(?::\d{2})?|[+-]\d{2}:?\d{2}\b/g, ' ').match(/\d+/g) ?? [];
