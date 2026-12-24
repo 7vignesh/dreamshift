@@ -73,7 +73,7 @@ import { computerCua, computerPlatform, execOnMac, liveComputerPlatform, macAway
 import { CUA_CONNECTORS, CUA_OFF_TOOLS, CUA_SERVER_NAMES, localCuaReady } from './computercua.ts';
 import { cuaPermissions } from './macperms.ts';
 import { computerUseOn } from '../web/features.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipEnd } from '../web/imagerefs.ts';
 import { claudeRun, reasoningOf } from '../web/modeloptions.ts';
 import { changeStatsScript, parseRestore, parseSnapshot, restoreScript, snapshotScript } from './gitsnap.ts';
 import { CLOSE_WAIT_MS, clearClosing, closingNote, closingNow, continueNote, markClosing, parseWips, touchedOf, wipAllScript, wipLines, type WipAt } from './closing.ts';
@@ -4722,7 +4722,7 @@ export function handleCodexEvent(taskId: string, provider: Provider, e: CodexTur
         summary: clip(item.command.split('\n')[0], 160),
         input: JSON.stringify({ command: item.command }, null, 2).slice(0, 4000),
         // The kept tail never starts on the second half of an emoji (as in engines/codex/items.ts).
-        ...(done ? { result: item.aggregated_output.slice(-4000).replace(/^[\uDC00-\uDFFF]/, ''), isError: item.status === 'failed' || (item.exit_code ?? 0) !== 0 } : {}),
+        ...(done ? { result: clipEnd(item.aggregated_output, 4000), isError: item.status === 'failed' || (item.exit_code ?? 0) !== 0 } : {}),
         // The item's status and exit code as Codex says them (shared/items/chatitem.ts).
         ...codexStatus(item.status, done, item.exit_code),
       });

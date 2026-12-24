@@ -22,7 +22,7 @@ import { cleanEnv } from './env.ts';
 import { getPerson } from './people.ts';
 import { type Provider, accountOf, codexAccountEnv, codexBin, codexCli, perPerson } from './providers.ts';
 import { runAs, stopRunAs } from './runas.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipEnd } from '../web/imagerefs.ts';
 
 export type CodexLoginState = 'starting' | 'url' | 'done' | 'failed' | 'cancelled';
 
@@ -349,7 +349,7 @@ export async function startCodexLogin(opts: { provider: Provider; person: string
   let stderr = '';
   child.stderr?.setEncoding('utf8');
   // The last 1,000 units, never starting on the second half of an emoji.
-  child.stderr?.on('data', (d: string) => (stderr = (stderr + d).slice(-1000).replace(/^[\uDC00-\uDFFF]/, '')));
+  child.stderr?.on('data', (d: string) => (stderr = clipEnd(stderr + d, 1000)));
   const onEnded = (code: number | null) => {
     if (f.killTimer) {
       clearTimeout(f.killTimer);

@@ -9,7 +9,7 @@
 // opens it and shows the notification itself, so Google sees no text at all.
 // TASKDESK_PUSH_RELAY: the relay's address (default below), `off` = never use it. Spec: push-relay/README.md.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
-import { clip } from './channels.ts';
+import { clip } from '../web/imagerefs.ts';
 import { fcmData } from './fcm.ts';
 
 export const DEFAULT_RELAY = 'https://push-relay.taskdesk.dev/api/taskdesk-push/v1';

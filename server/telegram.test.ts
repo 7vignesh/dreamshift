@@ -346,8 +346,6 @@ test('chunks: a cut with no space or line end near it never splits an emoji in t
   assert.equal(parts.length, 2);
   assert.ok(parts.every((p) => !/[\uD800-\uDBFF]$|^[\uDC00-\uDFFF]/.test(p)));
   assert.equal(parts.join(''), text);
-  assert.equal(ch.clip('1. Ship it 🚀', 12), '1. Ship it ');
-  assert.equal(ch.clip('1. Ship it 🚀', 13), '1. Ship it 🚀');
 });
 
 test('a question with markdown of its own is not wrapped in bold', () => {

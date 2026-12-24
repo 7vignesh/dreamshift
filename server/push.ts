@@ -24,7 +24,7 @@ import path from 'node:path';
 import { createHash, createPrivateKey, sign, type KeyObject } from 'node:crypto';
 import { DATA_DIR, eventsVersion, getEvents, getTask, listTasks, isTakeover, onChange, type Task } from './store.ts';
 import { setAside } from './setaside.ts';
-import { clip } from './channels.ts';
+import { clip } from '../web/imagerefs.ts';
 import { chatLive } from './channels.ts';
 import { FCM_TOKEN_RE, fcmConfig, fcmData, fcmSend, type FcmConfig } from './fcm.ts';
 import { notifyBrowsers, type WebNote, type WebSub } from './webpush.ts';

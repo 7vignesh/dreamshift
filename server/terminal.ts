@@ -13,6 +13,7 @@ import { getPerson, isMultiplayer, type Person } from './people.ts';
 import { runAsCommand, stopRunAs, tmpKeyForTask } from './runas.ts';
 import { currentPerson } from './settings.ts';
 import { getTask, onChange, type Task } from './store.ts';
+import { clipEnd } from '../web/imagerefs.ts';
 
 type Term = {
   id: string;
@@ -113,7 +114,7 @@ export function openTerminal(opts: {
     // After typing a secret, even an echoing program must not put it in scrollback or the command result.
     if (term.phone?.hide) return;
     const all = term.buffer + d;
-    term.buffer = all.slice(-MAX_BUFFER).replace(/^[\uDC00-\uDFFF]/, '');
+    term.buffer = clipEnd(all, MAX_BUFFER);
     term.seen = term.sockets.size > 0 ? term.buffer.length : Math.max(0, term.seen - (all.length - term.buffer.length));
     for (const s of term.sockets) s.send(JSON.stringify({ type: 'data', data: d }));
   });
@@ -300,5 +301,5 @@ export function plainTail(output: string, maxChars = 2000): string {
       return l.slice(l.lastIndexOf('\r') + 1);
     })
     .join('\n');
-  return plain.length > maxChars ? plain.slice(-maxChars).replace(/^[\uDC00-\uDFFF]/, '') : plain;
+  return plain.length > maxChars ? clipEnd(plain, maxChars) : plain;
 }

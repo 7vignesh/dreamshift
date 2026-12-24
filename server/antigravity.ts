@@ -117,7 +117,7 @@ export const googleUsage = (list: UsageWindow[]): UsageWindow[] => list.filter((
 
 /** agy says it has no sign-in. */
 import { GOOGLE_VERIFICATION } from '../web/tourSignIn.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipEnd } from '../web/imagerefs.ts';
 import { quotaText } from './fallback.ts';
 export { GOOGLE_VERIFICATION };
 
@@ -256,7 +256,7 @@ export class Acp {
     child.stdout!.on('data', (d: string) => this.read(d));
     const err = (d: Buffer | string) => {
       // The last 4,000 units, never starting on the second half of an emoji.
-      this.stderr = (this.stderr + d.toString()).slice(-4000).replace(/^[\uDC00-\uDFFF]/, '');
+      this.stderr = clipEnd(this.stderr + d.toString(), 4000);
     };
     child.stderr?.on('data', err);
     child.on('stderr', err);
@@ -539,7 +539,7 @@ export function toolEvent(u: Record<string, unknown>, servers: string[] = []): T
   const json = (v: unknown, max = 4000) => clip(JSON.stringify(v, null, 2), max);
   // A finished call: its result, whether it failed, and for the item its status and exit code.
   // The kept tail of a result never starts on the second half of an emoji.
-  const finish = (ev: ToolEv): ToolEv => (done ? { ...ev, result: resultText(u).slice(-4000).replace(/^[\uDC00-\uDFFF]/, ''), isError: failed, status: failed ? 'failed' : 'completed', ...(typeof exit === 'number' ? { exitCode: exit } : {}) } : ev);
+  const finish = (ev: ToolEv): ToolEv => (done ? { ...ev, result: clipEnd(resultText(u), 4000), isError: failed, status: failed ? 'failed' : 'completed', ...(typeof exit === 'number' ? { exitCode: exit } : {}) } : ev);
   if (/^mcp_taskdesk_/.test(name)) return null;
   const grok = str(((u._meta as Record<string, unknown> | undefined)?.['x.ai/tool'] as { namespace?: unknown } | undefined)?.namespace) === 'grok_build';
   // Grok Build sends every todo_write again as an ACP plan update, which already is the step list.

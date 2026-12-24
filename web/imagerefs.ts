@@ -31,6 +31,10 @@ export function clip(text: string, max: number): string {
   return text.slice(0, max > 0 && c >= 0xd800 && c <= 0xdbff ? max - 1 : max);
 }
 
+/** The last `max` characters of `text`, never from the middle of an emoji: a low surrogate left at the start by the
+ *  cut goes. The server keeps output, stderr and log tails with it. */
+export const clipEnd = (text: string, max: number) => text.slice(-max).replace(/^[\uDC00-\uDFFF]/, '');
+
 /** A line cut to `max` characters with "…", never through an emoji (clip). The server's first title (`promptTitle`
  *  in server/firsttitle.ts) uses it too, so both agree. */
 export function cutLine(line: string, max: number): string {

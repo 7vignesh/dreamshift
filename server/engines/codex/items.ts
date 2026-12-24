@@ -3,7 +3,7 @@
 import type { ChatItem, ItemStatus, Phase } from '../../../shared/contracts/chatitem.gen.ts';
 import { engineStatus, toItem } from '../../../shared/items/chatitem.ts';
 import { isOwnFlagNotice } from '../../../shared/items/hiddenrows.ts';
-import { clip } from '../../../web/imagerefs.ts';
+import { clip, clipEnd } from '../../../web/imagerefs.ts';
 import { AppServerMapper, type CodexTurnEvent } from '../../codexturn.ts';
 import {
   buildReasoningItem,
@@ -142,7 +142,7 @@ export const codexAdapter: EngineAdapter<CodexNativeEvent> = {
             summary: item.command.split('\n')[0].slice(0, 160),
             input: JSON.stringify({ command: item.command }, null, 2).slice(0, 4000),
             // The kept tail never starts on the second half of an emoji.
-            ...(done ? { result: item.aggregated_output.slice(-4000).replace(/^[\uDC00-\uDFFF]/, ''), isError: failed } : {}),
+            ...(done ? { result: clipEnd(item.aggregated_output, 4000), isError: failed } : {}),
             status,
             ...(typeof item.exit_code === 'number' ? { exitCode: item.exit_code } : {}),
           });

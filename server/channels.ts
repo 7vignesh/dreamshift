@@ -35,6 +35,7 @@ import { archivedSecretOf } from './pwstore.ts';
 import { setAside } from './setaside.ts';
 import { getSettings, type Language } from './settings.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export type ChannelId = 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'email' | 'imessage';
 export const CHANNEL_IDS: ChannelId[] = ['whatsapp', 'telegram', 'slack', 'discord', 'email', 'imessage'];
@@ -377,9 +378,6 @@ export function pairSafe(text: string, at: number): number {
   const c = text.charCodeAt(at - 1);
   return at > 0 && at < text.length && c >= 0xd800 && c <= 0xdbff ? at - 1 : at;
 }
-
-/** The first `max` characters of `text`, without half an emoji at the end. */
-export const clip = (text: string, max: number) => text.slice(0, pairSafe(text, max));
 
 /** Long text in parts, cut at paragraph or line ends; a code block cut in two stays a code block in both. */
 export function chunks(text: string, max = 3500): string[] {

@@ -48,7 +48,7 @@ import { workText } from './worklist.ts';
 import { can, deniedMessage, isAdmin, personHome } from './authz.ts';
 import { proposeSplit } from './streams.ts';
 import { instantAt, readChat, renderChat, searchChat } from './chatlog.ts';
-import { MAX_MS, approveCardCommand, askMacCard, autoBy, computerPlatform, macAutoRuns, macGraceLeft, macGraceMs, macStatus, outputTail, resolveMac, resultText, runOnMac, untilComputerBack, waitsForComputer, type MacResult } from './macchannel.ts';
+import { MAX_MS, approveCardCommand, askMacCard, autoBy, computerPlatform, macAutoRuns, macGraceLeft, macGraceMs, macStatus, resolveMac, resultText, runOnMac, untilComputerBack, waitsForComputer, type MacResult } from './macchannel.ts';
 import { frontingCommand, frontingRefusal } from './macpointer.ts';
 import { type ComputerPlatform, computerName } from '../web/device.ts';
 import { actionLabel, actionNames, actionsHelp, checkAction } from './macactions.ts';
@@ -74,7 +74,7 @@ const prRefused = new Map<string, Set<string>>();
 const scheduleRefused = new Map<string, string>();
 import { memoryChanged, memoryMode, memoryOp, whoOf } from './memory.ts';
 import { meshNet, notDoneWhilePrOpen, pagesByUrl } from './prompts.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipEnd } from '../web/imagerefs.ts';
 
 /** What a tool call changes of the running turn: the card it showed, or the done report. */
 
@@ -1404,7 +1404,7 @@ export function runOnMacTool(taskId: string, n: string, outcome: () => ToolOutco
         // The computer went away just now: wait for it once more, else it waits on a card like an offline run.
         if (away(r) && (await back())) r = await runOnMac(person, taskId, job, by);
         if (!away(r)) {
-          addEvent(taskId, { kind: 'command', label: cmd.label, command: cmd.command, exitCode: r.exitCode, where: 'mac', approvedBy: by, ...(cmd.secret ? { secret: true } : { output: outputTail(r.error ? `${r.output}\n${r.error}` : r.output, 1500) }) });
+          addEvent(taskId, { kind: 'command', label: cmd.label, command: cmd.command, exitCode: r.exitCode, where: 'mac', approvedBy: by, ...(cmd.secret ? { secret: true } : { output: clipEnd(r.error ? `${r.output}\n${r.error}` : r.output, 1500) }) });
           // An older card of this task waits for the same command: it is done now, so it must not stay "Needs you".
           const dup = r.exitCode === 0 ? closableAsks(taskId).filter((a) => a.commands.some((c) => c.where === 'mac' && c.command === cmd.command)) : [];
           for (const a of dup) closeAsk(taskId, a.id, `Ran without the card (exit code 0).`);

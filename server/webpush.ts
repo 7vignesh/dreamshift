@@ -13,7 +13,7 @@
 import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { clip } from './channels.ts';
+import { clip } from '../web/imagerefs.ts';
 import { DATA_DIR } from './store.ts';
 import { setAside } from './setaside.ts';
 import { onServer } from './people.ts';

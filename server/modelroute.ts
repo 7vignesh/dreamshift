@@ -6,7 +6,7 @@
 // the person picks by hand always wins and turns routing off for that task.
 //
 // Pure parts here (tested in modelroute.test.ts); the calls and the task updates are in runner.ts and tools.ts.
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipEnd } from '../web/imagerefs.ts';
 import { firstJsonObject } from './modeljson.ts';
 
 /** The provider and model id of "Automatic" on the wire (settings `use`, New task, POST /api/tasks). */
@@ -86,7 +86,6 @@ export const routeSystemFor = (mode: RouteMode) => (mode === 'economy' ? economy
 
 /** The last `max` characters of `text`, without half an emoji at the start (`clip` is the same for the end): strict
  *  model APIs refuse a request with half a surrogate pair. */
-const clipStart = (text: string, max: number) => text.slice(-max).replace(/^[\uDC00-\uDFFF]/, '');
 
 /** The question for the start call: the task text (cut) and its folder. */
 export function routePrompt(t: { prompt: string; cwd: string; title?: string }, mode?: RouteMode): string {
@@ -186,7 +185,7 @@ Pick "fast" when the work stays small, reads or answers, or goes well. When in d
 /** The early check's question: the task and the conversation so far (its newest part when long). */
 export function earlyPrompt(t: { prompt: string; cwd: string }, transcript: string): string {
   const task = t.prompt.length > 3000 ? `${clip(t.prompt, 3000)}\n…(cut)` : t.prompt;
-  const conv = transcript.length > 12000 ? `…(older part cut)\n${clipStart(transcript, 12000)}` : transcript;
+  const conv = transcript.length > 12000 ? `…(older part cut)\n${clipEnd(transcript, 12000)}` : transcript;
   return `Working folder: ${t.cwd}\n\nTask:\n${task}\n\nConversation so far:\n${conv}\n\nMove up to the strong model? JSON only.`;
 }
 
