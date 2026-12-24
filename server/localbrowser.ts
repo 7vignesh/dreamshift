@@ -292,7 +292,9 @@ export function resolveLocalBrowser(pathname: string): Resolved {
   if (!inside(realRoot, file)) return { kind: 'missing' };
   let fd: number;
   try {
-    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    // O_NONBLOCK: a named pipe (FIFO) would block the open, and with it the whole service, until something writes to it;
+    // so it opens at once and the type check below refuses it.
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   } catch {
     return { kind: 'missing' };
   }
@@ -398,10 +400,93 @@ function page(title: string, body: string, shim: string): string {
 // Raw HTML in Markdown is shown as text: the page gets no markup (or scripts) the file did not mean as Markdown.
 const md2html = new Marked({ gfm: true, renderer: { html: ({ text }: { text: string }) => esc(text) } });
 
-/** A Markdown file as a page. Raw HTML in it is shown as text, so the page stays without scripts of its own. */
+/** How deep lists and quotes may nest, counted per line from its leading `>`s, list markers and indent (two columns a
+ *  level, so it counts high rather than low). marked recurses once a level: thousands overflow the stack, and its time
+ *  grows much faster than the text (1,000 nested items took 45 s); real files stay far below this. */
+const MAX_MD_NESTING = 40;
+/** marked's time for one paragraph inside a list item grows with the square of its lines (8,000 lines took 1.5 s,
+ *  50,000 minutes). Each such line adds the length of its paragraph so far; past this sum the file shows as text. */
+const MAX_MD_LIST_WORK = 4_000_000;
+
+/** Whether a Markdown text would take marked too long (or overflow its stack): a cheap pass over the lines before it
+ *  is parsed, so the service never stalls on one file. Lines inside a fenced block count as well; a file past a limit
+ *  only shows as plain text. Tested in `server/localbrowser.test.ts`. */
+export function markdownTooHeavy(md: string): boolean {
+  let inList = false;
+  let afterBlank = false;
+  let run = 0;
+  let work = 0;
+  let start = 0;
+  while (start <= md.length) {
+    let next = md.indexOf('\n', start);
+    if (next < 0) next = md.length;
+    // A Windows line end's \r is not part of the line.
+    const end = next > start && md.charCodeAt(next - 1) === 13 ? next - 1 : next;
+    let i = start;
+    let cols = 0;
+    let quotes = 0;
+    let markers = 0;
+    let indent = 0;
+    for (;;) {
+      const c = md.charCodeAt(i);
+      if (c === 32) cols++;
+      else if (c === 9) cols += 4;
+      else if (c === 62 /* > */) {
+        quotes++;
+        indent = 0;
+      } else {
+        // A list marker: -, * or + or up to nine digits and . or ), then a space, a tab or the end of the line.
+        let j = i;
+        if (c === 45 || c === 42 || c === 43) j++;
+        else {
+          while (j < end && j - i < 9 && md.charCodeAt(j) >= 48 && md.charCodeAt(j) <= 57) j++;
+          if (j > i && (md.charCodeAt(j) === 46 || md.charCodeAt(j) === 41)) j++;
+          else j = i;
+        }
+        const after = md.charCodeAt(j);
+        if (j === i || !(j === end || after === 32 || after === 9)) break;
+        markers++;
+        i = j;
+        continue;
+      }
+      if (c === 32 || c === 9) indent++;
+      i++;
+    }
+    if (quotes + markers > 0 && quotes + markers + Math.floor(cols / 2) > MAX_MD_NESTING) return true;
+    if (i >= end && markers === 0) {
+      // A blank line (or only `>`s): the paragraph ends, the list may go on.
+      run = 0;
+      afterBlank = true;
+    } else {
+      if (markers > 0) {
+        inList = true;
+        run = 0;
+      } else if (afterBlank && indent === 0) inList = false;
+      if (inList) {
+        run++;
+        work += run;
+        if (work > MAX_MD_LIST_WORK) return true;
+      }
+      afterBlank = false;
+    }
+    start = next + 1;
+  }
+  return false;
+}
+
+/** A Markdown file as a page. Raw HTML in it is shown as text, so the page stays without scripts of its own. A file
+ *  marked would take too long on, or fails on, shows as text instead (`markdownTooHeavy`). */
 export function markdownPage(name: string, md: string, shim: string): string {
-  const tokens = md2html.lexer(md);
-  const html = md2html.parser(tokens);
+  if (markdownTooHeavy(md)) return textPage(name, md, shim);
+  let tokens: ReturnType<typeof md2html.lexer>;
+  let html: string;
+  try {
+    tokens = md2html.lexer(md);
+    html = md2html.parser(tokens);
+  } catch {
+    // Whatever marked throws on (a RangeError from a nesting the guard missed): the text, never a dead request.
+    return textPage(name, md, shim);
+  }
   // The title is the page's first h1, read from the same tokens: a `# comment` in a code block is code, not a heading.
   const h1 = tokens.find((t): t is Tokens.Heading => t.type === 'heading' && t.depth === 1);
   const title = h1?.text.trim() || name;

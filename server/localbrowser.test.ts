@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -291,4 +292,71 @@ test('unreadable parent folders or files report a permission error instead of "d
     fs.chmodSync(privDir, 0o700);
     fs.chmodSync(unreadableFile, 0o644);
   }
+});
+
+test('a named pipe (FIFO) is refused at once and never holds up the service', { skip: process.platform === 'win32' ? 'no named pipes' : false }, async () => {
+  const fifo = path.join(work, 'site/pipe.txt');
+  execFileSync('mkfifo', [fifo]);
+  // Without O_NONBLOCK the open waits for a writer, and the whole service with it: this writer comes after 3 s and
+  // ends the wait, so the test measures it instead of hanging.
+  const writer = spawn('sh', ['-c', 'sleep 3; : > "$0"', fifo], { stdio: 'ignore' });
+  try {
+    const t0 = Date.now();
+    const r = await get(pv.localBrowserUrlFor(task, 'site/pipe.txt'));
+    assert.equal(r.status, 404);
+    assert.ok(Date.now() - t0 < 2_000, `took ${Date.now() - t0} ms`);
+  } finally {
+    writer.kill('SIGKILL');
+    fs.rmSync(fifo, { force: true });
+  }
+});
+
+test('Markdown marked cannot handle in time (deep nesting, a huge paragraph in a list) shows as text; the service stays up', async () => {
+  const timed = (md: string) => {
+    const t0 = Date.now();
+    const out = pv.markdownPage('deep.md', md, '');
+    return { out, ms: Date.now() - t0 };
+  };
+  // Thousands of nested quotes overflowed marked's stack (a RangeError that ended the service).
+  const quotes = timed('>'.repeat(5000) + ' deep');
+  assert.match(quotes.out, /<pre>&gt;&gt;&gt;/);
+  // 1,000 nested list items stalled it for most of a minute; one list paragraph of many lines for seconds.
+  const nested = timed(Array.from({ length: 1000 }, (_, i) => `${' '.repeat(2 * i)}- item`).join('\n'));
+  assert.match(nested.out, /<pre>- item/);
+  assert.ok(nested.ms < 1_000, `nested list took ${nested.ms} ms`);
+  const long = timed('- item\n' + '  more text\n'.repeat(20_000));
+  assert.match(long.out, /<pre>- item/);
+  assert.ok(long.ms < 1_000, `long list paragraph took ${long.ms} ms`);
+  // Over HTTP too: the page answers as text, and the next request is served.
+  fs.writeFileSync(path.join(work, 'site/deep.md'), '>'.repeat(5000) + ' deep\n');
+  const r = await get(pv.localBrowserUrlFor(task, 'site/deep.md'));
+  assert.equal(r.status, 200);
+  assert.match(r.body, /<pre>&gt;/);
+  assert.equal((await get(pv.localBrowserUrlFor(task, 'site/notes.md'))).status, 200);
+});
+
+test('ordinary Markdown is not held back by the guard: nested lists, quotes, long lists, Windows line ends', () => {
+  const doc = [
+    '# Plan',
+    '',
+    '- one',
+    '  - two',
+    '    - three',
+    '      1. four',
+    '         paragraph in four',
+    '',
+    '> quoted',
+    '> > twice',
+    '',
+    '```ts',
+    `${' '.repeat(60)}const deep = 1;`,
+    '```',
+  ].join('\n');
+  assert.equal(pv.markdownTooHeavy(doc), false);
+  assert.match(pv.markdownPage('plan.md', doc, ''), /<li>three/);
+  assert.equal(pv.markdownTooHeavy('- item\r\n  more\r\n\r\n'.repeat(50_000)), false);
+  assert.equal(pv.markdownTooHeavy('- an item of a long list\n'.repeat(80_000)), false);
+  assert.equal(pv.markdownTooHeavy('A long paragraph line.\n'.repeat(80_000)), false);
+  assert.equal(pv.markdownTooHeavy(`${'  '.repeat(40)}- x`), true);
+  assert.equal(pv.markdownTooHeavy(`${'  '.repeat(30)}- x`), false);
 });
