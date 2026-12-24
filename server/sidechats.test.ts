@@ -16,6 +16,7 @@ process.env.TASKDESK_CLAUDE = path.join(dir, 'no-claude');
 const store = await import('./store.ts');
 const { dreamshiftTools, callApi } = await import('./tools.ts');
 const { LOCAL_CTX } = await import('./ctx.ts');
+const { fireReminders } = await import('./runner.ts');
 
 const newTask = () => {
   const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
@@ -68,7 +69,10 @@ test('the agent tool opens a titled side chat in its own task', async () => {
 
 test('archive puts the open side chats away with the main task; unarchive brings back only those', async () => {
   const main = newTask();
-  await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: 'kept' });
+  const kept = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: 'kept' });
+  const keptId = (kept.body as { newTaskId: string }).newTaskId;
+  const until = Date.now() + 3_600_000;
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${keptId}/remind`, { until, title: 'kept' })).status, 200);
   const early = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: 'closed before' });
   const earlyId = (early.body as { newTaskId: string }).newTaskId;
   store.updateTask(earlyId, { status: 'archived' });
@@ -77,6 +81,7 @@ test('archive puts the open side chats away with the main task; unarchive brings
   assert.ok(sides(main.id).every((t) => t.status === 'archived'));
   await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/unarchive`, {});
   assert.deepEqual(sides(main.id).filter((t) => t.status !== 'archived').map((t) => t.title), ['kept']);
+  assert.equal(store.getTask(keptId)?.remindAt, until);
 });
 
 test('undo of an archive (restore) brings the side chats back too', async () => {
@@ -87,9 +92,49 @@ test('undo of an archive (restore) brings the side chats back too', async () => 
   assert.equal(sides(main.id)[0].status, 'input');
 });
 
+test('undo restores a side chat reminder and delivers its follow-up once', async (t) => {
+  const main = newTask();
+  const opened = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, {});
+  const id = (opened.body as { newTaskId: string }).newTaskId;
+  const until = Date.now() + 3_600_000;
+  const followUp = { reply: 'Check the deployment', askId: 'ask-42', by: 'bob' };
+  store.updateTask(id, { remindAt: until, remindThen: followUp });
+
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/archive`, {})).status, 200);
+  assert.equal(store.getTask(id)?.remindAt, null);
+  assert.equal(store.getTask(id)?.remindThen, undefined);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/restore`, { status: 'input', pending: 'done' })).status, 200);
+  assert.equal(store.getTask(id)?.remindAt, until);
+  assert.deepEqual(store.getTask(id)?.remindThen, followUp);
+
+  const deliver = t.mock.fn<typeof import('./runner.ts').send>(async () => undefined);
+  fireReminders(until, deliver);
+  fireReminders(until, deliver);
+  assert.deepEqual(deliver.mock.calls.filter((c) => c.arguments[0] === id).map((c) => c.arguments[1]), [
+    '[The reminder bob set on this chat is due.]\nCheck the deployment',
+  ]);
+});
+
+test('undo leaves a side chat follow-up canceled if it came due in Archive', async (t) => {
+  const main = newTask();
+  const opened = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, {});
+  const id = (opened.body as { newTaskId: string }).newTaskId;
+  const until = Date.now() + 3_600_000;
+  store.updateTask(id, { remindAt: until, remindThen: { reply: 'Check the deployment' } });
+  await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/archive`, {});
+
+  t.mock.method(Date, 'now', () => until + 1);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/restore`, { status: 'input' })).status, 200);
+  assert.equal(store.getTask(id)?.status, 'input');
+  assert.equal(store.getTask(id)?.remindAt, null);
+  assert.equal(store.getTask(id)?.remindThen, undefined);
+});
+
 test('a reply that reopens an archived main task brings its side chats back, not the one closed before', async () => {
   const main = newTask();
-  await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: 'kept' });
+  const kept = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: 'kept' });
+  const keptId = (kept.body as { newTaskId: string }).newTaskId;
+  store.updateTask(keptId, { remindAt: Date.now() + 3_600_000, remindThen: { reply: 'Check the deployment' } });
   const early = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: 'closed before' });
   const earlyId = (early.body as { newTaskId: string }).newTaskId;
   store.updateTask(earlyId, { status: 'archived' });
@@ -100,6 +145,7 @@ test('a reply that reopens an archived main task brings its side chats back, not
   assert.equal(r.status, 200);
   assert.notEqual(store.getTask(main.id)!.status, 'archived');
   assert.deepEqual(sides(main.id).filter((t) => t.status !== 'archived').map((t) => t.title), ['kept']);
+  assert.equal(store.getTask(keptId)?.remindAt, null);
   // Archiving the main task again takes the returned side chat along once more.
   await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/archive`, {});
   assert.ok(sides(main.id).every((t) => t.status === 'archived'));

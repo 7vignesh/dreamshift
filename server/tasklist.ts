@@ -35,7 +35,7 @@ export const PHONE_SKIP = [
   'sessionId', 'lastUuid', 'account', 'accountPin', 'prs', 'costUsd', 'contextUsed', 'contextUsedAt', 'reportedContext',
   'lastMode', 'sessionProvider', 'sessionPlace', 'freshCards', 'freshRun', 'freshSince', 'createdBy', 'chrome', 'queue',
   'providerRetryAt', 'limitFrom', 'limitSignedOut', 'autoTurns', 'googleVerificationAt', 'heavyWait', 'macWait', 'resumeAt',
-  'endedRemindThen',
+  'endedRemindThen', 'archivedSideReminder',
 ] as const;
 
 /** How long a new task keeps its whole prompt in the phone's list: the chat shows it as the first message until the

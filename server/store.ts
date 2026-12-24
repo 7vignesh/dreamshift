@@ -227,6 +227,8 @@ export type Task = {
    *  for (`at`): Undo (`restore`) reads who set it (`by`) from here, never from the request. Gone once `remindThen` is
    *  set or cleared again. Only the service reads it (publictask.ts). */
   endedRemindThen?: (NonNullable<Task['remindThen']> & { at: number }) | null;
+  /** The reminder put away with this side chat when its main chat was archived. */
+  archivedSideReminder?: { at: number; then?: Task['remindThen'] };
   /** A Bot (bots.ts, docs/bots.md): this task has a job instead of an end; its workflow's runs are its wake-ups. */
   bot?: Bot | null;
   /** A Bot's work list (worklist.ts): its one-off items with Backlog / In progress / Done. */
@@ -803,7 +805,7 @@ export function onLeaveArchive(fn: (taskId: string) => void) {
   return () => leaveArchiveListeners.delete(fn);
 }
 
-export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
+export function updateTask(id: string, patch: Partial<Task>, { restoreSideReminders = false } = {}): Task | undefined {
   const task = getTask(id);
   if (!task) return undefined;
   const now = Date.now();
@@ -856,6 +858,7 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
   if (task.status === 'archived') {
     if (!wasArchived) task.archivedAt = now;
   } else delete task.archivedAt;
+  if (wasArchived && (task.status !== 'archived' || 'remindAt' in patch || wasOwner !== task.owner)) delete task.archivedSideReminder;
   // Archiving a task with a schedule (or sending a standing Bot Back to Bots) puts its open cards away: the person
   // decided, and an archived workflow or idle Bot with an open card would stay under Needs input (viewOf in push.ts,
   // the apps' `view`). A card a later run puts up still shows.
@@ -870,7 +873,7 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
   // side chats that were put away with it: `archivedAt` is gone from the task now, so this is the one place that knows it.
   if (wasArchived && task.status !== 'archived') {
     for (const fn of leaveArchiveListeners) fn(id);
-    if (wasArchivedAt && !task.sideOf) bringBackSideChats(id, wasArchivedAt);
+    if (wasArchivedAt && !task.sideOf) bringBackSideChats(id, wasArchivedAt, restoreSideReminders);
   }
   if (closing) {
     const why = backToBotsClose ? 'Back to Bots' : 'Archived';
@@ -884,9 +887,13 @@ export function updateTask(id: string, patch: Partial<Task>): Task | undefined {
 
 /** The side chats of `mainId` archived at `since` or later come back. Leaving Archive does it (updateTask), and so does
  *  Undo after Back to Bots, where the Bot itself never was archived. */
-export function bringBackSideChats(mainId: string, since: number) {
+export function bringBackSideChats(mainId: string, since: number, restoreReminders: boolean) {
   for (const s of tasks) {
-    if (s.sideOf === mainId && s.status === 'archived' && (s.archivedAt ?? 0) >= since) updateTask(s.id, { status: 'input', pending: null });
+    if (s.sideOf !== mainId || s.status !== 'archived' || (s.archivedAt ?? 0) < since) continue;
+    const reminder = restoreReminders && s.archivedSideReminder;
+    // Match Undo on the main chat: once the scheduled time has passed, the follow-up stays canceled.
+    const restored = reminder && reminder.at > Date.now() ? { remindAt: reminder.at, remindThen: reminder.then ?? null } : {};
+    updateTask(s.id, { status: 'input', pending: null, ...restored });
   }
 }
 
