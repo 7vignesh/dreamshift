@@ -2,7 +2,7 @@
 // same rule as the iPhone's CsvText.swift and Android's CsvText.kt, with the cases of csvtext.cases.json. A byte order
 // mark decides first (UTF-8, or UTF-16 as Excel's "Unicode Text" writes it). Without one, bytes that are valid UTF-8
 // are UTF-8, and anything else is Windows-1252: Excel on Windows saves "CSV (Comma delimited)" in the system's code
-// page, so "Müller" is one byte for the ü (the CSV preview reads such files the same way, server/docview.ts).
+// page, so "Müller" is one byte for the ü (the CSV preview, server/docview.ts, reads files with this same function).
 
 const WINDOWS_1252_C1 = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f" + "\u0090‘’“”•–—˜™š›œ\u009džŸ";
 
