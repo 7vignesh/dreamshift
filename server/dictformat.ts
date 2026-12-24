@@ -53,7 +53,13 @@ export function spokenMarks(text: string): string {
   let out = text;
   // A comma or period whisper put between the article and the name ends the phrase: "Ich will die. Neue Zeile."
   const keep = (m: Mark, hit: string, before: string) => !!m.named && !/^[ \t]*[,.]/.test(hit) && m.named.test(before);
-  for (const m of MARKS) out = out.replace(m.re, (hit: string, at: number, all: string) => (keep(m, hit, all.slice(0, at)) ? hit : m.to));
+  // The name took the space after it. Before a number it goes back here, not in the tidy-up below: a mark already in the
+  // text may belong to the number (a URL's "?1="). Not after a colon, which can be part of it ("9 Doppelpunkt 30").
+  const gap = (m: Mark, rest: string) => (/[?!;)“]/.test(m.to) && /^[\p{Sc}+-]?\p{N}/u.test(rest) ? ' ' : '');
+  for (const m of MARKS)
+    out = out.replace(m.re, (hit: string, at: number, all: string) =>
+      keep(m, hit, all.slice(0, at)) ? hit : m.to + gap(m, all.slice(at + hit.length)),
+    );
   return (
     out
       .replace(/[ \t]+\n/g, '\n')

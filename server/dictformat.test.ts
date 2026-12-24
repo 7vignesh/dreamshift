@@ -52,6 +52,23 @@ test('spokenMarks: a mark after a word that only looks like an article is still 
   assert.equal(spokenMarks('new line hello'), 'Hello');
 });
 
+test('spokenMarks: a number after a mark keeps its space', () => {
+  assert.equal(spokenMarks('Are you coming question mark 5 people are in'), 'Are you coming? 5 people are in');
+  assert.equal(spokenMarks('Kommst du Fragezeichen 5 Leute sind da'), 'Kommst du? 5 Leute sind da');
+  assert.equal(spokenMarks('Great exclamation mark 3 more to go'), 'Great! 3 more to go');
+  assert.equal(spokenMarks('first semicolon 2 more'), 'first; 2 more');
+  assert.equal(spokenMarks('open bracket draft close bracket 2 pages'), '(draft) 2 pages');
+  assert.equal(spokenMarks('Anführungszeichen unten ja Anführungszeichen oben 2 Stimmen'), '„ja“ 2 Stimmen');
+  // Its sign or currency belongs to the number.
+  assert.equal(spokenMarks('Is that all question mark $20 is fine'), 'Is that all? $20 is fine');
+  // A colon can be part of what follows: a time, a port, a line number.
+  assert.equal(spokenMarks('Wir treffen uns um 9 Doppelpunkt 30'), 'Wir treffen uns um 9:30');
+  assert.equal(spokenMarks('localhost Doppelpunkt 3000'), 'localhost:3000');
+  // Not after an opening bracket, nor in what the transcription already has.
+  assert.equal(spokenMarks('open bracket 2 pages close bracket'), '(2 pages)');
+  assert.equal(spokenMarks('Open example.com/?1=a at 9:30'), 'Open example.com/?1=a at 9:30');
+});
+
 test('applySnippets: a dictation that is only the cue becomes the text', () => {
   const s = [{ cue: 'mein Kalenderlink', text: 'https://cal.example/me' }];
   assert.deepEqual(applySnippets('Mein Kalenderlink.', s), { text: 'https://cal.example/me', used: ['mein Kalenderlink'] });
