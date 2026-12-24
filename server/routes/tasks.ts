@@ -2179,8 +2179,9 @@ export function register(router: Router) {
           const jobs = task.workflow?.jobs ?? [];
           const job = jobs.find((j) => j.id === body.jobId);
           if (!job) return json(res, 404, { error: 'No such scheduled run.' });
-          if (!job.paused) {
-            updateTask(task.id, { workflow: { jobs: jobs.map((j) => (j.id === job.id ? { ...j, paused: Date.now() } : j)) } });
+          // An explicit pause also takes precedence over an automatic pause after failed runs.
+          if (!job.paused || job.failures) {
+            updateTask(task.id, { workflow: { jobs: jobs.map((j) => (j.id === job.id ? { ...j, paused: j.paused ?? Date.now(), failures: 0 } : j)) } });
             if (!task.bot || ctx.actor.kind === 'agent' || !!ctx.via || ctx.person !== task.owner) activity(task.id, 'schedule', `Paused the schedule ${job.cron}`, { by: byOf(ctx, task.id) });
           }
           return json(res, 200, { ok: true });

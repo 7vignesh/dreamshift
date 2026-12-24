@@ -45,7 +45,7 @@ import { clampEffort, combinePicks, earlyCheckDue, earlyPrompt, earlySystem, fai
 import type { RouteMode, RoutePick } from './modelroute.ts';
 import { logRoute } from './routelog.ts';
 import { streamedLine, type Streamed } from './streamed.ts';
-import { afterRun, doneBackToWorkflows, gateDecision, gateFailure, gateResult, isFailedEnd, isQuietEnd, jobConnectors, quietLineToHide, limitServers, quietNote, runGate, statePath, legacyStatePath, workflowEnd } from './schedgate.ts';
+import { afterRun, doneBackToWorkflows, FAIL_PAUSE, gateDecision, gateFailure, gateResult, isFailedEnd, isQuietEnd, jobConnectors, quietLineToHide, limitServers, quietNote, runGate, statePath, legacyStatePath, workflowEnd } from './schedgate.ts';
 import { jobLast } from './worklist.ts';
 import { downloadProfile, uploadCopyName, uploadPaths } from './uploadpaths.ts';
 import { isAgentCommand, shownCommands, type SessionCommand } from '../web/slash.ts';
@@ -9190,7 +9190,7 @@ function careFine(t: Task, jobId: string) {
  * scheduled run ("Quiet:" stays in Workflows). One that finds no free moment in REPAIR_WAIT_MS is dropped; the nightly
  * care run sweeps it.
  */
-export function startRepairs(now = Date.now()) {
+export function startRepairs(now = Date.now(), dispatch = send) {
   let queued: ReturnType<typeof queuedRepairs>;
   try {
     queued = queuedRepairs();
@@ -9222,11 +9222,15 @@ export function startRepairs(now = Date.now()) {
       }
       if (running.has(t.id) || t.busy || gating.has(t.id) || scheduledRuns.has(t.id) || t.pending === 'limit' || t.remindAt || isPlacing(t.id) || t.macWait) continue;
       const job = t.workflow?.jobs.find((j) => j.id === f.job);
+      if (job?.paused && (job.failures ?? 0) < FAIL_PAUSE) {
+        setRepair(person, f.id, 'dropped', 'the job was paused by hand');
+        continue;
+      }
       setRepair(person, f.id, 'started');
       activity(t.id, 'schedule', `Care: repairing ${job?.title ?? f.cron ?? 'the schedule'} after a failure`);
       // It ends like a scheduled run (settleTurn): a "Quiet:" end leaves the task in Workflows.
       if (job) scheduledRuns.add(t.id);
-      void send(t.id, careRepairPrompt({ n: ownerName(t), id: f.id, kind: f.kind, text: f.text, cron: job?.cron ?? f.cron, jobId: job?.id, gate: job?.gate, prompt: job?.prompt, paused: !!job?.paused }), 'continue', 'system', undefined, { origin: { kind: 'automation', ...(job?.id ? { jobId: job.id } : {}) } });
+      void dispatch(t.id, careRepairPrompt({ n: ownerName(t), id: f.id, kind: f.kind, text: f.text, cron: job?.cron ?? f.cron, jobId: job?.id, gate: job?.gate, prompt: job?.prompt, paused: !!job?.paused }), 'continue', 'system', undefined, { origin: { kind: 'automation', ...(job?.id ? { jobId: job.id } : {}) } });
     } catch (e) {
       console.error(`care: repair ${f.id}:`, (e as Error).message);
     }
