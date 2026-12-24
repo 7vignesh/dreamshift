@@ -245,6 +245,13 @@ test('number formats: a space beside the currency sign shows only where the form
   assert.equal(formatNumber(1234.5, '#,##0.00 [$€-407]'), '1,234.50 €', 'as before');
 });
 
+test('number formats: the text beside General shows (12.5 kg, not 12.5)', () => {
+  assert.equal(formatNumber(12.5, 'General" kg"'), '12.5 kg');
+  assert.equal(formatNumber(12.5, '$General'), '$12.5');
+  assert.equal(formatNumber(-3, 'General" kg";(General" kg")'), '(3 kg)');
+  assert.equal(formatNumber(12.5, 'General%'), '12.5%');
+});
+
 test('number formats: a section without digits shows its own text (Accounting zero is "$ -", not "0 $")', () => {
   const usd = '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)';
   assert.equal(formatNumber(1234.5, usd), '$1,234.50');

@@ -445,8 +445,10 @@ function textAround(section: string, cur: string | undefined): [string, string, 
         curAt = parts.length;
         parts.push({ text: cur });
       }
-    } else if (/^general/i.test(section.slice(i))) return ['', '', curAt < 0 ? 'after' : 'before'];
-    else if (ch === '0' || ch === '#' || ch === '?') parts.push({ text: '', digit: true });
+    } else if (/^general/i.test(section.slice(i))) {
+      parts.push({ text: '', digit: true });
+      i += 'general'.length - 1;
+    } else if (ch === '0' || ch === '#' || ch === '?') parts.push({ text: '', digit: true });
     else {
       const escaped = ch === '\\';
       const c = escaped ? (section[++i] ?? '') : ch;
@@ -542,7 +544,7 @@ function formatCellText(value: string, code: string | undefined): string {
 /** A cell's number as Excel would show it with that format (the common cases: dates, times, decimals, thousands,
  *  percent, a currency sign; anything else falls back to the plain number). Pure. */
 export function formatNumber(v: number, code: string | undefined, date1904 = false): string {
-  const general = () => (Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(11))));
+  const general = (value = v) => (Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(11))));
   if (!code || /^general$/i.test(code) || code === '@') return general();
   const sec = splitFormatSections(code);
   if (textFormatSection(sec) !== undefined) sec.pop();
@@ -575,10 +577,8 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     const onlyNegative = matched && !numberFormatCondition(pick, 0) && !numberFormatCondition(pick, -v);
     negativeSection = onlyNegative || /[(-]/.test(barePick) ? barePick : undefined;
   }
-  const unquoted = pick.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(BRACKETS, '');
-  if (/^general$/i.test(unquoted.trim())) return general();
   // `_x` is a gap as wide as x, `*x` fills the cell with x: that x is no percent sign, date letter or digit.
-  const bare = unquoted.replace(/[_*]./g, '');
+  const bare = pick.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(BRACKETS, '').replace(/[_*]./g, '');
   // An elapsed time counts on past a day: `[h]:mm` (also `[hh]`, or after `[Red]` or `[$-409]`) is 36:00 for 1.5 days,
   // `[mm]:ss` 2160:00, `[ss]` 129600; the unit in brackets has no limit, the ones after it wrap as on a clock.
   const elapsed = /\[(h+|m+|s+)\]/i.exec(pick.replace(/"[^"]*"/g, '').replace(/\\./g, ''))?.[1];
@@ -620,7 +620,9 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   }
   // A section without digits shows only its own text, and so does zero where every digit is optional (`?`):
   // Accounting's zero is "$ -", `0;-0;"none"` shows "none", `;;;` hides the number.
-  const text = !/general/i.test(bare) && (!/[0#?]/.test(bare) || (v === 0 && !/[0#]/.test(bare))) ? sectionText(pick) : null;
+  // General shows the plain number, with the text beside it: `General" kg"` is 12.5 kg, `General%` 12.5%.
+  const isGeneral = /general/i.test(bare);
+  const text = !isGeneral && (!/[0#?]/.test(bare) || (v === 0 && !/[0#]/.test(bare))) ? sectionText(pick) : null;
   if (text !== null) return text;
   const pct = bare.includes('%');
   const sci = /E[+-]/i.test(bare);
@@ -644,7 +646,8 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     return s;
   };
   let s: string;
-  if (sci) {
+  if (isGeneral) s = general(Math.abs(v));
+  else if (sci) {
     // The exponent has as many digits as the format's 0s after E (1.23E+04 for "0.00E+00"); a + shows only with "E+".
     // Several digits before the point keep the exponent a multiple of their count ("##0.0E+0": 12345 is 12.3E+3).
     const group = Math.max(1, (/^[^.E]*/i.exec(bare)?.[0].match(/[0#?]/g) ?? []).length);
