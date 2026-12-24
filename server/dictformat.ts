@@ -13,7 +13,7 @@ type Mark = { re: RegExp; to: string; named?: RegExp };
 // keeps a period or comma after it ("tomorrow (maybe). Then").
 const word = (names: string, eat: { before: string; after: string } = { before: '[,.]?', after: '[,.]?' }) =>
   new RegExp(`[ \\t]*${eat.before}[ \\t]*\\b(?:${names})\\b[ \\t]*${eat.after}`, 'giu');
-const OPENING = { before: ',?', after: '[,.]?' };
+const OPENING = { before: ',?', after: '[,.]?[ \\t]*' };
 const CLOSING = { before: '[,.]?', after: '' };
 const after = (words: string) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${words})[ \\t]*$`, 'iu');
 // "My new line manager", but "Oh my" can stand alone. Not "his" and "her", which can end a sentence ("I told her"), as

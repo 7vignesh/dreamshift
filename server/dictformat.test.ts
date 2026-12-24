@@ -120,3 +120,16 @@ test('spokenMarks: a bracket or quote keeps the sentence end the person said aro
   assert.equal(spokenMarks('Klammer auf. siehe oben. Klammer zu'), '(siehe oben)');
   assert.equal(spokenMarks('Is it done question mark. Yes.'), 'Is it done? Yes.');
 });
+
+test('spokenMarks: an opening quote leaves no space inside after a comma or period', () => {
+  assert.equal(spokenMarks('Er sagte, Anführungszeichen unten, ja, Anführungszeichen oben, dann ging er.'), 'Er sagte „ja“, dann ging er.');
+  assert.equal(spokenMarks('Er sagte. Anführungszeichen unten, ja Anführungszeichen oben.'), 'Er sagte. „ja“.');
+  assert.equal(spokenMarks('Er sagte Anführungszeichen unten. Ja Anführungszeichen oben.'), 'Er sagte „Ja“.');
+  assert.equal(spokenMarks('Er sagte Anführungszeichen auf, bitte Anführungszeichen zu'), 'Er sagte „bitte“');
+  assert.equal(spokenMarks('Er sagte Anführungszeichen unten, 5 Euro Anführungszeichen oben'), 'Er sagte „5 Euro“');
+  assert.equal(spokenMarks('Anführungszeichen unten, Hallo Anführungszeichen oben'), '„Hallo“');
+  // A literal opening quote already in the text is left alone.
+  assert.equal(spokenMarks('Er sagte „ hallo“'), 'Er sagte „ hallo“');
+  // A named English phrase with a comma stays words.
+  assert.equal(spokenMarks('it needs an open bracket, at the end'), 'it needs an open bracket, at the end');
+});
