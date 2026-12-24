@@ -5,7 +5,7 @@ import { DrawerHead, FrameNav, SideBrand, SideNewChat, SideViews } from "./SideC
 import { BotDetails, BotTopBento, type BentoViewKind } from "./BotDetails.tsx";
 import type { AskGoal } from "./BotGoal.tsx";
 import { expression } from "./botface.ts";
-import { ariaKeys, keyText, isPanelKey, modKey, onlyModKey } from "./keys.ts";
+import { ariaKeys, keyText, isPanelKey, modKey, numberKey, onlyModKey } from "./keys.ts";
 import { buildBotSidebar, isModHoldEnd, isModHoldKey, jumpDigit, jumpIndexMap, jumpLabel, MOD_HOLD_DELAY_MS, type BotFolderNode } from "./sidejump.ts";
 import { environmentsAction } from "./envaction.ts";
 import { setCustomKeys, type KeyAction } from "./keymap.ts";
@@ -7313,7 +7313,7 @@ export function App() {
       else if (e.key === "+" && task && !creating) act(openLauncher);
       else if (e.key === "-" && panelActiveRef.current) act(closeActiveTab);
       else if (e.key === "?") act(() => setSettings("keybindings"));
-      else if (/^[1-9]$/.test(e.key) && task) act(() => window.dispatchEvent(new CustomEvent(DOCK_KEY, { detail: Number(e.key) }))); // the open card (Dock.tsx)
+      else if (numberKey(e) && task) act(() => window.dispatchEvent(new CustomEvent(DOCK_KEY, { detail: numberKey(e) }))); // the open card (Dock.tsx)
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

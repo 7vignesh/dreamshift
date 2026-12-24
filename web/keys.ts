@@ -29,6 +29,13 @@ export function altGrText(e: { key: string; metaKey: boolean; ctrlKey: boolean; 
 /** ⌘\\ (Ctrl+\\), the right panel. Not with Alt: on Windows, AltGr+ß types "\\" on a German keyboard as Ctrl+Alt+"\\". */
 export const isPanelKey = (e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean }, mac = IS_MAC) => modKey(e, mac) && !e.altKey && e.key === '\\';
 
+/** 1–9 for a number key, else null: the digit it types, or its position (`e.code`) where the number row types other
+ *  characters without Shift (AZERTY: & é "). */
+export function numberKey(e: { key: string; code: string }): number | null {
+  const digit = /^[1-9]$/.exec(e.key)?.[0] ?? /^Digit([1-9])$/.exec(e.code)?.[1];
+  return digit ? Number(digit) : null;
+}
+
 const NAME: Record<string, string> = { '⌃': 'Ctrl', '⌘': 'Ctrl', '⌥': 'Alt', '⇧': 'Shift' };
 const ORDER = ['Ctrl', 'Alt', 'Shift'];
 

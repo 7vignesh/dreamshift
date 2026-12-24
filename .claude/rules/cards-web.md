@@ -29,5 +29,6 @@ Markup inside Markdown text stays inside its message (`web/md.tsx`: messages, re
 See also (notes that name the same files; read them before you change shared rules): `android-app`, `inbox`.
 
 - **Decision stack keys:** S skips a waiting card (`stack-pick` with `option: -1`, decided as "Skipped"; Z opens it again), ← → only move between cards. Text typed for the card in the reply box goes with Skip as the note ("Instructions only"), so the card never comes back like a question; ↵ sends it as a question (`stack-ask`).
+- **Number keys:** 1–9 count by the digit typed, else by the key's position where the number row types other characters without Shift (AZERTY; `numberKey` in `web/keys.ts`, `keys.test.ts`).
 
 A multi-select card's Send is under the options from the start, greyed out until the first tick (web `PicksBar` in `Chat.tsx`, iPhone `DockAskCard`, Android `Cards.kt`; docs/cards.md): the first tick never adds a row and moves the options, so a quick second tap lands on the option it was meant for, not on "Send 1" (ChatScenarioUITests.testAskMultiSelectionAndSend, #6009).
