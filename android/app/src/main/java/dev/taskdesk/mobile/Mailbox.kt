@@ -1,5 +1,6 @@
 package dev.taskdesk.mobile
 
+import androidx.compose.runtime.saveable.listSaver
 import kotlinx.serialization.Serializable
 
 /** Only the wire fields the native Inbox reads. No HTML rendering or loading remote resources. */
@@ -200,5 +201,16 @@ internal class InboxSend {
             last = fields
         }
         return fields + ("key" to key)
+    }
+
+    companion object {
+        /** Keeps the key when the phone turns: Send again after that is still the same send, not a second mail. */
+        val Saver = listSaver<InboxSend, Any?>(
+            save = { listOf(it.last, it.key) },
+            restore = { (last, key) ->
+                @Suppress("UNCHECKED_CAST")
+                InboxSend().also { it.last = last as Map<String, Any?>?; it.key = key as String }
+            },
+        )
     }
 }

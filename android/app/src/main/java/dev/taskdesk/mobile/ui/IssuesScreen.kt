@@ -171,8 +171,8 @@ fun IssuesScreen(
     var openDone by rememberSaveable { mutableStateOf(false) }
     val doneExpanded = openDone || searching
     val toggleDone = if (searching) Modifier else Modifier.clickable { openDone = !openDone }
-    var editing by remember { mutableStateOf<String?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     var display by remember { mutableStateOf(false) }
     val ctx = IssueRules.GroupCtx(list.me, list.people.map { it.id }, list.groups.map { it.id }, list.labels.map { it.name })
     var draft by remember { mutableStateOf<IssueDefaults?>(null) }
@@ -682,15 +682,15 @@ private fun IssueEditor(
     onSave: (Map<String, Any?>) -> Unit,
 ) {
     val p = LocalPalette.current
-    var text by remember { mutableStateOf(issue?.text.orEmpty()) }
-    var notes by remember { mutableStateOf(issue?.notes.orEmpty()) }
-    var status by remember { mutableStateOf(issue?.status ?: defaults?.status ?: "backlog") }
-    var priority by remember { mutableStateOf(issue?.priority ?: defaults?.priority ?: 0) }
-    var assignee by remember { mutableStateOf(issue?.assignee ?: defaults?.assignee) }
-    var group by remember { mutableStateOf(issue?.group ?: defaults?.group) }
-    var labels by remember { mutableStateOf((issue?.labels ?: defaults?.labels).orEmpty().toSet()) }
-    var due by remember { mutableStateOf(issue?.due) }
-    var remind by remember { mutableStateOf(issue?.remind.orEmpty().toSet()) }
+    var text by rememberSaveable { mutableStateOf(issue?.text.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(issue?.notes.orEmpty()) }
+    var status by rememberSaveable { mutableStateOf(issue?.status ?: defaults?.status ?: "backlog") }
+    var priority by rememberSaveable { mutableStateOf(issue?.priority ?: defaults?.priority ?: 0) }
+    var assignee by rememberSaveable { mutableStateOf(issue?.assignee ?: defaults?.assignee) }
+    var group by rememberSaveable { mutableStateOf(issue?.group ?: defaults?.group) }
+    var labels by rememberSaveable { mutableStateOf((issue?.labels ?: defaults?.labels).orEmpty().toSet()) }
+    var due by rememberSaveable { mutableStateOf(issue?.due) }
+    var remind by rememberSaveable { mutableStateOf(issue?.remind.orEmpty().toSet()) }
     val from = issue?.taskId
     // Archived tasks may be absent from the active list.
     val agent = issue?.agentTask

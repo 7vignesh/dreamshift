@@ -17,6 +17,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +33,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import java.text.DateFormat
 import java.time.LocalDate
 import java.util.Calendar
@@ -85,7 +89,7 @@ private fun WebLink(title: String, link: String?) {
     }
 }
 
-private data class EditMail(val source: String, val thread: String? = null, val body: Mailbox.MailBody = Mailbox.MailBody())
+@Serializable private data class EditMail(val source: String, val thread: String? = null, val body: Mailbox.MailBody = Mailbox.MailBody())
 private enum class Page { LIST, CHANNELS, CALENDAR, THREAD, COMPOSE }
 
 @Stable
@@ -101,13 +105,28 @@ private class InboxState(val api: Api, val scope: kotlinx.coroutines.CoroutineSc
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var offline by mutableStateOf(false)
+    /** This mail is open again after the phone turned; null once the list, which [OpenMail] leaves out, has loaded. */
+    var reopened: OpenMail? = null
+    /** Loads what [OpenMail] leaves out, behind the open mail: the conversation it answers, and the list. */
+    suspend fun catchUp() {
+        val open = reopened ?: return
+        open.thread?.let { id ->
+            val t = runCatching { api.readInbox<Mailbox.Thread>("/api/inbox/threads/$id") }.getOrNull()
+            if (page == Page.COMPOSE && draft?.thread == id) thread = t
+        }
+        runCatching { load() }
+    }
     fun back() {
         error = null
         page = if (page == Page.COMPOSE && thread != null) Page.THREAD else Page.LIST
-        if (page == Page.LIST) thread = null
+        if (page == Page.LIST) {
+            thread = null
+            if (reopened != null) data = null
+        }
     }
     suspend fun load() {
         data = api.readInbox("/api/inbox")
+        reopened = null
         if (data?.sources?.none { it.id == channel } == true) channel = ""
         refreshOut()
     }
@@ -143,11 +162,26 @@ private class InboxState(val api: Api, val scope: kotlinx.coroutines.CoroutineSc
     }
 }
 
+/** The mail being written when the phone turns: its page opens again at once, with the channels it needs. */
+@Serializable private class OpenMail(val edit: EditMail, val data: Mailbox.InboxData, val thread: String?)
+
+private fun inboxSaver(api: Api, scope: kotlinx.coroutines.CoroutineScope) = Saver<InboxState, String>(
+    save = { box ->
+        val edit = box.draft?.takeIf { box.page == Page.COMPOSE }
+        val data = box.data?.copy(threads = emptyList())
+        if (edit == null || data == null) null else json.encodeToString(OpenMail(edit, data, box.thread?.id ?: box.reopened?.thread))
+    },
+    restore = { saved ->
+        val open = json.decodeFromString<OpenMail>(saved)
+        InboxState(api, scope).apply { data = open.data; reopened = open; compose(open.edit) }
+    },
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxScreen(api: Api, channels: MutableStateFlow<Boolean>, offline: Boolean, openTask: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    val box = remember(api) { InboxState(api, scope) }
+    val box = rememberSaveable(api, saver = inboxSaver(api, scope)) { InboxState(api, scope) }
     SideEffect { box.offline = offline }
     val showChannels by channels.collectAsState()
     LaunchedEffect(showChannels) {
@@ -159,6 +193,7 @@ fun InboxScreen(api: Api, channels: MutableStateFlow<Boolean>, offline: Boolean,
             delay(30000)
         }
     }
+    LaunchedEffect(box) { box.catchUp() }
     BackHandler(box.page != Page.LIST) { if (!box.busy) box.back() }
     Scaffold(topBar = {
         TopAppBar(
@@ -465,7 +500,8 @@ private fun ThreadPage(box: InboxState, thread: Mailbox.Thread, openTask: (Strin
     }
     fun edit(mode: String, msg: String? = null) {
         val text = if (mode == "forward") "" else thread.draft?.text.orEmpty()
-        box.compose(EditMail(thread.source, thread.id, Mailbox.MailBody(text = text, mode = mode, msg = msg)))
+        val answers = msg ?: Mailbox.answered(thread.messages, slackDm = Mailbox.isSlackDm(source?.channel, thread.ext))
+        box.compose(EditMail(thread.source, thread.id, Mailbox.MailBody(text = text, mode = mode, msg = answers)))
     }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -580,19 +616,19 @@ private fun GmailActions(box: InboxState, path: String) {
 
 @Composable
 private fun Composer(box: InboxState, edit: EditMail) {
-    val sender = remember(edit) { InboxSend() }
-    var source by remember(edit) { mutableStateOf(edit.source) }
+    val sender = rememberSaveable(edit, saver = InboxSend.Saver) { InboxSend() }
+    var source by rememberSaveable(edit) { mutableStateOf(edit.source) }
     val sources = box.data?.sources.orEmpty()
     val from = sources.firstOrNull { it.id == source } ?: return
     val fresh = edit.thread == null
     val mail = from.channel == "email" && from.connector != null
     val forward = edit.body.mode == "forward"
-    var to by remember(edit) { mutableStateOf(edit.body.to.orEmpty()) }
-    var cc by remember(edit) { mutableStateOf(edit.body.cc.orEmpty()) }
-    var bcc by remember(edit) { mutableStateOf(edit.body.bcc.orEmpty()) }
-    var subject by remember(edit) { mutableStateOf(edit.body.subject.orEmpty()) }
-    var text by remember(edit) { mutableStateOf(edit.body.text.orEmpty()) }
-    var time by remember(edit) { mutableStateOf<Long?>(null) }
+    var to by rememberSaveable(edit) { mutableStateOf(edit.body.to.orEmpty()) }
+    var cc by rememberSaveable(edit) { mutableStateOf(edit.body.cc.orEmpty()) }
+    var bcc by rememberSaveable(edit) { mutableStateOf(edit.body.bcc.orEmpty()) }
+    var subject by rememberSaveable(edit) { mutableStateOf(edit.body.subject.orEmpty()) }
+    var text by rememberSaveable(edit) { mutableStateOf(edit.body.text.orEmpty()) }
+    var time by rememberSaveable(edit) { mutableStateOf<Long?>(null) }
     val canSend = !box.busy && !box.offline && (text.isNotBlank() || forward || fresh && subject.isNotBlank()) &&
         (!fresh && !forward || to.isNotBlank()) && text.length <= 20000
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -619,10 +655,7 @@ private fun Composer(box: InboxState, edit: EditMail) {
             Button(onClick = {
                 val body = mutableMapOf("text" to text)
                 edit.body.mode?.let { body["mode"] = it }
-                val msg = edit.body.msg ?: edit.thread?.let { tid ->
-                    box.thread?.takeIf { it.id == tid }?.let { Mailbox.answered(it.messages, slackDm = Mailbox.isSlackDm(from.channel, it.ext)) }
-                }
-                msg?.let { body["msg"] = it }
+                edit.body.msg?.let { body["msg"] = it }
                 if (mail && to.isNotBlank()) body["to"] = to
                 if (mail && cc.isNotBlank()) body["cc"] = cc
                 if (fresh) { body["bcc"] = bcc; body["subject"] = subject }

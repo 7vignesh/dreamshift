@@ -85,8 +85,8 @@ object TodoRules {
         return if (time == null) day else "%sT%02d:%02d".format(Locale.ROOT, day, time.first, time.second)
     }
 
-    /** One row: an own to-do (`ownId`) or an open to-do of a done card (`taskId` + `index`). */
-    data class Entry(val key: String, val text: String, val notes: String?, val due: String?, val group: String?, val at: Double, val ownId: String?, val taskId: String?, val index: Int?, val taskTitle: String?, val remind: List<Int> = emptyList(), val priority: Int = 0, val agentTask: String? = null)
+    /** One row: an own to-do (`ownId`) or an open to-do of a done card (`taskId` + `index`). Serializable: an open editor keeps its row when the phone turns. */
+    data class Entry(val key: String, val text: String, val notes: String?, val due: String?, val group: String?, val at: Double, val ownId: String?, val taskId: String?, val index: Int?, val taskTitle: String?, val remind: List<Int> = emptyList(), val priority: Int = 0, val agentTask: String? = null) : java.io.Serializable
 
     /** Open to-dos, own and from done cards, earliest due first; the ones without a date after them, newest first. */
     fun entries(own: List<dev.taskdesk.mobile.api.OwnTodo>, tasks: List<dev.taskdesk.mobile.api.TaskItem>, me: String?): List<Entry> {
