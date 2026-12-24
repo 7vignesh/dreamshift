@@ -996,7 +996,7 @@ function todoSource(ctx: Ctx, raw: unknown): TodoSource | { error: string } {
     if (own.done || own.status === 'canceled') return { error: 'This issue is closed already.' };
     const from = own.taskId ? getTask(own.taskId) : undefined;
     return {
-      todo: { text: own.text, notes: own.notes, due: own.due ?? undefined, key: own.key, after: doneBlockers(own) },
+      todo: { text: own.text, notes: own.notes, due: own.due ?? undefined, key: own.key, after: doneBlockers(own, (id) => { const t = getTask(id); return !!t && can(ctx, t, 'read'); }) },
       tick: { path: `/api/issues/${own.key}`, body: '{"status": "done"}' },
       from: from && can(ctx, from, 'read') ? from : undefined,
       link: (taskId) => startedByAgent(ctx.person, own.id, taskId),

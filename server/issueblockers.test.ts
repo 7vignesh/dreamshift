@@ -72,6 +72,13 @@ test('the chat\'s first message names the finished to-dos with what their chat d
   assert.match(p, /What it did: Built 1\.4 and uploaded it\./);
 });
 
+test('a blocker\'s chat id and summary go out only when the person may read that chat', () => {
+  const a = issues.addIssue(me, { text: 'Done with a chat', status: 'done', taskId: 'feed0002' });
+  const w = issues.addIssue(me, { text: 'Next', blockedBy: [a.key] });
+  assert.deepEqual(issues.doneBlockers(w, () => false), [{ key: a.key, text: 'Done with a chat' }]);
+  assert.equal(issues.doneBlockers(w, (id) => id === 'feed0002')[0]?.task, 'feed0002');
+});
+
 test('a to-do whose only blocker is deleted starts, as one whose other blocker is done', async () => {
   const a = issues.addIssue(me, { text: 'Book the venue' });
   const w = issues.addIssue(me, { text: 'Send the invites', blockedBy: [a.key], agentWhenReady: true });

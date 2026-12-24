@@ -1261,12 +1261,14 @@ export function checkWaiting(): Issue[] {
 }
 
 /** The finished blockers of a to-do, for its chat's first message: key, title, and the chat that did it with its summary. */
-export function doneBlockers(i: Pick<Issue, 'blockedBy'>): { key: string; text: string; task?: string; summary?: string }[] {
+/** `canRead` says whether the person may read a blocker's chat; its id and summary go out only then. */
+export function doneBlockers(i: Pick<Issue, 'blockedBy'>, canRead: (taskId: string) => boolean = () => true): { key: string; text: string; task?: string; summary?: string }[] {
   const f = load();
   return (i.blockedBy ?? []).flatMap((id) => {
     const b = f.issues.find((x) => x.id === id);
     if (!b || b.status !== 'done') return [];
-    const task = b.agentTask ?? b.taskId ?? undefined;
+    const linked = b.agentTask ?? b.taskId ?? undefined;
+    const task = linked && canRead(linked) ? linked : undefined;
     const summary = task ? newestDone(task)?.summary : undefined;
     return [{ key: b.key, text: b.text, ...(task ? { task } : {}), ...(summary ? { summary: text(summary, 1500) } : {}) }];
   });
