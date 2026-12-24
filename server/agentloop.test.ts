@@ -598,6 +598,22 @@ test('loopWindow does not keep a failed OpenRouter lookup for 12 hours (#3253)',
   }
 });
 
+test("loopWindow: an OpenRouter routing variant (:nitro) has its plain model's window", async (t) => {
+  const prevEnv = process.env.TASKDESK_LOOP_CONTEXT;
+  delete process.env.TASKDESK_LOOP_CONTEXT;
+  _resetLoopWindowCache();
+  t.after(() => {
+    _resetLoopWindowCache();
+    if (prevEnv !== undefined) process.env.TASKDESK_LOOP_CONTEXT = prevEnv;
+  });
+  // OpenRouter lists `:free` as a model of its own, but not the variants that only choose where a model runs.
+  const list = { data: [{ id: 'acme/m', context_length: 32_768 }, { id: 'acme/m:free', context_length: 8_192 }] };
+  const f = (async () => new Response(JSON.stringify(list))) as unknown as typeof fetch;
+  const or = { id: 'or-variant', kind: 'openrouter' } as never;
+  assert.equal(await loopWindow(or, 'acme/m:nitro', 'k', f), 32_768);
+  assert.equal(await loopWindow(or, 'acme/m:free', 'k', f), 8_192);
+});
+
 test('the loop prompt names today where the person is, not the UTC date', () => {
   const evening = Date.parse('2026-12-13T04:14:00Z'); // 20:14 on 12 Dec in Los Angeles
   assert.match(loopIntro('/w', 'Alex', 'America/Los_Angeles', evening), /Today is 2026-12-12\.\n$/);

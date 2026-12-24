@@ -54,6 +54,9 @@ const WINDOW_FAIL_TTL = 60_000;
 const windows = new Map<string, { until: number; value: number }>();
 /** Context windows of OpenRouter's models (its public list), kept for 12 h. */
 let routerList: { at: number; list: Map<string, number> } | null = null;
+/** A model's window in that list. A routing variant (`:nitro`, `:floor`, `:exacto`) is not in it and has its plain id's
+ *  window; `:free` has an entry of its own. */
+const routerWindow = (model: string) => routerList?.list.get(model) ?? routerList?.list.get(model.replace(/:[\w-]+$/, ''));
 
 /** Clear the in-memory window caches (for tests). */
 export function _resetLoopWindowCache(): void {
@@ -85,7 +88,7 @@ export async function loopWindow(p: Provider, model: string, key: string | null,
         if (!list.size) throw new Error('empty model list');
         routerList = { at: Date.now(), list };
       }
-      value = routerList.list.get(model) ?? value;
+      value = routerWindow(model) ?? value;
     } else if (p.kind === 'ollama') {
       const r = await f(`${(p.baseUrl ?? KINDS.ollama.baseUrl)!.replace(/\/+$/, '')}/api/show`, { method: 'POST', body: JSON.stringify({ model }), signal: AbortSignal.timeout(5000) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -94,7 +97,7 @@ export async function loopWindow(p: Provider, model: string, key: string | null,
     }
   } catch {
     ok = false;
-    if (p.kind === 'openrouter') value = routerList?.list.get(model) ?? value;
+    if (p.kind === 'openrouter') value = routerWindow(model) ?? value;
     /* the default (or a stale OpenRouter entry) */
   }
   windows.set(id, { until: Date.now() + (ok ? WINDOW_TTL : WINDOW_FAIL_TTL), value });
