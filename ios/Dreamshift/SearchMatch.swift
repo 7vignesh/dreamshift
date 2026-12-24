@@ -65,9 +65,25 @@ enum SearchMatch {
     static func foldMap(_ s: String, collapseSpaces: Bool = false) -> FoldMap {
         var m = FoldMap()
         var i = 0
-        for sc in toneFirst(s) {
-            let end = i + sc.utf16.count
-            let out = foldScalar(sc)
+        var scalars = toneFirst(s).makeIterator()
+        var next = scalars.next()
+        while let sc = next {
+            var cp = sc.value
+            var end = i + sc.utf16.count
+            next = scalars.next()
+            // Unicode Hangul composition (L + V, then LV + T), retaining the original jamo span.
+            if (0x1100...0x1112).contains(cp), let v = next, (0x1161...0x1175).contains(v.value) {
+                cp = 0xAC00 + ((cp - 0x1100) * 21 + v.value - 0x1161) * 28
+                end += v.utf16.count
+                next = scalars.next()
+            }
+            if (0xAC00...0xD7A3).contains(cp), (cp - 0xAC00) % 28 == 0,
+               let t = next, (0x11A8...0x11C2).contains(t.value) {
+                cp += t.value - 0x11A7
+                end += t.utf16.count
+                next = scalars.next()
+            }
+            let out = foldScalar(Unicode.Scalar(cp)!)
             if out.isEmpty {
                 // A lone accent: it belongs to the letter before it.
                 if let last = m.from.last {

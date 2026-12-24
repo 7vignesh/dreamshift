@@ -38,3 +38,15 @@ test("hitParts cuts the text at the highlights", () => {
   assert.deepEqual(hitParts("Deploy", ""), [{ text: "Deploy", hit: false }]);
   assert.deepEqual(hitParts("", "x"), [{ text: "", hit: false }]);
 });
+
+test("all modern Hangul syllables fold and highlight alike in NFC and NFD", () => {
+  for (let cp = 0xac00; cp <= 0xd7a3; cp++) {
+    const syllable = String.fromCodePoint(cp);
+    const decomposed = syllable.normalize("NFD");
+    assert.equal(fold(decomposed), syllable);
+    assert.equal(score([decomposed], syllable), 0);
+    assert.equal(score([syllable], decomposed), 0);
+    assert.deepEqual(highlight(decomposed, syllable), [[0, decomposed.length]]);
+    assert.deepEqual(highlight(syllable, decomposed), [[0, 1]]);
+  }
+});

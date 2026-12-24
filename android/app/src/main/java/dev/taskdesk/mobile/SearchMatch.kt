@@ -69,8 +69,19 @@ object SearchMatch {
         val to = ArrayList<Int>()
         var i = 0
         while (i < s.length) {
-            val cp = s.codePointAt(i)
-            val end = i + Character.charCount(cp)
+            var cp = s.codePointAt(i)
+            var end = i + Character.charCount(cp)
+            // Unicode Hangul composition (L + V, then LV + T), retaining the original jamo span.
+            val next = s.getOrNull(end)?.code
+            if (cp in 0x1100..0x1112 && next != null && next in 0x1161..0x1175) {
+                cp = 0xAC00 + ((cp - 0x1100) * 21 + next - 0x1161) * 28
+                end++
+            }
+            val trailing = s.getOrNull(end)?.code
+            if (cp in 0xAC00..0xD7A3 && (cp - 0xAC00) % 28 == 0 && trailing != null && trailing in 0x11A8..0x11C2) {
+                cp += trailing - 0x11A7
+                end++
+            }
             val out = foldCodePoint(cp)
             if (out.isEmpty()) {
                 // A lone accent: it belongs to the letter before it.
