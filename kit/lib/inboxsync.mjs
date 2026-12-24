@@ -376,7 +376,11 @@ const AUTO_FROM = /(^|[.+_-])(no[-_]?reply|do[-_]?not[-_]?reply|notifications?|m
 const AUTO_DOMAIN = /@(reply\.github\.com|users\.noreply\.github\.com)$/i
 /** An address only machines write from (noreply, notifications@, GitHub's own): its mail counts as automatic, and New
  *  mail never suggests it as a recipient (routes/inbox.ts contacts). */
-export const isAutoAddress = email => AUTO_FROM.test(String(email ?? '')) || AUTO_DOMAIN.test(String(email ?? '').trim())
+export const isAutoAddress = email => {
+  const a = String(email ?? '')
+  // Only the part before the @ says who writes: jane@city-alert.example is a person.
+  return AUTO_FROM.test(a.includes('@') ? a.slice(0, a.indexOf('@') + 1) : a) || AUTO_DOMAIN.test(a.trim())
+}
 
 /** A Gmail thread's messages without the person's unsent drafts: Gmail lists them too, but a draft is no answer and
  *  nobody to reply to. A thread that is nothing but a draft (a search finds one) keeps it. */
