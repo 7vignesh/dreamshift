@@ -80,3 +80,10 @@ test("heredoc delimiters are read from tokens, not quoted strings or shifts, and
   assert.equal(commandOf("$ cat <<-'EOF'\n\thello\n\tEOF\nok", "console"), "cat <<-'EOF'\n\thello\n\tEOF");
   assert.equal(commandOf('$ cat <<- "EOF"\n\thello\n\tEOF\nok', "console"), 'cat <<- "EOF"\n\thello\n\tEOF');
 });
+
+test("arithmetic shifts with spaces start no heredoc", () => {
+  assert.equal(commandOf("$ echo $(( a << b ))\n8\n$ ls\nfile.txt", "console"), "echo $(( a << b ))\nls");
+  assert.equal(commandOf("$ (( a << b )) && echo ok\nok\n$ pwd\n/home", "console"), "(( a << b )) && echo ok\npwd");
+  assert.equal(commandOf("$ echo $(( a << b )) && cat <<EOF\nbody\nEOF\nok", "console"), "echo $(( a << b )) && cat <<EOF\nbody\nEOF");
+  assert.equal(commandOf("$ echo $(cat <<'EOF')\nbody\nEOF\nok", "console"), "echo $(cat <<'EOF')\nbody\nEOF");
+});

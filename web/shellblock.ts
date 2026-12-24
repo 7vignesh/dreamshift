@@ -34,11 +34,13 @@ const HEREDOC_WORD = /^\\?([A-Za-z_][\w.-]*)$/;
 const HEREDOC_QUOTED = /^(?:'([A-Za-z_][\w.-]*)'|"([A-Za-z_][\w.-]*)")$/;
 
 /** The end word of a heredoc a command line starts (`cat <<'EOF'`, `<<-END`, `<<\EOF`), if any; ignores `<<` inside
- *  quotes or comments, `<<<` here-strings, and arithmetic shifts like `$((1<<2))` or `$((a<<b))`. */
+ *  quotes or comments, `<<<` here-strings, and arithmetic shifts like `$((1<<2))` or `$(( a << b ))`. */
 function heredocEnd(line: string): string | undefined {
   const toks = shellTokens(line);
+  let arith = 0; // open `((`: a `<<` inside `$(( a << b ))` or `(( a << b ))` is a shift
   for (let i = 0; i + 1 < toks.length; i++) {
-    if (toks[i].k !== "op" || toks[i].t !== "<" || toks[i + 1].k !== "op" || toks[i + 1].t !== "<") continue;
+    if (toks[i].k !== "str" && toks[i].k !== "com") arith += (toks[i].t.match(/\(\(/g)?.length ?? 0) - (toks[i].t.match(/\)\)/g)?.length ?? 0);
+    if (arith > 0 || toks[i].k !== "op" || toks[i].t !== "<" || toks[i + 1].k !== "op" || toks[i + 1].t !== "<") continue;
     if (i > 0 && toks[i - 1].k === "op" && toks[i - 1].t === "<") continue;
     let j = i + 2;
     if (toks[j]?.k === "op" && toks[j].t === "<") continue;
