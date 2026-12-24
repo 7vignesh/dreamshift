@@ -867,6 +867,16 @@ test('a cancelled Grep is not an empty successful search', async () => {
   assert.match(r.text, /cancelled/);
 });
 
+test('Grep with ripgrep finds text in .github and .env.example, not in .git or node_modules', { skip: spawnSync('rg', ['--version']).status !== 0 && 'needs rg' }, async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(dir, 'grep-')));
+  for (const f of ['.github/workflows/release.yml', '.env.example', '.git/config', 'node_modules/x/i.js', 'src/a.ts']) {
+    fs.mkdirSync(path.dirname(path.join(base, f)), { recursive: true });
+    fs.writeFileSync(path.join(base, f), 'needle\n');
+  }
+  const r = await runBuiltin('Grep', { pattern: 'needle' }, { cwd: base });
+  assert.deepEqual(r.text.trim().split('\n').sort(), ['.env.example', '.github/workflows/release.yml', 'src/a.ts'].map((f) => `${path.join(base, f)}:1:needle`));
+});
+
 test('Glob: an absolute pattern lists the files where they are, not under the folder a second time', async () => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(dir, 'glob-')));
   fs.mkdirSync(path.join(base, 'src'));
