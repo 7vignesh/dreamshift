@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { botAway, fixedBotListed, needsYou, needsYouShown, quietAway, viewFor, viewOf, type View, type ViewTask } from './view.ts';
+import { botAway, fixedBotListed, needsYou, needsYouShown, quietAway, scheduledTasks, viewFor, viewOf, type View, type ViewTask } from './view.ts';
 
 type Case = { name: string; task: Omit<ViewTask, 'remindAt' | 'workflow'> & { remindIn?: number; workflow?: boolean; bot?: boolean }; view: string };
 const { cases } = JSON.parse(fs.readFileSync(new URL('./view.cases.json', import.meta.url), 'utf8')) as { cases: Case[] };
@@ -88,6 +88,16 @@ test('needsYouShown: Scheduled does not count the nightly care task as needing t
   assert.equal(needsYouShown(quiet(report, { pending: 'ask', asking: true }), NOW), true, 'the morning card');
   assert.equal(needsYouShown(quiet(report, { pending: 'error' }), NOW), true, 'a failure');
   assert.equal(needsYouShown(report, NOW), true, 'any other workflow with a report');
+});
+
+test('scheduledTasks: a chat with a schedule is on the Scheduled page from every list, also from Later', () => {
+  const idle = taskOf({ status: 'input', busy: false, pending: null, workflow: true });
+  const later = taskOf({ status: 'input', busy: false, pending: null, workflow: true, remindIn: 3600 });
+  const plain = taskOf({ status: 'input', busy: false, pending: null, remindIn: 3600 });
+  const bot = taskOf({ status: 'input', busy: false, pending: 'done', workflow: true, bot: true });
+  assert.equal(viewOf(later, NOW), 'reminders');
+  // `idle` comes in twice (its list and the quiet ones): one row.
+  assert.deepEqual(scheduledTasks({ input: [bot], working: [], workflows: [idle], reminders: [later, plain] }, [idle]), [idle, later]);
 });
 
 test('a fixed Bot (assistant, Inbox manager) has a row only while it works or needs the person', () => {

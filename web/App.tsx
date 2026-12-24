@@ -83,7 +83,7 @@ import type { BotStats, ChatSummary, Link, MacPage, Place, RemindFrom, SecretsNe
 import { abortStaleReads, NO_ANSWER_EVENT, nowLine, setViewOnly } from "./api.ts";
 import { check as checkProbe, CHECK_MS as PROBE_CHECK_MS, fresh as freshProbe, pinged, received as receivedProbe } from "./liveprobe.ts";
 import { remindAtOf, whenText } from "./when.ts";
-import { archiveKey, botAway, fixedBotListed, needsYou, needsYouShown, quietAway, viewFor, viewOf, type View } from "./view.ts";
+import { archiveKey, botAway, fixedBotListed, needsYou, needsYouShown, quietAway, scheduledTasks, viewFor, viewOf, type View } from "./view.ts";
 import { LinkPicker, taskLinks } from "./LinkPicker.tsx";
 import { TerminalPane } from "./TerminalLazy.tsx";
 import type { TermSpec } from "./Terminal.tsx";
@@ -3678,9 +3678,9 @@ export function App() {
   const lastIndex = useRef(0);
   // Where a task the person just decided on stood in the list (web/inbox.ts stepFromLeft): J/K go on from there.
   const leftAt = useRef(-1);
-  // The Workflows page (wide screen): every task with a workflow, also while it runs or needs the person (no Bots).
+  // The Workflows page (wide screen): every task with a workflow, also while it runs, needs the person or waits in Later (no Bots).
   const flowTasks = useMemo(
-    () => [...byTab.workflows, ...byTab.input, ...byTab.working, ...filterTasks(tasks, who).filter((t) => t.quiet && t.status !== "archived")].filter((t, i, all) => !!t.workflow?.jobs.length && !t.bot && all.indexOf(t) === i),
+    () => scheduledTasks(byTab, filterTasks(tasks, who).filter((t) => t.quiet && t.status !== "archived")),
     [byTab, tasks, who], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // The sidebar groups its rows by the person's groups (Personal and the companies): a Bot by its company, any other

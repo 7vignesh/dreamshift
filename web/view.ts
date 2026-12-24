@@ -74,6 +74,14 @@ export const quietAway = (t: ViewTask & { quiet?: boolean }, view: View) =>
 /** Needs the person in Scheduled (its badge and the sidebar's count): `needsYou`, without the nightly care task's quiet report. */
 export const needsYouShown = (t: ViewTask & { quiet?: boolean }, now = Date.now()) => needsYou(t) && !quietAway(t, viewOf(t, now));
 
+/**
+ * The chats on the Scheduled page and in its sidebar section (wide screen): every chat with a schedule, Bots aside,
+ * from whichever list it is in. A reminder moves a chat to Later, but its runs go on, so it stays listed here.
+ * `quiet`: the nightly care task, which the lists leave out.
+ */
+export const scheduledTasks = <T extends ViewTask>(lists: Record<Exclude<View, 'archived'>, T[]>, quiet: T[] = []): T[] =>
+  [...lists.workflows, ...lists.input, ...lists.working, ...lists.reminders, ...quiet].filter((t, i, all) => !!t.workflow?.jobs.length && !t.bot && all.indexOf(t) === i);
+
 /** The people side of a task (multiplayer): its owner, and for a Bot its team, manager and who it asks. */
 export type PeopleTask = {
   owner?: string;
