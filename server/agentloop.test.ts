@@ -155,6 +155,16 @@ test('resume: the next turn has the conversation; a cut-off tool call gets a res
   assert.deepEqual(repair(ok), ok);
 });
 
+test('arguments that are not valid JSON never go back to the server', async () => {
+  const bad = { choices: [{ delta: { tool_calls: [{ index: 0, id: 'bad', type: 'function', function: { name: 'Bash', arguments: '{"command": "echo' } }] } }] };
+  const s = await fakeServer([{ raw: [bad], finish: 'tool_calls' }, { text: 'ok' }]);
+  await runLoop(base(s.url, 'bad-args'), 'Say hi', 'loop-ba');
+  await s.close();
+  const [, , call, result] = s.seen[1].req.messages;
+  assert.equal(call.role === 'assistant' && call.tool_calls?.[0].function.arguments, '{}');
+  assert.match(String(result.content), /not valid JSON/);
+});
+
 test('a failed tool goes back to the model as an error and the turn goes on', async () => {
   fs.writeFileSync(path.join(dir, 'f.txt'), 'alpha\n');
   const s = await fakeServer([

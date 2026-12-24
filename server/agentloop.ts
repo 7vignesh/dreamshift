@@ -970,7 +970,11 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
         else if (ext.has(name)) result = await orAbort(ext.get(name)!.call(args), o.signal, stopped);
         else result = { text: `There is no tool "${name}". Use one of: ${[...builtinNames, ...ext.keys()].join(', ')}.`, isError: true };
       } catch (e) {
-        if (!started) o.onTool?.(c.id, display, args);
+        if (!started) {
+          // Strict servers (vLLM, llama.cpp) parse the arguments of earlier calls again: broken ones would fail every later request.
+          c.function.arguments = '{}';
+          o.onTool?.(c.id, display, args);
+        }
         result = { text: e instanceof SyntaxError ? `The arguments are not valid JSON (${e.message}). Call the tool again with a JSON object.` : `Error: ${(e as Error).message}`, isError: true };
       }
       o.onTool?.(c.id, display, args, result);
