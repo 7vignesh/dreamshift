@@ -8875,6 +8875,10 @@ export async function resumeOnFallback(): Promise<number> {
 export { nextCron };
 
 const MIN_GAP = 5 * 60_000;
+let lastTick = 0;
+/** The first tick after 5 min without one (the computer woke, or the service started). Jobs due before it count their
+ *  2 h wait from then, so routines a sleep or a stop missed are not skipped at once. */
+let wokeAt = 0;
 
 /**
  * Reminders that are due: the task comes back to Needs input, or, when the reminder has a follow-up (a "remind" step
@@ -8970,6 +8974,8 @@ export async function checkWaitingSignIns(probe: (p: Provider, person: string | 
 
 export function tick() {
   const now = Date.now();
+  if (now - lastTick > 5 * 60_000) wokeAt = now;
+  lastTick = now;
   checkCappedAccounts();
   void checkWaitingSignIns().catch(logSignInCheckError);
   resumeOnServerAccount();
@@ -8996,7 +9002,7 @@ export function tick() {
     const job = due.reduce((a, b) => (b.nextRunAt < a.nextRunAt ? b : a));
     const lastRun = job.lastRunAt ?? undefined;
     const limitReached = free && !!t.bot?.aiLimit && botAiLimitReached(t, now);
-    const waits = (j: (typeof jobs)[number]) => (free ? j.id !== job.id : checkingGate || scheduledRuns.has(t.id)) && now - j.nextRunAt < 2 * 3_600_000;
+    const waits = (j: (typeof jobs)[number]) => (free ? j.id !== job.id : checkingGate || scheduledRuns.has(t.id)) && now - Math.max(j.nextRunAt, wokeAt) < 2 * 3_600_000;
     const next = jobs.map((j) => (j.nextRunAt <= now && !j.paused && !waits(j) ? { ...j, nextRunAt: nextCron(j.cron, Math.max(now, now + MIN_GAP - 60_000), jobZone(t, j)) ?? now + 3_600_000, lastRunAt: free && !limitReached && !j.gate ? now : j.lastRunAt } : j));
     updateTask(t.id, { workflow: { jobs: next } });
     if (!free) continue;

@@ -279,6 +279,18 @@ test('two jobs due at the same time both run: the second waits for the next free
   assert.equal(job('a').tally?.runs ?? 0, 0, 'a skipped check is no run');
 });
 
+test('routines a sleeping computer left hours overdue wait their turn instead of being skipped', async () => {
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus', title: 'Morning routines' });
+  const due = Date.now() - 3 * 3_600_000;
+  store.updateTask(t.id, { status: 'input', pending: null, workflow: { jobs: [{ id: 'a', cron: '0 7 * * *', prompt: 'a', nextRunAt: due, gate: 'exit 1', fresh: true }, { id: 'b', cron: '30 7 * * *', prompt: 'b', nextRunAt: due, gate: 'exit 1', fresh: true }] } });
+  const job = (id: string) => store.getTask(t.id)!.workflow!.jobs.find((j) => j.id === id)!;
+  tick();
+  await until("a's gate answered", () => job('a').lastCheckAt);
+  tick();
+  await until("b's gate answered", () => job('b').lastCheckAt);
+  assert.equal(job('b').tally?.checks, 1, 'the second was checked too, not planned for tomorrow');
+});
+
 test('a workflow done card with nothing to decide goes back to Workflows by itself', () => {
   assert.equal(doneBackToWorkflows(1, {}), true);
   assert.equal(doneBackToWorkflows(2, { nextSteps: [], todos: [] }), true);
