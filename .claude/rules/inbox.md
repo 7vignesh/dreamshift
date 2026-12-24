@@ -65,7 +65,7 @@ Only supplied snippet variables are expanded. Custom fields such as {constructor
 
 Gmail's HTML mail can reference an inline image by Content-ID even when the image part has no filename. The thread view resolves it under the usual inline-image limits. Covered by kit/test/inboxsync.test.mjs.
 
-Gmail body selection skips attached message parts and their descendants, even when they appear before the outer message body. The attachment still appears in the file list when Gmail gives it a filename.
+Gmail body selection skips attached message parts and their descendants, even when they appear before the outer message body. The attachment still appears in the file list when Gmail gives it a filename; its own attachments and inline images do not (`mailParts`).
 
 Calendar (`web/inboxcalendar.ts`): when two accounts contain the same provider event and occurrence, the agenda prefers a copy the person has not declined. The row opens that copy in its own account, and a Join link either copy has is kept. Test `web/inboxcalendar.test.ts`.
 

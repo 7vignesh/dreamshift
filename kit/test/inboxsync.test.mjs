@@ -1498,7 +1498,12 @@ test('Gmail uses the outer message body even when an attached message is listed 
     mimeType: 'message/rfc822',
     filename: 'original.eml',
     body: { attachmentId: 'attached-message' },
-    parts: [part('text/plain', 'The attached message'), part('text/html', '<p>The attached message</p>')],
+    parts: [
+      part('text/plain', 'The attached message'),
+      part('text/html', '<p>The attached message <img src="cid:inner-logo"></p>'),
+      { mimeType: 'application/pdf', filename: 'inner.pdf', body: { attachmentId: 'inner-pdf', size: 120 } },
+      { mimeType: 'image/png', headers: [{ name: 'Content-ID', value: '<inner-logo>' }], body: { attachmentId: 'inner-img', size: 80 } },
+    ],
   }
   const html = '<p>Please read the attachment.</p>'
   const payload = { mimeType: 'multipart/mixed', parts: [attachment, part('text/html', html)] }

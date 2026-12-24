@@ -1412,6 +1412,8 @@ export function mailParts(payload) {
       if (inline) out.inline.push({ ...f, cid })
       else out.files.push(f)
     }
+    // An attached mail is one file: its own attachments and inline images are not the outer mail's.
+    if (type === 'message/rfc822' || type === 'message/global') return
     for (const c of p.parts ?? []) walk(c)
   }
   walk(payload)
