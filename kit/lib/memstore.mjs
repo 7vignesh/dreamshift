@@ -763,7 +763,8 @@ export function codexItems(dir, home = os.homedir()) {
       const title = /^# Task Group:\s*(.+)$/m.exec(block)?.[1]?.trim()
       if (!title) continue
       const scope = /^scope:\s*(.+)$/m.exec(block)?.[1]?.trim()
-      const cwd = /^applies_to:.*?cwd=([^;\s]+)/m.exec(block)?.[1]
+      // Up to the ; (or the next key=, or the line's end): a folder's name can hold spaces.
+      const cwd = /^applies_to:.*?cwd=([^;\r\n]+?)(?=\s+\w+=|\s*(?:;|$))/m.exec(block)?.[1]
       const body = block.replace(/^# Task Group:.*\n?/, '').replace(/^### rollout_summary_files[\s\S]*?(?=^#{1,3} |(?![\s\S]))/gm, '').trim()
       const sub = noteName(title)
       if (!sub) continue

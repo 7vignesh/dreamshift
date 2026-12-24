@@ -594,6 +594,14 @@ test('import: Codex memories and Antigravity Knowledge Items come in like Claude
   assert.ok(s.from.includes(other))
 })
 
+test("import: a Codex group's folder with spaces keeps its whole path", () => {
+  const { home } = fresh()
+  const codex = path.join(home, '.codex', 'memories_v2')
+  fs.mkdirSync(codex, { recursive: true })
+  fs.writeFileSync(path.join(codex, 'MEMORY.md'), `# Task Group: Invoice exports\napplies_to: cwd=${home}/Source/Client Work; reuse_rule=same repo\n- run make export\n`)
+  assert.deepEqual(codexItems(codex, home).map((i) => i.project), ['~/Source/Client Work'])
+})
+
 test('import: no Codex or Antigravity folders, nothing happens', () => {
   const { home, store } = fresh()
   assert.deepEqual(importOthers({ home, store, env: {} }), { imported: [], updated: [], skipped: 0, secrets: [], renamed: [], from: [] })
