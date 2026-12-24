@@ -169,6 +169,12 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
     assert.deepEqual(splitMail(`stop\n\n${end}`), { text: 'stop', own: 'stop', rest: end }, end);
     assert.equal(commandOf(splitMail(`stop\n\n${end}`).own), '/stop', end);
   }
+  // The same in French; Outlook has written three different lines over time.
+  for (const end of ['Envoyé à partir de Outlook pour iOS<https://aka.ms/o0ukef>', 'Envoyé à partir de Courrier<https://go.microsoft.com/fwlink/?LinkId=550986> pour Windows 10', 'Envoyé depuis Yahoo Mail pour Android', 'Télécharger Outlook pour Android<https://aka.ms/ghei36>', 'Obtenir Outlook pour iOS']) {
+    assert.deepEqual(splitMail(`stop\n\n${end}`), { text: 'stop', own: 'stop', rest: end }, end);
+    assert.equal(commandOf(splitMail(`stop\n\n${end}`).own), '/stop', end);
+  }
+  for (const own of ['Bonjour\n\nEnvoyé à partir de notre bureau', 'Bonjour\n\nTélécharger Outlook pour Android sur mon téléphone']) assert.equal(splitMail(own).own, own);
   for (const own of ['Hola\n\nEnviado desde la oficina de Bob', 'Hola\n\nEnviado desde Correos esta mañana']) assert.equal(splitMail(own).own, own);
   for (const end of ['Thanks', 'Danke', 'Gracias', 'Muchas gracias,', 'Un saludo', 'Merci', 'Merci beaucoup !', 'Cordialement,']) assert.equal(commandOf(`stop\n\n${end}\nAda`), '/stop', end);
   // A sign-off the Inbox folds counts too (web/mailview.ts `isSignoff`): Swiss "Freundliche Grüsse", "Gruss Ada".

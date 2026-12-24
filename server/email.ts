@@ -146,10 +146,11 @@ const SIG = /^-- ?$/;
 const SEPARATOR = /^(-{2,}\s*(Original Message|Ursprüngliche Nachricht|Forwarded message|Weitergeleitete Nachricht)\s*-{2,}|-{4,}\s*\p{L}[^-]{0,60}?\s*-{4,}|_{10,}|Begin forwarded message:|Anfang der weitergeleiteten Nachricht:)\s*$/iu;
 const isQuote = (l: string) => /^>/.test(l);
 /**
- * "Sent from my iPhone" and the like, that mail apps add at the end, in the app's languages. In Spanish also the apps that
- * name themselves ("Enviado desde Outlook para iOS"), each in full: "Enviado desde la oficina" can be the person's own line.
+ * "Sent from my iPhone" and the like, that mail apps add at the end, in the app's languages. In Spanish and French also the
+ * apps that name themselves ("Enviado desde Outlook para iOS", "Envoyé à partir de Outlook pour iOS"), each in full:
+ * "Enviado desde la oficina" can be the person's own line.
  */
-const SENT_FROM = /^(sent from (my )?|von meinem |gesendet von |enviado desde (mi |outlook para |yahoo mail |correo(<[^\s<>]*>)? para windows)|envoyé (de|depuis) mon |get outlook for )/i;
+const SENT_FROM = /^(sent from (my )?|von meinem |gesendet von |enviado desde (mi |outlook para |yahoo mail |correo(<[^\s<>]*>)? para windows)|envoyé (de mon |depuis (mon |yahoo mail )|à partir de (outlook pour |courrier(<[^\s<>]*>)? pour windows))|(télécharger|obtenir) outlook pour (ios|android)\s*(<[^\s<>]*>)?$|get outlook for )/i;
 /** Outlook's header fields of a quoted or forwarded mail, in any language by their shape: a short label and ":" ("From:", "Asunto:", "De :"). */
 const FIELD = /^\p{L}[\p{L} ]{0,20}\s?:\s/u;
 /**
