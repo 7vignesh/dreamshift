@@ -136,6 +136,12 @@ export function suggestWhen(text: string, nowMs = Date.now(), max = 8): Suggesti
 
   // 4. The exact reading (when no phrase above has the same time).
   if (exact !== null) add(labelFor(s, exact, now), exact);
+  // "today 4:30" and "tomorrow 3:30" can mean the afternoon too, as "today 4" does.
+  if (intent?.kind === 'wall' && intent.maybePm && intent.time) {
+    const [h, m] = intent.time;
+    const typed = new RegExp(`\\b${h}[:.]${String(m).padStart(2, '0')}\\b(?!\\.)`);
+    add(cap(s.replace(typed, '$& PM')), resolveReminder({ ...intent, time: [h + 12, m] }, nowMs));
+  }
 
   return out.slice(0, max);
 
