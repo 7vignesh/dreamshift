@@ -101,6 +101,15 @@ test('a time the clock skipped still runs that day when its next run is planned 
   assert.equal(iso(nextCron('15,40 2 * * *', at('2027-10-02T15:35:00Z'), 'Australia/Lord_Howe')), '2027-10-02T15:40:00.000Z');
 });
 
+test('before a spring jump, a real run can come before a shifted one', () => {
+  // Lord Howe skips 2:00–2:29. The real 2:40 comes first, then the skipped 2:15 at 2:45.
+  const zone = 'Australia/Lord_Howe';
+  const cron = '15,40 2 * * *';
+  const first = nextCron(cron, at('2027-10-02T15:29:00Z'), zone);
+  assert.equal(first, at('2027-10-02T15:40:00Z'));
+  assert.equal(nextCron(cron, first!, zone), at('2027-10-02T15:45:00Z'));
+});
+
 test('the gap check of a cron is the same in any zone', () => {
   assert.equal(checkCron('0 9 * * *', undefined, LA).ok, true);
   assert.equal(checkCron('*/20 * * * *', undefined, LA).ok, false);
