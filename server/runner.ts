@@ -8657,9 +8657,12 @@ export function resumeAfterSignIn(p: Provider, person: string | null, usage?: { 
   }
 }
 
-/** The chat of a person who is no longer on this server (removeperson.ts): it stays, but nothing goes on in it by itself,
- *  and reading that person's settings throws. The loops over all chats pass over it. */
-const ownerGone = (t: Task) => isMultiplayer() && !!t.owner && !getPerson(t.owner);
+/** The chats the service's clock may act on by itself: all but those of a person who is no longer on this server
+ *  (removeperson.ts). Their chats stay, but nothing goes on in them by itself, and reading that person's settings
+ *  throws (personDir). Every loop of the clock (limit resumes, the way back from a limit, due jobs, smart order) reads
+ *  this list, so none of them needs its own check; wayUp is also reached from a chat's own wake-up and checks itself. */
+const ownerHere = (t: Task) => !isMultiplayer() || !t.owner || !!getPerson(t.owner);
+const clockTasks = () => listTasks().filter(ownerHere);
 
 /**
  * After a switch: tasks stopped by a usage limit go on. A Claude account switch only resumes the tasks on Claude;
@@ -8670,8 +8673,8 @@ export function resumeLimited(to: { provider: string; model: string }, move = fa
   const p = getProvider(to.provider);
   // Multiplayer: a switch by a person (or their agent) only moves their own tasks.
   const person = currentPerson();
-  for (const t of listTasks()) {
-    if (t.pending !== 'limit' || t.status === 'archived' || running.has(t.id) || ownerGone(t)) continue;
+  for (const t of clockTasks()) {
+    if (t.pending !== 'limit' || t.status === 'archived' || running.has(t.id)) continue;
     if (person && t.owner !== person) continue;
     if (blocksReloginProvider(t, p)) continue;
     // Server multiplayer: only tasks whose owner has a usable account now (else the turn would stop again at once).
@@ -8713,7 +8716,7 @@ export function resumeOnServerAccount(): number {
  * knows without asking the provider (moveUp does): null when it stays. `out`: providers a live check ruled out. */
 function wayUp(t: Task, out: ReadonlySet<string>): Provider | null {
   // A failed-turn wait moves on only through resumeOnFallback, with its own rules for the provider that failed.
-  if (!t.limitFrom || t.status === 'archived' || running.has(t.id) || t.limitFailed || ownerGone(t)) return null;
+  if (!t.limitFrom || t.status === 'archived' || running.has(t.id) || t.limitFailed || !ownerHere(t)) return null;
   const owner = t.owner ?? null;
   const back = getProvider(t.limitFrom.provider);
   if (back.id !== t.limitFrom.provider || blocksReloginProvider(t, back) || !autoSwitchOf(back, owner)) {
@@ -8790,7 +8793,7 @@ async function moveUp(id: string): Promise<boolean> {
  * next turn starts a session there with a handover of the chat (runTurn). Returns how many went back. */
 export async function returnFromLimit(): Promise<number> {
   // All at once: a provider that is slow to answer holds up only its own tasks, and tasks that ask the same one share a check.
-  const moved = await Promise.all(listTasks().filter((t) => t.limitFrom).map((t) => moveUp(t.id)));
+  const moved = await Promise.all(clockTasks().filter((t) => t.limitFrom).map((t) => moveUp(t.id)));
   return moved.filter(Boolean).length;
 }
 
@@ -8829,8 +8832,8 @@ async function replaceRemoved(taskId: string): Promise<boolean> {
 const fallbackChecking = new Set<string>();
 export async function resumeOnFallback(): Promise<number> {
   let n = 0;
-  for (const t of listTasks()) {
-    if (ownerGone(t) || (!t.limitFailed && isServer() && !autoSwitchOn())) continue;
+  for (const t of clockTasks()) {
+    if (!t.limitFailed && isServer() && !autoSwitchOn()) continue;
     if (t.pending !== 'limit' || t.status === 'archived' || t.incognito || t.limitLogin || running.has(t.id) || triesOf(t.wakeups, 'credits') || fallbackChecking.has(t.id)) continue;
     // A task whose provider was removed moves to the closest replacement; with none close it waits for the person's pick (#1369).
     if (t.provider && getProvider(t.provider).id !== t.provider) {
@@ -8994,10 +8997,10 @@ export function tick() {
   // A takeover that waited for a turn whose end never came (a placement that failed, a restart): it moves now.
   for (const t of listTasks()) if (t.ownerOffer?.taken && !t.busy) afterTurnHandover(t.id);
   startRepairs(now);
-  for (const t of listTasks()) {
+  for (const t of clockTasks()) {
     const jobs = t.workflow?.jobs;
     // Archived tasks run too: Archive only puts a done card away; "End this workflow" (unschedule) stops it.
-    if (!jobs?.length || ownerGone(t)) continue;
+    if (!jobs?.length) continue;
     const due = jobs.filter((j) => j.nextRunAt <= now && !j.paused);
     if (!due.length) continue;
     // Busy, or stopped on something only the person can fix (limit, error, stop, a reminder): skip this run, plan the
@@ -9414,10 +9417,8 @@ const rankSeen = new Map<string, string>();
 async function rankTick() {
   const now = Date.now();
   const byPerson = new Map<string, Task[]>();
-  for (const t of listTasks()) {
-    // A removed person's chat stays (remove-person.sh) but their settings are gone: reading them throws, and that
-    // would end this round for everyone after them.
-    if (ownerGone(t) || viewOf(t, now) !== 'input' || isPriority(t, now)) continue;
+  for (const t of clockTasks()) {
+    if (viewOf(t, now) !== 'input' || isPriority(t, now)) continue;
     const k = t.owner ?? '';
     byPerson.set(k, [...(byPerson.get(k) ?? []), t]);
   }
