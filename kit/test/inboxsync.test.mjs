@@ -1525,3 +1525,21 @@ test('mailParts: a photo with a Content-ID that no HTML shows is an attachment',
   assert.deepEqual(p.files, [{ name: 'IMG_0042.jpeg', size: 900, mime: 'image/jpeg', id: 'A1' }])
   assert.deepEqual(p.inline, [])
 })
+
+test('mailParts and readMail: uppercase CID: scheme renders inline', async () => {
+  fs.writeFileSync(path.join(dir, 'connectors.json'), JSON.stringify({ connectors: { 'google-work': { recipe: 'google', type: 'stdio', email: 'me@example.com', env: { USER_GOOGLE_EMAIL: 'me@example.com', WORKSPACE_MCP_CREDENTIALS_DIR: '${TASKDESK_KIT_HOME}/google' } } } }))
+  fs.mkdirSync(path.join(dir, 'google'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'google', 'me@example.com.json'), JSON.stringify({ token: 'ya29.ok', expiry: '2999-01-01T00:00:00Z', refresh_token: 'r', client_id: 'c', token_uri: 'https://oauth2.googleapis.com/token' }))
+  const payload = {
+    mimeType: 'multipart/related',
+    parts: [
+      { mimeType: 'text/html', body: { data: enc('<img src="CID:logo@example.com">') } },
+      { filename: 'logo.png', mimeType: 'image/png', headers: [{ name: 'Content-ID', value: '<logo@example.com>' }], body: { attachmentId: 'a1', size: 10 } },
+    ],
+  }
+  assert.deepEqual(s.mailParts(payload).inline.map(x => x.cid), ['logo@example.com'])
+  assert.deepEqual(s.mailParts(payload).files, [])
+  const fetcher = async url => url.includes('/attachments/') ? Response.json({ data: 'aGk=' }) : Response.json({ messages: [{ id: 'm1', payload }] })
+  const r = await s.readMail({ channel: 'email', connector: 'google-work', account: 'me@example.com', ext: 't1' }, { fetcher, dir })
+  assert.equal(r.messages[0].html, '<img src="data:image/png;base64,aGk=">')
+})
