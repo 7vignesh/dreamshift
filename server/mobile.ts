@@ -112,12 +112,15 @@ const UPLOAD_LIMIT = 50 * 1024 * 1024;
 const IMPORT_LIMIT = 45 * 1024 * 1024;
 /** Shared notification sounds (routes/sounds.ts enforces exact 1 MB SOUND_MAX with a friendly message). */
 const SOUND_LIMIT = 2 * 1024 * 1024;
+/** A CSV of to-dos (Settings › To-dos › Import): routes/issues.ts reads up to 8 MB. */
+const CSV_LIMIT = 8 * 1024 * 1024;
 /** The largest request body the listener takes for a path (exported for tests). */
 export function bodyLimitOf(pathname: string): number {
   if (pathname === '/api/dictate' || pathname === '/api/voice') return AUDIO_LIMIT;
   if (pathname === '/api/upload') return UPLOAD_LIMIT;
   if (pathname === '/api/sounds') return SOUND_LIMIT;
   if (pathname === '/api/passwords/import' || pathname === '/api/passwords/preview') return IMPORT_LIMIT;
+  if (pathname === '/api/issues/import/csv') return CSV_LIMIT;
   return BODY_LIMIT;
 }
 
