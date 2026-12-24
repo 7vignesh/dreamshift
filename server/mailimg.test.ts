@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import { blocked, checkPath, fetchable, fetchImage, imageLinks, imagePath, proxyLoad, serveMailImage } from './mailimg.ts';
+import { proxyCss } from '../web/mailview.ts';
 
 test('imageLinks: every remote image of a mail, as the DOM reads it, signed for that person only', () => {
   const html = `<img src="https://cdn.example.com/a.png?x=1&amp;y=2"><td background='http://example.com/bg.jpg'>
@@ -19,6 +20,13 @@ test('imageLinks: every remote image of a mail, as the DOM reads it, signed for 
   assert.equal(checkPath('alice', p.replace(/\/[^/]+$/, `/${Buffer.from('http://127.0.0.1/').toString('base64url')}`)), null);
   assert.equal(checkPath('alice', '/mailimg/xxxxxxxxxxxxxxxxxxxxxxxxxxx/aHR0cDovL2V4YW1wbGUuY29t'), null);
   assert.equal(imagePath('alice', 'https://example.com/x.png'), imagePath('alice', 'https://example.com/x.png'));
+});
+
+test('imageLinks and the page: an address without a scheme (//cdn…) is fetched as https', () => {
+  const links = imageLinks('alice', '<img src="//cdn.example.com/a.png"><div style="background:url(//cdn.example.com/b.png)"></div>');
+  assert.deepEqual(Object.keys(links), ['//cdn.example.com/a.png', '//cdn.example.com/b.png']);
+  assert.equal(checkPath('alice', links['//cdn.example.com/a.png']), 'https://cdn.example.com/a.png');
+  assert.equal(proxyCss('background:url(//cdn.example.com/b.png)', (u) => links[u]), `background:url("${links['//cdn.example.com/b.png']}")`);
 });
 
 test('imageLinks: srcset keeps commas inside CDN image URLs', () => {

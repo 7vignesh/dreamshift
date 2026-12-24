@@ -238,7 +238,7 @@ export function replyRecipients(from: string, to: string | undefined, cc: string
 
 /** CSS with its remote url()s swapped for the proxied ones (`via`), others emptied. */
 export function proxyCss(css: string, via: (u: string) => string | null): string {
-  return css.replace(/url\(\s*(["']?)\s*(https?:[^)"'\s]+?)\s*\1\s*\)/gi, (_, _q: string, u: string) => {
+  return css.replace(/url\(\s*(["']?)\s*((?:https?:)?\/\/[^)"'\s]+?)\s*\1\s*\)/gi, (_, _q: string, u: string) => {
     const p = via(u);
     return p ? `url("${p}")` : "none";
   });

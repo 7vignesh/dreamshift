@@ -106,19 +106,19 @@ function srcsetUrls(value: string): string[] {
 }
 
 /** Every http(s) image address in a mail's HTML (src, srcset, background, CSS url()), as the page's DOM reads it
- *  (entities decoded), each with its signed path. Pure but for the key; tested. */
+ *  (entities decoded), each with its signed path; one without a scheme (`//cdn…`) is https. Pure but for the key; tested. */
 export function imageLinks(person: string | null, html: string): Record<string, string> {
   const found = new Set<string>();
   const add = (raw: string) => {
     const a = unentity(raw.trim());
-    if (/^https?:\/\//i.test(a) && a.length <= 4000) found.add(a);
+    if (/^(https?:)?\/\//i.test(a) && a.length <= 4000) found.add(a);
   };
   html = html.replace(/<!--[\s\S]*?-->/g, ''); // never what a comment holds
   for (const m of html.matchAll(/\b(?:src|background|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) add(m[1] ?? m[2] ?? m[3] ?? '');
   for (const m of html.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) for (const u of srcsetUrls(m[1] ?? m[2] ?? '')) add(u);
-  for (const m of html.matchAll(/url\(\s*(?:&quot;|&#34;|&apos;|&#39;|["'])?\s*(https?:[^)"'\s]+?)\s*(?:&quot;|&#34;|&apos;|&#39;|["'])?\s*\)/gi)) add(m[1]);
+  for (const m of html.matchAll(/url\(\s*(?:&quot;|&#34;|&apos;|&#39;|["'])?\s*((?:https?:)?\/\/[^)"'\s]+?)\s*(?:&quot;|&#34;|&apos;|&#39;|["'])?\s*\)/gi)) add(m[1]);
   const out: Record<string, string> = {};
-  for (const a of [...found].slice(0, MAX_LINKS)) out[a] = imagePath(person, a);
+  for (const a of [...found].slice(0, MAX_LINKS)) out[a] = imagePath(person, a.startsWith('//') ? `https:${a}` : a);
   return out;
 }
 

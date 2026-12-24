@@ -31,6 +31,9 @@ const DROP = "script, iframe, frame, frameset, object, embed, applet, form, inpu
 /** Links keep only these schemes: a click on anything else (taskdesk://, file:, an app's own scheme) would reach the app. */
 const SAFE_LINK = /^(https?:|mailto:|tel:|#)/i;
 
+/** A remote image address, with its scheme or without (`//cdn…`). */
+const REMOTE = /^(https?:|\/\/)/i;
+
 /** The mail's HTML made safe to show and split into what shows and what folds. Runs in the page (DOMParser).
  *  `images`: the server's proxied path for each remote image address (server/mailimg.ts); an address not in it does
  *  not load (the frame's Content-Security-Policy blocks every other remote address too). */
@@ -44,7 +47,7 @@ export function prepareHtml(html: string, images: Record<string, string> = {}, o
       continue;
     }
     const src = el.getAttribute("src");
-    if (src && /^https?:/i.test(src.trim())) {
+    if (src && REMOTE.test(src.trim())) {
       const p = via(src);
       if (p) el.setAttribute("src", p);
       else el.removeAttribute("src");
@@ -52,7 +55,7 @@ export function prepareHtml(html: string, images: Record<string, string> = {}, o
     if (el.hasAttribute("srcset")) el.removeAttribute("srcset"); // src is enough; each candidate would be one more fetch
     for (const a of ["background", "poster"]) {
       const v = el.getAttribute(a);
-      if (v && /^https?:/i.test(v.trim())) {
+      if (v && REMOTE.test(v.trim())) {
         const p = via(v);
         if (p) el.setAttribute(a, p);
         else el.removeAttribute(a);
