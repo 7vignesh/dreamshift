@@ -470,3 +470,8 @@ test('CSV import: "Unstarted" has not begun yet, like "Not started"', () => {
   const { items } = fromCsv(parseCsv('Title,Status,Assignee\nWrite the docs,Unstarted,jane\nPlan the launch,Unstarted,\n'), 'tasks.csv', (cell) => cell || null);
   assert.deepEqual(items.map((i) => i.status), ['todo', 'backlog']);
 });
+
+test('CSV import keeps the priority code when the description negates urgency', () => {
+  const rows = parseCsv('Title,Priority\nRead later,P3 - Not urgent\nReview,Non-critical\nPolish,Non-blocker\nFix,Urgent\n');
+  assert.deepEqual(fromCsv(rows, 'tasks.csv').items.map((i) => i.priority), [4, 0, 0, 1]);
+});

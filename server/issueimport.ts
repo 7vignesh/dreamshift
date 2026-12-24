@@ -422,7 +422,8 @@ export function csvStatus(s: string): IssueStatus {
 
 /** Priority words or numbers → 0 none, 1 urgent … 4 low (Linear's scale). */
 export function csvPriority(s: string): number {
-  const v = s.trim().toLowerCase();
+  // Ignore negated words but keep any other priority in the cell, e.g. "P3 - Not urgent".
+  const v = s.trim().toLowerCase().replace(/\b(?:not[\s-]+|non[\s-]*)(?:urgent|highest|critical|blocker)\b/g, '');
   if (/^[1-4]$/.test(v)) return Number(v);
   if (/urgent|highest|critical|blocker|\bp0\b/.test(v)) return 1;
   if (/high|\bp1\b|major/.test(v)) return 2;
