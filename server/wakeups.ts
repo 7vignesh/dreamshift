@@ -14,8 +14,9 @@ import { setAside } from './setaside.ts';
  *  provider's short in-flight-credits pause, `reset` its provider's usage limit resets (limitResetsAt), `return` the
  *  provider it left may have room again (limitFrom: its cooldown or limit is over, returnFromLimit). */
 export type WakeReason = 'retry' | 'credits' | 'reset' | 'return';
-/** The retry ladders whose tries in a row a chat keeps: the crash retry, Antigravity's start retry, in-flight credits. */
-export type Ladder = 'crash' | 'agyStart' | 'credits';
+/** The retry ladders whose tries in a row a chat keeps: the crash retry, Antigravity's start retry, in-flight credits, and
+ *  `limit`, a usage limit hit again without a step done in between (limitWaitUntil). */
+export type Ladder = 'crash' | 'agyStart' | 'credits' | 'limit';
 
 export type Wake = {
   reason: WakeReason;
@@ -53,6 +54,13 @@ export function withTries(rec: WakeRecord | null | undefined, ladder: Ladder, n:
   else delete tries[ladder];
   return tidy({ ...rec, tries });
 }
+
+/** When a chat goes on after its `hits`-th usage limit in a row. The first time at the reset the provider names. That
+ *  time can be wrong: Google's API says "Please retry in 34s" also when the whole day's quota is gone, and a clock that
+ *  runs ahead sees a reset in the past. So a chat that is refused again waits at least 1, 2, 4, … minutes, at most an
+ *  hour, instead of starting turn after turn until the quota is really back. */
+export const limitWaitUntil = (resetsAt: number, hits: number, now = Date.now()): number =>
+  hits < 2 ? resetsAt : Math.max(resetsAt, now + Math.min(60, 2 ** (hits - 2)) * 60_000);
 
 function tidy(rec: WakeRecord): WakeRecord | null {
   const out: WakeRecord = {};

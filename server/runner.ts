@@ -161,7 +161,7 @@ import { uploadMayGo } from './routes/media.ts';
 import { STOPPED, cancelVoice, joinVoice, retriedForAgent, retryVoice, taskVoiceFiles, voiceForAgent, voiceGate, voiceMeta, type VoiceRef } from './voice.ts';
 import { approvedNote, checkApprovals, POLL_MS, type ApprovalDeps } from './approval.ts';
 import { resolveClaude } from './claudebin.ts';
-import { Wakeups, stateFile, triesOf, withTries, withWake, withoutWakes, type Due, type Ladder, type Wake, type WakeReason } from './wakeups.ts';
+import { Wakeups, limitWaitUntil, stateFile, triesOf, withTries, withWake, withoutWakes, type Due, type Ladder, type Wake, type WakeReason } from './wakeups.ts';
 import { heavyEngineEnv, heavyHooks, heavyInput, heavyOn, heavyPoll } from './heavy.ts';
 import { flushPending, startNoteFor, takePending, topicNoteFor } from './overlap.ts';
 
@@ -6382,6 +6382,7 @@ async function settleTurn(taskId: string, run: Run) {
     setTries(taskId, 'credits', null);
   } else if (!outcome.error && !outcome.limit) {
     setTries(taskId, 'credits', null);
+    setTries(taskId, 'limit', null);
     providerLimits.clear(accountSource(getProvider(task.provider), task.owner ?? null), task.provider || 'claude');
   }
   if (!outcome.error) setTries(taskId, 'crash', null);
@@ -6401,6 +6402,14 @@ async function settleTurn(taskId: string, run: Run) {
   if (outcome.limit) {
     // Server mode: the session's account is limited until its reset (also when no rate_limit_event said so).
     if (onServerClaude && !outcome.limit.partial && !accountHandled) serverLimitHit(run.account ?? null, outcome.limit.resetsAt, true);
+    // Refused again right after the reset it named: a longer wait each time (limitWaitUntil). A turn that got a step
+    // done first starts the count again.
+    if (outcome.limit.resetsAt) {
+      const worked = getEvents(taskId).some((e) => e.kind === 'tool' && e.at >= (task.turnStartedAt ?? 0));
+      const hits = worked ? 1 : triesFor(taskId, 'limit') + 1;
+      setTries(taskId, 'limit', hits);
+      outcome.limit.resetsAt = limitWaitUntil(outcome.limit.resetsAt, hits);
+    }
     // A subscription is out of quota (or signed out): like a switch between Claude accounts, the task moves to the
     // next ready subscription of its owner (their order, or most room left) and goes on by itself; it goes back when its
     // own has room again (limitFrom, returnFromLimit). Claude first tries the owner's other Claude accounts. A
