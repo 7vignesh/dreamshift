@@ -162,6 +162,12 @@ test('a quote of the agent\'s own mail is left out, wrapped or not', () => {
     assert.deepEqual(splitMail(`stop\n\n${end}`), { text: 'stop', own: 'stop', rest: end }, end);
     assert.equal(commandOf(splitMail(`stop\n\n${end}`).own), '/stop', end);
   }
+  // Spanish mail apps that name themselves, as they write it in plain text (Outlook and Windows Mail put a link in it).
+  for (const end of ['Enviado desde Outlook para iOS<https://aka.ms/o0ukef>', 'Enviado desde Outlook para Android', 'Enviado desde Correo<https://go.microsoft.com/fwlink/?LinkId=550986> para Windows 10', 'Enviado desde Correo para Windows', 'Enviado desde Yahoo Mail con Android']) {
+    assert.deepEqual(splitMail(`stop\n\n${end}`), { text: 'stop', own: 'stop', rest: end }, end);
+    assert.equal(commandOf(splitMail(`stop\n\n${end}`).own), '/stop', end);
+  }
+  for (const own of ['Hola\n\nEnviado desde la oficina de Bob', 'Hola\n\nEnviado desde Correos esta mañana']) assert.equal(splitMail(own).own, own);
   for (const end of ['Thanks', 'Danke', 'Gracias', 'Muchas gracias,', 'Un saludo', 'Merci', 'Merci beaucoup !', 'Cordialement,']) assert.equal(commandOf(`stop\n\n${end}\nAda`), '/stop', end);
   // A sign-off the Inbox folds counts too (web/mailview.ts `isSignoff`): Swiss "Freundliche Grüsse", "Gruss Ada".
   for (const end of ['Freundliche Grüsse\nAda', 'Freundliche Grüße\nAda', 'Gruss\nAda', 'Gruss Ada', 'Danke Ihnen\nAda']) assert.equal(commandOf(`stop\n\n${end}`), '/stop', end);

@@ -145,8 +145,11 @@ const SIG = /^-- ?$/;
 /** In any language a phrase between dashes is one too: "-----Mensaje original-----", "---------- Mesaj redirecționat ---------". */
 const SEPARATOR = /^(-{2,}\s*(Original Message|Ursprüngliche Nachricht|Forwarded message|Weitergeleitete Nachricht)\s*-{2,}|-{4,}\s*\p{L}[^-]{0,60}?\s*-{4,}|_{10,}|Begin forwarded message:|Anfang der weitergeleiteten Nachricht:)\s*$/iu;
 const isQuote = (l: string) => /^>/.test(l);
-/** "Sent from my iPhone" and the like, that mail apps add at the end, in the app's languages. */
-const SENT_FROM = /^(sent from (my )?|von meinem |gesendet von |enviado desde mi |envoyé (de|depuis) mon |get outlook for )/i;
+/**
+ * "Sent from my iPhone" and the like, that mail apps add at the end, in the app's languages. In Spanish also the apps that
+ * name themselves ("Enviado desde Outlook para iOS"), each in full: "Enviado desde la oficina" can be the person's own line.
+ */
+const SENT_FROM = /^(sent from (my )?|von meinem |gesendet von |enviado desde (mi |outlook para |yahoo mail |correo(<[^\s<>]*>)? para windows)|envoyé (de|depuis) mon |get outlook for )/i;
 /** Outlook's header fields of a quoted or forwarded mail, in any language by their shape: a short label and ":" ("From:", "Asunto:", "De :"). */
 const FIELD = /^\p{L}[\p{L} ]{0,20}\s?:\s/u;
 /**
