@@ -291,3 +291,10 @@ test('the change of a goal keeps its cents and small percents', () => {
   assert.equal(formatGoalChange(2.65 - 2.61, '$', true), '$0.04');
   assert.equal(formatGoalChange(0.08 - 0.12, '%'), '0.04%');
 });
+
+test('a negative dollar goal puts the minus before the dollar sign and drops negative zero', () => {
+  assert.equal(formatGoalValue(-12.5, '$'), '-$12.50');
+  assert.equal(formatGoalValue(-0.5, '$', true), '-$0.50');
+  assert.equal(formatGoalValue(-0.001, '$'), '$0.00');
+  assert.equal(formatGoalValue(12.5, '$'), '$12.50');
+});
