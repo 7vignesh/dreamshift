@@ -20,3 +20,5 @@ Batches: one POST brings in at most `MAX_PICKS` (100; picks past it come back in
 See also: `first-start-tour`, `computer-channel`, `providers-engines`.
 
 When Claude Code has several copies of a session, opening it starts with the newest copy and tries the next one if that transcript cannot be imported. Covered by kit/test/sessions.test.mjs.
+
+Of a Claude Code session only the person's own words count: command output (`<bash-input>`, `<bash-stdout>`, `<local-command-stderr>`, …) and background task notes (`<task-notification>`) are left out.

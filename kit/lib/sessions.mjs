@@ -49,8 +49,9 @@ function codexContext(text) {
   return payload?.page_id === null && Object.values(payload).every(value => value === null)
 }
 
-/** A Claude Code user line that is not the person's own words (command output, reminders, interrupt notes). */
-const CLAUDE_NOISE = /^\s*(<command-name>|<command-message>|<local-command-stdout>|<local-command-caveat>|<system-reminder>|\[Request interrupted)/
+/** A Claude Code user line that is not the person's own words (command output, background task notes, reminders,
+ *  interrupt notes). */
+const CLAUDE_NOISE = /^\s*(<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<local-command-caveat>|<bash-input>|<bash-stdout>|<bash-stderr>|<task-notification>|<system-reminder>|\[Request interrupted)/
 
 /** `s` cut to `n` UTF-16 units with …, never between the two halves of an emoji: the half shows as a broken character
  *  in the list and the imported chat (inboxsync.mjs `cutText` and web/imagerefs.ts `clip` are the same rule). */
