@@ -143,3 +143,12 @@ test('the chat as Markdown: what the chat shows, without tools, rewound events o
   // An incognito task's folder (its box) stays out.
   assert.ok(!eventsToMarkdown({ title: 'x', cwd: '/home/user', incognito: true }, []).includes('Folder:'));
 });
+
+test('a card with several questions exports every question, and the message that answers them', () => {
+  const answer = '1. Which database?\n→ Postgres\n\n2. Deploy where?\n→ Fly';
+  const md = eventsToMarkdown({ title: 'Plan', cwd: '', incognito: false }, [
+    ev({ kind: 'ask', question: 'Which database?', options: [{ label: 'Postgres' }], links: [], commands: [], answered: true, more: [{ question: 'Deploy where?', options: [{ label: 'Fly' }] }] }),
+    ev({ kind: 'user', by: 'person', mode: 'continue', text: answer }),
+  ]);
+  assert.equal(md, `# Plan\n\n## Question\n\nWhich database?\n\n- [ ] Postgres\n\nDeploy where?\n\n- [ ] Fly\n\n## You\n\n${answer}\n`);
+});

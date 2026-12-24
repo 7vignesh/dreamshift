@@ -5,6 +5,7 @@ import { toItems, type Ev } from './chatitems.ts';
 import { splitCite } from './cite.ts';
 import { cardAnswers, doneAnswers, type CardAnswer, type DoneAnswer } from './dock.ts';
 import { splitAttachments } from './imagerefs.ts';
+import { pagesOf } from './multiask.ts';
 import { splitPicks } from './picker.ts';
 import { splitQuote } from './quote.ts';
 
@@ -86,16 +87,19 @@ function closeFence(text: string): string {
 
 function formatAskCard(ev: Ev<'ask'>, answer: CardAnswer | undefined): string[] {
   const parts: string[] = [];
-  if (ev.question.trim()) parts.push(closeFence(ev.question.trim()));
-  if (ev.context?.trim()) parts.push(closeFence(ev.context.trim()));
-  const optLines: string[] = [];
-  ev.options.forEach((o, i) => {
-    if (o.kind === 'remind') return;
-    const mark = answer?.picked.includes(i) ? 'x' : ' ';
-    const label = o.description ? `**${o.label}** — ${o.description}` : o.label;
-    optLines.push(`- [${mark}] ${label}`);
+  // A card with several questions lists them all; its answers are in the one message that follows it.
+  pagesOf(ev).forEach((page, n) => {
+    if (page.question.trim()) parts.push(closeFence(page.question.trim()));
+    if (n === 0 && ev.context?.trim()) parts.push(closeFence(ev.context.trim()));
+    const optLines: string[] = [];
+    page.options.forEach((o, i) => {
+      if (o.kind === 'remind') return;
+      const mark = n === 0 && answer?.picked.includes(i) ? 'x' : ' ';
+      const label = o.description ? `**${o.label}** — ${o.description}` : o.label;
+      optLines.push(`- [${mark}] ${label}`);
+    });
+    if (optLines.length) parts.push(optLines.join('\n'));
   });
-  if (optLines.length) parts.push(optLines.join('\n'));
   if (ev.approval?.done) parts.push('- [x] Approved with your passkey');
   if (ev.byOrchestrator) parts.push('*Answered by Dreamshift*');
   if (ev.closed) parts.push(`*No longer needed: ${ev.closed}*`);
