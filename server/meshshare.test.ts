@@ -448,6 +448,34 @@ test('proxyShare reports malformed HTTP responses as upstream errors instead of 
   }
 });
 
+test('proxyShare: the time limit is for the app\'s first answer, a stream that goes quiet later stays open', async (t) => {
+  const request = http.request;
+  // The real request with 250 ms instead of 30 s.
+  t.mock.method(http, 'request', (opts: http.RequestOptions, cb: (res: http.IncomingMessage) => void) => request({ ...opts, timeout: 250 }, cb));
+  const upstream = http.createServer((req, res) => {
+    if (req.url === '/silent') return;
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: 1\n\n');
+    setTimeout(() => res.end('data: 2\n\n'), 1000);
+  });
+  await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));
+  const share = createShare({ port: (upstream.address() as { port: number }).port, label: 'Events', owner: 'alice' });
+  const front = http.createServer((req, res) => proxyShare(req, res, share, req.url || '/', '', { prefix: false }));
+  await new Promise<void>((r) => front.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(front.address() as { port: number }).port}`;
+  try {
+    const silent = await fetch(`${base}/silent`);
+    assert.equal(silent.status, 504);
+    assert.equal(silent.headers.get('x-taskdesk-share-error'), 'timeout');
+    const events = await fetch(`${base}/events`);
+    assert.equal(events.status, 200);
+    assert.equal(await events.text(), 'data: 1\n\ndata: 2\n\n');
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
 test('proxyShare reports closed ports with x-taskdesk-share-error: not_listening', async () => {
   const tmp = net.createServer();
   await new Promise<void>((r) => tmp.listen(0, '127.0.0.1', r));

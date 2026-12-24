@@ -498,6 +498,8 @@ export function proxyShare(
       timeout: 30_000,
     },
     (upRes) => {
+      // The limit is only for the app's first answer: a response that started (an event stream) may stay quiet for longer.
+      up.setTimeout(0);
       const headers: http.OutgoingHttpHeaders = { ...upRes.headers };
       for (const h of HOP_BY_HOP) delete headers[h];
       // The fallback answers on Dreamshift's own origin: nothing the shared app sends may act on that whole origin
