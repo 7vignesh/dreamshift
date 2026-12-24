@@ -100,6 +100,49 @@ test('a test instance imports but never rewrites the developer\'s ~/.claude/sett
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).autoMemoryDirectory, '~/.claude/memory');
 });
 
+test('manual memory import imports notes but does not adopt in a test instance or native mode', async () => {
+  const { callApi } = await import('./tools.ts');
+  const { LOCAL_CTX } = await import('./ctx.ts');
+  const file = path.join(dir, '.claude', 'settings.json');
+  const legacy = path.join(dir, '.claude', 'memory');
+  const before = JSON.stringify({ autoMemoryDirectory: '~/.claude/memory' });
+  const real = process.env.TASKDESK_DATA;
+  const profile = process.env.USERPROFILE;
+  const originalMemory = settings.getSettings().memory;
+  const note = (name: string) => fs.writeFileSync(path.join(legacy, `${name}.md`), `---\nname: ${name}\ndescription: ${name}\nmetadata:\n  type: user\n---\nBody.\n`);
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(file, before);
+  fs.rmSync(`${file}.before-taskdesk-memory`, { force: true });
+  try {
+    process.env.USERPROFILE = dir;
+    note('test-instance-note');
+    process.env.TASKDESK_DATA = path.join(dir, 'td-dev');
+    settings.saveSettings({ memory: 'taskdesk' });
+    const testInstance = await callApi(LOCAL_CTX, 'POST', '/api/memory/import');
+    assert.equal(testInstance.status, 200);
+    assert.ok((testInstance.body as { imported: string[] }).imported.includes('test-instance-note'));
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+    assert.equal(fs.existsSync(`${file}.before-taskdesk-memory`), false);
+
+    note('native-note');
+    process.env.TASKDESK_DATA = path.join(dir, '.taskdesk');
+    settings.saveSettings({ memory: 'native' });
+    const nativeMode = await callApi(LOCAL_CTX, 'POST', '/api/memory/import');
+    assert.equal(nativeMode.status, 200);
+    assert.ok((nativeMode.body as { imported: string[] }).imported.includes('native-note'));
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+    assert.equal(fs.existsSync(`${file}.before-taskdesk-memory`), false);
+  } finally {
+    process.env.TASKDESK_DATA = real;
+    if (profile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = profile;
+    settings.saveSettings({ memory: originalMemory });
+  }
+  assert.equal(process.env.TASKDESK_DATA, real);
+  assert.equal(process.env.USERPROFILE, profile);
+  assert.equal(settings.getSettings().memory, originalMemory);
+});
+
 test('the day: the person\'s messages with the agent text before them, newest kept over the limit', () => {
   const t = store.createTask({ prompt: 'go', cwd: dir, model: 'opus', title: 'Deploy' });
   const since = Date.now() - 1000;
