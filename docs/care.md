@@ -36,6 +36,7 @@ money or messages to others; never a looser limit), run it again, resume a pause
   More failures than that wait for the nightly run, which handles them all in one turn.
 - It waits while the chat works, waits for a gate, is limited, put away with a reminder or waits for room; after 2 hours
   without a free moment it is dropped and the nightly run picks it up.
+- It is dropped too when the person paused or ended the job or ended the Bot in the meantime.
 - Usage limits and a Bot's budget apply as for every turn.
 - Setting **Repair failures at once** (`careRepair`, each person's own, on by default); `TASKDESK_CARE_REPAIR=off`
   turns it off for everyone.

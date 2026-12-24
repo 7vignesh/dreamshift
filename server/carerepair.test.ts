@@ -29,3 +29,28 @@ test('a queued repair does not resume a job the person paused by hand, also afte
     store.deleteTask(t.id);
   }
 });
+
+test('a queued repair does not start after the person ended the schedule or the Bot', async () => {
+  const { countFailure, startRepairs } = await import('./runner.ts');
+  const { loadCare, saveCare } = await import('./care.ts');
+  const { callApi } = await import('./tools.ts');
+  const { LOCAL_CTX } = await import('./ctx.ts');
+  const ways: Record<string, (id: string) => Promise<unknown>> = {
+    'the schedule was ended': (id) => callApi(LOCAL_CTX, 'POST', `/api/tasks/${id}/unschedule`, {}),
+    'the schedule was ended with the chat': (id) => callApi(LOCAL_CTX, 'POST', `/api/tasks/${id}/archive`, { endJobs: true }),
+    '': async () => {},
+  };
+  for (const [why, end] of Object.entries(ways)) {
+    saveCare(null, { failures: [], repairs: {} });
+    const t = store.createTask({ prompt: 'watch', cwd: dir, model: 'sonnet' });
+    store.updateTask(t.id, { pending: null, busy: false, workflow: { jobs: [{ id: 'watch', cron: '0 * * * *', prompt: 'check', nextRunAt: Date.now() + 3_600_000 }] } });
+    countFailure(t.id, 'watch', 'Failed: unavailable');
+    await end(t.id);
+    const sent: string[] = [];
+    startRepairs(Date.now(), async (id) => { sent.push(id); });
+    const repair = loadCare(null).failures.find((f) => f.task === t.id && f.repair)?.repair;
+    assert.deepEqual([sent.length, repair?.state], why ? [0, 'dropped'] : [1, 'started'], why || 'nothing ended: the repair starts');
+    if (why) assert.ok(why.startsWith(repair!.why!), repair!.why);
+    store.deleteTask(t.id);
+  }
+});
