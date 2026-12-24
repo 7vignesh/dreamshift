@@ -24,7 +24,7 @@ Markdown autolinks on Telegram and Slack (`asideUrls` in `server/channels.ts`, w
 
 A bare address in Chinese or Japanese text (`asideUrls`) ends at that text's punctuation (`，。；！？、【】（）`, as mail's links in `web/mailview.ts`), which has no space after it: the rest of the sentence is not taken into the address, so its marks (`**明天**`) still turn bold on WhatsApp, Telegram and Slack. Test in `server/channels.test.ts`.
 
-A number pick (`picks` in `server/channels.ts`) reads full-width digits and commas as a Japanese or Chinese keyboard types them ("２", "１，３"), through NFKC. Test in `server/channels.test.ts`.
+A number pick (`picks` in `server/channels.ts`) reads full-width digits and commas as a Japanese or Chinese keyboard types them ("２", "１，３"), through NFKC, and their list comma and full stop ("1、3。"). Test in `server/channels.test.ts`.
 
 Bold and italic at once (`***word***`, or `___word___` and `__*word*__` outside a word, `BOLD_ITALIC` in `server/channels.ts`) is read before `**` on WhatsApp, Telegram and Slack and in a heading (`unbold`), so no star stays as text; Discord reads it itself. Bold in underscores (`__word__`, `BOLD_UNDER`) follows the same rule: inside a word (`author__name__icontains`, `card__title__icon`) or with a space on its inside (`a __ b __ c`) the underscores stay as text. Tests in `server/channels.test.ts`, `server/telegram.test.ts` and `server/slack.test.ts`.
 

@@ -177,9 +177,9 @@ test('picks: "and" between the numbers in each of the app\'s languages', () => {
 
 test('picks: full-width digits and commas, as a Japanese or Chinese keyboard types them', () => {
   assert.deepEqual(ch.picks('２', 3), [2]);
-  for (const t of ['1，3', '１，３', '１ y ３']) assert.deepEqual(ch.picks(t, 3), [1, 3], t);
+  for (const t of ['1，3', '１，３', '１ y ３', '1、3', '１、３。']) assert.deepEqual(ch.picks(t, 3), [1, 3], t);
   // Still a message: a number no choice has, and words.
-  for (const t of ['４', '２ please', 'ｏｋ']) assert.equal(ch.picks(t, 3), null, t);
+  for (const t of ['４', '２ please', 'ｏｋ', '1、来週']) assert.equal(ch.picks(t, 3), null, t);
   const ask = { id: 'a', at: 1, kind: 'ask', question: 'どれにしますか？', options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] } as never;
   assert.deepEqual(ch.routeReply([ask], '２').body, { text: 'B', askId: 'a' });
 });

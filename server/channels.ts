@@ -420,8 +420,9 @@ type DoneEv = Extract<ChatEvent, { kind: 'done' }>;
  *  The word between them is "and" in each of the app's languages. */
 export function picks(text: string, n: number): number[] | null {
   // A full-width digit or comma, as a Japanese or Chinese keyboard types it ("２", "1，3"), is the same number (NFKC).
+  // Their list comma and full stop ("1、3。") stay as they are in NFKC, so the pattern names them.
   const t = text.normalize('NFKC').trim();
-  if (!/^\d{1,2}(\s*(,|\+|&|and|und|y|et|\s)\s*\d{1,2})*\.?$/i.test(t)) return null;
+  if (!/^\d{1,2}(\s*(,|、|\+|&|and|und|y|et|\s)\s*\d{1,2})*[.。]?$/i.test(t)) return null;
   const nums = [...new Set((t.match(/\d+/g) ?? []).map(Number))];
   return nums.length && nums.every((x) => x >= 1 && x <= n) ? nums : null;
 }
