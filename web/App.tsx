@@ -65,7 +65,7 @@ import { ROW_WORD_TEXT, nextRunOf, rowKind, rowMark, rowMarkText, rowWord } from
 import { BotFace, followBotPointer, startBotRowHover, stopBotPointer, stopBotRowHover, type BotAlert } from "./BotFace.tsx";
 import { ago, duration, folderName } from "./md.tsx";
 import { AwakeStep } from "./AwakeStep.tsx";
-import { agoText, dayMonth } from "./ago.ts";
+import { agoText } from "./ago.ts";
 import { ServerSecurity } from "./ServerSecurity.tsx";
 import { StartAtSignIn } from "./StartAtSignIn.tsx";
 import { splitIssueKey } from "./issuekey.ts";
@@ -150,7 +150,7 @@ import { NEW_TODO, TODOS_EVENT, YourTodos } from "./Todos.tsx";
 import { DONE_WINDOWS, GROUPINGS, ORDER_FIELDS, TODOS_DISPLAY, TODOS_GROUP, TODOS_ORDER, TODOS_WHO, WHO } from "./issues.ts";
 import { FolderPick, SideSort } from "./SideSort.tsx";
 import { SessionMenu } from "./SessionMenu.tsx";
-import { boldRow, isUnread, newsAt } from "./unread.ts";
+import { isUnread, newsAt } from "./unread.ts";
 import { DEFAULT_SIDEBAR, NO_FOLDER, addFolder, moveToFolder, sectionize, sidebarEntries, sidebarOf, updateProject, withGroupProjects } from "./sidesort.ts";
 import { Badge as InboxBadge, INBOX_EVENT, InboxList, InboxNoSession, InboxThreadPane, inboxOpensChannels, useInbox } from "./InboxPage.tsx";
 import { SendingToast, UndoSendRow } from "./SendTiming.tsx";
@@ -341,8 +341,6 @@ const archivedTime = (t: Task) => t.archivedAt ?? t.updatedAt;
 
 /** How many tasks from the top of the open list load before they are opened. */
 const PREFETCH_TOP = 8;
-const nextRun = (t: Task) => nextRunOf(t);
-/** Whether a media query matches, following changes (window size, a mouse attached). */
 /** The right panel's tools: icon and name (RightPanel.tsx; the name goes through tr() where shown). */
 const TOOL_LOOK: Record<Tool, { label: string; icon: ReactNode }> = {
   "local-browser": { label: "Local browser", icon: <I.artifact /> }, // i18n-ignore: translated where shown
@@ -3174,7 +3172,7 @@ export function App() {
     for (const v of Object.keys(out) as View[]) out[v].sort(sort);
     out.archived.sort((a, b) => archivedTime(b) - archivedTime(a));
     out.reminders.sort((a, b) => (a.remindAt ?? 0) - (b.remindAt ?? 0));
-    out.workflows.sort((a, b) => (nextRun(a) ?? 0) - (nextRun(b) ?? 0));
+    out.workflows.sort((a, b) => (nextRunOf(a) ?? 0) - (nextRunOf(b) ?? 0));
     // Priority tasks (web/priority.ts) are pinned at the top of every list.
     out.input = rankFirst(out.input); // smart order (server/rank.ts), quiet
     for (const v of Object.keys(out) as View[]) out[v] = priorityFirst(out[v], now);

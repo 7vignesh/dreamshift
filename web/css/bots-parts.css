@@ -7,11 +7,6 @@
 /* A suggestion card whose choices need their explanation (Server Security's three modes): the context in full. */
 .dock-suggest-md { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink-muted); overflow-wrap: anywhere; }
 
-/* Bot stat tiles fold by the chat's own width, not the window's (the sidebar and side panel take their share). */
-.bot-tiles-wrap { container-type: inline-size; container-name: bottiles; }
-@container bottiles (max-width: 900px) { .bot-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container bottiles (max-width: 480px) { .bot-tiles { grid-template-columns: minmax(0, 1fr); } }
-
 .panel.bot-details-panel { padding: 14px; gap: 12px; overflow-wrap: anywhere; }
 .bot-details-panel .bot-detail-card, .goal-card .goal-section {
   flex: none; min-width: 0; gap: 8px; padding: 12px 14px;
