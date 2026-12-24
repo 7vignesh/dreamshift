@@ -2893,8 +2893,10 @@ export function App() {
         setReconnect(null);
         setViewOnly(false);
         document.body.classList.remove("view-only");
-        // Changes made while the connection was down (a restart) sent no live message: read the Inbox again.
+        // Changes made while the connection was down (a restart) sent no live message: read the Inbox and the to-dos
+        // again. A tick whose save failed meanwhile would stay on screen as done.
         window.dispatchEvent(new Event(INBOX_EVENT));
+        window.dispatchEvent(new Event(TODOS_EVENT));
         // The same for everything read once at start (settings, feature switches, keys): a start or reload while the
         // service restarted (a deploy) left them at their defaults until the app restarted.
         window.dispatchEvent(new Event(SETTINGS_EVENT));
