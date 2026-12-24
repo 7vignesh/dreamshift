@@ -787,20 +787,25 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
       'Stop recurring runs of this chat: all of them (end its schedule), or with `cron` only that job.',
       { cron: z.string().optional().describe('Only the job with this cron; the others go on.') },
       async (args) => {
-        const jobs = getTask(taskId)?.workflow?.jobs ?? [];
+        const t = getTask(taskId);
+        const all = t?.workflow?.jobs ?? [];
+        // A Bot's goal checks stay: only the owner stops tracking (botgoal.ts changeGoal), never the Bot's own agent.
+        const goals = new Set(metrics(t?.bot).map((g) => g.id));
+        const kept = all.filter((j) => goals.has(j.id));
+        const jobs = all.filter((j) => !goals.has(j.id));
         const cron = normalizeCron(args.cron ?? '');
         const same = (j: { cron: string }) => normalizeCron(j.cron) === cron;
         if (cron && jobs.some((j) => !same(j))) {
           if (!jobs.some(same)) return text(`No job with the cron "${cron}". Jobs: ${jobs.map((j) => j.cron).join('; ')}`, true);
           scheduleRefused.delete(taskId);
-          updateTask(taskId, { workflow: { jobs: jobs.filter((j) => !same(j)) } });
+          updateTask(taskId, { workflow: { jobs: all.filter((j) => goals.has(j.id) || !same(j)) } });
           activity(taskId, 'unschedule', `Job ${cron} ended`);
           return text(`The job ${cron} is ended. The other jobs go on.`);
         }
         scheduleRefused.delete(taskId);
-        updateTask(taskId, { workflow: null });
+        updateTask(taskId, { workflow: kept.length ? { jobs: kept } : null });
         activity(taskId, 'unschedule', 'Schedule ended');
-        return text('Schedule stopped. No more scheduled runs.');
+        return text(kept.length ? 'Schedule stopped. The goal checks go on: only the owner stops tracking a goal.' : 'Schedule stopped. No more scheduled runs.');
       },
     ),
     def('run_input', `In a fresh scheduled run: this run's input (the gate's output, cards still open for ${n}). Call it exactly once, as the first tool call of the run; never again in that run.`, {}, async () => {
