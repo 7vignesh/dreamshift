@@ -518,10 +518,32 @@ export function updateIssue(actor: Actor, ref: string, body: Record<string, unkn
   if (!i) throw new Error('No such issue.');
   const { error, set } = fieldsOf(f, meOf(actor.person), body, i);
   if (error) throw new Error(error);
+  const changes = ('text' in set && set.text !== i.text) || ('notes' in set && (set.notes ?? '') !== (i.notes ?? '')) || ('blockedBy' in set && (set.blockedBy ?? []).join() !== (i.blockedBy ?? []).join());
+  const owner = remindsWhom(i);
   apply(f, i, set, byOf(actor));
+  // Also when it goes to someone else: given away and back, a teammate's text would start in its person's name.
+  if (changes || remindsWhom(i) !== owner) disarmForOthers(i, meOf(actor.person), byOf(actor));
   save(f);
   pushToCard(i);
   return i;
+}
+
+/** A to-do that starts an agent in its person's name once it is ready (`agentWhenReady`) only does so with what that
+ *  person asked for: someone else who changes its title, notes, what it waits for or whose it is takes that off, and
+ *  its activity tells the person. False when nothing changed. */
+function disarmForOthers(i: Issue, me: string, by: string): boolean {
+  if (!i.agentWhenReady || remindsWhom(i) === me) return false;
+  delete i.agentWhenReady;
+  log(i, by, 'changed it, so an agent no longer starts on its own once the rest is done');
+  return true;
+}
+
+/** Someone changed the text of a done card's to-do (the `todo` action): the issue it feeds no longer starts an agent
+ *  on its own when that was not its person (`disarmForOthers`). Call it before the card changes. */
+export function cardTodoEdited(actor: Actor, taskId: string, eventId: string, index: number) {
+  const f = load();
+  const i = f.issues.find((x) => x.card?.task === taskId && x.card.event === eventId && x.card.i === index);
+  if (i && disarmForOthers(i, meOf(actor.person), byOf(actor))) save(f);
 }
 
 /** Removed issues, kept for Undo: only the server's own copy comes back, only for the person who removed it. */
