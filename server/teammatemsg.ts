@@ -50,8 +50,8 @@ export function heldFor(ctx: Ctx, task: Pick<Task, 'id' | 'owner' | 'bot' | 'fol
   if (actsAsOwner(ctx.person, task)) return false;
   // A button of Dreamshift's own card (a held message's Allow, a merge, a Mac command, a budget, …) is no message: each
   // card checks who may answer it (answerProposal; only the owner allows a held message). A note along with it would
-  // reach the agent, so that one waits.
-  if (action === 'reply' && typeof body.askId === 'string') {
+  // reach the agent, so that one waits; so does a voice message (the reply route sends it before it reaches the card).
+  if (action === 'reply' && body.voice === undefined && typeof body.askId === 'string') {
     const card = getEvents(task.id).find((e) => e.id === body.askId);
     const picked = typeof body.text === 'string' ? body.text.trim() : '';
     if (card?.kind === 'ask' && card.proposal && (card.proposal.kind === 'teammate' || !str(body.note)) && card.options.some((o) => (o.reply ?? o.label) === picked)) return false;

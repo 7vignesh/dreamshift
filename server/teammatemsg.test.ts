@@ -87,6 +87,16 @@ test('Allow sends it as the teammate wrote it; Decline drops it', async () => {
   assert.notEqual(store.getTask(u.id)!.asking, true, 'it leaves Needs you');
 });
 
+test("a teammate's voice message with a card's id and a button's text is held too", async () => {
+  const t = newTask();
+  await post('bob', t.id, 'reply', { text: 'first' });
+  const [card] = heldCards(t.id);
+  const r = await post('bob', t.id, 'reply', { text: 'teammate-decline', askId: card.id, voice: 'rec-1' });
+  assert.equal((r.body as { held?: boolean }).held, true, JSON.stringify(r.body));
+  assert.equal(heldCards(t.id).length, 2, 'a second card waits for the owner');
+  assert.notEqual(heldCards(t.id)[0].answered, true, 'the first card is untouched');
+});
+
 test("a teammate's card answer, next step and Resume are held too; Stop is not", async () => {
   const t = newTask();
   const ask = store.addEvent(t.id, { kind: 'ask', question: 'Ship it?', options: [{ label: 'Yes' }], links: [], commands: [] });
