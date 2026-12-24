@@ -4,6 +4,7 @@ import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { actingPerson } from '../authz.ts';
 import { isMultiplayer } from '../people.ts';
+import { testInstance } from '../mode.ts';
 import { getSettings } from '../settings.ts';
 import { memoryChanged, memoryMode, memoryOp, type MemoryWho } from '../memory.ts';
 import { dayMessages } from '../memoryday.ts';
@@ -39,9 +40,11 @@ export function register(router: Router) {
         if (!Number.isFinite(since)) return json(res, 400, { error: 'since must be a time (ms or ISO)' });
         return json(res, 200, { since, ...dayMessages(listTasks(), getEvents, who.person, since) });
       }
-      // POST /api/memory/import: Claude Code's memory folders into the store now (also points Claude Code at it).
+      // POST /api/memory/import: Claude Code's memory folders into the store now; points Claude Code at it only in
+      // taskdesk mode outside a test instance (like applyMode).
       if (parts[2] === 'import' && parts.length === 3 && method === 'POST') {
-        const r = await memoryOp(who, 'import', { adopt: true });
+        const adopt = memoryMode(who.person) === 'taskdesk' && !testInstance();
+        const r = await memoryOp(who, 'import', { adopt });
         memoryChanged(who);
         return json(res, 200, r);
       }
