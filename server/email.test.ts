@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { simpleParser } from 'mailparser';
 import type { ChatEvent } from './store.ts';
+import { until } from './testuntil.ts';
 
 // The adapter test at the end sends a mail through email.ts, which reads the mailbox's password from the vaults and,
 // on a computer, from the kit's own store (the Keychain on a Mac). So this file gets its own data folder, home and kit
@@ -312,4 +314,41 @@ test('a parsed mail from a mailing list is automatic (mailparser keeps the List-
   const parsed = (line: string) => simpleParser(`From: Ada <ada@example.com>\r\nTo: agent@example.com\r\nSubject: Hi\r\n${line}\r\n\r\nHello`);
   for (const line of ['List-Id: Team <team.example.com>', 'List-Unsubscribe: <mailto:leave@example.com>']) assert.equal(isAutomatic(await parsed(line), 'ada@example.com'), true, line);
   assert.equal(isAutomatic(await parsed('X-Test: 1'), 'ada@example.com'), false);
+});
+
+test('a temporary sign-in failure is tried again; a refused password stops the watch', async () => {
+  const { DATA_DIR } = await import('./store.ts');
+  const { emailStatus, emailUnlink, startEmail } = await import('./email.ts');
+  const answers = ['[UNAVAILABLE] Temporary authentication failure', '[AUTHENTICATIONFAILED] Invalid credentials'];
+  let logins = 0;
+  const imap = net.createServer((socket) => {
+    socket.on('error', () => {});
+    socket.write('* OK [CAPABILITY IMAP4rev1] ready\r\n');
+    socket.on('data', (d) => {
+      for (const line of d.toString().split('\r\n').filter(Boolean)) {
+        const [tag, command] = line.split(' ');
+        socket.write(command === 'LOGIN' ? `${tag} NO ${answers[logins++] ?? answers[1]}\r\n` : `${tag} OK done\r\n`);
+      }
+    });
+  });
+  await new Promise<void>((r) => imap.listen(0, '127.0.0.1', r));
+  const server = { host: '127.0.0.1', port: (imap.address() as net.AddressInfo).port, secure: false };
+  const box = path.join(DATA_DIR, 'channels', 'email', 'local');
+  fs.mkdirSync(box, { recursive: true });
+  fs.writeFileSync(path.join(box, 'config.json'), JSON.stringify({ address: 'agent@example.com', allow: [], to: null, thread: null, uidValidity: null, lastUid: 0 }));
+  fs.writeFileSync(path.join(box, 'secret.json'), JSON.stringify({ user: 'agent@example.com', password: 'app-password', imap: server, smtp: server }));
+  // The fake mail server has no TLS.
+  const plain = process.env.TASKDESK_EMAIL_PLAIN;
+  process.env.TASKDESK_EMAIL_PLAIN = '1';
+  try {
+    startEmail();
+    await until('the watch to stop', () => emailStatus(null).state === 'error');
+    assert.equal(logins, 2);
+    assert.match(emailStatus(null).error ?? '', /refused the password/);
+  } finally {
+    emailUnlink(null);
+    imap.close();
+    if (plain === undefined) delete process.env.TASKDESK_EMAIL_PLAIN;
+    else process.env.TASKDESK_EMAIL_PLAIN = plain;
+  }
 });

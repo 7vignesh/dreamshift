@@ -514,6 +514,9 @@ async function waitUp(person: string | null) {
 
 const MAX_MAIL = 30_000_000;
 
+/** Codes of a refused sign-in that is not about the password (RFC 5530): the same password can work again later. */
+const TEMPORARY = ['UNAVAILABLE', 'INUSE', 'LIMIT', 'SERVERBUG'];
+
 async function connect(person: string | null) {
   const key = keyOf(person);
   const sec = files.secret(person);
@@ -557,8 +560,8 @@ async function connect(person: string | null) {
       });
     } catch (e) {
       if (conn.stop) break;
-      const err = e as Error & { authenticationFailed?: boolean };
-      if (err.authenticationFailed) {
+      const err = e as Error & { authenticationFailed?: boolean; serverResponseCode?: string };
+      if (err.authenticationFailed && !TEMPORARY.includes(err.serverResponseCode ?? '')) {
         conn.state = 'error';
         conn.error = 'The mailbox refused the password. Add it again (an app password).';
         console.error(`[email] ${key}: password refused`);
