@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import androidx.activity.result.ActivityResultLauncher
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -48,6 +49,7 @@ object SmsConsent {
     private const val KEEP_MS = 10 * 60_000L
     val kept = MutableStateFlow<List<KeptCode>>(emptyList())
     private var receiver: BroadcastReceiver? = null
+    private var activeLauncher: ActivityResultLauncher<Intent>? = null
     private var listeningUntil = 0L
 
     private val firstSeen = mutableMapOf<String, Long>()
@@ -60,12 +62,23 @@ object SmsConsent {
 
     fun remove(code: String) { kept.value = kept.value.filter { it.code != code } }
 
+    /** Binds the active Activity's consent launcher so a recreated Activity receives incoming consent prompts. */
+    fun attach(launcher: ActivityResultLauncher<Intent>) {
+        activeLauncher = launcher
+    }
+
+    /** Clears the launcher when its Activity is destroyed so the Activity is not retained. */
+    fun detach(launcher: ActivityResultLauncher<Intent>) {
+        if (activeLauncher === launcher) activeLauncher = null
+    }
+
     /** Listens for the next SMS (Android asks before the app may read it). Safe to call again while it listens. */
-    fun listen(activity: Activity, launcher: ActivityResultLauncher<Intent>) {
+    fun listen(ctx: Context) {
         val now = System.currentTimeMillis()
         if (now < listeningUntil) return
+        val app = ctx.applicationContext
         runCatching {
-            SmsRetriever.getClient(activity).startSmsUserConsent(null)
+            SmsRetriever.getClient(app).startSmsUserConsent(null)
             listeningUntil = now + 4 * 60_000L
             if (receiver == null) {
                 val r = object : BroadcastReceiver() {
@@ -80,10 +93,10 @@ object SmsConsent {
                         val target = consent.resolveActivity(c.packageManager)
                         if (target == null || target.packageName != "com.google.android.gms") return
                         consent.flags = consent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION).inv()
-                        runCatching { launcher.launch(consent) }
+                        activeLauncher?.let { runCatching { it.launch(consent) } }
                     }
                 }
-                ContextCompat.registerReceiver(activity.applicationContext, r, IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION), SmsRetriever.SEND_PERMISSION, null, ContextCompat.RECEIVER_EXPORTED)
+                ContextCompat.registerReceiver(app, r, IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION), SmsRetriever.SEND_PERMISSION, null, ContextCompat.RECEIVER_EXPORTED)
                 receiver = r
             }
         }
@@ -103,4 +116,12 @@ object SmsConsent {
     /** Play services can listen on this phone. */
     fun available(ctx: Context): Boolean = Build.VERSION.SDK_INT >= 28 &&
         runCatching { ctx.packageManager.getPackageInfo("com.google.android.gms", 0); true }.getOrDefault(false)
+
+    @VisibleForTesting
+    internal fun reset(ctx: Context) {
+        receiver?.let { runCatching { ctx.applicationContext.unregisterReceiver(it) } }
+        receiver = null
+        activeLauncher = null
+        listeningUntil = 0L
+    }
 }
