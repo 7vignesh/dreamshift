@@ -705,7 +705,7 @@ test('bodyOf: a hidden tag ends at its own close; unclosed blocks and any case a
   assert.equal(body('<p>Hi</p><div style="display:none">pre</p><p>Body</p>'), 'Hi\npre\nBody')
   assert.equal(body('<div title="a<b" style="display:none">pre</div><p>Body</p>'), 'Body')
   assert.equal(body('<TITLE>T</title><DIV style="DISPLAY: none">x</Div><p>Body</p>'), 'Body')
-  assert.equal(body('<title>T<p>Body</p>'), 'TBody')
+  assert.equal(body('<title>T<p>Body</p>'), 'T\nBody')
   // Comments (such as Outlook MSO conditionals) and self-closing tags inside or before a hidden preheader must not shift its close onto the outer wrapper.
   assert.equal(body('<div><div style="display:none"><!--[if mso]><div><![endif]-->Hidden preheader</div><div>Important visible body</div></div>'), 'Important visible body')
   assert.equal(body('<!-- <div style="display:none"> --><div>Important visible body</div>'), 'Important visible body')
@@ -1542,4 +1542,17 @@ test('mailParts and readMail: uppercase CID: scheme renders inline', async () =>
   const fetcher = async url => url.includes('/attachments/') ? Response.json({ data: 'aGk=' }) : Response.json({ messages: [{ id: 'm1', payload }] })
   const r = await s.readMail({ channel: 'email', connector: 'google-work', account: 'me@example.com', ext: 't1' }, { fetcher, dir })
   assert.equal(r.messages[0].html, '<img src="data:image/png;base64,aGk=">')
+})
+
+test('HTML mail keeps an amount separate from the paragraph that follows it', () => {
+  for (const html of [
+    'Balance: $120<div>30 days left</div>',
+    'Balance: <b>$120</b><P class="due">30 days left</P>',
+    '<p>Balance: $120</p><div>30 days left</div>',
+  ]) {
+    const payload = { mimeType: 'text/html', body: { data: enc(html) } }
+    const text = 'Balance: $120\n30 days left'
+    assert.equal(s.bodyOf(payload), text)
+    assert.ok(s.forwardBlock({ payload }).endsWith('\n\n' + text))
+  }
 })
