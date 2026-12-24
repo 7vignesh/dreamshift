@@ -24,6 +24,8 @@
     { "name": "diaeresis and cedilla", "fold": "naïve façade", "folded": "naive facade" },
     { "name": "Greek accent and final sigma", "fold": "οδός", "folded": "οδοσ" },
     { "name": "Spanish ñ", "fold": "Ñandú", "folded": "nandu" },
+    { "name": "a curly apostrophe is the plain one", "fold": "L’été", "folded": "l'ete" },
+    { "name": "the Ukrainian letter apostrophe is the plain one", "fold": "Компʼютер", "folded": "комп'ютер" },
 
     { "name": "terms split on whitespace", "terms": "  deploy   mac ", "list": ["deploy", "mac"] },
     { "name": "empty query has no terms", "terms": "", "list": [] },
@@ -56,6 +58,8 @@
     { "name": "ae finds æ, o finds ø", "fields": ["Ærø trip"], "q": "aero", "score": 1 },
     { "name": "l finds ł", "fields": ["Łódź"], "q": "lodz", "score": 0 },
     { "name": "o finds ø with several terms", "fields": ["Søren Kierkegaard"], "q": "soren kier", "score": 1 },
+    { "name": "a plain apostrophe finds a curly one", "fields": ["Don’t restart the server"], "q": "don't", "score": 1 },
+    { "name": "a curly apostrophe finds a plain one", "fields": ["Corriger l'affichage"], "q": "l’affichage", "score": 2 },
     { "name": "a missing title still searches the rest", "fields": [null, "Mac deploy"], "q": "deploy", "score": 4 },
     { "name": "a phrase that starts a word", "fields": ["New York pizza"], "q": "\"york pizza\"", "score": 2 },
     { "name": "a phrase matches across a run of whitespace", "fields": ["New  \tYork pizza"], "q": "\"new york\"", "score": 1 },
@@ -91,6 +95,7 @@
     { "name": "ae and o highlight æ and ø", "text": "Ærøskøbing", "q": "aero", "ranges": [[0, 3]] },
     { "name": "th highlights þ", "text": "Thor Þór", "q": "thor", "ranges": [[0, 4], [5, 8]] },
     { "name": "highlight with dotless ı", "text": "Kırmızı", "q": "kirmizi", "ranges": [[0, 7]] },
+    { "name": "a plain apostrophe highlights a curly one", "text": "Corriger l’affichage", "q": "l'affichage", "ranges": [[9, 20]] },
 
     { "name": "Lao am typed as one character or as two", "fields": ["\u0eaa\u0eb3\u0ea5\u0eb1\u0e9a"], "q": "\u0eaa\u0ecd\u0eb2\u0ea5\u0eb1\u0e9a", "score": 0 },
     { "name": "Lao am with the tone mark typed after its ring", "fields": ["\u0e99\u0ec9\u0eb3"], "q": "\u0e99\u0ecd\u0ec9\u0eb2", "score": 0 },

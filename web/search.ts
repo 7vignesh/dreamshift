@@ -9,11 +9,13 @@ export type Fields = string | readonly (string | null | undefined)[];
 /** A highlight: [start, end) in the original text. */
 export type Range = [number, number];
 
-/** Letters that do not come apart under NFD, the final sigma, and the Lao and Thai letters that keyboards also type as
- *  two (ຳ ໜ ໝ ำ). Both cases, so the order with lower case does not matter. */
+/** Letters that do not come apart under NFD, the final sigma, the apostrophes ’ (what a phone keyboard types) and ʼ,
+ *  and the Lao and Thai letters that keyboards also type as two (ຳ ໜ ໝ ำ). Both cases of a letter, so the order with
+ *  lower case does not matter. */
 const SPECIAL: Readonly<Record<string, string>> = {
   ß: "ss", ẞ: "ss", æ: "ae", Æ: "ae", œ: "oe", Œ: "oe", ø: "o", Ø: "o", ł: "l", Ł: "l",
   đ: "d", Đ: "d", ð: "d", Ð: "d", þ: "th", Þ: "th", ı: "i", İ: "i", ς: "σ",
+  "’": "'", "ʼ": "'",
   "\u0eb3": "\u0ecd\u0eb2", "\u0edc": "\u0eab\u0e99", "\u0edd": "\u0eab\u0ea1", "\u0e33": "\u0e4d\u0e32",
 };
 
@@ -87,8 +89,8 @@ export function foldMap(original: string, collapseSpaces = false): FoldMap {
   return { text, from, to };
 }
 
-/** Case- and accent-insensitive form: NFD without accents, ß→ss, æ→ae, œ→oe, ø→o, ł→l, đ/ð→d, þ→th, ı/İ→i, lower
- *  case, every whitespace a plain space. Compare only folded text with folded text. */
+/** Case- and accent-insensitive form: NFD without accents, ß→ss, æ→ae, œ→oe, ø→o, ł→l, đ/ð→d, þ→th, ı/İ→i, ’/ʼ→',
+ *  lower case, every whitespace a plain space. Compare only folded text with folded text. */
 export const fold = (s: string): string => HANGUL_JAMO.test(s) ? foldMap(s).text : toneFirst(s).replace(SLOW, foldChar).toLowerCase();
 /** A modern vowel or trailing jamo can compose with the preceding character; use the same grouping as foldMap. */
 const HANGUL_JAMO = /[\u1161-\u1175\u11a8-\u11c2]/u;
