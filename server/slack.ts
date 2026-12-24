@@ -130,7 +130,7 @@ export function fromSlack(t: string): string {
   return t
     .replace(/<(https?:[^|>]+)\|([^>]+)>/g, (_m, url: string, label: string) => (label === url.replace(/^https?:\/\//, '') ? url : `${label} (${url})`))
     .replace(/<(https?:[^>]+)>/g, '$1')
-    .replace(/<mailto:([^|>]+)(?:\|([^>]+))?>/g, (_m, addr: string, label?: string) => label ?? addr)
+    .replace(/<(?:mailto|tel):([^|>]+)(?:\|([^>]+))?>/g, (_m, addr: string, label?: string) => label ?? addr)
     .replace(/<@([UW][A-Z0-9]+)(?:\|([^>]+))?>/g, (_m, id: string, name?: string) => `@${name ?? id}`)
     .replace(/<#C[A-Z0-9]+\|([^>]*)>/g, '#$1')
     .replace(/<!subteam\^[^|>]+\|([^>]+)>/g, (_m, label: string) => (label.startsWith('@') ? label : `@${label}`))

@@ -758,9 +758,10 @@ export function slackText(text, names = {}) {
     // The same words as the thread view (web/slackview.ts `entity`).
     .replace(/<!subteam\^[^|<>]*(?:\|([^<>]*))?>/g, (_, label) => (label ? `@${label.replace(/^@/, '')}` : '@group'))
     .replace(/<!date\^[^|<>]*(?:\|([^<>]*))?>/g, (_, label) => label ?? '')
-    // A typed email address comes as <mailto:jane@example.com|jane@example.com>: the address alone.
-    .replace(/<mailto:([^|<>]+)\|([^<>]+)>/g, '$2')
-    .replace(/<mailto:([^|<>]+)>/g, '$1')
+    // A typed email address comes as <mailto:jane@example.com|jane@example.com>, a phone number as <tel:…|…>: the
+    // address or the number alone.
+    .replace(/<(?:mailto|tel):([^|<>]+)\|([^<>]+)>/g, '$2')
+    .replace(/<(?:mailto|tel):([^|<>]+)>/g, '$1')
     .replace(/<(https?:[^|<>]+)\|([^<>]+)>/g, '$2 ($1)')
     .replace(/<(https?:[^<>]+)>/g, '$1')
     .replace(/&lt;/g, '<')

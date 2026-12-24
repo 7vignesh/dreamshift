@@ -226,6 +226,7 @@ test('mrkdwn out, plain text in', () => {
   assert.equal(sl.toSlack('```js\nif (a < b) {}\n```'), '```if (a &lt; b) {}```');
   assert.equal(sl.fromSlack('see <https://example.com|the site> &amp; <https://example.org> <@U012AB3CD|ada> &lt;3'), 'see the site (https://example.com) & https://example.org @ada <3');
   assert.equal(sl.fromSlack('mail <mailto:alice@example.com> or <mailto:bob@example.com|Bob>'), 'mail alice@example.com or Bob');
+  assert.equal(sl.fromSlack('call <tel:+15550100|555-0100> or <tel:+15550100>'), 'call 555-0100 or +15550100');
   assert.equal(sl.fromSlack('cc <!subteam^S01234|@backend> and <!subteam^S05678|frontend>'), 'cc @backend and @frontend');
   assert.equal(sl.fromSlack('<!here|here> <!channel|channel> <!everyone|everyone> due <!date^1392734382^{date_short}|Feb 18th, 2014>'), '@here @channel @everyone due Feb 18th, 2014');
   assert.equal(sl.reactionName('👍'), '+1');
