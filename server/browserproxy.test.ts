@@ -396,6 +396,28 @@ test('Chrome switches a site to another exit without a restart', { skip: BIN ? f
   }
 });
 
+test('a site whose status line has control characters: the answer goes through with the standard reason phrase', async () => {
+  const raw = net.createServer((c) => {
+    c.on('error', () => {});
+    c.once('data', () => c.end('HTTP/1.1 200 O\x01K\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello'));
+  });
+  const rawPort = await listen(raw);
+  const p = new SiteProxy();
+  const port = await p.listen();
+  p.configure({ fallback: SOCKS, routes: [], exits: {}, routesFile: null });
+  try {
+    // Before the fix writeHead threw and nothing answered: give up after a while instead of hanging.
+    const a = await Promise.race([viaPlain(port, `http://127.0.0.1:${rawPort}/`), new Promise<never>((_, no) => setTimeout(() => no(new Error('no answer from the proxy')), 5_000).unref())]);
+    assert.equal(a.status, 200);
+    assert.equal(a.body, 'hello');
+    // Still serving after it.
+    const b = await viaPlain(port, 'http://x.test/');
+    assert.equal(b.status, 200);
+  } finally {
+    p.close();
+  }
+});
+
 test('an upgrade client that drops before reading the refusal does not end the process', async () => {
   const proxy = new SiteProxy();
   const port = await proxy.listen();

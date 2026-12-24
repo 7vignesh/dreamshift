@@ -261,7 +261,8 @@ export class SiteProxy {
     upReq.on('response', (up) => {
       const out: http.OutgoingHttpHeaders = {};
       for (const [k, v] of Object.entries(up.headers)) if (!HOP.has(k) && v !== undefined) out[k] = v;
-      res.writeHead(relayStatus(up.statusCode), up.statusMessage, out);
+      // Node writes the standard reason phrase: the site's own one may hold bytes writeHead refuses (it throws, and the process ends).
+      res.writeHead(relayStatus(up.statusCode), out);
       up.pipe(res);
     });
     upReq.on('error', () => {
