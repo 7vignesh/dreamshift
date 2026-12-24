@@ -189,6 +189,24 @@ test('rows of other vendors: the plan the vendor said, its own name, no picks; G
   ]);
 });
 
+test('Codex ChatGPT Business plans get the price OpenAI lists for them (team → business, self_serve_business_prolite → business_prolite)', () => {
+  const plans = { openai: parseOpenAIPricing({ currency_config: { business: { month: { amount: 25 } }, business_prolite: { month: { amount: 125 } } } }) };
+  const rows = feeRows(
+    [
+      { id: 'openai:alice', vendor: 'openai', label: 'Alice · Codex', owner: 'alice', plan: 'team' },
+      { id: 'openai:bob', vendor: 'openai', label: 'Bob · Codex', owner: 'bob', plan: 'self_serve_business_prolite' },
+    ],
+    {},
+    {},
+    plans,
+    DAYS_A_MONTH,
+  );
+  assert.deepEqual(rows.map((r) => [r.plan, r.planName, r.source, r.monthly, r.inPeriod]), [
+    ['team', 'ChatGPT Business', 'api', 25, 25],
+    ['self_serve_business_prolite', 'ChatGPT Business Prolite', 'api', 125, 125],
+  ]);
+});
+
 test('googlePlanOf: cached per person; a failed read keeps the last answer', async () => {
   forgetDetected();
   let n = 0;

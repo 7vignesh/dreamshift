@@ -123,6 +123,11 @@ export function parseOpenAIPricing(j: unknown): Plan[] {
   return out;
 }
 
+/** Codex's `planType` ids for the two ChatGPT Business seats, under the ids OpenAI's pricing config gives them:
+ *  `team` is the plan OpenAI renamed to Business, and the premium seat is `self_serve_business_prolite` there and
+ *  `business_prolite` in the price list. Other plan ids match the price list as they are. */
+const OPENAI_PLAN_ALIAS: Record<string, string> = { team: 'business', self_serve_business_prolite: 'business_prolite' };
+
 /** Google One's price feed → the Google AI plans as Antigravity's `paidTier` ids name them. Empty when it is not that
  *  shape (or not in USD). Pure, tested. */
 export function parseGoogleFeed(j: unknown): Plan[] {
@@ -158,7 +163,8 @@ export function feeRows(subs: Sub[], detected: Record<string, string | null>, pi
     const auto = a.plan ?? detected[a.id] ?? null;
     const pick = auto || vendor !== 'claude' ? undefined : picks[a.id];
     const planId = auto ?? pick?.plan ?? null;
-    const p = planId ? plans[vendor]?.find((x) => x.id === planId) : undefined;
+    const listedId = planId && vendor === 'openai' ? (OPENAI_PLAN_ALIAS[planId] ?? planId) : planId;
+    const p = listedId ? plans[vendor]?.find((x) => x.id === listedId) : undefined;
     const monthly = p ? p.monthly : null;
     return {
       id: a.id,
