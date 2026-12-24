@@ -38,7 +38,8 @@ type Token = { raw: string; neg: boolean; key: string | null; value: string };
 export const norm = fold;
 const searchText = (text: string) => fold(text).replace(/ +/g, " ");
 
-const TOKEN = /(-?)(?:([a-z_]+):)?(?:"([^"]*)"?|(\S+))/gi;
+// A space may follow the colon of the Inbox's own operators ("from: anna"); after another word ("Note: …") it ends the word.
+const TOKEN = /(-?)(?:([a-z_]+):(?:(?<=\b(?:from|to|cc|subject|is|has|in):)\s+)?)?(?:"([^"]*)"?|(\S+))/gi;
 /** Operators: the Inbox's own and Gmail's. "re:" or "Note:" is a plain word. */
 const OPERATORS = new Set(["from", "to", "cc", "bcc", "subject", "is", "has", "in", "label", "after", "before", "older", "newer", "older_than", "newer_than", "category", "filename", "larger", "smaller", "size", "list", "deliveredto", "rfc822msgid", "around"]);
 

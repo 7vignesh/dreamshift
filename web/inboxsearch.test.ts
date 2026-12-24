@@ -76,6 +76,14 @@ test("matchThread: from:, to:, subject:, is:unread, has:attachment, in:", () => 
   assert.ok(matchThread({ ...th("s"), starred: true }, parseSearch("is:starred"), now));
 });
 
+test("matchThread: an operator with a space after its colon is still an operator", () => {
+  const jane = th("j", { subject: "Pilot price" });
+  for (const q of ["from: jane", "to: tim", 'from: "Jane Weber"', "subject: pilot", "in: inbox", "-from: bob"]) assert.ok(matchThread(jane, parseSearch(q), now), q);
+  for (const q of ["-from: jane", "from: bob"]) assert.ok(!matchThread(jane, parseSearch(q), now), q);
+  assert.deepEqual(parseSearch("Note: jane").terms, ["note:", "jane"], "any other word keeps its colon");
+  assert.equal(gmailQuery("in: done from: jane"), "-in:inbox from: jane");
+});
+
 test("matchThread: cc: and to: find the people in Cc, in a mail to me and in my own", () => {
   const t = th("c", { messages: [{ id: "1", from: "Ann", addr: "ann@example.com", at: now, text: "hi", to: "tim@example.com", cc: "Bob Marsh <bob@example.com>" }, { id: "2", from: "Tim", fromMe: true, at: now + 1, text: "ok", to: "ann@example.com", cc: "cleo@example.com" }] });
   for (const q of ["cc:bob", "cc:bob@example.com", "to:bob", "cc:cleo", "cc:ann", "bob marsh"]) assert.ok(matchThread(t, parseSearch(q), now), q);
