@@ -29,6 +29,8 @@ Dreamshift's own password manager (docs/passwords.md, the default way): `server/
 See also (notes that name the same files; read them before you change shared rules): `http-server-routes`, `android-app`.
 - Kind `secret` (Settings › Passwords and keys › Keys, `.claude/rules/secrets.md`): left out of `itemsOf`, `phoneVaultsOf` and agent changes; `openSecretValue`, `secretValuesWithToken`, `noteSecret`. Vault tokens on a computer: `tokenstore.ts` (`<data>/secrets`, the Keychain `taskdesk-vault` on a Mac).
 
+Encoding of an import file (`text` in `server/pwimport.ts`): read with `csvText` (`web/csvtext.ts`), so a byte order mark decides, then UTF-8, then Windows-1252. Test in `server/pwimport.test.ts`.
+
 Import of app logins (`okUrl` in `server/pwimport.ts`, #4726): Google Password Manager's `android://<certificate hash>@<package>/` (the Chrome, Edge and Brave CSV) is read as `androidapp://<package>`, the form the phone app fills by, and the package must pass the same check; the hash is dropped. Test in `server/pwimport.test.ts`.
 
 KeePass additional websites (`KEEPASS_MORE_URLS`, `server/pwimport.ts`): the XML import takes an entry's `KP2A_URL`, `KP2A_URL_<n>` and `URL_<n>` strings as websites after its URL, the same names `server/keepassxc.ts` reads from a connected database. Test in `server/pwimport.test.ts`.

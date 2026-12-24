@@ -438,6 +438,18 @@ test('1Password 1PUX: the secrets of Wireless Router, Email Account and SSH Key 
   }
 });
 
+test('CSV: a file Excel saved again on Windows keeps its ü, ß and €', () => {
+  const csv = 'name,url,username,password\r\nBank,https://bank.example,jürgen,Müller-ß€1\r\n';
+  // "CSV (Comma delimited)" is Windows-1252, "Unicode Text" UTF-16 with a byte order mark.
+  const windows = Buffer.from(csv.replace('€', '\x80'), 'latin1');
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(csv, 'utf16le')]);
+  for (const data of [Buffer.from(csv), windows, utf16]) {
+    assert.equal(detectFormat('passwords.csv', data), 'chrome-csv');
+    const [item] = parseImport('passwords.csv', data).items;
+    assert.deepEqual([item.username, item.password], ['jürgen', 'Müller-ß€1']);
+  }
+});
+
 // ---------- KeePass XML ----------
 
 test('KeePass XML: nested groups as folders, entities, TOTP, the recycle bin and history skipped', () => {

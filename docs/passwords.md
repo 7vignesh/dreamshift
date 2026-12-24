@@ -116,6 +116,9 @@ share that key are numbered in file order, so each lands as its own item). It up
 and keeps the rest (such as a one-time-code secret, note, card, folder or website added in Dreamshift); the same holds for
 a connected-vault sync and for moving an item into a vault that already holds the same import.
 
+A CSV that Excel saved again on Windows (Windows-1252, or UTF-16 with a byte order mark) keeps its ü, é and €, in the
+same way as the to-do import (`web/csvtext.ts`).
+
 A login Google Password Manager saved in an Android app (the Chrome, Edge and Brave export:
 `android://<certificate hash>@<package>/`) comes in as `androidapp://<package>`, as Bitwarden reads it, so the Android
 app fills it in that app; the hash is not kept.

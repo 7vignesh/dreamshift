@@ -1,7 +1,8 @@
 // Import into Dreamshift's own password manager: the export files of other password managers in, plain items out.
-// Pure and without dependencies: the CSV, ZIP and XML readers are here too. Tests in pwimport.test.ts.
+// Pure and without outside dependencies: the CSV, ZIP and XML readers are here too. Tests in pwimport.test.ts.
 // Nothing here logs, and no warning or error message ever carries a value of the file (secrets stay out).
 import zlib from 'node:zlib';
+import { csvText } from '../web/csvtext.ts';
 
 export type ImportFormat =
   | 'onepassword-1pux' | 'onepassword-csv' | 'bitwarden-json' | 'bitwarden-csv' | 'chrome-csv' | 'firefox-csv'
@@ -336,11 +337,9 @@ class Out {
   }
 }
 
-function text(data: Buffer): string {
-  let s = data.toString('utf8');
-  if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
-  return s;
-}
+/** The file's text, read like the to-do import's CSV: a byte order mark decides, else UTF-8, else Windows-1252 (a CSV
+ *  Excel saved again on Windows). Read as UTF-8 only, a password with an ü would come in damaged without a warning. */
+const text = (data: Buffer): string => csvText(data);
 
 function readJson(data: Buffer): unknown {
   // JSON.parse's own message can quote a piece of the file: never pass it on.
