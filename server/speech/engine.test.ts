@@ -38,6 +38,15 @@ process.env.TD_TEST_RUNS = runs;
 process.env.TD_TEST_GO = go;
 fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
 
+// Each diagnostic report the engine asks for: whether its network part (a DNS lookup per open connection) was off.
+const reports: unknown[] = [];
+const report = process.report as NodeJS.ProcessReport & { excludeNetwork?: boolean };
+const { getReport } = report;
+report.getReport = (err) => {
+  reports.push(report.excludeNetwork);
+  return getReport.call(report, err);
+};
+
 const { until } = await import('../testuntil.ts');
 const { benchWav } = await import('./bench.ts');
 const { engineSupported, localTranscribe, stopEngine } = await import('./engine.ts');
@@ -49,6 +58,12 @@ after(() => {
 const wav = benchWav(1);
 const started = () => (fs.existsSync(runs) ? fs.readFileSync(runs, 'utf8').trim().split(' ') : []);
 const say = (model: string, signal?: AbortSignal) => localTranscribe(wav, { model, vad: null, filterSilence: false, language: 'auto', translate: false, vocabulary: [] }, signal).then((r) => r.text, (e: Error) => e.message);
+
+test('the glibc check reads the report once and without its DNS lookups', () => {
+  engineSupported();
+  engineSupported();
+  assert.deepEqual(reports, process.platform === 'linux' ? [true] : []);
+});
 
 test('a cancel stops only its own transcription, waiting or running', { skip: !engineSupported() && 'no local speech to text here' }, async () => {
   const waits = new AbortController();

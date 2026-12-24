@@ -39,8 +39,20 @@ export function setMachineConfig(patch: Partial<MachineConfig>): MachineConfig {
   return next;
 }
 
+/** Whether this Linux has glibc, read once. Without the report's network part: it looks up every open connection in
+ *  DNS, and the whole service waits while that is slow. */
+const GLIBC = (() => {
+  const report = process.report as (NodeJS.ProcessReport & { excludeNetwork?: boolean }) | undefined;
+  if (process.platform !== 'linux' || !report) return false;
+  const { excludeNetwork } = report;
+  report.excludeNetwork = true;
+  const { header } = report.getReport() as { header?: { glibcVersionRuntime?: string } };
+  report.excludeNetwork = excludeNetwork;
+  return !!header?.glibcVersionRuntime;
+})();
+
 /** Platforms transcribe-cpp ships native libraries for (Linux: glibc only). */
-export function engineSupported(platform = process.platform, arch = process.arch, glibc = !!(process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header?.glibcVersionRuntime): boolean {
+export function engineSupported(platform = process.platform, arch = process.arch, glibc = GLIBC): boolean {
   return (platform !== 'linux' || glibc) && ['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64', 'linux-arm64'].includes(`${platform}-${arch}`);
 }
 
