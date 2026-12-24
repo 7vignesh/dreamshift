@@ -190,6 +190,28 @@ test('stopDevServer ends the server too when its wrapper is gone first', { skip:
   }
 });
 
+test('autoPort: chats that start a server while another still boots each get their own port', { skip: process.platform === 'win32' }, async () => {
+  const probe = net.createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address() as net.AddressInfo;
+  probe.close();
+  await once(probe, 'close');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'td-devport-'));
+  fs.mkdirSync(path.join(root, '.taskdesk'));
+  // Runs without listening, like a server that still compiles.
+  fs.writeFileSync(path.join(root, '.taskdesk', 'launch.json'), JSON.stringify({ configurations: [{ name: 'web', runtimeExecutable: 'sleep', runtimeArgs: ['30'], port, autoPort: true }] }));
+  const tasks = ['a', 'b', 'c'].map((x) => ({ id: `port-test-${x}`, cwd: root }) as Parameters<typeof readLaunch>[0]);
+  try {
+    const ports: (number | null)[] = [];
+    for (const t of tasks) ports.push((await startDevServer(t, 'web', 0)).port);
+    assert.equal(ports[0], port);
+    assert.equal(new Set(ports).size, 3, ports.join(', '));
+  } finally {
+    for (const t of tasks) await stopDevServer(t, 'web');
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('devShare: on the Dreamshift network a dev server gets one share link (the same across restarts)', async () => {
   const { devShare } = await import('./devservers.ts');
   const { getShare, deleteShare, listShares } = await import('./meshshare.ts');

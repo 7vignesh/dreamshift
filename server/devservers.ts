@@ -254,8 +254,14 @@ export async function portAnswers(port: number, timeout = 1000): Promise<boolean
   return (await at('127.0.0.1')) || (await at('::1'));
 }
 
-async function freePort(from: number): Promise<number | null> {
-  for (let p = from; p < Math.min(65535, from + 100); p++) if (!(await portAnswers(p, 300))) return p;
+/** Whether another running dev server was given this port: while it boots, nothing answers there yet. */
+async function portGiven(port: number, unit: string): Promise<boolean> {
+  for (const e of load()) if (e.port === port && e.unit !== unit && (await running(e))) return true;
+  return false;
+}
+
+async function freePort(from: number, unit: string): Promise<number | null> {
+  for (let p = from; p < Math.min(65535, from + 100); p++) if (!(await portAnswers(p, 300)) && !(await portGiven(p, unit))) return p;
   return null;
 }
 
@@ -376,9 +382,9 @@ export async function startDevServer(task: Task, name: string, waitMs = 45_000):
     for (const o of others) if (await running(o)) activeCount++;
     if (activeCount >= MAX_TASK_SERVERS) throw new DevError(429, `This chat already has ${MAX_TASK_SERVERS} running dev servers. Stop one first.`);
     let port = c.port;
-    if (port && (await portAnswers(port))) {
+    if (port && ((await portAnswers(port)) || (c.autoPort && (await portGiven(port, unit))))) {
       if (!c.autoPort) return { ok: false, name, url: null, port, error: `Port ${port} is already in use by another process. Stop it, or set "autoPort": true.` };
-      const p = await freePort(port + 1);
+      const p = await freePort(port + 1, unit);
       if (!p) return { ok: false, name, url: null, port, error: `No free port after ${port}.` };
       port = p;
     }
