@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseRoute, settingsSection, routeHash, type Route } from "./route.ts";
+import { chatOnScreen, parseRoute, settingsSection, routeHash, type Route } from "./route.ts";
 
 test("every route survives a round trip through its address", () => {
   const all: Route[] = [
@@ -21,6 +21,12 @@ test("every route survives a round trip through its address", () => {
     { page: "bot", id: "t_abc123" },
   ];
   for (const r of all) assert.deepEqual(parseRoute(routeHash(r)), r);
+});
+
+test("one-key shortcuts of a chat work only while that chat is on screen", () => {
+  for (const page of ["home", "settings"] as const) assert.equal(chatOnScreen(page), true, page);
+  for (const page of ["todos", "later", "workflows", "inbox", "project"] as const) assert.equal(chatOnScreen(page), false, page);
+  assert.equal(chatOnScreen("home", true), false, "New chat covers the chat behind it");
 });
 
 test("#/issues opens the To-dos page", () => {

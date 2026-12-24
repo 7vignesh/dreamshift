@@ -173,7 +173,7 @@ import { Input } from "./components/ui/input.tsx";
 import { FolderHead, MAX_FOLDER_DEPTH, NewBotFolderPopover, NewFolderButton } from "./BotFolders.tsx";
 import { builderPrompt } from "./botdir.ts";
 import { emptyNav, visit as navVisit, step as navStep, canBack as navCanBack, canForward as navCanForward, type NavStack } from "./navstack.ts";
-import { parseRoute, routeHash, sameRoute, settingsSection, type Route } from "./route.ts";
+import { LIST_PAGES, chatOnScreen, parseRoute, routeHash, sameRoute, settingsSection, type Route } from "./route.ts";
 import { catalogEntries, hitWhere, searchSettings, settingsRows } from "./settingssearch.ts";
 import { useCatalogPage } from "./catalogstore.ts";
 import { PRIVACY_URL, webSettingsSections } from "./settingstree.ts";
@@ -308,9 +308,8 @@ const TABS: { id: View; label: string; key: string; icon?: keyof typeof I }[] =
     { id: "reminders", label: "Later", key: "R", icon: "clock" }, // i18n-ignore
     { id: "workflows", label: "Scheduled", key: "F", icon: "repeat" }, // i18n-ignore
   ];
-/** Views with a page of their own on a wide screen (web/TaskPages.tsx), and the pages that list tasks or to-dos. */
+/** Views with a page of their own on a wide screen (web/TaskPages.tsx); the pages that list tasks or to-dos are LIST_PAGES (web/route.ts). */
 const VIEW_PAGE: Partial<Record<View, "later" | "workflows">> = { reminders: "later", workflows: "workflows" };
-const LIST_PAGES = new Set<string>(["todos", "later", "workflows", "inbox", "project"]);
 const TAB_NAME = Object.fromEntries(TABS.map((t) => [t.id, t.label])) as Record<
   View,
   string
@@ -7169,7 +7168,10 @@ export function App() {
       // After a click outside the box they are shortcuts again.
       // The side chat in the side panel has the input: the task keys act on it (`kt`), never on the main chat behind it.
       const sideKeys = sideOwns() && !!sideChatRef.current;
-      const kt = sideKeys ? sideChatRef.current : task;
+      // The chat the person sees: To-dos, Later, Scheduled and the other pages cover it, and so does New chat. The keys that
+      // change a chat (E, X, H, I …) act on this one, never on the chat still selected behind the page.
+      const seen = chatOnScreen(routeRef.current.page, creating) ? task : null;
+      const kt = sideKeys ? sideChatRef.current : seen;
       if (composingNow() && !leftComposer.current && !sideKeys) {
         if (e.key.length === 1 || e.key === 'Enter') composerRef.current?.focus();
         return;
@@ -7260,13 +7262,13 @@ export function App() {
       else if (sk === "E" && task?.bot && !task.channel) act(() => openWork("backlog", true));
       else if (sk === "W" && !server) act(toggleAwake);
       else if (sk === "P" && placesShown) act(() => (task?.incognito ? flash(tr("An incognito chat stays in its box on this server.")) : task ? !(!isMine(task) && denied(task, "place")) && setPlacesOpen(true) : setSettings("places")));
-      else if (sk === "R" && task) act(() => window.dispatchEvent(new Event("taskdesk:rewind")));
+      else if (sk === "R" && seen) act(() => window.dispatchEvent(new Event("taskdesk:rewind")));
       else if (sk === "K" && kt) act(() => void toggleContext(kt));
       else if (sk === "X" && kt) act(() => void setPriority(kt, !isPriority(kt)));
-      else if (sk === "L" && task && mp) act(() => (handoverShown(task, myId()) ? window.dispatchEvent(new Event(HANDOVER_EVENT)) : flash(task.bot ? tr("Hand a Bot over in its Bot settings (⇧G).") : tr("Only the owner can hand this chat over."))));
+      else if (sk === "L" && seen && mp) act(() => (handoverShown(seen, myId()) ? window.dispatchEvent(new Event(HANDOVER_EVENT)) : flash(seen.bot ? tr("Hand a Bot over in its Bot settings (⇧G).") : tr("Only the owner can hand this chat over."))));
       else if (sk === "C" && kt) act(() => void compactTask(kt));
-      else if (sk === "F" && task?.workflow?.jobs.length && isMine(task)) act(() => runNextNow(task));
-      else if (sk === "Z" && task?.workflow?.jobs.length && isMine(task)) act(() => toggleAllJobs(task));
+      else if (sk === "F" && seen?.workflow?.jobs.length && isMine(seen)) act(() => runNextNow(seen));
+      else if (sk === "Z" && seen?.workflow?.jobs.length && isMine(seen)) act(() => toggleAllJobs(seen));
       // ⇧B closes the browser when it shows, gives its tab the focus when it is open behind another tab, else opens it.
       else if (sk === "B" && browserOpen && browserDockMode && !browserDocked && task && !creating) act(() => openTool("browser"));
       else if (sk === "B" && browserOpen) act(() => setBrowserOpen(null));
@@ -7286,17 +7288,17 @@ export function App() {
       else if ((k === "r" || e.key === "Enter") && sideKeys) act(openSideComposer);
       else if ((k === "r" || e.key === "Enter") && task && !LIST_PAGES.has(routeRef.current.page)) act(openComposer);
       else if (k === "e" && sideKeys && kt) act(() => archiveSideChat(kt));
-      else if (k === "e") act(() => void archive());
+      else if (k === "e" && seen) act(() => void archive());
       else if (k === "a" && task) act(() => window.dispatchEvent(new Event(QUOTE_MSG)));
       else if (k === "z") act(() => void undo());
       else if (e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && sideTabs.length) act(() => stepSideChat(e.key === "ArrowLeft" ? -1 : 1));
       else if (k === "n" && mainTask && !creating) act(() => void newSideChat());
       else if (e.key === "ArrowRight" && toastRef.current?.next && !document.querySelector(".stack-card")?.getClientRects().length) act(toastNext);
-      else if (k === "h" && task && task.status !== "archived" && !sideKeys)
-        act(() => !denied(task, "remind") && setRemind(true));
+      else if (k === "h" && seen && seen.status !== "archived" && !sideKeys)
+        act(() => !denied(seen, "remind") && setRemind(true));
       else if (sk === "O" && mp) act(toggleOnlyMine);
       else if (k === "o" && mp && !onlyMine) act(() => setWho((w) => nextWho(w)));
-      else if (k === "i" && task && task.status !== "archived" && !task.channel && !sideKeys) act(() => void setPinned(task, !isPinned(task, pinWho())));
+      else if (k === "i" && seen && seen.status !== "archived" && !seen.channel && !sideKeys) act(() => void setPinned(seen, !isPinned(seen, pinWho())));
       else if (k === "x" && kt && canStop(kt))
         act(() => void stopTask(kt));
       else if (k === "x" && kt && canResume(kt))

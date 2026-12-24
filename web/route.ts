@@ -32,6 +32,13 @@ export type Route =
   | { page: "project"; id: string }
   | { page: "design" };
 
+/** The pages that list tasks or to-dos, drawn in place of the chat. The chat stays selected behind them. */
+export const LIST_PAGES = new Set<string>(["todos", "later", "workflows", "inbox", "project"]);
+
+/** Whether the selected chat is on screen: only then may a one-key shortcut act on it. On a page that covers it, or with
+ *  New chat open (`creating`), E and X would archive or stop a chat the person cannot see. */
+export const chatOnScreen = (page: Route["page"], creating = false): boolean => !creating && !LIST_PAGES.has(page);
+
 const HOME: Route = { page: "home" };
 /** Settings sections that got a new id: the old one still opens them (links in docs, chats and older servers). */
 const RENAMED: Record<string, string> = {
