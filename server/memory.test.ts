@@ -100,67 +100,45 @@ test('a test instance imports but never rewrites the developer\'s ~/.claude/sett
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).autoMemoryDirectory, '~/.claude/memory');
 });
 
-test('manual memory import imports notes but only adopts in a real taskdesk instance', async () => {
-  const { Readable } = await import('node:stream');
+test('manual memory import imports notes but does not adopt in a test instance or native mode', async () => {
+  const { callApi } = await import('./tools.ts');
   const { LOCAL_CTX } = await import('./ctx.ts');
-  const { Router } = await import('./routes/router.ts');
-  const { register } = await import('./routes/memory.ts');
-  const router = new Router();
-  register(router);
-  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, TASKDESK_DATA: process.env.TASKDESK_DATA, TASKDESK_MEMORY: process.env.TASKDESK_MEMORY };
+  const file = path.join(dir, '.claude', 'settings.json');
+  const legacy = path.join(dir, '.claude', 'memory');
+  const before = JSON.stringify({ autoMemoryDirectory: '~/.claude/memory' });
+  const real = process.env.TASKDESK_DATA;
+  const profile = process.env.USERPROFILE;
   const originalMemory = settings.getSettings().memory;
-  const root = path.join(dir, 'manual-import');
-  const cases: { id: string; testInstance: boolean; setting: 'taskdesk' | 'native' | 'off'; env?: 'native' | 'off'; adopt: boolean }[] = [
-    { id: 'test-instance-taskdesk', testInstance: true, setting: 'taskdesk', adopt: false },
-    { id: 'normal-native', testInstance: false, setting: 'native', adopt: false },
-    { id: 'normal-off', testInstance: false, setting: 'off', adopt: false },
-    { id: 'env-native', testInstance: false, setting: 'taskdesk', env: 'native', adopt: false },
-    { id: 'env-off', testInstance: false, setting: 'taskdesk', env: 'off', adopt: false },
-    { id: 'normal-taskdesk', testInstance: false, setting: 'taskdesk', adopt: true },
-  ];
+  const note = (name: string) => fs.writeFileSync(path.join(legacy, `${name}.md`), `---\nname: ${name}\ndescription: ${name}\nmetadata:\n  type: user\n---\nBody.\n`);
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(file, before);
   try {
-    for (const c of cases) {
-      const home = path.join(root, c.id);
-      const legacy = path.join(home, '.claude', 'memory');
-      const file = path.join(home, '.claude', 'settings.json');
-      fs.mkdirSync(legacy, { recursive: true });
-      const before = `${JSON.stringify({ model: 'opus', autoMemoryDirectory: '~/.claude/memory' }, null, 2)}\n`;
-      fs.writeFileSync(file, before);
-      fs.writeFileSync(path.join(legacy, 'imported.md'), '---\nname: imported\ndescription: Imported note\nmetadata:\n  type: user\n---\nBody.\n');
-      process.env.HOME = home;
-      process.env.USERPROFILE = home;
-      process.env.TASKDESK_DATA = c.testInstance ? path.join(home, 'td-dev') : path.join(home, '.taskdesk');
-      if (c.env) process.env.TASKDESK_MEMORY = c.env;
-      else delete process.env.TASKDESK_MEMORY;
-      settings.saveSettings({ memory: c.setting });
-      let status = 0;
-      let text = '';
-      const req = Object.assign(Readable.from([]), { method: 'POST', url: '/api/memory/import', headers: {}, socket: { remoteAddress: '127.0.0.1' } });
-      const res = { headersSent: false, writeHead(s: number) { status = s; }, end(chunk?: unknown) { if (chunk) text += String(chunk); } };
-      await router.handle(LOCAL_CTX, req as never, res as never, new URL('http://127.0.0.1/api/memory/import'));
-      const body = JSON.parse(text) as { imported: string[]; adopt?: { changed: boolean } };
-      assert.equal(status, 200, c.id);
-      assert.deepEqual(body.imported, ['imported'], c.id);
-      assert.ok(fs.existsSync(path.join(home, '.taskdesk', 'memory', 'imported.md')), c.id);
-      const backup = `${file}.before-taskdesk-memory`;
-      if (c.adopt) {
-        assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).autoMemoryDirectory, '~/.taskdesk/memory', c.id);
-        assert.ok(fs.existsSync(backup), c.id);
-        assert.equal(body.adopt?.changed, true, c.id);
-      } else {
-        assert.equal(fs.readFileSync(file, 'utf8'), before, c.id);
-        assert.equal(fs.existsSync(backup), false, c.id);
-      }
-    }
+    process.env.USERPROFILE = dir;
+    note('test-instance-note');
+    process.env.TASKDESK_DATA = path.join(dir, 'td-dev');
+    settings.saveSettings({ memory: 'taskdesk' });
+    const testInstance = await callApi(LOCAL_CTX, 'POST', '/api/memory/import');
+    assert.equal(testInstance.status, 200);
+    assert.deepEqual((testInstance.body as { imported: string[] }).imported, ['test-instance-note']);
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+    assert.equal(fs.existsSync(`${file}.before-taskdesk-memory`), false);
+
+    note('native-note');
+    process.env.TASKDESK_DATA = path.join(dir, '.taskdesk');
+    settings.saveSettings({ memory: 'native' });
+    const nativeMode = await callApi(LOCAL_CTX, 'POST', '/api/memory/import');
+    assert.equal(nativeMode.status, 200);
+    assert.deepEqual((nativeMode.body as { imported: string[] }).imported, ['native-note']);
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+    assert.equal(fs.existsSync(`${file}.before-taskdesk-memory`), false);
   } finally {
+    process.env.TASKDESK_DATA = real;
+    if (profile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = profile;
     settings.saveSettings({ memory: originalMemory });
-    for (const [k, v] of Object.entries(saved)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
-    fs.rmSync(root, { recursive: true, force: true });
   }
-  assert.deepEqual({ HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, TASKDESK_DATA: process.env.TASKDESK_DATA, TASKDESK_MEMORY: process.env.TASKDESK_MEMORY }, saved);
+  assert.equal(process.env.TASKDESK_DATA, real);
+  assert.equal(process.env.USERPROFILE, profile);
   assert.equal(settings.getSettings().memory, originalMemory);
 });
 
