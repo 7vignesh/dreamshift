@@ -185,11 +185,12 @@ export function vapidAuth(v: Vapid, endpoint: string, now = Date.now()): string 
 // ---------- encryption (RFC 8291 + RFC 8188, one record) ----------
 
 const RECORD = 4096;
+const MAX_PLAIN = RECORD - 17 - 86;
 
 /** The body of one push: salt, record size, the server's ephemeral public key, then the sealed message. `as` and
  *  `salt` only for tests. */
 export function encrypt(plain: Buffer, sub: Pick<WebSub, 'p256dh' | 'auth'>, opts: { as?: Buffer; salt?: Buffer } = {}): Buffer {
-  if (plain.length > RECORD - 17 - 86) throw new Error('Push message too large');
+  if (plain.length > MAX_PLAIN) throw new Error('Push message too large');
   const uaPublic = unb64(sub.p256dh);
   const ecdh = createECDH('prime256v1');
   if (opts.as) ecdh.setPrivateKey(opts.as);
@@ -210,10 +211,14 @@ export function encrypt(plain: Buffer, sub: Pick<WebSub, 'p256dh' | 'auth'>, opt
 
 // ---------- send ----------
 
-/** The text of a notification, cut to what fits one record. */
+/** The text of a notification, cut to what fits one record. Title and body are cut to 120 and 400 characters and fit
+ *  alone; a push still over the record loses the recommended answer and its button. */
 export function noteBody(n: WebNote): Buffer {
   const cut = (s: string | undefined, max: number) => (s && s.length > max ? `${clip(s, max - 1)}…` : s);
-  return Buffer.from(JSON.stringify({ ...n, title: cut(n.title, 120), body: cut(n.body, 400) }));
+  const note = { ...n, title: cut(n.title, 120), body: cut(n.body, 400) };
+  const out = Buffer.from(JSON.stringify(note));
+  if (out.length <= MAX_PLAIN) return out;
+  return Buffer.from(JSON.stringify({ ...note, answer: undefined, askId: undefined, actions: note.actions?.filter((a) => a.action !== 'answer') }));
 }
 
 export type WebSent = { ok: boolean; gone?: boolean; status: number };

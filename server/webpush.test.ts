@@ -180,6 +180,17 @@ test('noteBody: cutting at the title or body limit never splits an emoji in two'
   assert.equal(note.body, 'a'.repeat(398) + '…');
 });
 
+test('noteBody: a push over one record drops the recommended answer and its button', () => {
+  const sub = browser();
+  const body = noteBody({
+    title: '確'.repeat(120), body: '認'.repeat(400), askId: 'ask-1', answer: '答'.repeat(900),
+    actions: [{ action: 'answer', title: 'Send the recommended answer' }, { action: 'reply', title: 'Reply' }],
+  });
+  const note = JSON.parse(sub.open(encrypt(body, sub.keys))) as { body: string; answer?: string; askId?: string; actions: { action: string }[] };
+  assert.deepEqual([note.answer, note.askId, note.actions.map((a) => a.action)], [undefined, undefined, ['reply']]);
+  assert.equal(note.body, '認'.repeat(400));
+});
+
 test('kinds per browser: a browser with a kind off gets no push of that kind, the others still come', async () => {
   const { notifyTodo, notifyPerson, wants } = await import('./push.ts');
   const quiet = browser();
