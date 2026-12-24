@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changeGoal, goalRun, reached, trackingJob } from './botgoal.ts';
+import { formatGoalValue } from './goaltypes.ts';
 
 const proposal = { action: 'propose', metric: 'Duration', target: 5, direction: 'down', source: 'CI · 24 h', unit: 'min', value: 13 };
 const ok = (result: ReturnType<typeof changeGoal>) => {
@@ -277,4 +278,10 @@ test('goal text limits keep whole emoji after normalizing whitespace', () => {
   const exact = 'x'.repeat(13) + ' 📅';
   const fit = ok(changeGoal(undefined, [], { ...proposal, unit: '  ' + 'x'.repeat(13) + '   📅  ' }, false, 'UTC')).goal!;
   assert.equal(fit.unit, exact);
+});
+
+test('a percent goal keeps up to two decimals, so its text matches its status', () => {
+  assert.equal(formatGoalValue(0.9, '%'), '0.9%');
+  assert.equal(formatGoalValue(2.3456, '%'), '2.35%');
+  assert.equal(formatGoalValue(2, '%'), '2%');
 });

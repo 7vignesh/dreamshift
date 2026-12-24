@@ -1,21 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { goalLatest, goalOnTarget, type Goal } from "../server/goaltypes.ts";
+import { formatGoalValue, goalLatest, goalOnTarget, type Goal } from "../server/goaltypes.ts";
 import { uiLocale, useT } from "./i18n.ts";
 
-export { goalLatest, goalOnTarget };
-
-export function formatGoalValue(value: number, unit: string, short = false): string {
-  const rounded = Math.abs(value) >= 10 || Number.isInteger(value)
-    ? Math.round(value * 10) / 10
-    : Number(value.toFixed(1));
-  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-  if (unit === "%") return `${Math.round(value)}%`;
-  if (unit === "$") return `$${value.toFixed(2)}`;
-  if (!unit) return text;
-  if (short) return text;
-  if (value === 1 && /^(runs|jobs|tests|builds|metrics)$/.test(unit)) return `${text} ${unit.slice(0, -1)}`;
-  return `${text} ${unit}`;
-}
+export { formatGoalValue, goalLatest, goalOnTarget };
 
 export function formatGoalTarget(goal: Goal, compact = false): string {
   const op = goal.direction === "down" ? "≤" : "≥";
