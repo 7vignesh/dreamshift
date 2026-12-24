@@ -173,6 +173,25 @@ test('save: a description that starts like another note\'s (the same first 60 ch
   assert.equal(store.save(b).name, rb.name, 'also when the plain name is free again')
 })
 
+test('save: explicit names with the same first 60 characters keep both notes', () => {
+  const { store } = fresh()
+  const ctx = 'When working in the taskdesk repository on anything under server/routes, '
+  const a = { name: `${ctx}run pnpm typecheck before every commit`, type: 'user', description: 'Run typecheck before commits', body: 'Run pnpm typecheck.' }
+  const b = { name: `${ctx}add a test for every new endpoint`, type: 'user', description: 'Add a test for every endpoint', body: 'Every endpoint gets a test.' }
+  const c = { name: `${ctx}keep release branches small`, type: 'user', description: a.description, body: 'A different body for the same description.', new: true }
+  const ra = store.save(a)
+  const rb = store.save(b)
+  const rc = store.save(c)
+  assert.equal(ra.created, true)
+  assert.equal(rb.created, true)
+  assert.equal(rc.created, true)
+  assert.equal(new Set([ra.name, rb.name, rc.name]).size, 3)
+  assert.match(ra.name, /^when-working-.*-[0-9a-f]{8}$/)
+  assert.ok(store.notes().every((n) => n.name.length <= 60))
+  assert.deepEqual([store.get(ra.name)?.body, store.get(rb.name)?.body, store.get(rc.name)?.body], [a.body, b.body, c.body])
+  for (const [note, name] of [[a, ra.name], [b, rb.name], [c, rc.name]]) assert.deepEqual(store.save({ ...note, description: 'Changed description', body: 'New text.' }), { name, created: false, updated: true }, 'the same name updates its own note')
+})
+
 test('similarity reads words of every script, so near duplicates in Bengali or Japanese are found', () => {
   assert.ok(similarity('ছোট উত্তর পছন্দ করে', 'ছোট উত্তর পছন্দ করে!') > 0.9)
   assert.ok(similarity('GitHub-এ PR খোলার আগে টেস্ট চালাও', 'GitHub-এ PR রিভিউতে ছোট মন্তব্য দাও') < 0.5, 'shared Latin words alone are not the same fact')

@@ -48,16 +48,15 @@ export const expand = (d, home = os.homedir()) => d.replace(/^~(?=\/|$)/, home)
 /** The store of a person: TASKDESK_MEMORY_DIR, else ~/.taskdesk/memory. */
 export const storeDir = (home = os.homedir(), env = process.env) => expand(env.TASKDESK_MEMORY_DIR || STORE_SETTING, home)
 
-/** A note's name from free text: lower-case kebab, at most 60 characters. */
-export const slugOf = (s) =>
+const slugText = (s) =>
   spellLetters(String(s ?? ''))
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '')
+/** A note's name from free text: lower-case kebab, at most 60 characters. */
+export const slugOf = (s) => slugText(s).slice(0, 60).replace(/-+$/, '')
 
 /** A letter of a script other than Latin (Bengali, Japanese, Cyrillic, …): the slug drops it. */
 const OTHER_SCRIPT = /(?!\p{Script=Latin})\p{L}/u
@@ -353,8 +352,11 @@ export class Store {
     // the import renames a clash to `<name>--<project>`, and the slug of such a name is another note (a second copy,
     // or a near-duplicate refusal that names the note it cannot reach). Only a new note's name is made from the text.
     const given = typeof input.name === 'string' ? input.name.trim().replace(/\.md$/, '') : ''
-    let name = given && all.some((n) => n.name === given) ? given : noteName(from)
+    const truncated = !!input.name && slugText(from) !== slugOf(from)
+    let name = given && all.some((n) => n.name === given) ? given : truncated ? hashedName(from) : noteName(from)
     if (!name) throw new Error('name is required')
+    // A new explicit name cut at 60 characters gets the hashed name from the start, so its identity stays stable when
+    // its description changes and two such names never share a file.
     // The slug is cut at 60 characters, so a name made from the description can be another note's: this one gets the
     // hashed name then (and keeps it), instead of replacing that note.
     if (!input.name) {
