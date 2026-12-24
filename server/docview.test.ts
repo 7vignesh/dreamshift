@@ -148,13 +148,6 @@ test('Excel preview: a clock without hours starts at the minutes (built-in mm:ss
   assert.equal(formatNumber(sec(3725), 'h:mm:ss'), '01:02:05', 'a clock with hours is as before');
 });
 
-test('Excel dates before March 1900 count the 1900 leap day like Excel', () => {
-  assert.equal(formatNumber(1, 'yyyy-mm-dd'), '1900-01-01');
-  assert.equal(formatNumber(60.5, 'yyyy-mm-dd h:mm'), '1900-02-29 12:00');
-  assert.equal(formatNumber(61, 'yyyy-mm-dd'), '1900-03-01');
-  assert.equal(formatNumber(59, 'yyyy-mm-dd', true), '1904-02-29');
-});
-
 test('number formats: a comma after the last digit shows thousands or millions (a report "in thousands")', () => {
   // Each comma that ends the digits divides by 1,000; one between digits stays the thousands separator.
   assert.equal(formatNumber(1234567, '#,##0,'), '1,235');
@@ -314,11 +307,6 @@ test('the note over a cut table counts the columns of the file, not the empty on
   assert.match(delimitedPage('w.csv', wide, ',', ''), / and 200 columns of 1 × 250\./);
 });
 
-test('CSV preview keeps a final quoted empty field without adding a row after a line break', () => {
-  assert.deepEqual(parseDelimited('ok\n""', ','), { rows: [['ok'], ['']], total: 2 });
-  assert.deepEqual(parseDelimited('ok\n', ','), { rows: [['ok']], total: 1 });
-});
-
 test('CSV and TSV previews read the UTF-16 byte order mark before splitting rows and columns', async () => {
   const csv = Buffer.from('\uFEFFCity;Note\r\nLondon;"£1,200, paid, shipped"\r\n', 'utf16le');
   const tsv = Buffer.from('\uFEFFCity\tNote\r\nLondon\t£1,200, paid, shipped\r\n', 'utf16le').swap16();
@@ -390,17 +378,6 @@ test('colours with modifiers and theme fonts', () => {
   assert.ok(!fontStack('x"};body{color:red').includes('"};'));
 });
 
-test('xlsx: an empty shared string index stays blank while zero selects the first string', () => {
-  const buf = zip({
-    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Check" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-    'xl/sharedStrings.xml': '<sst><si><t>Approved</t></si></sst>',
-    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"/><c r="C1" t="s"><v/></c><c r="D1" t="s"><v>0</v></c></row></sheetData></worksheet>',
-  });
-  const html = xlsxPage('check.xlsx', buf, '');
-  assert.ok(html.includes('<td>Approved</td><td></td><td></td><td>Approved</td>'));
-});
-
 test('xlsx: a lighter or darker theme colour shows as that shade, in fills and text', () => {
   const buf = zip({
     'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
@@ -457,16 +434,6 @@ test('xlsx: a crossed-out cell shows crossed out', () => {
   }), '');
   const line = (row: number) => /text-decoration:([^;"]*)/.exec(new RegExp(`<tr><th>${row}</th><td[^>]*>`).exec(html)![0])?.[1];
   assert.deepEqual([1, 2, 3, 4, 5].map(line), [undefined, 'line-through', undefined, 'underline line-through', 'underline']);
-});
-
-test('xlsx: a missing boolean formula result stays blank while cached zero means false', () => {
-  const buf = zip({
-    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Check" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="b"><f>1=1</f></c><c r="B1" t="b"><f>2=2</f><v/></c><c r="C1" t="b"><v>0</v></c><c r="D1" t="b"><v>1</v></c></row></sheetData></worksheet>',
-  });
-  const html = xlsxPage('check.xlsx', buf, '');
-  assert.ok(html.includes('<td data-f="1=1"></td><td data-f="2=2"></td><td>FALSE</td><td>TRUE</td>'));
 });
 
 test('xlsx: a formula without a cached result keeps its cell and extends the grid', () => {
@@ -895,17 +862,6 @@ test('fontStack keeps a long font name whole at 64 characters', () => {
   const stack = fontStack(`${'a'.repeat(63)}\u{1D400}tail`);
   assert.equal(stack.split(',')[0], 'a'.repeat(63));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(stack), JSON.stringify(stack));
-});
-
-test('xlsx: whitespace-only numeric cell stays blank instead of rendering 0', () => {
-  const buf = zip({
-    'xl/workbook.xml': '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S1" sheetId="1" r:id="rId1"/></sheets></workbook>',
-    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1"><v>   </v></c><c r="B1"><v>0</v></c></row></sheetData></worksheet>',
-  });
-  const html = xlsxPage('blank-num.xlsx', buf, '');
-  assert.equal((html.match(/<td[^>]*>0<\/td>/g) ?? []).length, 1);
-  assert.ok(html.includes('<th>1</th><td></td>'));
 });
 
 test('pptx: a later chart series can extend the category axis', () => {

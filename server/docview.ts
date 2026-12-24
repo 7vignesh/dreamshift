@@ -316,7 +316,6 @@ export function parseDelimited(text: string, sep: string): { rows: string[][]; t
   let row: string[] = [];
   let f = '';
   let q = false;
-  let closedQuote = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
     if (q) {
@@ -324,10 +323,7 @@ export function parseDelimited(text: string, sep: string): { rows: string[][]; t
         if (text[i + 1] === '"') {
           f += '"';
           i++;
-        } else {
-          q = false;
-          closedQuote = true;
-        }
+        } else q = false;
       } else f += ch;
     } else if (ch === '"' && f.trim() === '') {
       f = '';
@@ -340,12 +336,10 @@ export function parseDelimited(text: string, sep: string): { rows: string[][]; t
       row.push(f);
       end(row);
       row = [];
-      closedQuote = false;
       f = '';
     } else f += ch;
   }
-  // A final "" is a record even though its only field has no characters.
-  if (f !== '' || row.length || closedQuote) {
+  if (f !== '' || row.length) {
     row.push(f);
     end(row);
   }
@@ -595,15 +589,11 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     const fracDigits = Math.min(3, /s\.(0+)/i.exec(bare)?.[1]?.length ?? 0);
     const step = 10 ** (3 - fracDigits);
     const ms = Math.round(Math.round(((date1904 ? v + 1462 : v) - 25569) * 86400000) / step) * step;
-    // Excel reserves serial 60 for February 29, 1900. Before it, the two calendars differ by one day.
-    // Use the rounded instant so a time that rounds into the next day uses that day's calendar date.
-    const serialDay = Math.floor(ms / 86400000) + 25569;
-    const earlyDate = !date1904 && serialDay >= 1 && serialDay < 60;
-    const d = new Date(earlyDate ? ms + 86400000 : ms);
+    const d = new Date(ms);
     if (Number.isNaN(d.getTime())) return general();
     const hasDate = /[dy]/i.test(bare) || (/m/i.test(bare) && !/[hs]/i.test(bare));
     const hasTime = /[hs]/i.test(bare);
-    const date = !date1904 && serialDay === 60 ? '1900-02-29' : `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+    const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
     const hour = d.getUTCHours();
     const hourOnly = /^\s*(hh?)\s*$/i.exec(bare);
     if (hourOnly) return pad(hour, hourOnly[1]!.length);
@@ -893,13 +883,13 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
       const style = styles[Number(c.attrs.s ?? 0)];
       let text = '';
       let num = false;
-      if (type === 's') text = v.trim() ? formatCellText(shared[Number(v)] ?? '', style?.fmt) : '';
+      if (type === 's') text = formatCellText(shared[Number(v)] ?? '', style?.fmt);
       else if (type === 'inlineStr') text = formatCellText(textOf(child(c, 'is') ?? c), style?.fmt);
-      else if (type === 'b') text = !v.trim() ? '' : v === '1' ? 'TRUE' : 'FALSE';
+      else if (type === 'b') text = v === '1' ? 'TRUE' : 'FALSE';
       else if (type === 'str') text = formatCellText(v, style?.fmt);
       else if (type === 'e') text = v;
       else if (type === 'd') text = v.replace('T', ' ').replace(/(\.000)?Z?$/, '');
-      else if (v.trim() !== '') {
+      else if (v !== '') {
         const n = Number(v);
         num = Number.isFinite(n);
         text = num ? formatNumber(n, style?.fmt ?? (style?.date ? 'yyyy-mm-dd' : undefined), date1904) : v;
