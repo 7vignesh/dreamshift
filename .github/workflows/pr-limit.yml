@@ -1,0 +1,34 @@
+name: PR limit
+
+# At most 2 open pull requests per outside person (CONTRIBUTING.md, "What we merge from outside"): a newer one is
+# closed with a comment by scripts/pr-limit.mjs. Team, collaborators, bots and approved or queued PRs never close.
+# pull_request_target runs this repository's master copy of the script, never the PR's code: no checkout of the PR.
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  # One run per person at a time, so two PRs opened together are counted one after the other.
+  group: pr-limit-${{ github.event.pull_request.user.login }}
+  cancel-in-progress: false
+
+jobs:
+  limit:
+    name: PR limit
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node scripts/pr-limit.mjs --pr "$PR"

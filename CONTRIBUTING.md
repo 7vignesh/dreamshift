@@ -67,7 +67,7 @@ env -u TASKDESK_SOCKET -u TASKDESK_ADMIN_SOCKET TASKDESK_REPORT_URL=off TASKDESK
 
 - **Bug fixes:** welcome without asking first. A fix needs one short test that fails on `master` and passes with the fix, and it should be a problem a person really runs into (not only after editing a file by hand).
 - **Everything else** (features, new settings, UI changes, refactors, hardening against rare edge cases): open an issue first and wait for a "yes" from a maintainer before you build it. Pull requests of this kind without that yes are closed.
-- **At most 2 open pull requests per person.** When two of yours are open, wait until one is merged or closed before you open the next one. Pull requests above that limit are marked and wait.
+- **At most 2 open pull requests per person.** When two of yours are open, wait until one is merged or closed before you open the next one. A pull request above that limit is closed by a bot with a short comment; open it again once one of your others is merged or closed.
 - **Say if you used AI.** Using AI tools is fine, we build Dreamshift with them too. Fill in the "AI use" part of the pull request template, and only open a pull request once you have read every changed line yourself and tried it. A pull request that hides heavy AI use, or that its author cannot explain when asked, is closed.
 
 ## Pull requests
