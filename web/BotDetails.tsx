@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from "react";
-import { charts, metrics, type Chart, type Goal } from "../server/goaltypes.ts";
+import { charts, formatGoalChange, metrics, type Chart, type Goal } from "../server/goaltypes.ts";
 import { api, type AiLimit, type Bot, type BotStats, type Task, type WorkflowJob } from "./api.ts";
 import {
   BentoSparkline,
@@ -391,7 +391,7 @@ function GoalDetailView({
           {delta != null && delta !== 0 && (
             <span className={`bento-delta bento-delta-lg ${goodDelta ? "ok" : "off"}`}>
               {delta < 0 ? <I.arrowDown /> : <I.arrowUp />}
-              {formatGoalValue(Math.abs(Number(delta.toFixed(1))), goal.unit)}
+              {formatGoalChange(delta, goal.unit)}
             </span>
           )}
           <span className={`bento-badge bento-ml-auto ${ok ? "ok" : "off"}`}>
@@ -532,7 +532,7 @@ function GoalDetailView({
                       <span className={`bento-delta ${dd === 0 ? "flat" : better ? "ok" : "off"}`}>
                         {dd === 0
                           ? "±0"
-                          : `${dd > 0 ? "+" : "−"}${formatGoalValue(Math.abs(Number(dd.toFixed(1))), goal.unit === "%" ? "%" : "", true)}`}
+                          : `${dd > 0 ? "+" : "−"}${formatGoalChange(dd, goal.unit, true)}`}
                       </span>
                     )}
                   </div>

@@ -56,3 +56,8 @@ export function formatGoalValue(value: number, unit: string, short = false): str
   if (value === 1 && /^(runs|jobs|tests|builds|metrics)$/.test(unit)) return `${text} ${unit.slice(0, -1)}`;
   return `${text} ${unit}`;
 }
+
+/** How much a goal number went up or down, without a sign, to the same decimals as the number itself. */
+export function formatGoalChange(change: number, unit: string, short = false): string {
+  return formatGoalValue(Math.abs(change), unit, short);
+}

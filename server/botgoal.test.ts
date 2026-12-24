@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changeGoal, goalRun, reached, trackingJob } from './botgoal.ts';
-import { formatGoalValue } from './goaltypes.ts';
+import { formatGoalChange, formatGoalValue } from './goaltypes.ts';
 
 const proposal = { action: 'propose', metric: 'Duration', target: 5, direction: 'down', source: 'CI · 24 h', unit: 'min', value: 13 };
 const ok = (result: ReturnType<typeof changeGoal>) => {
@@ -284,4 +284,10 @@ test('a percent goal keeps up to two decimals, so its text matches its status', 
   assert.equal(formatGoalValue(0.9, '%'), '0.9%');
   assert.equal(formatGoalValue(2.3456, '%'), '2.35%');
   assert.equal(formatGoalValue(2, '%'), '2%');
+});
+
+test('the change of a goal keeps its cents and small percents', () => {
+  assert.equal(formatGoalChange(2.65 - 2.4, '$'), '$0.25');
+  assert.equal(formatGoalChange(2.65 - 2.61, '$', true), '$0.04');
+  assert.equal(formatGoalChange(0.08 - 0.12, '%'), '0.04%');
 });
