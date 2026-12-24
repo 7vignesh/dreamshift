@@ -23,7 +23,7 @@ Cloud (`cloud.ts`): OpenAI, OpenRouter, xAI, ElevenLabs, a custom OpenAI-compati
 
 A custom address (`customUrl` in `server/speech/cloud.ts`): the person types the OpenAI-compatible base, as the help text says (`http://localhost:8000/v1`), or the whole `…/audio/transcriptions` path, which is used as typed. A base gets `/v1` only when its path has no version yet, so DeepInfra's `https://api.deepinfra.com/v1/openai` is not made `…/v1/openai/v1/…`; a query stays at the end. Test `server/speech/speech.test.ts`.
 
-Your dictionary corrects close misspellings (`makeSpeechTextCorrector` in `server/speech/words.ts`), but only when the digits are the same: with "iPhone 16" in it, a dictated "iPhone 15" stays. Test `server/speech/speech.test.ts`.
+Your dictionary corrects close misspellings (`makeSpeechTextCorrector` in `server/speech/words.ts`), but only when the digits are the same: with "iPhone 16" in it, a dictated "iPhone 15" stays. An ending after an apostrophe stays when the word is closer to the name without it ("Versel'e" becomes "Vercel'e"); if not, it goes ("Kawa'i" for "Kauai"). Test `server/speech/speech.test.ts`.
 
 Agents may change the person's choices (every button of the app); keys and the machine's hardware settings only the person (admins on a server). The setup checklist's `dictation` item ("Speech to text") points here on every platform. Tests `server/speech/*.test.ts`, `web/speech.test.ts`.
 

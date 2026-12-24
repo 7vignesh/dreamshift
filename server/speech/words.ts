@@ -158,6 +158,8 @@ export function makeSpeechTextCorrector(
 
   const possessive = /['’]s$/iu;
   const innerPossessives = (value: string) => value.match(/['’]s(?=\s)/giu)?.length ?? 0;
+  // Any other ending: "'ll", or the "to", "in" and "from" Turkish writes on a name ("Vercel'e": to Vercel).
+  const otherEnding = /['’]\p{L}+$/u;
   type Match = { readonly word: string; readonly score: number; readonly suffix: string };
   const bestMatch = (phrase: string, keys: readonly CustomWordKey[]) => {
     const key = matchKey(phrase);
@@ -165,6 +167,8 @@ export function makeSpeechTextCorrector(
     const stem = suffix ? key.slice(0, -1) : key;
     if (!isAsciiKey(stem) || stem.length > 50) return undefined;
     const inner = innerPossessives(phrase);
+    const ending = suffix ? "" : (phrase.match(otherEnding)?.[0] ?? "");
+    const bare = matchKey(phrase.slice(0, phrase.length - ending.length));
     let best: Match | undefined;
     for (const custom of keys) {
       if (inner > 0 && inner > innerPossessives(custom.word)) continue;
@@ -179,8 +183,14 @@ export function makeSpeechTextCorrector(
       const phonetic = /^[a-z]+$/i.test(candidate) && /^[a-z]+$/i.test(custom.key);
       const score =
         phonetic && soundex(candidate) === soundex(custom.key) ? distance * 0.3 : distance;
-      if (score < MATCH_THRESHOLD && (!best || score < best.score))
-        best = { word: custom.word, score, suffix: keepSuffix ? suffix : "" };
+      if (score < MATCH_THRESHOLD && (!best || score < best.score)) {
+        // The ending stays when the word is closer to the name without it.
+        // If not, its letters can be the name's own ("Kawa'i" for Kauai).
+        const keepEnding =
+          !/['’]/u.test(custom.word) &&
+          editDistance(bare, custom.key) < editDistance(candidate, custom.key);
+        best = { word: custom.word, score, suffix: keepSuffix ? suffix : keepEnding ? ending : "" };
+      }
     }
     return best;
   };
