@@ -248,6 +248,20 @@ test('remind me if no reply: due after the time, back on top unread; the sync ke
   assert.equal(out.readOut(null).followups.some((x) => x.thread === id8), false, 'the reply ended it');
 });
 
+test('a sync during the first mailbox update keeps both due no-reply reminders', async (t) => {
+  t.mock.method(Date, 'now', () => now);
+  const ids = [await thread('due-a'), await thread('due-b')];
+  for (const id of ids) {
+    await out.createSend(null, { key: `remind-${id}`, kind: 'reply', thread: id, remind: { after: 3600_000 }, body: { text: 'Any news?' } });
+  }
+  now += 10_000;
+  await out.tickOut(null, now);
+  now += 3600_000;
+  // The clock and the sync both settle reminders, even while the first awaits Gmail.
+  await Promise.all([out.settleFollowUps(null), out.settleFollowUps(null)]);
+  assert.deepEqual(ids.map((id) => out.isNudged(null, id)), [true, true], 'both unanswered conversations stay marked');
+});
+
 test('new mail with the undo window goes out as a new thread; the same key never sends twice', async () => {
   const before = sent.length;
   const body = { to: 'jane@example.com', subject: 'Lunch', text: 'Friday?' };

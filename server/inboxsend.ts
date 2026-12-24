@@ -397,9 +397,10 @@ export async function settleFollowUps(person: string | null, now = clock()): Pro
   if (!changed) return 0;
   data.followups = keep;
   save(person, data);
-  for (const f of woke) {
+  // Reopen every due conversation before yielding to sync. A due reminder still in Done looks archived.
+  await Promise.all(woke.map(async (f) => {
     const t = findThread(person, f.thread);
-    if (!t) continue;
+    if (!t) return;
     const before = { state: t.state, unread: t.unread, snoozeUntil: t.snoozeUntil };
     try {
       const after = updateThread(person, t.id, { state: t.state === 'done' || t.state === 'fyi' || t.state === 'handled' ? 'needs' : t.state, unread: true, snoozeUntil: null }, 'person');
@@ -407,7 +408,7 @@ export async function settleFollowUps(person: string | null, now = clock()): Pro
     } catch (e) {
       console.error(`[inbox-out] remind ${f.thread}: ${(e as Error).message}`);
     }
-  }
+  }));
   return changed;
 }
 
