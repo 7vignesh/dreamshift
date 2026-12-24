@@ -534,6 +534,19 @@ test('compaction: a summary cut at its output limit never replaces the conversat
   assert.ok(JSON.stringify(s.seen[1].req.messages).includes('Earlier ask 3'));
 });
 
+test('compaction: a summary stopped by the content filter never replaces the conversation (#7785)', async () => {
+  const file = path.join(dir, 'filtered-summary.json');
+  const old: Msg[] = [];
+  for (let i = 0; i < 6; i++) old.push({ role: 'user', content: `Earlier ask ${i} ${'x'.repeat(800)}` }, { role: 'assistant', content: `Earlier answer ${i}` });
+  fs.writeFileSync(file, JSON.stringify({ id: 'loop-cf', updatedAt: 1, messages: old }));
+  const s = await fakeServer([{ text: 'SUMMARY: the person asked for', finish: 'content_filter' }, { text: 'Still here.' }]);
+  let n = 0;
+  await runLoop({ ...base(s.url, 'filtered-summary'), contextWindow: 1000, onCompact: () => n++ }, 'New ask', 'loop-cf');
+  await s.close();
+  assert.equal(n, 0);
+  assert.ok(JSON.stringify(s.seen[1].req.messages).includes('Earlier ask 3'));
+});
+
 test('extraBody goes into every request (OpenRouter usage)', async () => {
   const s = await fakeServer([{ text: 'x' }]);
   await askOnce({ baseUrl: s.url, model: 'm', extraBody: { usage: { include: true } } }, 'sys', 'hi');

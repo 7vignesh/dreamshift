@@ -832,9 +832,10 @@ export async function compactSession(o: LoopOptions, s: Session, instructions = 
   ], []);
   if (ans.usage) o.onUsage?.(uniqueUsage(ans.usage, `${s.id}:compact:${Date.now().toString(36)}`));
   const summary = ans.content.trim();
-  // Half a summary (cut at the output limit, often by a reasoning model's thinking) never replaces the conversation:
-  // the older messages would be gone for good. It counts like an empty one (#3252).
-  if (!summary || ans.finish === 'length') return null;
+  // Half a summary (cut at the output limit, often by a reasoning model's thinking, or stopped by the provider's
+  // content filter) never replaces the conversation: the older messages would be gone for good. It counts like an
+  // empty one (#3252).
+  if (!summary || ans.finish === 'length' || ans.finish === 'content_filter') return null;
   const note: Msg = { role: 'user', content: `[Dreamshift: the earlier part of this conversation was compacted. Its summary:\n${summary}\n]${keepTail ? '' : '\n\nGo on with the task from where the summary ends.'}` };
   s.messages = keepTail ? [note, { role: 'assistant', content: 'Understood.' }, ...tail] : [note];
   delete s.counted; // it counted the messages the summary replaced
