@@ -1263,3 +1263,21 @@ test('live view remove: closing the last active viewer while a parked viewer rem
   assert.ok(calls.includes('Page.stopScreencast'));
   assert.ok(!calls.includes('Page.startScreencast'));
 });
+
+test("live view: closing the watched tab shows the chat's other tab, not the newest tab of another chat", async () => {
+  const view = new LiveView('default', () => null) as any;
+  const attached: string[] = [];
+  // Chrome has no tab a2 any more (alive), so the view picks another.
+  view.cdp = { call: async (method: string, params: any) => (method === 'Target.getTargets' ? { targetInfos: [] } : method === 'Target.attachToTarget' ? (attached.push(params.targetId), { sessionId: `s-${params.targetId}` }) : {}) };
+  // Chat A's tab, then a tab chat B's agent opened, then chat A's second tab, the one shown.
+  for (const [id, task] of [['a1', 'chat-a'], ['b1', 'chat-b'], ['a2', 'chat-a']]) {
+    view.tabs.set(id, { id, url: `https://example.com/${id}`, title: id });
+    claimTab('default', id, task);
+  }
+  view.target = 'a2';
+  view.session = 's-a2';
+  view.viewers.add({ ws: { readyState: WebSocket.OPEN, bufferedAmount: 0, send: () => {} }, fit: null });
+  view.onEvent('Target.targetDestroyed', { targetId: 'a2' });
+  await view.busy;
+  assert.deepEqual(attached, ['a1']);
+});
