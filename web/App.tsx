@@ -181,7 +181,7 @@ import { BrowserNotify, WebPushKinds, WebPushRow, LinkWhere, NameField, ProfileP
 import { closePageForTerm, reopenPageForTerm } from "./termsettings.ts";
 import { appendStream, clearStream, replaceStreams } from "./streamstore.ts";
 import { watchDictationEdits } from "./dictlearn.ts";
-import { history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
+import { chatWentOn, history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
 import { drawerShown, readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, SIDEBAR_GROUP_ROWS, type SideRow } from "./sidehide.ts";
 import { canResume, canStop, KeptUnsent, patches, renameTitle, TaskActions, useOptimisticEvents, useOptimisticTasks } from "./optimistic.ts";
 import { setTasks, useSharedList, useTaskList } from "./taskstore.ts";
@@ -2112,6 +2112,7 @@ export function App() {
       record(tr("Started the new chat {title}", { title: quote(t.title || text) }), async () => {
         await made.catch(() => {});
         if (!tasksRef.current.some((x) => x.id === t.id)) throw new Error(tr("The chat is gone already."));
+        if (chatWentOn(storedChat(t.id))) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
         await api.action(t.id, "stop").catch(() => {});
         await api.action(t.id, "delete");
         setTasks((l) => l.filter((x) => x.id !== t.id));
@@ -2170,16 +2171,21 @@ export function App() {
         remindAt: null,
         archivedAt: undefined,
       };
+      const copied = evs.slice(0, at).filter((e) => !("local" in e && e.local));
       keepMessage(id, ev.text);
-      storeChat(id, evs.slice(0, at).filter((e) => !("local" in e && e.local)));
+      storeChat(id, copied);
       setSelected(id);
       flash(tr("Forked into a new chat"), { undo: true });
+      let made: Promise<unknown> = Promise.resolve();
       record(tr("Forked {title}", { title: quote(from.title) }), async () => {
+        await made.catch(() => {});
+        const cur = storedChat(id);
+        if (cur !== copied && chatWentOn(cur)) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
         await api.action(id, "delete");
         setTasks((l) => l.filter((x) => x.id !== id));
         setSelected((s) => (s === id ? from.id : s));
       });
-      addNow(t, async () => {
+      made = addNow(t, async () => {
         await api.fork(from.id, evId, id);
         // The service's copy of the chat (its own event ids, the "Forked from" line).
         loadEvents(id, true, true);
@@ -3583,7 +3589,9 @@ export function App() {
       },
     });
     // Z: the new Bot's task stops and goes (like a new task's, startTask).
+    if (!hasChat(t.id)) storeChat(t.id, []);
     record(tr("Hired a Bot"), async () => {
+      if (chatWentOn(storedChat(t.id))) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
       await api.action(t.id, "stop").catch(() => {});
       await api.action(t.id, "delete");
     });

@@ -29,6 +29,7 @@ export const ES_APP: Record<string, string> = {
   "Restarting into the new Dreamshift app…": "Reiniciando en la nueva app de Dreamshift…",
   "The Dreamshift app is up to date": "La app de Dreamshift está actualizada",
   "The chat is gone already.": "El chat ya no está.",
+  "The chat has work in it now. Delete it from its menu.": "El chat ya tiene trabajo. Elimínalo desde su menú.",
   "Keep awake off: the computer sleeps as usual.": "Mantener despierto desactivado: el ordenador entra en reposo como siempre.",
   "Keep awake on, but this computer does not let Dreamshift stop sleep yet: Settings › Your computer › Keep awake has the one-time step.": "Mantener despierto activado, pero este ordenador aún no deja que Dreamshift evite el reposo: Ajustes › Tu ordenador › Mantener despierto tiene el paso único.",
   "Keep awake on: the computer stays awake while a chat works, lid closed too.": "Mantener despierto activado: el ordenador sigue despierto mientras trabaja un chat, incluso con la tapa cerrada.",

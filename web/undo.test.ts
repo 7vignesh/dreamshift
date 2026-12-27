@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makeHistory, quiet, quote, record, recordCant, history, undoable, undoLast, UNDO_MAX } from "./undo.ts";
+import { chatWentOn, makeHistory, quiet, quote, record, recordCant, history, undoable, undoLast, UNDO_MAX } from "./undo.ts";
 
 test("undo: Z takes steps back newest first, many in a row", async () => {
   const h = makeHistory();
@@ -79,4 +79,19 @@ test("quote: short, one line", () => {
   assert.equal(quote("x".repeat(50), 10), `“${"x".repeat(9)}…”`);
   // A title cut at the limit keeps a whole emoji: half a surrogate is invalid text for the toast.
   assert.equal(quote(`${"a".repeat(38)}📅tail`), `“${"a".repeat(38)}…”`);
+});
+
+test("chatWentOn: false for a new or freshly forked chat, true after an answer or second message", () => {
+  assert.equal(chatWentOn([{ kind: "user" }]), false);
+  assert.equal(chatWentOn([{ kind: "user" }, { kind: "assistant" }]), true);
+  assert.equal(chatWentOn([{ kind: "user" }, { kind: "fold" }]), true);
+  assert.equal(chatWentOn([{ kind: "user" }, { kind: "user" }]), true);
+  const copied = [
+    { kind: "user" },
+    { kind: "assistant" },
+    { kind: "status", text: "Forked from “A” before “b”." },
+  ];
+  assert.equal(chatWentOn(copied), false);
+  assert.equal(chatWentOn([...copied, { kind: "user" }]), true);
+  assert.equal(chatWentOn([...copied, { kind: "user" }, { kind: "assistant" }]), true);
 });

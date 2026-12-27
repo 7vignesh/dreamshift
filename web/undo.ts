@@ -147,3 +147,26 @@ export function quote(s: string | undefined | null, max = 40): string {
   // clip, not slice: the toast's quote never holds half an emoji.
   return `“${t.length > max ? `${clip(t, max - 1)}…` : t}”`;
 }
+
+/** Whether a chat already has an answer or a second message, so undoing its creation would lose work.
+ *  In a forked chat, only events after the "Forked from …" status line count (any sent message there is new work). */
+export function chatWentOn(chat: readonly { kind: string; text?: string; hidden?: string }[] | undefined): boolean {
+  if (!chat?.length) return false;
+  let start = 0;
+  for (let i = chat.length - 1; i >= 0; i--) {
+    const e = chat[i];
+    if (!e.hidden && e.kind === "status" && e.text?.startsWith("Forked from ")) {
+      start = i + 1;
+      break;
+    }
+  }
+  const maxUsers = start > 0 ? 0 : 1;
+  let users = 0;
+  for (let i = start; i < chat.length; i++) {
+    const e = chat[i];
+    if (e.hidden) continue;
+    if (e.kind === "assistant" || e.kind === "fold" || e.kind === "ask" || e.kind === "done" || e.kind === "stack") return true;
+    if (e.kind === "user" && ++users > maxUsers) return true;
+  }
+  return false;
+}
