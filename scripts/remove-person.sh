@@ -67,13 +67,6 @@ if systemd_up; then
   else
     ok "$GW does not run"
   fi
-  # Its port (deploy/taskdesk-gateway@.socket): let go, and free for the next person.
-  if [ -d "/etc/systemd/system/taskdesk-gateway@$U.socket.d" ]; then
-    run systemctl disable --now "taskdesk-gateway@$U.socket" >/dev/null 2>&1 || true
-    run rm -rf "/etc/systemd/system/taskdesk-gateway@$U.socket.d"
-    run systemctl daemon-reload
-    ok "taskdesk-gateway@$U.socket stopped and removed"
-  fi
 else
   info "no systemd here: $GW skipped"
 fi

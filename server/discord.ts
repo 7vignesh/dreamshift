@@ -18,7 +18,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { botTaken, chunks, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, BOLD, BOLD_ITALIC, BOLD_UNDER, type Channel } from './channels.ts';
+import { botTaken, chunks, claimCode, dropCodes, firstSeen, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, runsLate, saveFile, say, store, unbold, BOLD, BOLD_ITALIC, BOLD_UNDER, type Channel } from './channels.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -434,8 +434,8 @@ async function pointToDm(person: string | null, token: string, user: User | unde
   await call(token, 'POST', `/channels/${dm.id}/messages`, { content: 'I answer only here, in this direct message. Write to me here; /help shows the commands.' });
 }
 
-/** Ids of the messages handled, so one that comes live while `catchUp` fetches it runs once. */
-const handled = new Set<string>();
+/** A message that comes live while `catchUp` fetches it runs once. */
+const fresh = firstSeen();
 
 async function onMessage(person: string | null, token: string, msg: Message) {
   // Direct messages only (server messages are handled before the queue), from people (not bots, not the bot itself), normal messages and replies.
@@ -447,9 +447,7 @@ async function onMessage(person: string | null, token: string, msg: Message) {
     console.log(`[discord] ${keyOf(person)}: ignored a message from a user not on the allowlist`);
     return;
   }
-  if (handled.has(msg.id)) return;
-  handled.add(msg.id);
-  if (handled.size > 2000) handled.delete(handled.values().next().value!);
+  if (!fresh(msg.id)) return;
   // Before the message runs: after a crash in the middle it does not run a second time.
   keepPlace(person, msg.author.id, msg.channel_id, msg.id);
   if (cfg.chatId !== msg.channel_id || cfg.chatUser !== msg.author.id) files.write(person, { chatId: msg.channel_id, chatUser: msg.author.id });
@@ -473,20 +471,17 @@ async function onMessage(person: string | null, token: string, msg: Message) {
       lost = true;
     }
   }
-  if (lost) void say(person, ownWords(person, '⚠️ Dreamshift could not load a file from your message (files up to 100 MB).'), [], { via: discordChannel });
   await inbound(person, 'discord', {
     text: asCommand(text),
     audio,
     files: got,
     native: { channel: msg.channel_id, id: msg.id },
+    lostFile: lost,
     ...(msg.referenced_message?.content ? { quoted: fromDiscord(msg.referenced_message.content, cfg.names) } : {}),
   });
 }
 
 // ---------- messages sent while Dreamshift was away ----------
-
-/** A missed message older than this does not run. */
-const MISSED_MAX = 24 * 3_600_000;
 
 /** Keeps the last message handled in an allowed user's DM; never goes back (Discord's ids grow with time). */
 function keepPlace(person: string | null, user: string, channel: string, last: string) {
@@ -508,12 +503,10 @@ async function catchUp(person: string | null, token: string) {
   const told = new Set<string>();
   for (const { user, msg } of missed) {
     keepPlace(person, user, msg.channel_id, msg.id);
-    if (Date.now() - Date.parse(msg.timestamp) <= MISSED_MAX) await onMessage(person, token, msg).catch(fail);
-    else if (msg.author.id === user && !told.has(user)) {
-      told.add(user);
-      const content = ownWords(person, 'Dreamshift was away. Your messages from more than 24 hours ago did not run: send them again if you still need them.');
-      await call(token, 'POST', `/channels/${msg.channel_id}/messages`, { content }).catch(fail);
-    }
+    // Only the user's own messages run or count as too old (the DM holds the bot's answers too).
+    if (msg.author.id !== user) continue;
+    const tell = (content: string) => call(token, 'POST', `/channels/${msg.channel_id}/messages`, { content }).catch(fail);
+    if (await runsLate(person, Date.parse(msg.timestamp), told, user, tell)) await onMessage(person, token, msg).catch(fail);
   }
 }
 

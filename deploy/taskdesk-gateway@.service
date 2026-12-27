@@ -4,13 +4,11 @@
 # deploy). Serves only that person, from the user's own ~/.config/taskdesk; the port comes from its gateway.json
 # (or TASKDESK_KIT_GATEWAY_PORT in gateway.env). Listens on 127.0.0.1 only (devices reach it through the service,
 # /gateway/u/<person>), bearer key TASKDESK_KIT_GATEWAY_TOKEN.
-# Its port is held by taskdesk-gateway@<user>.socket (scripts/person-gateway.sh), which systemd hands over at every start;
-# approvals count only from the service's own user (TASKDESK_SERVICE_USER, kit/lib/loopowner.mjs).
 # No EnvironmentFile= in the person's home: systemd reads it as root, so a link there to a root-only file would hand
 # that file to the person. The gateway reads gateway.env itself, as the person (envFilePort in kit/lib/gateway.mjs).
 [Unit]
 Description=Dreamshift connector gateway for %i
-After=network-online.target taskdesk-gateway@%i.socket
+After=network-online.target
 Wants=network-online.target
 
 [Service]
@@ -19,7 +17,6 @@ User=%i
 Group=%i
 Environment=HOME=/home/%i
 Environment=PATH=/home/%i/.local/bin:/usr/local/bin:/usr/bin:/bin
-Environment=TASKDESK_SERVICE_USER=taskdesk
 WorkingDirectory=/home/%i
 ExecStart=/usr/bin/node /opt/taskdesk/kit/bin/dreamshift gateway serve
 Restart=always

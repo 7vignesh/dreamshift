@@ -15,7 +15,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { asideUrls, BOLD, BOLD_ITALIC, BOLD_UNDER, botTaken, claimCode, dropCodes, unbold, inOrder, inbound, keyOf, linkCode, ownWords, pairSafe, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
+import { asideUrls, BOLD, BOLD_ITALIC, BOLD_UNDER, botTaken, claimCode, dropCodes, firstSeen, unbold, inOrder, inbound, keyOf, linkCode, ownWords, pairSafe, personOfKey, registerChannel, runsLate, saveFile, say, store, type Channel } from './channels.ts';
 import { clip } from '../web/imagerefs.ts';
 
 /** `names`: how each allowed user is called ("Ada Lovelace"), shown next to their id in Settings. */
@@ -230,7 +230,6 @@ export function slackUnlink(person: string | null): SlackStatus {
   dropCodes(person, 'slack');
   files.setSecret(person, null);
   files.write(person, { bot: null, botUserId: null, team: null, teamName: null, appId: null, allow: [], names: {}, dms: {}, chatId: null, chatUser: null });
-  seenByPerson.delete(keyOf(person));
   conns.delete(keyOf(person));
   return slackStatus(person);
 }
@@ -260,25 +259,8 @@ type SlackFile = { id: string; name?: string; mimetype?: string; size?: number; 
 type MsgEvent = { type: 'message'; channel: string; channel_type?: string; user?: string; bot_id?: string; subtype?: string; text?: string; ts: string; files?: SlackFile[] };
 type Envelope = { type: string; envelope_id?: string; payload?: Record<string, unknown>; reason?: string };
 
-const SEEN_MAX = 500;
-const seenByPerson = new Map<string, Set<string>>();
-
-function isNewMessage(person: string | null, channel: string, ts: string): boolean {
-  const key = keyOf(person);
-  let seen = seenByPerson.get(key);
-  if (!seen) {
-    seen = new Set();
-    seenByPerson.set(key, seen);
-  }
-  const id = `${channel}:${ts}`;
-  if (seen.has(id)) return false;
-  seen.add(id);
-  if (seen.size > SEEN_MAX) {
-    const oldest = seen.values().next().value;
-    if (oldest !== undefined) seen.delete(oldest);
-  }
-  return true;
-}
+/** Socket Mode redelivers an event it thinks was missed, and a catch-up may fetch one that also came live. */
+const fresh = firstSeen();
 
 function compareTs(a: string, b: string): number {
   const [aSec = '0', aFrac = '0'] = a.split('.');
@@ -403,12 +385,10 @@ type HistoryRes = {
   response_metadata?: { next_cursor?: string };
 };
 
-/** A missed message older than this does not run (as on Discord and WhatsApp). */
-const MISSED_MAX = 24 * 3_600_000;
-
 async function catchUp(person: string | null, token: string) {
   const cfg = files.read(person);
   if (!cfg.allow.length) return;
+  const told = new Set<string>();
   for (const user of cfg.allow) {
     let dm = files.read(person).dms?.[user];
     if (!dm?.channel || !dm.lastTs) {
@@ -450,20 +430,10 @@ async function catchUp(person: string | null, token: string) {
     const missed = collected
       .filter((m) => m.type === 'message' && !m.bot_id && (!m.subtype || m.subtype === 'file_share') && m.user === user && compareTs(m.ts, dm!.lastTs!) > 0)
       .sort((a, b) => compareTs(a.ts, b.ts));
-    let told = false;
     for (const m of missed) {
-      if (Date.now() - Number(m.ts.split('.')[0]) * 1000 <= MISSED_MAX) {
-        await handleMessageEvent(person, token, { ...m, channel: dm.channel, channel_type: 'im' });
-      } else {
-        recordDmCursor(person, user, dm.channel, m.ts);
-        if (!told) {
-          told = true;
-          await call(token, 'chat.postMessage', {
-            channel: dm.channel,
-            text: ownWords(person, 'Dreamshift was away. Your messages from more than 24 hours ago did not run: send them again if you still need them.'),
-          }).catch(() => {});
-        }
-      }
+      const tell = (text: string) => call(token, 'chat.postMessage', { channel: dm!.channel, text }).catch(() => {});
+      if (await runsLate(person, Number(m.ts.split('.')[0]) * 1000, told, user, tell)) await handleMessageEvent(person, token, { ...m, channel: dm.channel, channel_type: 'im' });
+      else recordDmCursor(person, user, dm.channel, m.ts);
     }
   }
 }
@@ -506,7 +476,7 @@ async function handleMessageEvent(person: string | null, token: string, ev: MsgE
     console.log(`[slack] ${keyOf(person)}: ignored a message from a user not on the allowlist`);
     return;
   }
-  if (ev.ts && !isNewMessage(person, ev.channel, ev.ts)) return;
+  if (ev.ts && !fresh(`${keyOf(person)}:${ev.channel}:${ev.ts}`)) return;
   files.write(person, { chatId: ev.channel, chatUser: ev.user ?? null });
   if (ev.user) recordDmCursor(person, ev.user, ev.channel, ev.ts);
   if (who === 'joined') {
@@ -534,8 +504,7 @@ async function handleMessageEvent(person: string | null, token: string, ev: MsgE
       lost = true;
     }
   }
-  if (lost) void say(person, ownWords(person, '⚠️ Dreamshift could not load a file from your message (files up to 100 MB).'), [], { via: slackChannel });
-  await inbound(person, 'slack', { text: asCommand(text), audio, files: got, native: { channel: ev.channel, ts: ev.ts } });
+  await inbound(person, 'slack', { text: asCommand(text), audio, files: got, native: { channel: ev.channel, ts: ev.ts }, lostFile: lost });
 }
 
 // ---------- the adapter ----------

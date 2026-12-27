@@ -310,9 +310,8 @@ async function update(person: string | null, token: string, u: TgUpdate) {
     const data = f && (await load(f));
     if (data) got.push(saveFile(data, name, 'tg', person));
   }
-  if (lost) void say(person, ownWords(person, '⚠️ Dreamshift could not load a file from your message (a bot gets files up to 20 MB).'), [], { via: telegramChannel });
   const quoted = m.reply_to_message ? (m.reply_to_message.text ?? m.reply_to_message.caption ?? '') : undefined;
-  await inbound(person, 'telegram', { text: text.replace(/^\/start(@\w+)?\s*$/i, '/help'), audio, files: got, quoted, native: { chat: m.chat.id, id: m.message_id } });
+  await inbound(person, 'telegram', { text: text.replace(/^\/start(@\w+)?\s*$/i, '/help'), audio, files: got, quoted, native: { chat: m.chat.id, id: m.message_id }, lostFile: lost });
 }
 
 // ---------- the adapter ----------
@@ -328,6 +327,7 @@ export const telegramChannel: Channel = {
   format: toTelegram,
   maxLen: 3800,
   buttons: true,
+  lostFileNote: '⚠️ Dreamshift could not load a file from your message (a bot gets files up to 20 MB).',
   async send(person, msg) {
     const sec = files.secret(person);
     const chat = files.read(person).chatId;

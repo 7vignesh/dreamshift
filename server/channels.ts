@@ -78,6 +78,8 @@ export interface Channel {
   typing?(person: string | null): void;
   /** One emoji on the person's message (`native`: the adapter's handle of it); '' removes it. */
   react?(person: string | null, native: unknown, emoji: string): Promise<void>;
+  /** The line when a file of the person's message did not load (default: files up to 100 MB). */
+  lostFileNote?: string;
 }
 
 const registry = new Map<ChannelId, Channel>();
@@ -703,7 +705,34 @@ export type InMsg = {
   card?: string;
   /** The person's own words when `text` carries more (an email's rest of the mail); commands and picks are read from these. */
   own?: string;
+  /** A file of the message did not load (too big, no access): the message runs without it, and the person is told. */
+  lostFile?: boolean;
 };
+
+/** A message that waited at the messenger longer than this (Dreamshift was away) does not run. */
+export const MISSED_MAX = 24 * 3_600_000;
+
+/** Whether a message that waited at the messenger while Dreamshift was away (sent at `at`, in ms) still runs. An older
+ *  one does not: the first of them per `told` key gets the line saying so, sent with `tell`. */
+export async function runsLate(person: string | null, at: number, told: Set<string>, key: string, tell: (text: string) => Promise<unknown>): Promise<boolean> {
+  if (Date.now() - at <= MISSED_MAX) return true;
+  if (told.has(key)) return false;
+  told.add(key);
+  await tell(ownWords(person, 'Dreamshift was away. Your messages from more than 24 hours ago did not run: send them again if you still need them.'));
+  return false;
+}
+
+/** A check that is true the first time it gets an id and false after, so a message the messenger delivers twice (live
+ *  and in a catch-up, or a redelivered event) runs once. Keeps the last `max` ids. */
+export function firstSeen(max = 2000) {
+  const seen = new Set<string>();
+  return (id: string) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    if (seen.size > max) seen.delete(seen.values().next().value!);
+    return true;
+  };
+}
 
 /** A person's message into the chat (logged, then into the chat task). */
 export async function inbound(person: string | null, ch: ChannelId, m: InMsg): Promise<void> {
@@ -711,6 +740,7 @@ export async function inbound(person: string | null, ch: ChannelId, m: InMsg): P
   if (person !== null && isMultiplayer() && !getPerson(person)) return;
   if (m.pick && m.card && !cardOpen(person, m.card)) return void say(person, ownWords(person, 'That question is closed already.'), [], { log: false, via: channel(ch) });
   if (chatState(person).via !== ch) writeChatState(person, { via: ch });
+  if (m.lostFile) void say(person, ownWords(person, channel(ch)?.lostFileNote ?? '⚠️ Dreamshift could not load a file from your message (files up to 100 MB).'), [], { via: channel(ch) });
   // The person's own words: commands and picks are read from these, without the quote.
   const own = (m.own ?? m.text).trim();
   let text = m.text.trim();
