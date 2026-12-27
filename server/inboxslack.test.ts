@@ -58,8 +58,3 @@ test('sendInput: a Slack DM reply goes into the thread of the message the person
   assert.equal(sendInput(t, src, 'Yes').threadTs, '2.2', 'no message named: the newest');
 });
 
-test('doneMirrorActions: Slack threads are marked read while email threads are archived', async () => {
-  const { doneMirrorActions } = await import('./inboxsync.ts');
-  assert.deepEqual(doneMirrorActions('slack'), ['read']);
-  assert.deepEqual(doneMirrorActions('email'), ['archive']);
-});

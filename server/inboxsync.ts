@@ -13,7 +13,7 @@ import { slackReplyTarget, type InboxThread } from '../web/inbox-rules.ts';
 import { answeredToDone, applyMirror, markMirrored, readInbox, retireAgent, setSourceSync, upsertThread } from './inbox.ts';
 import { getTask, updateTask } from './store.ts';
 import { isNudged, settleFollowUps } from './inboxsend.ts';
-import { send } from './runner.ts';
+import { send, stop } from './runner.ts';
 import { managerRound } from './inboxmanager.ts';
 import { kitJson } from './kit.ts';
 import { slackView, type SlackView, type SlackViewInput } from '../kit/lib/slackview.mjs';
@@ -24,18 +24,21 @@ export const syncOn = (env: NodeJS.ProcessEnv = process.env) => env.TASKDESK_INB
 export const syncEvery = (env: NodeJS.ProcessEnv = process.env) => Math.max(30_000, Number(env.TASKDESK_INBOX_SYNC_MS) || 120_000);
 
 /**
- * A conversation archived in Gmail (the person's own Done there, applyMirror): its session goes to the archive too, so
- * it does not wait in Needs you or open as the next task (#1597). Not while it works or a card waits for the person;
- * it comes back with the conversation (routes/inbox.ts toThread, followSession).
+ * A conversation put away (Done): its session goes to the archive too, so it does not wait in Needs you or open as the
+ * next task (#1597). The person's own Done in the Inbox (`stopWorking`) stops a session that still works; a Done in
+ * Gmail (applyMirror) leaves one alone that works or waits for the person. It comes back with the conversation
+ * (unarchiveSession).
  */
-export function archiveIdleSession(t: Pick<InboxThread, 'task'>): boolean {
+export function archiveSession(t: Pick<InboxThread, 'task'>, stopWorking = false): boolean {
   const task = t.task ? getTask(t.task) : undefined;
-  if (!task || task.status === 'archived' || task.busy || task.status === 'working' || task.asking) return false;
+  if (!task || task.status === 'archived') return false;
+  if (stopWorking) stop(task.id);
+  else if (task.busy || task.status === 'working' || task.asking) return false;
   updateTask(task.id, { status: 'archived', pending: null, remindAt: null });
   return true;
 }
 
-/** Moved back into the Gmail inbox: the session put away with it comes back (like back from Done in the Inbox). */
+/** Back from Done (in Gmail or the Inbox), or a new message in it: the session put away with the conversation comes back. */
 export function unarchiveSession(t: Pick<InboxThread, 'task'>): boolean {
   const task = t.task ? getTask(t.task) : undefined;
   if (!task || task.status !== 'archived') return false;
@@ -317,9 +320,6 @@ export function mirrorActions(before: MirrorState | undefined, after: MirrorStat
   return out;
 }
 
-/** The mirror action(s) when sync closes a thread to Done (archive in Gmail, mark read in Slack). */
-export const doneMirrorActions = (channel: string): MirrorAction[] => (channel === 'slack' ? ['read'] : ['archive']);
-
 /** Does `actions` on the person's real mailbox, in code, as the person, and notes when (so the next sync does not undo
  *  it from a list read a moment before). A failure is only logged: the Inbox's own state is what the person sees. */
 export async function mirrorInCode(person: string | null, t: Pick<InboxThread, 'id' | 'ext' | 'messages'>, s: InboxSource, actions: MirrorAction[]): Promise<void> {
@@ -391,7 +391,7 @@ export function applyResults(person: string | null, results: SyncResult[], now =
     // Archived in Gmail is the person's Done: the conversation's own session leaves Needs you too (#1597).
     if (r.inbox) {
       const m = applyMirror(person, src.id, { inbox: r.inbox, unread: r.unread ?? [], complete: !!r.inboxComplete, unreadComplete: !!r.unreadComplete }, now);
-      for (const t of m.done) archiveIdleSession(t);
+      for (const t of m.done) archiveSession(t);
       for (const t of m.back) unarchiveSession(t);
     }
     // A thread that could not be written is read again next time: the cursor stays.
@@ -432,7 +432,7 @@ export async function syncPerson(person: string | null): Promise<void> {
     for (const r of jobs) {
       const t = readInbox(person).threads.find((x) => x.id === r.id);
       const s = t && readInbox(person).sources.find((x) => x.id === t.source);
-      if (t && s) await mirrorInCode(person, t, s, doneMirrorActions(s.channel));
+      if (t && s) await mirrorInCode(person, t, s, mirrorActions({ state: 'needs' }, { state: 'done' }, s.channel));
     }
     // New messages: no session per conversation. The Inbox manager (when on) takes the next round of everything it has
     // not looked at yet (inboxmanager.ts).
