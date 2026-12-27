@@ -107,9 +107,13 @@ enum CareRules {
     static func nightlyLine(_ n: CareStatus.Nightly, now: Double = Date().timeIntervalSince1970 * 1000) -> String {
         if !n.available { return n.why.map { tr($0) } ?? tr("Not on this install") }
         if !n.on { return tr("Off") }
+        // The words of every "how long ago" on the web (agoText in web/ago.ts): minutes, hours up to two days, then days.
         func when(_ t: Double) -> String {
-            let h = Int(((now - t) / 3_600_000).rounded())
-            return h < 1 ? tr("less than an hour ago") : h < 48 ? tr("{n} h ago", ["n": h]) : tr("{n} days ago", ["n": Int((Double(h) / 24).rounded())])
+            let m = Int(((now - t) / 60_000).rounded())
+            if m < 1 { return tr("just now") }
+            if m < 60 { return tr("{n} min ago", ["n": m]) }
+            let h = Int((Double(m) / 60).rounded())
+            return h < 48 ? tr("{n} h ago", ["n": h]) : tr("{n} days ago", ["n": Int((Double(m) / 1440).rounded())])
         }
         if let s = n.summary, !s.isEmpty, let at = n.summaryAt, at != 0 { return "\(when(at)): \(s)" }
         if let at = n.lastRunAt, at != 0 { return when(at) + ((n.last ?? "").isEmpty ? "" : ": \(n.last!)") }

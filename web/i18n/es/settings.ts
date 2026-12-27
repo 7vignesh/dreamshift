@@ -223,8 +223,6 @@ export const ES_SETTINGS: Record<string, string> = {
   "Not on this install": "No en esta instalación",
   "Turned off for this whole install (TASKDESK_RETRO=off).": "Desactivado para toda esta instalación (TASKDESK_RETRO=off).",
   "Your server runs it.": "Lo hace tu servidor.",
-  "less than an hour ago": "hace menos de una hora",
-  "{h} h ago": "hace {h} h",
   "{n} days ago": "hace {n} días",
   "Not run yet; every night at 03:30": "Aún no se ha ejecutado; cada noche a las 03:30",
   "{name} answered “{title}”": "{name} respondió a “{title}”",

@@ -142,7 +142,6 @@
   "Last check": "Última comprobación",
   "Last nightly run": "Última ejecución nocturna",
   "Last update failed": "La última actualización falló",
-  "less than an hour ago": "hace menos de una hora",
   "Let agents go on": "Dejar que los agentes sigan",
   "Let them go on": "Dejarles seguir",
   "Limited": "Limitada",
@@ -544,5 +543,7 @@
   "the invite link has expired. Make a new one on a device that is already connected": "el enlace de invitación ha caducado. Crea uno nuevo en un dispositivo que ya esté conectado",
   "the invite link was used already. Make a new one on a device that is already connected": "el enlace de invitación ya se ha usado. Crea uno nuevo en un dispositivo que ya esté conectado",
   "Chats are shared on this server": "Los chats se comparten en este servidor",
-  "Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it.": "Tus compañeros pueden leer tus chats y escribir en ellos. Lo que envían espera tu OK: llega a tu agente solo cuando lo permites."
+  "Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it.": "Tus compañeros pueden leer tus chats y escribir en ellos. Lo que envían espera tu OK: llega a tu agente solo cuando lo permites.",
+  "just now": "justo ahora",
+  "{n} min ago": "hace {n} min"
 }

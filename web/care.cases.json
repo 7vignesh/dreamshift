@@ -37,7 +37,7 @@
     { "name": "off", "in": { "available": true, "on": false, "taskId": null }, "now": 0, "out": "Off" },
     { "name": "not run yet", "in": { "available": true, "on": true, "taskId": "t" }, "now": 0, "out": "Not run yet; every night at 03:30" },
     { "name": "its summary, hours ago", "in": { "available": true, "on": true, "taskId": "t", "summary": "Up to date; 1 repaired.", "summaryAt": 18000000 }, "now": 36000000, "out": "5 h ago: Up to date; 1 repaired." },
-    { "name": "its summary, just now", "in": { "available": true, "on": true, "taskId": "t", "summary": "All good.", "summaryAt": 35000000 }, "now": 36000000, "out": "less than an hour ago: All good." },
+    { "name": "its summary, just now", "in": { "available": true, "on": true, "taskId": "t", "summary": "All good.", "summaryAt": 35000000 }, "now": 36000000, "out": "17 min ago: All good." },
     { "name": "its summary, days ago", "in": { "available": true, "on": true, "taskId": "t", "summary": "All good.", "summaryAt": 1000 }, "now": 259201000, "out": "3 days ago: All good." },
     { "name": "the last run without a summary", "in": { "available": true, "on": true, "taskId": "t", "lastRunAt": 1000, "last": "ok" }, "now": 7201000, "out": "2 h ago: ok" },
     { "name": "the last run, nothing said", "in": { "available": true, "on": true, "taskId": "t", "lastRunAt": 1000 }, "now": 7201000, "out": "2 h ago" }

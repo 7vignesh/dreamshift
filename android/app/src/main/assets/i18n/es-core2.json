@@ -57,8 +57,6 @@
   "Not on this install": "No en esta instalación",
   "Turned off for this whole install (TASKDESK_RETRO=off).": "Desactivado para toda esta instalación (TASKDESK_RETRO=off).",
   "Your server runs it.": "Lo hace tu servidor.",
-  "less than an hour ago": "hace menos de una hora",
-  "{h} h ago": "hace {h} h",
   "{n} days ago": "hace {n} días",
   "1 day ago": "hace 1 día",
   "Not run yet; every night at 03:30": "Aún no se ha ejecutado; cada noche a las 03:30",
@@ -600,5 +598,6 @@
   "Port 443 is blocked from outside by a firewall in front of the server": "El puerto 443 está bloqueado desde fuera por un cortafuegos delante del servidor",
   "The server could not set up the Dreamshift network": "El servidor no pudo configurar la red de Dreamshift",
   "the invite link has expired. Make a new one on a device that is already connected": "el enlace de invitación ha caducado. Crea uno nuevo en un dispositivo que ya esté conectado",
-  "the invite link was used already. Make a new one on a device that is already connected": "el enlace de invitación ya se ha usado. Crea uno nuevo en un dispositivo que ya esté conectado"
+  "the invite link was used already. Make a new one on a device that is already connected": "el enlace de invitación ya se ha usado. Crea uno nuevo en un dispositivo que ya esté conectado",
+  "just now": "justo ahora"
 }

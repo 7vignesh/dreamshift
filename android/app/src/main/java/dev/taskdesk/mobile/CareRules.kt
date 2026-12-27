@@ -107,9 +107,13 @@ object CareRules {
     fun nightlyLine(n: CareStatus.Nightly, now: Double = System.currentTimeMillis().toDouble()): String {
         if (!n.available) return n.why?.let { tr(it) } ?: tr("Not on this install")
         if (!n.on) return tr("Off")
+        // The words of every "how long ago" on the web (agoText in web/ago.ts): minutes, hours up to two days, then days.
         fun whenOf(t: Double): String {
-            val h = ((now - t) / 3_600_000).roundToInt()
-            return if (h < 1) tr("less than an hour ago") else if (h < 48) tr("{h} h ago", "h" to h) else tr("{n} days ago", "n" to (h / 24.0).roundToInt())
+            val m = ((now - t) / 60_000).roundToInt()
+            if (m < 1) return tr("just now")
+            if (m < 60) return tr("{n} min ago", "n" to m)
+            val h = (m / 60.0).roundToInt()
+            return if (h < 48) tr("{n} h ago", "n" to h) else tr("{n} days ago", "n" to (m / 1440.0).roundToInt())
         }
         if (!n.summary.isNullOrEmpty() && n.summaryAt != null && n.summaryAt != 0.0) return "${whenOf(n.summaryAt)}: ${n.summary}"
         if (n.lastRunAt != null && n.lastRunAt != 0.0) return whenOf(n.lastRunAt) + (n.last?.takeIf { it.isNotEmpty() }?.let { ": $it" } ?: "")
