@@ -467,6 +467,18 @@ test('lint names notes with a secret (Claude Code can write them natively)', () 
   assert.deepEqual(store.lint().secrets, ['tok'])
 })
 
+test('a MEMORY.md kept in a dotfiles repo stays a link when a save changes the index', () => {
+  const { home, store } = fresh()
+  const dot = path.join(home, 'dotfiles')
+  fs.mkdirSync(dot, { recursive: true })
+  fs.mkdirSync(store.dir, { recursive: true })
+  fs.writeFileSync(path.join(dot, 'MEMORY.md'), '# Mine\n')
+  fs.symlinkSync(path.join(dot, 'MEMORY.md'), path.join(store.dir, 'MEMORY.md'))
+  store.save(fb)
+  assert.ok(fs.lstatSync(path.join(store.dir, 'MEMORY.md')).isSymbolicLink())
+  assert.match(fs.readFileSync(path.join(dot, 'MEMORY.md'), 'utf8'), /^# Mine\n- \[.*\]\(.*\.md\)/)
+})
+
 test('adopt keeps a linked settings.json a link; unadopt gives Claude Code its folder back', () => {
   const { home } = fresh()
   const dot = path.join(home, 'dotfiles')

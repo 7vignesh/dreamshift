@@ -30,7 +30,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { CONFIG_DIR } from './util.mjs'
+import { CONFIG_DIR, writeFileAtomic } from './util.mjs'
 import { DEFAULT_APP, appProblem, installUrl } from './githubapp.mjs'
 
 export { DEFAULT_APP, appProblem, installUrl }
@@ -73,9 +73,7 @@ export function setApp(app, { file = TOKEN_FILE, cli = ghCli } = {}) {
   const before = appFor(file)
   if (next && next.clientId !== DEFAULT_APP.clientId) {
     fs.mkdirSync(path.dirname(conf), { recursive: true, mode: 0o700 })
-    const tmp = `${conf}.${process.pid}.tmp`
-    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
-    fs.renameSync(tmp, conf)
+    writeFileAtomic(conf, JSON.stringify(next, null, 2))
   } else {
     fs.rmSync(conf, { force: true })
   }
@@ -131,9 +129,7 @@ export function loadToken(file = TOKEN_FILE) {
 
 function saveToken(t, file = TOKEN_FILE) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-  const tmp = `${file}.${process.pid}.tmp`
-  fs.writeFileSync(tmp, JSON.stringify(t, null, 2), { mode: 0o600 })
-  fs.renameSync(tmp, file)
+  writeFileAtomic(file, JSON.stringify(t, null, 2))
 }
 
 /**

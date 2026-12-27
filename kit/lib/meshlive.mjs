@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { CONFIG_DIR } from './util.mjs'
+import { CONFIG_DIR, writeFileAtomic } from './util.mjs'
 
 /** The desktop app's own folder (Electron's userData: its productName "Taskdesk") on this platform. */
 export function appDir({ platform = process.platform, home = os.homedir(), env = process.env } = {}) {
@@ -99,10 +99,7 @@ export function pinHostKeys(name, keys, file = path.join(CONFIG_DIR, 'mesh-known
   try {
     lines = fs.readFileSync(file, 'utf8').split('\n').filter(l => l && l.split(' ')[0] !== name)
   } catch {}
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  const tmp = `${file}.tmp-${process.pid}`
-  fs.writeFileSync(tmp, `${[...lines, ...keys.map(k => `${name} ${k}`)].join('\n')}\n`, { mode: 0o600 })
-  fs.renameSync(tmp, file)
+  writeFileAtomic(file, `${[...lines, ...keys.map(k => `${name} ${k}`)].join('\n')}\n`)
   return file
 }
 

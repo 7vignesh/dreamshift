@@ -12,7 +12,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { slug } from './util.mjs'
+import { slug, writeFileAtomic } from './util.mjs'
 
 export const INDEX = 'MEMORY.md'
 export const TYPES = ['user', 'feedback', 'project', 'reference']
@@ -220,17 +220,7 @@ const readJson = (p, fallback) => {
     return fallback
   }
 }
-function writeAtomic(p, text, mtimeMs = null) {
-  // A link (a settings file kept in a dotfiles repo) stays a link: the new text goes to the file it points at.
-  try {
-    if (fs.lstatSync(p).isSymbolicLink()) p = fs.realpathSync(p)
-  } catch {}
-  fs.mkdirSync(path.dirname(p), { recursive: true })
-  const tmp = path.join(path.dirname(p), `.${path.basename(p)}.${process.pid}.${Date.now()}.tmp`)
-  fs.writeFileSync(tmp, text, { mode: 0o600 })
-  if (mtimeMs) fs.utimesSync(tmp, new Date(mtimeMs), new Date(mtimeMs))
-  fs.renameSync(tmp, p)
-}
+const writeAtomic = (p, text, mtimeMs = null) => writeFileAtomic(p, text, { mtimeMs })
 
 export class Store {
   constructor(dir, home = os.homedir()) {

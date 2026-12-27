@@ -7,7 +7,7 @@
 // date the next start removes both (only when they are still ours).
 import fs from 'node:fs'
 import path from 'node:path'
-import { BIN, CACHE_DIR, CONFIG_DIR, HOME, KIT, tryRun } from './util.mjs'
+import { BIN, CACHE_DIR, CONFIG_DIR, HOME, KIT, tryRun, writeFileAtomic } from './util.mjs'
 
 const OLD = 'claude-kit'
 const OLD_ENV = 'CLAUDE_KIT_'
@@ -157,10 +157,7 @@ function rewriteFile(file, kitDir, command = false) {
   }
   const next = command ? text.split(OLD).join('taskdesk') : rewriteText(text, kitDir)
   if (next === text) return false
-  const mode = fs.statSync(file).mode & 0o777
-  const tmp = `${file}.taskdesk.tmp`
-  fs.writeFileSync(tmp, next, { mode })
-  fs.renameSync(tmp, file)
+  writeFileAtomic(file, next, { mode: fs.statSync(file).mode & 0o777 })
   return true
 }
 
