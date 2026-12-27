@@ -23,7 +23,7 @@ import { broadcast, createTask, getEvents, getTask, listTasks } from '../store.t
 import { OWNER_AVATAR, avatarState, avatarUrl, setUpload, withAvatars } from '../avatars.ts';
 import { readRoutes, routeOutcomes } from '../routelog.ts';
 import { readAuthEvents, summarizeAuthEvents } from '../authevents.ts';
-import { boxDraftOf, cleanup, dictationStatus, finishText, heardLanguage, transcribe } from '../dictate.ts';
+import { boxDraftOf, cleanup, dictationStatus, finishText, heardLanguage, languagesOfPerson, transcribe } from '../dictate.ts';
 import { applySnippets, spokenMarks } from '../dictformat.ts';
 import { languagesOf, speechPrefs } from '../speech/prefs.ts';
 import { saveVoice, voiceOf, voiceText } from '../voice.ts';
@@ -292,8 +292,8 @@ export function register(router: Router) {
       let text = clip(String(body.text ?? ''), 20000);
       // `finish`: text made on the person's device (Apple Speech on their Mac or phone): it gets the fixes every engine
       // here gets first (their dictionary, filler words, spoken marks), then the clean-up and snippets.
-      if (body.finish === true) text = finishText(text, prefs, /^[a-z]{2,3}$/.test(String(body.language)) ? String(body.language) : 'auto');
-      else text = spokenMarks(text);
+      if (body.finish === true) text = finishText(text, prefs, /^[a-z]{2,3}$/.test(String(body.language)) ? String(body.language) : 'auto', getSettings(ctx.person ?? null).language);
+      else text = spokenMarks(text, languagesOfPerson(ctx.person));
       const withSnippets = (t: string) => (prefs.snippets.length ? applySnippets(t, prefs.snippets).text : t);
       if (body.polish === false) return json(res, 200, { text: withSnippets(text) });
       try {

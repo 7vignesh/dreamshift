@@ -6,9 +6,9 @@
 // `named`: words that, right before the name, make it a thing in the sentence rather than a mark to type ("add a new
 // line after the import", "die nächste Zeile ist falsch", "a question mark over the budget"); the words then stay and
 // the clean-up model still sees them. Per language, as "an" is also a German particle ("Ruf mich an neue Zeile").
-type Mark = { re: RegExp; to: string; named?: RegExp };
+type Mark = { lang: 'de' | 'en'; re: RegExp; to: string; named?: RegExp };
 
-// German and English names of marks. Each takes the space and a comma or period whisper put before and after it, except
+// German and English names of marks (`lang`: spokenMarks uses only the person's). Each takes the space and a comma or period whisper put before and after it, except
 // what is the person's own: an opening bracket or quote keeps a period before it ("It was good. (Really)"), a closing one
 // keeps a period or comma after it ("tomorrow (maybe). Then").
 const word = (names: string, eat: { before: string; after: string } = { before: '[,.]?', after: '[,.]?' }) =>
@@ -24,39 +24,41 @@ const EN_PHRASE = after('a|an|the|this|that|each|every|another|any|(?<!\\boh )my
 // mark has no `named`.
 const EN_ONE = after('a|an|the');
 const MARKS: Mark[] = [
-  { re: word('neuer Absatz'), to: '\n\n', named: after('ein|kein') },
-  { re: word('neuen Absatz'), to: '\n\n', named: after('den|einen|diesen|jeden|keinen|dem|einem|diesem|jedem|keinem') },
-  { re: word('new paragraph'), to: '\n\n', named: EN_PHRASE },
-  { re: word('neue Zeile|nächste Zeile'), to: '\n', named: after('die|eine|diese|jede|keine') },
-  { re: word('new line|next line'), to: '\n', named: EN_PHRASE },
-  { re: word('Fragezeichen'), to: '?' },
-  { re: word('question mark'), to: '?', named: EN_ONE },
-  { re: word('Ausrufezeichen'), to: '!' },
-  { re: word('exclamation mark|exclamation point'), to: '!', named: EN_ONE },
-  { re: word('Doppelpunkt'), to: ':' },
-  { re: word('Semikolon'), to: ';' },
-  { re: word('semicolon'), to: ';', named: EN_ONE },
-  { re: word('Klammer auf', OPENING), to: ' (' },
-  { re: word('open bracket|open parenthesis', OPENING), to: ' (', named: EN_ONE },
-  { re: word('Klammer zu', CLOSING), to: ')' },
-  { re: word('close bracket|close parenthesis', CLOSING), to: ')', named: EN_ONE },
-  { re: word('Anführungszeichen unten|Anführungszeichen auf', OPENING), to: ' „' },
-  { re: word('Anführungszeichen oben|Anführungszeichen zu', CLOSING), to: '“' },
+  { lang: 'de', re: word('neuer Absatz'), to: '\n\n', named: after('ein|kein') },
+  { lang: 'de', re: word('neuen Absatz'), to: '\n\n', named: after('den|einen|diesen|jeden|keinen|dem|einem|diesem|jedem|keinem') },
+  { lang: 'en', re: word('new paragraph'), to: '\n\n', named: EN_PHRASE },
+  { lang: 'de', re: word('neue Zeile|nächste Zeile'), to: '\n', named: after('die|eine|diese|jede|keine') },
+  { lang: 'en', re: word('new line|next line'), to: '\n', named: EN_PHRASE },
+  { lang: 'de', re: word('Fragezeichen'), to: '?' },
+  { lang: 'en', re: word('question mark'), to: '?', named: EN_ONE },
+  { lang: 'de', re: word('Ausrufezeichen'), to: '!' },
+  { lang: 'en', re: word('exclamation mark|exclamation point'), to: '!', named: EN_ONE },
+  { lang: 'de', re: word('Doppelpunkt'), to: ':' },
+  { lang: 'de', re: word('Semikolon'), to: ';' },
+  { lang: 'en', re: word('semicolon'), to: ';', named: EN_ONE },
+  { lang: 'de', re: word('Klammer auf', OPENING), to: ' (' },
+  { lang: 'en', re: word('open bracket|open parenthesis', OPENING), to: ' (', named: EN_ONE },
+  { lang: 'de', re: word('Klammer zu', CLOSING), to: ')' },
+  { lang: 'en', re: word('close bracket|close parenthesis', CLOSING), to: ')', named: EN_ONE },
+  { lang: 'de', re: word('Anführungszeichen unten|Anführungszeichen auf', OPENING), to: ' „' },
+  { lang: 'de', re: word('Anführungszeichen oben|Anführungszeichen zu', CLOSING), to: '“' },
 ];
 
 /** Whether the text names a mark only the clean-up model can tell from a normal word. */
 export const AMBIGUOUS_MARKS = /\b(komma|punkt|comma|period|full stop|bindestrich|dash|hyphen)\b/i;
 
-/** Spoken marks that cannot mean anything else become the mark itself; the letter after a sentence end or a new line
- *  becomes a capital. */
-export function spokenMarks(text: string): string {
+/** Spoken marks that cannot mean anything else become the mark itself, only the names in the person's languages
+ *  (Settings › Voice, else the app's language: `languagesOf`), so an English "question mark" stays words in a German-only
+ *  dictation and a French one gets neither; the letter after a sentence end or a new line becomes a capital. */
+export function spokenMarks(text: string, languages: readonly string[]): string {
   let out = text;
+  const mine = (lang: string) => languages.some((l) => l.toLowerCase().split('-')[0] === lang);
   // A comma or period whisper put between the article and the name ends the phrase: "Ich will die. Neue Zeile."
   const keep = (m: Mark, hit: string, before: string) => !!m.named && !/^[ \t]*[,.]/.test(hit) && m.named.test(before);
   // The name took the space after it. Before a number it goes back here, not in the tidy-up below: a mark already in the
   // text may belong to the number (a URL's "?1="). Not after a colon, which can be part of it ("9 Doppelpunkt 30").
   const gap = (m: Mark, rest: string) => (/[?!;)“]/.test(m.to) && /^[\p{Sc}+-]?\p{N}/u.test(rest) ? ' ' : '');
-  for (const m of MARKS)
+  for (const m of MARKS.filter((x) => mine(x.lang)))
     out = out.replace(m.re, (hit: string, at: number, all: string) =>
       keep(m, hit, all.slice(0, at)) ? hit : m.to + gap(m, all.slice(at + hit.length)),
     );

@@ -64,6 +64,12 @@ export function languagesOf(p: Pick<SpeechPrefs, 'languages'>, appLanguage: stri
   return p.languages.length ? p.languages : [appLanguage];
 }
 
+/** Whether a text's language may be guessed for a person who speaks these languages: guessLanguage (dictate.ts) knows
+ *  only German and English and reads a French "On a un problème" or a Portuguese "a" as English (#5725). */
+export function guessable(languages: readonly string[]): boolean {
+  return languages.length > 0 && languages.every((l) => /^(de|en)(-|$)/i.test(l));
+}
+
 /** The language to transcribe in: a fixed `language` wins; one language is always that one; several: the engine
  *  detects which of them is spoken ('auto'). */
 export function spokenLanguage(p: Pick<SpeechPrefs, 'language' | 'languages'>, appLanguage: string): string {
