@@ -526,8 +526,8 @@ export function gatewayInstall(user, { port = DEFAULT_PORT } = {}) {
     `set -e; [ -f /etc/systemd/system/taskdesk-gateway@.service ] || { echo "  ✗ taskdesk-gateway@.service is not installed: install Dreamshift on the server first (scripts/install-server.sh)"; exit 1; }; ` +
     `[ "$(getent passwd ${sq(user)} | cut -d: -f6)" = /home/${user} ] || { echo "  ✗ the home of ${user} is not /home/${user}"; exit 1; }; ` +
     `sudo systemctl enable ${sq(u)} >/dev/null 2>&1; sudo systemctl restart ${sq(u)}; ` +
-    `for i in $(seq 20); do curl -fsS -o /dev/null http://127.0.0.1:${port}/health 2>/dev/null && break; sleep 0.5; done; ` +
-    `curl -fsS -o /dev/null http://127.0.0.1:${port}/health && echo "  ✓ ${u} running" || { echo "  ✗ ${u} does not answer: journalctl -u ${u}"; exit 1; }; ` +
+    `for i in $(seq 20); do curl -m 5 -fsS -o /dev/null http://127.0.0.1:${port}/health 2>/dev/null && break; sleep 0.5; done; ` +
+    `curl -m 5 -fsS -o /dev/null http://127.0.0.1:${port}/health && echo "  ✓ ${u} running" || { echo "  ✗ ${u} does not answer: journalctl -u ${u}"; exit 1; }; ` +
     `echo "  ✓ listens on: $(ss -ltnH "sport = :${port}" | awk '{print $4}' | tr '\\n' ' ')"`
   )
 }

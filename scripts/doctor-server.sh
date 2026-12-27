@@ -86,7 +86,7 @@ else
 fi
 # Several people (people.json): the TCP port refuses every request without a person's identity. The API checks then
 # go over TASKDESK_ADMIN_SOCKET (env file or unit), as the first admin in people.json.
-API=(curl -fs -H 'x-taskdesk: 1')
+API=(curl -fs -m 10 -H 'x-taskdesk: 1')
 NOAPI=""
 if [ -f "$DATA/people.json" ]; then
   ADMIN_SOCK="$(envval TASKDESK_ADMIN_SOCKET)"
@@ -113,7 +113,8 @@ elif [ -n "$NOAPI" ]; then
 else
   bad "the API does not answer on $URL"
 fi
-code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+# With a time limit, as every check here: a port systemd holds but nobody serves takes the connection and never answers.
+code() { curl -s -m 10 -o /dev/null -w '%{http_code}' "$@"; }
 [ "$(code "$URL/api/setup")" = 403 ] && ok "the API refuses calls without the x-taskdesk header" || bad "the API answers without the x-taskdesk header"
 [ "$(code -H 'x-taskdesk: 1' -H 'Host: evil.example' "$URL/api/setup")" = 403 ] && ok "the API refuses an unknown Host" || bad "the API answers to an unknown Host"
 [ "$(code -H 'Host: evil.example' "$URL/")" = 403 ] && ok "the web UI refuses an unknown Host" || bad "the web UI answers to an unknown Host"

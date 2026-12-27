@@ -64,7 +64,9 @@ if [ -z "${TD_UPDATE_DETACHED:-}" ] && [ -d /run/systemd/system ] && command -v 
       TASKDESK_* | WITH_* | UPDATE_* | DEPLOY_* | SKIP_* | FORCE | RESTART | RESTART_NOW | SUDO_USER | GH_UPDATE_TOKEN | TD_USERS) DENV+=("--setenv=$kv") ;;
     esac
   done < <(env -0)
-  systemd-run --quiet --collect --unit="$DUNIT" "${DENV[@]}" --setenv=TD_LOG="$DLOG" --setenv=TD_RC="$DRC" \
+  # At most an hour, like the timer's run (TimeoutStartSec of deploy/taskdesk-update.service): an install that hangs
+  # would otherwise hold the deploy lock for good and every later update would skip (2026-12-27, 76 minutes).
+  systemd-run --quiet --collect --unit="$DUNIT" --property=RuntimeMaxSec=3600 "${DENV[@]}" --setenv=TD_LOG="$DLOG" --setenv=TD_RC="$DRC" \
     /bin/bash -c '"$@" >"$TD_LOG" 2>&1; echo $? >"$TD_RC"' _ "$(realpath "$0")" "$@"
   echo "Runs in its own unit $DUNIT (a restart of Dreamshift cannot end it). Output: $DLOG"
   tail -n +1 -f "$DLOG" &

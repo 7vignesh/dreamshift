@@ -318,6 +318,8 @@ test('export-to: the layout from --user, the port, the per-user unit', () => {
   assert.match(unit, /sudo systemctl enable 'taskdesk-gateway@td-alice'/)
   assert.match(unit, /sudo systemctl restart 'taskdesk-gateway@td-alice'/)
   assert.match(unit, /127\.0\.0\.1:7392\/health/)
+  // Every health check has a time limit: a port systemd holds while the gateway does not serve it never answers.
+  assert.doesNotMatch(unit, /curl (?!-m \d)/)
 })
 
 test("the server's kit is Dreamshift's (a link, never copied); kit skills become links; CLAUDE.md imports the addendum", async () => {
