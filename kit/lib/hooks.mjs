@@ -48,6 +48,12 @@ export const HOOKS = {
     about: 'supply chain: installs outside a lockfile need an exact version that is out for 3 days; no curl | sh',
     timeout: 20,
   },
+  'squash-on-base': {
+    events: [['PreToolUse', 'Bash']],
+    script: path.join(KIT, 'hooks', 'squash-on-base.mjs'),
+    about: 'no squash that undoes others\' work: a soft or mixed git reset only onto a commit below HEAD, never right after a fetch',
+    timeout: 10,
+  },
   'merge-needs-green': {
     // The GitHub tools of a server of its own, of the GitHub plugin (mcp__plugin_github_github__…) and of the claude.ai
     // connector (mcp__claude_ai_GitHub__…): githubTool in the hook decides. The label-setting tools for the Bot levels (a

@@ -8,6 +8,7 @@
     "cua-background",
     "pinned-installs",
     "merge-needs-green",
+    "squash-on-base",
     "status-reminder",
     "leftovers-reminder",
     "pre-compact"
