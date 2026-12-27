@@ -71,4 +71,6 @@ Plain-text mail links (`linkify` in `web/mailview.ts`): Outlook's `@mention` lab
 
 Slack reply mentions (`toSlackText` in `web/slackview.ts`) convert `@Name`, `@here`, `@channel` and `@everyone` outside code only: inline code spans and closed fenced blocks stay as typed (their `&`, `<` and `>` escaped), so `npm install @alex/tool` in backticks is no mention; an unclosed fence is plain text, as in `parseMrkdwn`. `fromSlackText` turns a Slack reply the service gives back (a failed send, a cancelled send later, or Edit after a reload) back into typed text in the reply box, keeping `<@ID>` when the name would mention someone else. Test in `web/slackview.test.ts`.
 
+Reviews: a fix to the mail, Slack or HTML parsing here (`kit/lib/inboxsync.mjs`, `web/mailview.ts`, `web/slackview.ts`) for one more cut boundary, a rare MIME or encoding shape or a rare markup is taken only with a real person's report and a test of a few lines (CONTRIBUTING.md, "Edge cases in text handling"); without one it is closed. Add new rules here as rules, not as one more case.
+
 See also (notes that name the same files; read them before you change shared rules): `cards-web`.
