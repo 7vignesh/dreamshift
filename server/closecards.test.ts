@@ -128,10 +128,6 @@ test('report_done: open to-dos take a group by name and a due date; an unknown g
   const t = newTask();
   const { tool } = tools(t.id);
   assert.match(String((tool('report_done').shape.open_todos as { description?: string }).description), /groups: Examplecorp/);
-  assert.match(String((tool('report_done').shape.open_todos as { description?: string }).description), /whether now or in the future .*Set `due` to today .*use a "remind" next step if you should check or act on it later/);
-  const nextStepsDesc = String((tool('report_done').shape.next_steps as { unwrap?: () => { element: { shape: { kind: { description?: string } } } } }).unwrap?.().element.shape.kind.description ?? '');
-  assert.match(nextStepsDesc, /"remind": something you \(the agent\) can do or check once the time is right/);
-  assert.match(nextStepsDesc, /Never use "remind" for something only .* can do\./);
   let r = await tool('report_done').handler({ summary: 'Done.', open_todos: [{ text: 'Pay', group: 'Nope' }] });
   assert.match(r.content[0].text, /No group "Nope"\. Groups: Examplecorp/);
   r = await tool('report_done').handler({ summary: 'Done.', open_todos: ['Sign', { text: 'Pay', group: 'examplecorp', due: '2026-12-24' }] });

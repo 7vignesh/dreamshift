@@ -38,3 +38,5 @@ Editing a cron or gate (`name-job`) checks the resulting pair with `checkCron`. 
 Scheduled keeps the selected task and job IDs when its rows reorder (`web/scheduledselection.ts`). Keyboard navigation moves from that job's position in the new order. If the job disappears, the nearest remaining row at its last displayed position takes over. A removed job's editor no longer captures shortcuts. Tests in `web/scheduledselection.test.ts`.
 
 State files of fresh runs live in `~/.taskdesk/workflow-state/<task>-<job>.md` (`statePath` in `schedgate.ts`). A job whose file is still in the old `~/.claude/workflow-state/` keeps using it (`statePathOf` / `stateFileOf` in `runner.ts`, `legacyStatePath`; remove after 2027-06-30). Test: `runner.test.ts`.
+
+Gate results (`server/schedgate.ts`, tested): one `skipped` check decides for both `gateDecision` (run or not) and `gateFailure` (care log): exit 1 without a timeout, or a `TASKDESK_SKIP` line even after a timeout. When the output passes 64 KB, `gateResult` keeps only the end and remembers a skip line it cut off as `skipLine`; it never writes a made-up line into the output.

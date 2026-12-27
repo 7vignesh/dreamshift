@@ -21,13 +21,18 @@ const GATE_TIMEOUT = 60_000;
 const MAX_OUT = 4000;
 const SKIP_LINE = new RegExp(`^${SKIP_MARKER}\\b`, 'm');
 
-/** `unreachable`: the gate could not run on the chat's place (offline, SSH failed): why, for the log (`gated`). */
-export type GateResult = { code: number | null; out: string; err: string; timedOut: boolean; unreachable?: string };
+/** `unreachable`: the gate could not run on the chat's place (offline, SSH failed): why, for the log (`gated`).
+ *  `skipLine`: a TASKDESK_SKIP line was in output the 64 KB trim cut off. */
+export type GateResult = { code: number | null; out: string; err: string; timedOut: boolean; unreachable?: string; skipLine?: true };
 export type GateDecision = { run: false } | { run: true; note: string };
+
+/** The gate said skip: exit 1, or a TASKDESK_SKIP line (that one wins even after a timeout: the gate had answered).
+ *  Exit 1 after a timeout is not a skip (the shell can exit before a child closes its output). */
+const skipped = (r: GateResult) => (!r.timedOut && r.code === SKIP_CODE) || !!r.skipLine || SKIP_LINE.test(r.out);
 
 /** What a gate's result means for the run (pure). */
 export function gateDecision(r: GateResult): GateDecision {
-  if ((!r.timedOut && r.code === SKIP_CODE) || SKIP_LINE.test(r.out)) return { run: false };
+  if (skipped(r)) return { run: false };
   const out = r.out.trim().slice(-MAX_OUT);
   if (!r.timedOut && r.code === 0) return { run: true, note: out ? `\n\n[Dreamshift: the gate of this run printed:]\n${out}` : '' };
   const why = r.timedOut ? `did not finish in ${GATE_TIMEOUT / 1000} s` : `exited with ${r.code}`;
@@ -38,8 +43,7 @@ export function gateDecision(r: GateResult): GateDecision {
 /** A gate that went wrong, for the care failure log (care.ts; pure): a timeout, or an exit other than 0 (run) and 1 /
  *  TASKDESK_SKIP (skip). null: the gate worked. */
 export function gateFailure(r: GateResult): 'gate-timeout' | 'gate-error' | null {
-  // As gateDecision: exit 1 after a timeout is not a skip (the shell can exit before a child closes its output).
-  if ((!r.timedOut && r.code === SKIP_CODE) || SKIP_LINE.test(r.out)) return null;
+  if (skipped(r)) return null;
   if (r.timedOut) return 'gate-timeout';
   if (r.code === 0) return null;
   return 'gate-error';
@@ -84,11 +88,13 @@ export function gateResult(child: EventEmitter & { stdout: Readable | null; stde
     let out = '';
     let err = '';
     let timedOut = false;
+    let skipLine = false;
     child.stdout?.setEncoding('utf8').on('data', (d: string) => {
       out += d;
       if (out.length <= 64_000) return;
-      // A skip line the trim cuts off still counts: it stays in front of the kept end.
-      out = (SKIP_LINE.test(out) ? `${SKIP_MARKER}\n` : '') + clipEnd(out, 64_000);
+      // A skip line the trim cuts off still counts.
+      skipLine ||= SKIP_LINE.test(out);
+      out = clipEnd(out, 64_000);
     });
     child.stderr?.setEncoding('utf8').on('data', (d: string) => (err = clipEnd(err + d, 8_000)));
     let settled = false;
@@ -98,7 +104,7 @@ export function gateResult(child: EventEmitter & { stdout: Readable | null; stde
       settled = true;
       clearTimeout(timer);
       clearTimeout(late);
-      resolve({ code, out, err, timedOut });
+      resolve({ code, out, err, timedOut, ...(skipLine && { skipLine: true as const }) });
     };
     const timer = setTimeout(() => {
       timedOut = true;

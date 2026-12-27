@@ -77,6 +77,9 @@ test('runGate gives the gate the PATH of an agent session, with the tools Dreams
 test('runGate: a TASKDESK_SKIP line survives a log longer than the output limit', async () => {
   const skipped = await runGate(`printf 'TASKDESK_SKIP\\n%300000s' x`, dir, null, 't1');
   assert.deepEqual(gateDecision(skipped), { run: false });
+  // The kept output is the real end of the log, without a line Dreamshift made up.
+  assert.ok(!skipped.out.includes('TASKDESK_SKIP'));
+  assert.equal(gateFailure({ ...skipped, code: null, timedOut: true }), null);
 });
 
 test('a due run whose gate says skip starts no turn and shows nothing', async () => {

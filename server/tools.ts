@@ -628,7 +628,7 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
               kind: z
                 .enum(['here', 'new', 'remind'])
                 .describe(
-                  `"here": you do it in this session (it continues with \`reply\`). "new": start a new chat in the same folder with \`prompt\` (for a separate topic; this chat stays open, the person archives it themselves); when ${n} keeps follow-ups in the same chat (their setting), it becomes a "here" step with \`prompt\` as its message. "remind": something you (the agent) can do or check once the time is right (follow up on a ticket, re-check a build, wait for a reply): the click hides the chat until \`at\` and wakes you up with \`reply\` (e.g. "Check the Telnyx ticket again"), or brings it back to ${n} if \`reply\` is omitted. Never use "remind" for something only ${n} can do${ownTodos ? ' — put that in \`open_todos\` with a \`due\` date' : ''}.`,
+                  `"here": you do it in this session (it continues with \`reply\`). "new": start a new chat in the same folder with \`prompt\` (for a separate topic; this chat stays open, the person archives it themselves); when ${n} keeps follow-ups in the same chat (their setting), it becomes a "here" step with \`prompt\` as its message. "remind": a reminder for you (see "To-do or reminder" in your Dreamshift instructions): the click hides the chat until \`at\` and wakes you up with \`reply\` (e.g. "Check the Telnyx ticket again"), or brings it back to ${n} if \`reply\` is omitted.`,
                 ),
               reply: z.string().optional().describe('kind "here": the message you get when clicked; default: the label. kind "remind": the message you get when the reminder is due; leave it out to only bring the chat back'),
               prompt: z.string().optional().describe('kind "new": the full prompt of the new chat. It must stand on its own: background, files, links, what done means.'),
@@ -650,14 +650,14 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
               z.object({
                 text: z.string().describe('The to-do, one short line'),
                 group: z.string().optional().describe(`The name of one of ${n}'s to-do groups that fits (${todoGroupsHelp(task0)})`),
-                due: z.string().optional().describe('When to act on it, local time: today ("YYYY-MM-DD") if actionable right now, or the future date/time ("YYYY-MM-DD" or "YYYY-MM-DDTHH:MM") if only doable later (e.g. a form opens next Monday, a call next week)'),
+                due: z.string().optional().describe('When to act on it, local time: "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM"'),
               }),
             ]),
           )
           .max(10)
           .optional()
           .describe(
-            `${todoMode === 'auto' ? '' : todoMode === 'off' ? `Leave empty: ${n} turned off agent edits of their to-dos (Dreamshift refuses them). ` : `Only when ${n} asked for a to-do, ${n}'s own rules say so, or ${n} said yes on an ask_user card (else leave it empty). `}Everything left that only ${n} can do — whether now or in the future (a form in their account, a key, a decision, a check on a device, a call next week), one short line each. Set \`due\` to today ("YYYY-MM-DD") if actionable right now, or to the future date/time ("YYYY-MM-DD" or "YYYY-MM-DDTHH:MM") if only doable later. They show as a checklist on the card and stay on ${n}'s to-do list (across chats) until ticked, also after Archive. Never list what you can do yourself (use a "remind" next step if you should check or act on it later). Give each the \`group\` that fits it (${todoGroupsHelp(task0)}); leave it out only when none fits.`,
+            `${todoMode === 'auto' ? '' : todoMode === 'off' ? `Leave empty: ${n} turned off agent edits of their to-dos (Dreamshift refuses them). ` : `Only when ${n} asked for a to-do, ${n}'s own rules say so, or ${n} said yes on an ask_user card (else leave it empty). `}Everything left that only ${n} can do (see "To-do or reminder" in your Dreamshift instructions), one short line each with its \`due\`. They show as a checklist on the card and stay on ${n}'s to-do list (across chats) until ticked, also after Archive. Give each the \`group\` that fits it (${todoGroupsHelp(task0)}); leave it out only when none fits.`,
           ),
       },
       async (args) => {
