@@ -1,0 +1,53 @@
+name: CodeQL
+
+# The code scan (Security › Code scanning), once a day on master and by hand. Not per push and per pull request: six
+# languages took about 19 runner minutes each time, a fifth of all CI minutes. The queue merges some 130 pull requests a
+# day, and an alert is about the code on master either way. GitHub's default setup must stay off in Settings › Advanced
+# Security (it scans every push, and GitHub refuses the results of this file while it is on).
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    # The scheduled scan is for the maintainers' repository; a fork may start it by hand.
+    if: github.event_name != 'schedule' || github.repository == 'dreamshiftdev/dreamshift'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write # uploads the results
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: csharp
+            build-mode: none
+          - language: go
+            build-mode: autobuild
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+          - language: ruby
+            build-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

@@ -162,26 +162,40 @@ export function androidInfo(a) {
   return { versionName, versionCode: a.versionCode, tag: a.name, sha: a.sha }
 }
 
+/** The commits of the newest `n` desktop builds on the branch that have their macOS files, newest build first. */
+function* desktopCommits(desktop, n, branch) {
+  const head = commitOf(branch)?.sha
+  const seen = new Set()
+  for (const d of desktop) {
+    if (!head || seen.size >= n) return
+    if (seen.has(d.sha) || !contains(d.sha, head)) continue // another branch's build (a hotfix)
+    seen.add(d.sha)
+    const c = hasMacFiles(d.name) && commitOf(d.sha)
+    if (c) yield c
+    // Still here: this build is not taken. Said aloud, since the next one is a night older.
+    console.error(`Passed over ${d.name} (${d.sha.slice(0, 8)}): ${c ? 'its checks are not green' : 'it has no macOS files'}.`)
+  }
+}
+
 /**
  * The beta candidate: the newest commit of the branch whose checks are green and that holds the newest edge builds
  * (the newest iPhone and Android build tags). Throws when the newest green commit is older than an edge build.
+ * With `desktopOnly` only commits a complete desktop build was made of (the newest `builds` of the branch): those are
+ * read from the build tags, since the nightly build can be a hundred merges back by the evening.
  */
-export function findCandidate(tags, { limit = 60, desktopOnly = false, branch = BRANCH } = {}) {
+export function findCandidate(tags, { limit = 60, builds: newest = 7, desktopOnly = false, branch = BRANCH } = {}) {
   const { ios, android, desktop } = buildTags(tags)
   // On a hotfix release/X.Y branch, edge phone builds live on master and are not ancestors of the release branch.
   const edge = parseReleaseBranch(branch) ? [] : [ios[0], android[0]].filter(Boolean)
-  // A promotion takes the app of its own commit (desktopProblem): with desktopOnly only commits a complete desktop build
-  // was made of count.
-  const builds = desktopOnly ? new Map(desktop.map((d) => [d.sha, d.name])) : null
-  for (const c of branchCommits(limit, branch)) {
-    if (builds && (!builds.has(c.sha) || !hasMacFiles(builds.get(c.sha)))) continue
+  // A promotion takes the app of its own commit (desktopProblem).
+  for (const c of desktopOnly ? desktopCommits(desktop, newest, branch) : branchCommits(limit, branch)) {
     const ci = ciOf(c.sha)
     if (ci === 'red') continue
     if (!isGreen(ci)) continue
     const missing = edge.filter((b) => !contains(b.sha, c.sha))
     // With desktopOnly the phone builds may be newer than the newest desktop build (they come from other changes):
     // the phones then take their newest build on or before the commit, and the plan says so.
-    if (missing.length && builds) return { ...c, ci, olderPhones: missing.map((b) => b.name) }
+    if (missing.length && desktopOnly) return { ...c, ci, olderPhones: missing.map((b) => b.name) }
     if (missing.length) throw new Error(`The newest commit with green checks (${c.sha.slice(0, 8)}) is older than the edge build ${missing.map((b) => b.name).join(', ')}: wait for its checks or name a commit.`)
     return { ...c, ci }
   }

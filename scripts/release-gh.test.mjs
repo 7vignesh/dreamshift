@@ -41,7 +41,7 @@ process.env.FAKE_GH_FIXTURE = fixture
 process.env.GITHUB_REPOSITORY = 'acme/app'
 process.env.RELEASE_BRANCH = 'master'
 process.env.CHAT_CANARY_REPORT = join(dir, 'no-canary.json')
-const { canaryStatus, planBeta, planStable } = await import('./release-gh.mjs')
+const { canaryStatus, findCandidate, planBeta, planStable } = await import('./release-gh.mjs')
 test.after(() => rmSync(dir, { recursive: true, force: true }))
 
 const R = 'repos/acme/app'
@@ -80,6 +80,31 @@ test('a beta whose package.json is already a stable release is refused: merge th
   await assert.rejects(planBeta({ commit: sha('b') }), (e) => /package\.json is 0\.3\.2, which is already released as the stable v0\.3\.2: merge the version bump first/.test(e.message) && /#1012/.test(e.message))
   afterStable({ pr: [] })
   await assert.rejects(planBeta({ commit: sha('b') }), (e) => /merge the version bump first/.test(e.message) && !/#\d/.test(e.message))
+})
+
+test('the beta takes the newest complete desktop build, however many merges ago it was', () => {
+  const commit = (c) => [{ sha: sha(c), date: hoursAgo(9), subject: c }]
+  writeFileSync(fixture, JSON.stringify({
+    // The head F is far past the nightly build B; its list of commits is not even read (no answer for it here).
+    [`${R}/commits/master`]: commit('f'),
+    [`${R}/commits/${sha('b')}`]: commit('b'),
+    [`${R}/commits/${sha('a')}`]: commit('a'),
+    [`${R}/compare/${sha('d')}...${sha('f')}?per_page=1`]: [{ status: 'diverged' }],
+    [`${R}/compare/${sha('c')}...${sha('f')}?per_page=1`]: [{ status: 'ahead' }],
+    [`${R}/compare/${sha('b')}...${sha('f')}?per_page=1`]: [{ status: 'ahead' }],
+    [`${R}/git/ref/tags/desktop-v0.5.12`]: { object: { type: 'tag', sha: 't12' } },
+    [`${R}/git/tags/t12`]: { message: 'Run: 12\nFingerprint: x\nmacOS: no' },
+    [`${R}/git/ref/tags/desktop-v0.5.11`]: { object: { type: 'tag', sha: 't11' } },
+    [`${R}/git/tags/t11`]: { message: 'Run: 11\nFingerprint: x\nmacOS: yes' },
+    [`${R}/commits/${sha('b')}/check-runs?per_page=100`]: green,
+  }))
+  const tags = [
+    { name: 'desktop-v0.5.13', sha: sha('d') }, // a hotfix branch's build
+    { name: 'desktop-v0.5.12', sha: sha('c') }, // without its macOS files
+    { name: 'desktop-v0.5.11', sha: sha('b') },
+    { name: 'desktop-v0.5.10', sha: sha('a') },
+  ]
+  assert.equal(findCandidate(tags, { desktopOnly: true })?.sha, sha('b'))
 })
 
 /** The stable v0.3.2 on A, the beta v0.3.3-beta.1 on B with its iPhone build ios-b2120. */

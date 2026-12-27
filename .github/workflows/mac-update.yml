@@ -12,14 +12,11 @@ name: Mac app update
 #   - "network port taken": N to N+1 on a (fake) Dreamshift network server, with the network helper's port taken by
 #     another program the moment the quit frees it: before the fix the app then moved port and started itself again
 #     during the quit (#926, #929). A "from" build without the fix is reported as known failing (a warning).
-# Runs after each desktop release, every day, by hand, and on a PR that changes the check. It tests published builds:
+# Runs every day (after the nightly desktop build), by hand, and on a PR that changes the check. It tests published builds:
 # a fix in the app's quit shows here once the build that quits (the "from" build) has it. GitHub's own macOS runner
 # (free for a public repository). Releases are picked like the desktop smoke test's (scripts/desktop-smoke-lib.mjs).
 
 on:
-  workflow_run:
-    workflows: ['Desktop release (Mac, Windows, Linux)']
-    types: [completed]
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
@@ -34,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  # A PR: a new push replaces its run. Daily and release runs: a group per run, so none waits behind or cancels
+  # A PR: a new push replaces its run. Daily runs: a group per run, so none waits behind or cancels
   # another; every run finishes (scripts/merge-queue/README.md).
   group: mac-update-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -42,7 +39,6 @@ concurrency:
 jobs:
   update:
     name: Mac app update (${{ matrix.name }})
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:

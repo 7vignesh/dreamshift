@@ -135,7 +135,7 @@ The server uses these build numbers to report the phone's channel.
 
 | Channel | Service (Mac, server) | iPhone | Android | Desktop app (Mac, Windows, Linux) |
 | --- | --- | --- | --- | --- |
-| `edge` | every merge to `master` (the phone apps: the newest merge, built once an hour) | every build (`testflight.yml`, tag `ios-b<build>`) in the internal TestFlight group "Team" | every build (`android-release.yml`, tag `android-b<versionCode>`; `android-v<versionName>` before #1008) on Play internal testing | every build (`desktop-release.yml`, build tag `desktop-v<version>`; its files on the rolling pre-release `desktop-edge`) |
+| `edge` | every merge to `master` (iPhone and desktop: the newest merge, built once a night; Android: once an hour) | every build (`testflight.yml`, tag `ios-b<build>`) in the internal TestFlight group "Team" | every build (`android-release.yml`, tag `android-b<versionCode>`; `android-v<versionName>` before #1008) on Play internal testing | every build (`desktop-release.yml`, build tag `desktop-v<version>`; its files on the rolling pre-release `desktop-edge`) |
 | `beta` | tag `vX.Y.Z-beta.N` | the external TestFlight group "Public Beta" (public link https://testflight.apple.com/join/5MjGPRa6), after Apple's beta review | Play open testing, track `beta` (opt in: https://play.google.com/apps/testing/dev.dreamshift.mobile), after Google's review | the files on the beta's release `vX.Y.Z-beta.N` (and the fixed "Beta" links on `desktop-beta`) |
 | `stable` | tag `vX.Y.Z` | the App Store | Play production | the files on the release `vX.Y.Z`, the download links (release `desktop`) and the apt/dnf repositories |
 
@@ -150,7 +150,7 @@ Who is on which channel: `edge` is the maintainers (their installs follow every 
 - a gate that fails while the agent thinks the release should still ship;
 - a phone store release (iPhone or Android in a beta, below).
 
-A beta takes the newest `master` commit with green checks and a desktop build of its own unless another commit is named.
+A beta takes the newest `master` commit with green checks and a desktop build of its own unless another commit is named. The desktop app is built once a night, so that is last night's commit; for a newer one run `desktop-release.yml` by hand first and promote its commit when the build is out (about 50 minutes).
 
 A promotion ships server and desktop. A phone build goes out only when the maintainer's go for that phone release names it (`platforms=ios|android|all`). If Apple is still reviewing another build, retry that beta's iPhone job after review ends.
 
@@ -396,11 +396,9 @@ The test seeds a chat and done card, a to-do, a Bot, and a free vault with a syn
 ## The desktop app (Mac, Windows, Linux)
 
 The desktop app for macOS, Windows and Linux is built by CI without a person and moves through the same channels as
-everything else. `.github/workflows/desktop-release.yml` builds whenever the app changed on `master` (electron/, the
-icons, the build and packaging scripts, the Electron version, the service the Mac and Linux apps carry). A push of the
-app's own files starts it at once; the service (server/, web/, kit/, …) changes with nearly every merge, so an hourly
-schedule builds those changes (at most one build an hour for them; its first job ends at once when the fingerprint did
-not change). A build is
+everything else. `.github/workflows/desktop-release.yml` builds once a night when the app changed on `master` (electron/, the
+icons, the build and packaging scripts, the Electron version, the service the Mac and Linux apps carry; its first job
+ends at once when the fingerprint did not change). By hand it builds at once, and so does a push to a hotfix branch. A build is
 **not a release**: it is the annotated git tag `desktop-v<major.minor of package.json>.<run number>`, whose message
 names the commit, the run, the fingerprint, whether the macOS files are there and the hotfix branch
 (`scripts/desktop-files.mjs`, `tagMessage`/`parseInfo`), and its files are the run's artifact `desktop-build` (90
@@ -623,7 +621,7 @@ Secrets the workflows need live in the environment `testflight` (deployments fro
 
 - From the maintainers: a branch of this repository, squash-merged when the required checks pass (`kit/hooks/merge-needs-green.mjs` guards agents' merges). Deploy right after (CLAUDE.md, "Develop").
 - From contributors (forks): review the diff, then squash-merge. Fork pull requests run CI on GitHub's runners without any secret.
-- iPhone app: the hourly run of `.github/workflows/testflight.yml` uploads the newest merged change to `ios/` to TestFlight (the `edge` channel; by hand it builds at once). Android: the hourly run of `.github/workflows/android-release.yml` releases a change to `android/` or `mesh/` to Play internal testing (also by hand at once).
+- iPhone app: the nightly run of `.github/workflows/testflight.yml` uploads the newest merged change to `ios/` to TestFlight (the `edge` channel; by hand it builds at once). Android: the hourly run of `.github/workflows/android-release.yml` releases a change to `android/` or `mesh/` to Play internal testing (also by hand at once).
 
 ## Licenses
 

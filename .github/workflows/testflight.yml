@@ -2,7 +2,7 @@ name: TestFlight
 
 # Builds the iPhone/iPad app (ios/) and uploads it to TestFlight, so nobody needs a Mac, a cable or Xcode to update
 # it: the TestFlight app on the iPhone installs each new build. Runs when ios/ (or what the app bundles) changes on
-# master (at most once an hour, with the newest change), and by hand (Actions › TestFlight › Run workflow, or
+# master (once a night, with the newest change), and by hand (Actions › TestFlight › Run workflow, or
 # `gh workflow run testflight.yml`, which builds at once).
 # Secrets of the environment "testflight" (Settings › Environments; deployments from master only, so forks and pull
 # requests never see them): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64 (an App Store Connect API key with the Admin
@@ -20,7 +20,7 @@ name: TestFlight
 on:
   push:
     # Not master: a build is a macOS runner for about an hour and the organization has 5, so one per merge piled up.
-    # master gets its build from the hourly run below; by hand (Run workflow) it builds at once.
+    # master gets its build from the nightly run below; by hand (Run workflow) it builds at once.
     branches: ['release/*']
     paths:
       - 'ios/**'
@@ -35,24 +35,25 @@ on:
       dry_run:
         # A dry run (on any branch, e.g. a pull request's): the same project file and Release archive, unsigned, then a
         # check of the built app's ids (scripts/ios-archive-check.sh). No secrets, no upload, no tag, no testers; the
-        # hourly decision (scripts/testflight-decide.sh) ignores it. `gh workflow run testflight.yml --ref <branch> -f dry_run=true`
+        # nightly decision (scripts/testflight-decide.sh) ignores it. `gh workflow run testflight.yml --ref <branch> -f dry_run=true`
         description: 'Dry run: build the Release archive unsigned and check it, no upload'
         type: boolean
         default: false
-  # The hourly build also retries the latest app change if GitHub dropped its previous run:
+  # The nightly build also retries the latest app change if GitHub dropped its previous run:
   # "The job was not acquired by Runner of type hosted even after multiple attempts", which happens after about an hour
   # in the queue while the organization's 5 macOS runners are busy). The job "decide" checks whether to build.
   schedule:
-    - cron: '17 * * * *'
+    # Every hour of the night, since GitHub drops most scheduled runs: one build a night (scripts/testflight-decide.sh).
+    - cron: '17 0-6 * * *'
 
 permissions:
   contents: write # the build tag ios-b<build>
 
 jobs:
   decide:
-    # Push and by hand: always build. The hourly run: only when the newest commit on master that touches the app has
+    # Push and by hand: always build. The nightly run: only when the newest commit on master that touches the app has
     # no ios-b tag on it or after it, no TestFlight run is waiting or running, and no run of a commit with that change
-    # ever got a runner (a real failure needs a fix or a run by hand, not a new try every hour).
+    # ever got a runner (a real failure needs a fix or a run by hand, not a new try every night).
     if: contains(fromJSON('["taskdeskdev/taskdesk","dreamshiftdev/dreamshift"]'), github.repository)
     runs-on: ubuntu-24.04
     permissions:
@@ -80,7 +81,7 @@ jobs:
     # A dry run has its own name: testflight-decide.sh counts only "Build and upload" jobs as builds.
     name: ${{ inputs.dry_run && 'Dry run (no upload)' || 'Build and upload' }}
     concurrency:
-      # Serialize uploads and keep manual requests waiting. The hourly decision skips a build
+      # Serialize uploads and keep manual requests waiting. The nightly decision skips a build
       # while another run is active. A dry run waits for nothing and holds up nothing.
       group: ${{ inputs.dry_run && format('ios-testflight-dry-{0}', github.ref) || 'ios-testflight' }}
       queue: max

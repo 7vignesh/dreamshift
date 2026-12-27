@@ -1,12 +1,12 @@
 name: Desktop release (Mac, Windows, Linux)
 
-# Builds the desktop app for macOS, Windows and Linux whenever the app changed on master: what it is made of
+# Builds the desktop app for macOS, Windows and Linux once a night when the app changed on master: what it is made of
 # (electron/, the icons, scripts/build-desktop.mjs and scripts/desktop-linux.mjs, the Electron version, the Go files of
 # the Dreamshift network's helper taskdesk-net, built into the app with the Go of mesh/go.mod, and the service the Mac
-# and Linux apps carry: server/, web/, kit/, …; `build-desktop.mjs --fingerprint`) differs from the newest build. A
-# push of the app's own files starts it at once; the service's files change with nearly every merge, so the hourly
-# schedule catches those up (at most one build an hour for them, none when nothing changed). No GitHub release per
-# build (docs/RELEASING.md, "The desktop app"):
+# and Linux apps carry: server/, web/, kit/, …; `build-desktop.mjs --fingerprint`) differs from the newest build. By hand
+# (Actions › Desktop release › Run workflow) it builds at once, e.g. for a beta of a commit newer than last night's
+# build; a push to a hotfix branch release/X.Y builds at once too. No GitHub release per build (docs/RELEASING.md, "The
+# desktop app"):
 #   - the build is the annotated git tag desktop-v<version>, whose message names the run, the fingerprint and whether
 #     the macOS files are there (scripts/desktop-files.mjs, tagMessage);
 #   - its files are the run's artifact `desktop-build` (90 days), which a promotion puts on the beta or the release;
@@ -54,13 +54,14 @@ name: Desktop release (Mac, Windows, Linux)
 #   dev.taskdesk.app.logins, which grants the logins helper its keychain group (mac-sign.mjs step 7). Without it the
 #   helper ships without the group, and approvals on a computer need the Computer guard.
 on:
-  # The service the Mac and Linux apps carry (server/, web/, kit/, … scripts/desktop-service.mjs) is in the
-  # fingerprint but not in the paths below: nearly every merge changes it, and a build per merge would run all day.
-  # The schedule builds it at most once an hour (decide skips when nothing changed); a hotfix branch builds on push.
+  # Not on a push to master: the app carries the service (server/, web/, kit/, … scripts/desktop-service.mjs), which
+  # nearly every merge changes, and a build is about 50 minutes on five runners, two of them macOS or Windows. The
+  # nightly run builds the newest master (decide skips when nothing changed); a hotfix branch builds on push.
   schedule:
-    - cron: '23 * * * *'
+    # Every hour of the night, since GitHub drops most scheduled runs: the first that starts builds (scripts/ran-tonight.sh).
+    - cron: '23 0-6 * * *'
   push:
-    branches: [master, 'release/*']
+    branches: ['release/*']
     paths:
       - 'electron/**'
       - 'assets/Taskdesk.ico'
@@ -108,10 +109,12 @@ permissions:
   contents: read
 
 concurrency:
-  # One at a time, never cancelled: two publishes at once would race on the newest-release check and on the fixed release `desktop`. GitHub keeps at most one run waiting in a group, so a newer push
-  # replaces a run that has not started yet; the newer run builds the newer master, which contains the older change.
+  # One at a time, never cancelled: two publishes at once would race on the newest-release check and on the fixed
+  # release `desktop`. Every waiting run stays (queue: max): else a nightly start that has nothing to do
+  # (scripts/ran-tonight.sh) would replace a build somebody started by hand.
   group: desktop-release
   cancel-in-progress: false
+  queue: max
 
 jobs:
   decide:
@@ -120,8 +123,12 @@ jobs:
     name: Changed since the newest release?
     runs-on: ${{ vars.RUNNERS != 'github' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'depot-ubuntu-24.04' || 'ubuntu-24.04' }}
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # scripts/ran-tonight.sh
     env:
       GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     outputs:
       publish: ${{ steps.decide.outputs.publish }}
@@ -143,6 +150,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - id: decide
         run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && scripts/ran-tonight.sh desktop-release.yml; then echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           fp="$(node scripts/build-desktop.mjs --fingerprint)"
           shown="$(node -p "require('./package.json').version")"
           mm="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")"
@@ -422,7 +430,7 @@ jobs:
         if: vars.RELEASE_APP_CLIENT_ID != ''
         continue-on-error: true
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        # Without owner and repositories the token is for this repository only (also on the hourly schedule, whose event
+        # Without owner and repositories the token is for this repository only (also on the nightly schedule, whose event
         # carries no repository).
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}

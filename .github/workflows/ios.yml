@@ -12,18 +12,20 @@ on:
         description: 'Only these screenshots (SHOTS_ONLY of scripts/ios-shots.sh, e.g. models); empty: all'
         required: false
         default: ''
-  # After the merge, at most once an hour (not at every merge: a run takes a macOS runner for about 40 minutes and
-  # the organization has 5): every shot (PRs take only the checked ones, scripts/ios-shots.sh SHOTS_SET). The job
+  # After the merge, once a night (not at every merge: a run takes a macOS runner for about 40 minutes and the
+  # organization has 5): every shot (PRs take only the checked ones, scripts/ios-shots.sh SHOTS_SET). The job
   # "pick" skips the run when nothing the app builds from changed on master since the last run.
   schedule:
-    - cron: '47 * * * *'
+    # Every hour of the night, since GitHub drops most scheduled runs: the first that starts counts (scripts/ran-tonight.sh).
+    - cron: '47 0-6 * * *'
 
 permissions:
   contents: read
 
 concurrency:
   # Keep a running build and the newest pending request. Recheck manual branch requests when their runner starts.
-  group: ios-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref_name != 'master' && format('-manual({0})', inputs.shots) || '' }}
+  # The nightly starts have their own group: most have nothing to do and must not replace a waiting build.
+  group: ios-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref_name != 'master' && format('-manual({0})', inputs.shots) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -55,17 +57,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          # The hourly run builds only when something the app is built from changed on master since the last successful run of
+          # The nightly run builds only when something the app is built from changed on master since the last successful run of
           # this workflow on master (scheduled or by hand). A run by hand always builds.
           paths=('ios/**' 'mesh/**' 'scripts/mesh-ios.sh' 'scripts/mesh-go.sh' 'scripts/chat-canary.scenarios.json' 'web/view.cases.json' 'web/connection.cases.json' 'web/outbox.cases.json' 'web/picker.cases.json' 'web/quote.cases.json' 'web/modelpicker.cases.json' 'web/Logo.tsx' 'web/multiask.cases.json' 'web/voicebubble.cases.json' 'web/serverinfo.cases.json' 'web/care.cases.json' 'web/plan.cases.json' 'web/toolgroup.cases.json' 'web/issues.cases.json' 'web/sharetargets.cases.json' 'web/takeover.cases.json' 'web/netlinks.cases.json' 'web/servers.cases.json' 'web/envmap.cases.json' 'web/settings.cases.json' 'web/mobile-pick.js' 'web/interface.actions.json' 'web/setupflow.cases.json' 'server/pushsid.cases.json' 'server/shown.cases.json' 'server/mobile.ts' 'server/browser.ts' 'scripts/ios-shots.sh' 'scripts/ios-perf-summary.mjs' 'scripts/ios-test-failures.mjs' 'native/applespeech.swift' '.github/workflows/ios.yml')
           if [ "$EVENT" = schedule ]; then
+            if scripts/ran-tonight.sh ios.yml; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
             # The comparison point is the last run that passed on master (a failed run says nothing about that code
             # being fine, and it must not hide the next scheduled run). To not loop on the same red state, the run is
             # skipped only when the two newest finished runs both failed and nothing changed since the newest of them.
-            runs="$(gh run list -R "$REPO" -w ios.yml -b master -s completed -L 2 --json headSha,conclusion || true)"
-            last="$(gh run list -R "$REPO" -w ios.yml -b master -s success -L 1 --json headSha --jq '.[0].headSha // empty' || true)"
-            newest="$(jq -r '.[0].headSha // empty' <<<"${runs:-[]}")"
-            failed_twice="$(jq -r 'length == 2 and all(.[]; .conclusion != "success")' <<<"${runs:-[]}")"
+            # Only runs that built count: one that skipped the build passed too, but says nothing about its commit.
+            runs='[]'
+            for id in $(gh run list -R "$REPO" -w ios.yml -b master -s completed -L 40 --json databaseId --jq '.[].databaseId' || true); do
+              one="$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.jobs[] | select(.name == "Build and screenshots" and .conclusion != "skipped") | {headSha: .head_sha, conclusion}' || true)"
+              [ -n "$one" ] || continue
+              runs="$(jq -c --argjson one "$one" '. + [$one]' <<<"$runs")"
+              # The two newest, and on until one passed.
+              if jq -e 'length >= 2 and any(.[]; .conclusion == "success")' <<<"$runs" >/dev/null; then break; fi
+            done
+            last="$(jq -r 'map(select(.conclusion == "success"))[0].headSha // empty' <<<"$runs")"
+            newest="$(jq -r '.[0].headSha // empty' <<<"$runs")"
+            failed_twice="$(jq -r 'length >= 2 and all(.[:2][]; .conclusion != "success")' <<<"$runs")"
             if [ "$failed_twice" = true ] && [ -n "$newest" ] && git cat-file -e "$newest^{commit}" 2>/dev/null && git diff --quiet "$newest" HEAD -- "${paths[@]/#/:(glob)}"; then
               echo "::notice::The last two runs failed and nothing changed since ${newest:0:8}: not running it again."
               echo "go=false" >> "$GITHUB_OUTPUT"; exit 0

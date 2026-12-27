@@ -81,8 +81,8 @@ has room for one VM at a time next to one emulator.
 - **Fixes need a real-device check when they touch the service's start or update.** The launchd swap after a desktop
   update (#1422) passed every unit test with a fake `launchctl`; only the Mac VM showed EIO on `bootstrap` right after
   `bootout`. Plan such a case before the fix, not after.
-- **Server changes do not start a desktop build** (`desktop-release.yml` watches `electron/`, `mesh/`, `package.json`).
-  The Mac app carries its own service, so a server fix that matters on a fresh Mac needs
+- **A merge does not start a desktop build** (`desktop-release.yml` builds `master` once a night). The Mac app carries
+  its own service, so a fix that matters on a fresh Mac before the next night needs
   `gh workflow run desktop-release.yml --ref master -f force=true`. Mac signing and notarization take longest.
 - **Repository variables** can only be changed by an account with admin rights on them; an agent's GitHub App token
   gets 403. An organization-level `PLAY_PROMOTE` also skips the Android job when the repository's is gone.
