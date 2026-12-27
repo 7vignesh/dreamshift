@@ -116,7 +116,7 @@ export async function setup({ profiles, profileDirs, strict, focus, awake, usage
   }
 
   console.log('== Claude Code settings')
-  settings(config.strict, config.focus, config.awake, config.usage, active)
+  settings(config.strict, config.focus, config.awake, config.usage, active, strict !== undefined)
 
   // Rotation is opt-in per person (docs/token-budget.md): config `rotate`, else a profile's "rotate": true.
   console.log(
@@ -195,7 +195,7 @@ function sharedRules(profiles) {
   console.log(files.length ? `  + shared rules (~/.claude/CLAUDE.md imports ${names})` : '  - shared rules block removed from ~/.claude/CLAUDE.md')
 }
 
-function settings(strict, focus, awake, usage, profiles) {
+function settings(strict, focus, awake, usage, profiles, strictChosen) {
   const s = readJson(SETTINGS, {})
   // Transcripts are the sessions; Claude Code deletes them after 30 days by default.
   if ((s.cleanupPeriodDays ?? 0) < 3650) s.cleanupPeriodDays = 3650
@@ -203,7 +203,7 @@ function settings(strict, focus, awake, usage, profiles) {
   console.log('  + transcripts kept 10 years')
   const mode = strictMode(strict)
   if (mode) console.log('  … strict: listing the claude.ai connectors (1–2 minutes)')
-  console.log(`  ${mode ? '+' : '-'} ${applyStrict(mode)}${mode ? '' : ' (taskdesk setup --strict once your own connectors work)'}`)
+  console.log(`  ${mode ? '+' : '-'} ${applyStrict(mode, { chosen: strictChosen })}${mode ? '' : ' (taskdesk setup --strict once your own connectors work)'}`)
   // Only touched once chosen (setup --focus / --no-focus), so hand-made hooks of others stay alone.
   if (focus !== undefined) console.log(`  ${focus ? '+' : '-'} ${applyFocus(focus)}`)
   else console.log('  - focus off (taskdesk setup --focus: the desktop app comes to the front when a session needs you)')
