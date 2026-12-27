@@ -3,10 +3,11 @@
 // would put the code in a second time after the field took it from us (a doubled code, "no valid key").
 
 import { canonicalLink } from './deeplink.ts';
+import { urlChar } from './urlfind.ts';
 
 /** Either name of the scheme (deeplink.ts); the link comes back in its taskdesk:// form. Stop before brackets,
- *  quotes and CJK punctuation that often follow a link with no space in Chinese or Japanese sentences. */
-const JOIN_RE = /(?:taskdesk|dreamshift):\/\/join\?[^\s"'‘’“”«»‹›()[\]{}<>，。；：！？、（）【】《》〈〉「」『』]+/iu;
+ *  quotes and the punctuation of every other script (urlChar in web/urlfind.ts), which often follows a link with no space. */
+const JOIN_RE = new RegExp(String.raw`(?:taskdesk|dreamshift):\/\/join\?${urlChar(String.raw`"'()[\]{}<>`)}+`, 'iu');
 
 /** The invite link in a paste on the part `part` of the server screens, or null (none, or the install is being watched). */
 export function pastedJoin(text: string | null | undefined, part: string): string | null {

@@ -4,6 +4,7 @@
 // click asks; ⌥-click always asks; ⌘, Ctrl, ⇧ or the middle button open it on this device. Tasks on the person's
 // computer keep opening links here.
 import type { Task } from './api.ts';
+import { LOCAL_RE } from './panellinks.ts';
 
 /** A page of Dreamshift itself (`#/settings/voice`, `#/todos`, …): opens here in the app, never in a new window (where the
  *  desktop app hands it to the system browser on 127.0.0.1 and nothing opens). Link chips and Markdown links alike. */
@@ -73,7 +74,6 @@ export const plainClick = (e: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' 
  */
 export const PREVIEW_OK =
   /^(https:\/\/((?:[\w-]+\.)*claude\.ai|(?:[\w-]+\.)*claude\.site|[\w-]+\.[\w-]+\.ts\.net)(:\d+)?|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?|http:\/\/[a-f0-9]{12,32}\.share\.localhost(:\d+)?)(\/|$)/;
-const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
 
 /** Whether a task's localhost is the person's Mac: a task on the Mac (server mode: the place \`my-mac\`, Mac mode: this Mac). */
 export function localhostIsMac(server: boolean, task: Pick<Task, 'place'> | null | undefined): boolean {
@@ -84,7 +84,7 @@ export function localhostIsMac(server: boolean, task: Pick<Task, 'place'> | null
 /** A link a click opens in the local browser next to the chat: a claude.ai page (or an old chat's *.ts.net one), a share link of the Dreamshift
  *  network, or localhost when it is the computer's. */
 export function previewable(url: string, macLocalhost: boolean): boolean {
-  return PREVIEW_OK.test(url) && (macLocalhost || !LOCAL.test(url));
+  return PREVIEW_OK.test(url) && (macLocalhost || !LOCAL_RE.test(url));
 }
 
 /** Asks App to open a link in the local browser (Mac app, a previewable page); false when App did not take it. */

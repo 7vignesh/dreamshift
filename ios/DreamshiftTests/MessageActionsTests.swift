@@ -117,6 +117,12 @@ final class MessageActionsTests: XCTestCase {
         ])
     }
 
+    /// A link ends at the punctuation of every script, letters and symbols stay in it, as on the web (web/urlfind.ts urlChar).
+    func testChatLinksEndAtOtherScriptsPunctuation() {
+        let evs = [ChatEvent(id: "a1", at: 1, kind: "assistant", text: "见 https://example.com/a，然后 https://example.com/b「x」 और https://example.com/c। y https://example.com/d، z https://example.com/e། ཀ https://example.com/f։ ա https://example.com/路/é?x=€")]
+        XCTAssertEqual(ChatLinks.extract(evs).map(\.url), ["https://example.com/a", "https://example.com/b", "https://example.com/c", "https://example.com/d", "https://example.com/e", "https://example.com/f", "https://example.com/路/é?x=€"])
+    }
+
 
     func testQueuedEditRestoreExtractsQuoteAndBody() {
         let evs = [

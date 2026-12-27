@@ -1,4 +1,5 @@
 import type { IBuffer, IBufferRange } from '@xterm/xterm';
+import { urlChar } from './urlfind.ts';
 
 // What a sign-in in the embedded terminal asks the person to do in a browser: the link to open and, for a device
 // code sign-in (Codex's `login --device-auth` on a server, which has no browser of its own), the one-time code to type
@@ -14,7 +15,10 @@ export function plainText(out: string): string {
 }
 
 // Brackets count inside a link only in pairs ("…/wiki/Mercury_(planet)"), so the ")" of "(see https://…)" stays text.
-const URL_RE = /https?:\/\/(?:\[[0-9a-f:.]+\]|[^\s"'<>`\]()])(?:[^\s"'<>`\]()]|\([^\s"'<>`()]*\))*/gi;
+// The punctuation of every other script ends it too (urlChar in web/urlfind.ts).
+const NOT_URL = String.raw`"'<>\x60`;
+const URL_IN = urlChar(String.raw`${NOT_URL}\]()`);
+const URL_RE = new RegExp(String.raw`https?:\/\/(?:\[[0-9a-f:.]+\]|${URL_IN})(?:${URL_IN}|\(${urlChar(`${NOT_URL}()`)}*\))*`, 'giu');
 
 function linkMatches(text: string) {
   return Array.from(text.matchAll(URL_RE), (m) => ({ index: m.index, text: m[0].replace(/[.,;:!?]+$/, '') }));

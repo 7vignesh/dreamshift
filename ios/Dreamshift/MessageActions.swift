@@ -372,8 +372,9 @@ enum ChatLinks {
     }
 
     // A bracket is part of an address only in pairs, as in the chat: ".../wiki/Mercury_(planet)" is one link, and the ")" of
-    // "(see https://example.com/a)" is text (web/panellinks.ts URL_RE).
-    private static let linkRe = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\((https?://(?:\([^()\s]*\)|[^)\s])+)\)|(https?://(?:\([^\s()<>"'`]*\)|[^\s)<>"'`])+)"#)
+    // "(see https://example.com/a)" is text (web/panellinks.ts URL_RE). A bare one also ends at the punctuation of every
+    // other script, while letters and symbols stay in it (web/urlfind.ts urlChar).
+    private static let linkRe = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\((https?://(?:\([^()\s]*\)|[^)\s])+)\)|(https?://(?:\((?:(?![\s\uFEFF()<>"'`\]])(?:[!-~]|\P{P}))*\)|(?:(?![\s\uFEFF)<>"'`\]])(?:[!-~]|\P{P})))+)"#)
     // Where the chat's Markdown ends a bare link: not its `.,;:!?` nor the `*_~` of bold, italics or strikethrough (web/panellinks.ts trimLinkEnd).
     private static let trailingPunct = try! NSRegularExpression(pattern: #"[.,;:!?*_~]+\z"#)
 

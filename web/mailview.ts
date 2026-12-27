@@ -4,6 +4,7 @@
 import { norm } from "./inboxsearch.ts";
 import { humanSize } from "./sidepane.ts";
 import { firstNameOf } from "./snippets.ts";
+import { urlChar } from "./urlfind.ts";
 
 export type Addr = { name: string; email: string };
 
@@ -143,11 +144,11 @@ export type Seg = { text: string; href?: string };
 
 // A web address in plain text. Brackets count after the host and in pairs ("…/wiki/Mercury_(planet)"), so the ")" of
 // "(see https://example.com/x)" and the "(" of "https://example.com(new)" stay text, like the punctuation after it,
-// also that of Chinese, Japanese, Amharic, Arabic, Urdu (its full stop, U+06D4) and Hindi (the danda, U+0964).
+// also that of every other script (urlChar in web/urlfind.ts).
 const PAIR = String.raw`\((?:[^\s<>()]|\([^\s<>()]*\))*\)`;
-const URL_BREAK = String.raw`\s<>()，。；：！？、【】（）「」『』《》〈〉“”‘’\u1361-\u1368\u060c\u061b\u061f\u06d4\u0964\u0965`;
-const URL_END = String.raw`[^${URL_BREAK}.,;:!?'"]`;
-const WEB_URL = String.raw`https?:\/\/(?:[^${URL_BREAK}/?#]+[/?#](?:[^${URL_BREAK}]|${PAIR})*(?:${URL_END}|${PAIR})|[^${URL_BREAK}]+${URL_END})`;
+const URL_IN = urlChar("<>()");
+const URL_END = urlChar(`<>().,;:!?'"`);
+const WEB_URL = String.raw`https?:\/\/(?:${urlChar("<>()/?#")}+[/?#](?:${URL_IN}|${PAIR})*(?:${URL_END}|${PAIR})|${URL_IN}+${URL_END})`;
 
 // A letter, digit, _ or - of a mail address: Latin letters with their accents (jürgen@x, also as u + U+0308). Other
 // scripts stay out: Chinese or Hindi text may stand right before an address without a space.

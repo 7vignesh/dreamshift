@@ -24,7 +24,7 @@ Double stars on every messenger (`BOLD` in `server/channels.ts`, used by `toTele
 
 Markdown autolinks on Telegram and Slack (`asideUrls` in `server/channels.ts`, which `toTelegram` and `toSlack` run on their escaped text): `<https://…>`, `<mailto:…>` and `<ada@example.com>` arrive as the address alone, as on WhatsApp (`toChatText`, #4918), not with the angle brackets as text; set aside like a bare address, so no mark rule runs inside one. `Promise<void>` stays text. Tests in `server/telegram.test.ts` and `server/slack.test.ts`.
 
-A bare address in Chinese or Japanese text (`asideUrls`) ends at that text's punctuation (`，。；！？、【】（）`, as mail's links in `web/mailview.ts`), which has no space after it: the rest of the sentence is not taken into the address, so its marks (`**明天**`) still turn bold on WhatsApp, Telegram and Slack. Test in `server/channels.test.ts`.
+A bare address in text of any other script (`asideUrls`) ends at that script's punctuation (`，。「」`, `।`, `،`, `།`, …: any `\p{P}` outside ASCII, while letters, digits and symbols stay in it; `urlChar` in `web/urlfind.ts`, the one rule every link finder in plain text uses: mail, calendar, terminal, chat links and Outputs on all apps, invite links, Slack replies), which has no space after it: the rest of the sentence is not taken into the address, so its marks (`**明天**`) still turn bold on WhatsApp, Telegram and Slack. Test in `server/channels.test.ts`.
 
 A number pick (`picks` in `server/channels.ts`) reads full-width digits and commas as a Japanese or Chinese keyboard types them ("２", "１，３"), through NFKC, and their list comma and full stop ("1、3。"). Test in `server/channels.test.ts`.
 

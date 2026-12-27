@@ -14,6 +14,7 @@ import { routeLink } from './netlinks.ts';
 import { trimLinkEnd } from './panellinks.ts';
 import { prQuery } from './prs.ts';
 import { Button, Segmented } from './ui.tsx';
+import { urlChar } from './urlfind.ts';
 import { FullView } from './Widget.tsx';
 
 type Output = (
@@ -24,7 +25,8 @@ type Output = (
 
 export type OutputFilter = 'all' | 'links' | 'media' | 'files';
 
-const URL_RE = /\[([^\]]+)\]\(((?:https?:\/\/|taskdesk:\/\/|file:\/\/|\/(?:local-browser|preview|s)\/)(?:\([^()\s]*\)|[^)\s])+)\)|((?:https?:\/\/|taskdesk:\/\/)(?:\([^\s()<>"'\x60\]]*\)|[^\s)<>"'\x60\]])+)/g;
+// A bare address ends at the punctuation of every other script, as in the chat (urlChar in web/urlfind.ts).
+const URL_RE = new RegExp(String.raw`\[([^\]]+)\]\(((?:https?:\/\/|taskdesk:\/\/|file:\/\/|\/(?:local-browser|preview|s)\/)(?:\([^()\s]*\)|[^)\s])+)\)|((?:https?:\/\/|taskdesk:\/\/)(?:\(${urlChar(String.raw`()<>"'\x60\]`)}*\)|${urlChar(String.raw`)<>"'\x60\]`)})+)`, 'gu');
 const PR_RE = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/;
 const LOCAL_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
 const foundIn = perEvent((event: ChatEvent): Link[] => {

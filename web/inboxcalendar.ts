@@ -4,6 +4,7 @@
 // the merge and sort. Tests web/inboxcalendar.test.ts.
 import { instantOf, wallOf } from './wallclock.ts';
 import { clip } from './imagerefs.ts';
+import { urlChar } from './urlfind.ts';
 
 /** One event as the kit reads it from the Calendar API (kit/lib/inboxsync.mjs `readAgenda`), trimmed. */
 export type RawEvent = {
@@ -137,10 +138,11 @@ export function joinKind(url: string): JoinKind | null {
 }
 
 /** Web addresses in a text (location, description), https only, trailing punctuation cut. An address also ends at the
- *  punctuation of Chinese, Japanese, Amharic, Arabic, Urdu (its full stop, U+06D4) and Hindi (the danda, U+0964). */
+ *  punctuation of every other script (urlChar in web/urlfind.ts). */
+const HTTPS_URL = new RegExp(String.raw`https:\/\/${urlChar(`<>"'()`)}+`, "giu");
 export function urlsIn(text: string | undefined): string[] {
   const out: string[] = [];
-  for (const m of String(text ?? "").matchAll(/https:\/\/[^\s<>"'()（），。；！？、\u1361-\u1368\u060c\u061b\u061f\u06d4\u0964\u0965]+/gi)) out.push(m[0].replace(/[.,;:!?)\]>]+$/, ""));
+  for (const m of String(text ?? "").matchAll(HTTPS_URL)) out.push(m[0].replace(/[.,;:!?)\]>]+$/, ""));
   return out;
 }
 
