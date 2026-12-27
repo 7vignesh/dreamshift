@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './store.ts';
+import { writeJson } from './jsonfile.ts';
 
 export type StepId = 'hello' | 'use' | 'model' | 'github' | 'computer' | 'access' | 'intro';
 /** Every step the tour knows, in the setup wizard's order (web/setupflow.ts, docs/setup-flow.md): the person's name and
@@ -218,10 +219,5 @@ export function loadTour(person: string | null): Tour {
 }
 
 export function saveTour(person: string | null, t: Tour) {
-  const f = fileOf(person);
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  // A file of its own, then renamed over: a crash mid-write must not leave a cut-off file (loadTour reads it as a fresh tour).
-  const tmp = `${f}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(t, null, 2));
-  fs.renameSync(tmp, f);
+  writeJson(fileOf(person), t);
 }

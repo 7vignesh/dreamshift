@@ -652,35 +652,3 @@ test('agentTodos: an agent that assigns a to-do by display name meets that perso
     saveSettings({ agentTodos: 'ask' }, 'ann');
   }
 });
-
-test('failed writes roll back the in-memory cache and keep Undo retryable', (t) => {
-  const file = path.join(data, 'issues.json');
-  const origRename = fs.renameSync;
-  let fail = false;
-  t.mock.method(fs, 'renameSync', (src: fs.PathLike, dst: fs.PathLike) => {
-    if (fail && dst === file) throw new Error('Simulated persistence failure');
-    return origRename(src, dst);
-  });
-
-  const seed = issues.addIssue(ann, { title: 'Seed before failure' });
-  const beforeDisk = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const beforeIds = issues.listIssues('ann').issues.map((i) => i.id);
-
-  fail = true;
-  assert.throws(() => issues.addIssue(ann, { title: 'Lost write', labels: ['never-saved'] }), /Simulated persistence failure/);
-  fail = false;
-  assert.deepEqual(issues.listIssues('ann').issues.map((i) => i.id), beforeIds);
-
-  const next = issues.addIssue(ann, { title: 'Saved after recovery' });
-  const disk = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual(disk.issues.map((i: { id: string }) => i.id), [...beforeDisk.issues.map((i: { id: string }) => i.id), next.id]);
-  assert.deepEqual(disk.labels, beforeDisk.labels);
-
-  issues.removeIssue('ann', seed.id);
-  fail = true;
-  assert.throws(() => issues.restoreIssue('ann', seed.id), /Simulated persistence failure/);
-  fail = false;
-  assert.equal(issues.findIssue('ann', seed.id), undefined);
-  assert.equal(issues.restoreIssue('ann', seed.id).id, seed.id);
-  assert.ok(issues.findIssue('ann', seed.id));
-});

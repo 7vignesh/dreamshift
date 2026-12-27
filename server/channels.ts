@@ -32,7 +32,7 @@ import { MEDIA_MAX, MEDIA_TYPES, mediaProblem, mediaReadableFor, uploadsDir, wri
 import { safeFileName } from './filenames.ts';
 import { DEFAULT_SERVICE, findSecret, oldStoresRead, pw, putSecret, removeSecret, serverSecret } from './secrets.ts';
 import { archivedSecretOf } from './pwstore.ts';
-import { setAside } from './setaside.ts';
+import { readJson, writeJson } from './jsonfile.ts';
 import { getSettings, type Language } from './settings.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
@@ -145,22 +145,6 @@ export function linkedLabels(person: string | null): string[] {
 // ---------- files of the adapters ----------
 
 export const channelDir = (id: ChannelId, person: string | null) => path.join(DATA_DIR, 'channels', id, keyOf(person));
-
-export function writeJson(file: string, value: unknown) {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, file);
-}
-
-export function readJson<T>(file: string, fallback: T): T {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8')) as T;
-  } catch (e) {
-    if (e instanceof SyntaxError) setAside(file, e); // never written over: the allowlist, the chat and the names stay
-    return fallback;
-  }
-}
 
 /** The plain keys of a messenger: kept as secrets in the person's vaults (Settings › Passwords and keys › Keys, secrets.ts), under
  *  these names; secret.json keeps only the rest (an email account's servers). */

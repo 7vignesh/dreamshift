@@ -1,7 +1,7 @@
 // Small text references shared by the chats in a single person's project.
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { readJson, writeJson } from './channels.ts';
+import { readJson, writeJson } from './jsonfile.ts';
 import { DATA_DIR } from './store.ts';
 
 type ProjectFile = { id: string; name: string; text: string };

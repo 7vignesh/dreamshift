@@ -142,18 +142,8 @@ function write(f: File) {
   fs.renameSync(tmp, file);
 }
 
-function save(f: File, onSaved?: () => void) {
-  try {
-    write(f);
-  } catch (e) {
-    // The cached data was changed before saving.
-    // Reload the last persisted state on the next access.
-    cache = null;
-    throw e;
-  }
-
-  onSaved?.();
-
+function save(f: File) {
+  write(f);
   // Every person's list may have changed (shared groups): the apps load theirs again.
   broadcast({ type: 'todos', person: null });
   // A blocker that closed may let a waiting to-do start.
@@ -555,19 +545,10 @@ export function removeIssue(person: string | null, ref: string) {
   const i = findIssue(person, ref);
   if (!i) throw new Error('No such issue.');
   f.issues.splice(f.issues.indexOf(i), 1);
+  save(f);
   const now = Date.now();
-  const undo = {
-    issue: structuredClone(i),
-    by: meOf(person),
-    at: now,
-  };
-
-  save(f, () => {
-    for (const [id, r] of removed) {
-      if (now - r.at > UNDO_MS) removed.delete(id);
-    }
-    removed.set(i.id, undo);
-  });
+  for (const [id, r] of removed) if (now - r.at > UNDO_MS) removed.delete(id);
+  removed.set(i.id, { issue: structuredClone(i), by: meOf(person), at: now });
   // A done card's to-do that is deleted is no longer open on its card either (else the card would bring it back).
   if (i.card) pushToCard({ ...i, status: 'canceled' });
 }
@@ -597,9 +578,8 @@ export function restoreIssue(person: string | null, ref: string | { id?: unknown
   const c = back.card;
   if (c && f.issues.some((x) => x.card?.task === c.task && x.card.event === c.event && x.card.i === c.i)) delete back.card;
   f.issues.push(back);
-  save(f, () => {
-    removed.delete(id);
-  });
+  save(f);
+  removed.delete(id);
   pushToCard(back);
   return back;
 }

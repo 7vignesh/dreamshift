@@ -8,6 +8,7 @@ import { APP_STORE, TESTFLIGHT_PUBLIC } from '../web/phoneapp.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './store.ts';
+import { writeJson } from './jsonfile.ts';
 import { type ManagerId, labelOf } from './pwmanagers.ts';
 import type { CuaFailed } from './macchannel.ts';
 
@@ -600,12 +601,7 @@ export function loadStored(person: string | null): Stored {
 }
 
 export function saveStored(person: string | null, s: Stored) {
-  const f = fileOf(person);
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  // A file of its own, then renamed over: a crash mid-write must not leave a cut-off file (loadStored reads it as empty).
-  const tmp = `${f}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
-  fs.renameSync(tmp, f);
+  writeJson(fileOf(person), s);
 }
 
 /** A Google or Microsoft mail/calendar connector by its kit name (google, google-work, ms365, outlook-private, …). */
