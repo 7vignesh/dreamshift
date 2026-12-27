@@ -292,6 +292,13 @@ test('a UTF-16 text file reads as text, as a UTF-16 CSV does (what Windows Power
   assert.match(body, /<pre>Grüße aus Köln\r?\n/);
 });
 
+test('a text or Markdown file from an old Windows editor (Windows-1252) shows its umlauts and € (web/csvtext.ts)', async () => {
+  fs.writeFileSync(path.join(work, 'site/ansi.txt'), Buffer.from([0x4b, 0xf6, 0x6c, 0x6e, 0x20, 0x80, 0x35, 0x0d, 0x0a])); // "Köln €5"
+  assert.match((await get(pv.localBrowserUrlFor(task, 'site/ansi.txt'))).body, /<pre>Köln €5\r?\n/);
+  fs.writeFileSync(path.join(work, 'site/ansi.md'), Buffer.from([0x23, 0x20, 0x47, 0x72, 0xfc, 0xdf, 0x65, 0x0a])); // "# Grüße"
+  assert.match((await get(pv.localBrowserUrlFor(task, 'site/ansi.md'))).body, /<h1[^>]*>Grüße<\/h1>/);
+});
+
 test('unreadable parent folders or files report a permission error instead of "does not exist"', (t) => {
   if (process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0)) {
     t.skip('chmod 000 does not trigger EACCES on Windows or as root');

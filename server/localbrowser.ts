@@ -35,6 +35,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { DATA_DIR, getEvents, getTask } from './store.ts';
 import { dataDirNames } from './datahome.ts';
 import { WIDGET_CSP, widgetDoc, type WidgetTheme } from '../web/widget.ts';
+import { csvText } from '../web/csvtext.ts';
 
 export const LOCAL_BROWSER_PREFIX = '/local-browser/';
 export const LEGACY_PREVIEW_PREFIX = '/preview/';
@@ -80,14 +81,6 @@ const MIME: Record<string, string> = {
 /** Shown as a page of their own (Markdown rendered, the rest as text). */
 const MARKDOWN = new Set(['.md', '.markdown', '.mdx']);
 const TEXT = new Set(['.txt', '.log', '.csv', '.tsv', '.diff', '.patch', '.yaml', '.yml', '.toml', '.ts', '.tsx', '.jsx', '.py', '.go', '.rs', '.rb', '.sh', '.swift', '.kt', '.java', '.c', '.h', '.cpp', '.sql']);
-/** A text or Markdown file's bytes as text: UTF-16 when its byte order mark says so (what Windows PowerShell writes for
- *  `>` and Out-File, Notepad's "UTF-16 LE"), as the CSV page reads them, else UTF-8. The mark is dropped in both: a
- *  UTF-8 one (Notepad's "UTF-8 with BOM", Visual Studio, PowerShell 5's `Out-File -Encoding utf8`) left in front of
- *  `# Title` made Markdown show the heading as a paragraph with its `#`. */
-function fileText(buf: Buffer): string {
-  const utf16 = buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : null;
-  return new TextDecoder(utf16 ?? 'utf-8').decode(buf);
-}
 /** Pages that can run scripts: served in the sandbox, with the shim. */
 const ACTIVE = new Set(['text/html', 'image/svg+xml', 'application/xml', 'application/xhtml+xml']);
 
@@ -654,7 +647,10 @@ export function serveLocalBrowser(req: http.IncomingMessage, res: http.ServerRes
   if (url.searchParams.get('raw') !== '1' && (MARKDOWN.has(ext) || TEXT.has(ext)) && r.size <= MAX_RENDER && (!dest || dest === 'iframe' || dest === 'document')) {
     let text: string;
     try {
-      text = fileText(fs.readFileSync(r.fd));
+      // The same rule as the CSV preview and the to-do import (web/csvtext.ts): a byte order mark picks UTF-8 or UTF-16
+      // (what Windows PowerShell writes for `>`) and is dropped, so `# Title` stays a heading; without one, valid UTF-8
+      // is UTF-8 and anything else Windows-1252 (an old Windows editor's ü and €).
+      text = csvText(fs.readFileSync(r.fd));
     } finally {
       fs.closeSync(r.fd);
     }
