@@ -44,12 +44,14 @@ export function notifyNew(input: Task[], open?: (id: string) => void): Task[] {
 }
 
 /** Multiplayer: a teammate replied on or answered one of my tasks. A system notification while the tab is in the
- *  background (true); otherwise false, and the app shows it as a toast. */
-export function notifyTeammate(text: string, taskId: string): boolean {
+ *  background (true); otherwise false, and the app shows it as a toast. Its click brings the tab forward and opens
+ *  that task (`open`). */
+export function notifyTeammate(text: string, taskId: string, open?: (id: string) => void): boolean {
   if (canNotify() !== 'on' || !document.hidden) return false;
   const n = new Notification(text, { tag: `taskdesk-mate-${taskId}` });
   n.onclick = () => {
     window.focus();
+    open?.(taskId);
     n.close();
   };
   return true;
