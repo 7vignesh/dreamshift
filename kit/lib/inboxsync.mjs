@@ -443,9 +443,9 @@ export function gmailThread(th, me, { any = false } = {}) {
       fromMe: mine(m),
       at: Number(m.internalDate) || Date.now(),
       text: clip(stripQuoted(bodyOf(m.payload)) || tidyText(decodeEntities(m.snippet ?? ''))),
-      to: syncedRecipients(header(m.payload, 'To')) || undefined,
+      to: syncedRecipients(addressHeader(m.payload, 'To')) || undefined,
       // Who else the mail went to: the Inbox's cc: search and New mail's suggestions read it next to To.
-      cc: syncedRecipients(header(m.payload, 'Cc')) || undefined,
+      cc: syncedRecipients(addressHeader(m.payload, 'Cc')) || undefined,
       // Attachment names (the Inbox's search: has:attachment), only when there are some.
       ...(() => {
         const files = mailParts(m.payload).files.map(f => cutText(String(f.name), 200)).slice(0, 20)
@@ -1048,8 +1048,8 @@ const mimeAddress = a => {
 }
 const noBreaks = s => String(s ?? '').replace(/[\r\n]+/g, ' ').trim()
 
-/** An address header of the thread view: split while still encoded, as gmailReply does, and a decoded name with a comma
- *  quoted, so "Müller, Jürgen" stays one person when the compose sends the To it shows. */
+/** An address header of a synced message or the thread view: split while still encoded, as gmailReply does, and a
+ *  decoded name with a comma quoted, so "Müller, Jürgen" stays one person in recipients, contact suggestions and compose. */
 function addressHeader(p, name) {
   const raw = rawHeader(p, name)
   if (!raw.includes('=?')) return raw
