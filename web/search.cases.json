@@ -1,5 +1,5 @@
 {
-  "about": "One search rule for every list in Dreamshift (docs/search.md, web/search.ts). Run by web/search.test.ts, iOS SearchMatchTests and Android SearchMatchTest: change the three together. Kinds: fold (fold -> folded), terms (terms -> list), score (fields + q -> score, null = no match; matches = score is not null), highlight (text + q -> ranges, [start, end) in UTF-16 units of the original text).",
+  "about": "One search rule for every list in Dreamshift (docs/search.md, web/search.ts). Run by web/search.test.ts, iOS SearchMatchTests and Android SearchMatchTest: change the three together. Kinds: fold (fold -> folded), terms (terms -> list), score (fields + q -> score, null = no match; matches = score is not null), highlight (text + q -> ranges, [start, end) in UTF-16 units of the original text), pr (pr: the search text, prs: the chat's pull requests as owner/repo#123 -> hit: the chat is found by its pull request, web/prs.ts prQuery + hasPr).",
   "cases": [
     { "name": "ß folds to ss", "fold": "Straße", "folded": "strasse" },
     { "name": "upper case folds to lower", "fold": "STRASSE", "folded": "strasse" },
@@ -110,6 +110,21 @@
     { "name": "Lao ho no typed as one letter or as two", "fields": ["\u0edc\u0ebd\u0ea7"], "q": "\u0eab\u0e99\u0ebd\u0ea7", "score": 0 },
     { "name": "Lao ho mo typed as one letter or as two", "fields": ["\u0edd\u0eb2"], "q": "\u0eab\u0ea1\u0eb2", "score": 0 },
     { "name": "Thai am with the tone mark typed after its ring", "fields": ["\u0e19\u0e49\u0e33"], "q": "\u0e19\u0e4d\u0e49\u0e32", "score": 0 },
-    { "name": "highlight covers the original Lao letters", "text": "\u0e94\u0eb7\u0ec8\u0ea1 \u0e99\u0ecd\u0ec9\u0eb2", "q": "\u0e99\u0ec9\u0eb3", "ranges": [[5, 9]] }
+    { "name": "highlight covers the original Lao letters", "text": "\u0e94\u0eb7\u0ec8\u0ea1 \u0e99\u0ecd\u0ec9\u0eb2", "q": "\u0e99\u0ec9\u0eb3", "ranges": [[5, 9]] },
+    { "name": "a PR number with # finds the chat that names the PR", "pr": "#123", "prs": ["acme/app#123"], "hit": true },
+    { "name": "a plain number finds the PR too", "pr": "123", "prs": ["acme/web#7", "acme/app#123"], "hit": true },
+    { "name": "another number finds nothing", "pr": "#124", "prs": ["acme/app#123"], "hit": false },
+    { "name": "repo#number finds it", "pr": "app#123", "prs": ["acme/app#123"], "hit": true },
+    { "name": "another repo with the same number finds nothing", "pr": "web#123", "prs": ["acme/app#123"], "hit": false },
+    { "name": "the repo name must be whole, not the end of a longer one", "pr": "pp#123", "prs": ["acme/app#123"], "hit": false },
+    { "name": "owner/repo#number finds it, case does not count", "pr": "Acme/App#123", "prs": ["acme/app#123"], "hit": true },
+    { "name": "another owner finds nothing", "pr": "other/app#123", "prs": ["acme/app#123"], "hit": false },
+    { "name": "the PR's link finds it", "pr": "https://github.com/Acme/App/pull/123", "prs": ["acme/app#123"], "hit": true },
+    { "name": "a link to the PR's files finds it", "pr": "https://github.com/acme/app/pull/123/files", "prs": ["acme/app#123"], "hit": true },
+    { "name": "a link to another repo's PR finds nothing", "pr": "https://github.com/acme/web/pull/123", "prs": ["acme/app#123"], "hit": false },
+    { "name": "a chat without PRs is not found by a number", "pr": "#123", "hit": false },
+    { "name": "words around a number are no PR search", "pr": "deploy 123", "prs": ["acme/app#123"], "hit": false },
+    { "name": "more than 7 digits is no PR search", "pr": "12345678", "prs": ["acme/app#12345678"], "hit": false },
+    { "name": "spaces around the PR search do not count", "pr": "  #123 ", "prs": ["acme/app#123"], "hit": true }
   ]
 }

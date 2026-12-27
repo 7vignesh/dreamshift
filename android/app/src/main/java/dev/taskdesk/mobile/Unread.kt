@@ -2,13 +2,16 @@ package dev.taskdesk.mobile
 
 import dev.taskdesk.mobile.api.TaskItem
 
-/** Which tasks have news the person has not seen: web/unread.ts written again here (the iPhone's Unread.swift). `who` is the person id ("" in single-user mode). */
+/** Which tasks have news the person has not seen: web/unread.ts written again here (the iPhone's Unread.swift; cases in
+ *  web/unread.cases.json, run by UnreadTest, the web and the iPhone: change them together). `who` is the person id ("" in
+ *  single-user mode). */
 object Unread {
     /** Tasks whose news is older than this were read before the feature existed (2026-12-08 15:00 UTC). */
     const val FROM = 1_796_742_000_000.0
 
+    /** An archived chat and a messenger chat (WhatsApp, Telegram, the inbox manager: `channel`) are never bold. */
     fun isUnread(t: TaskItem, who: String): Boolean {
-        if (t.status == "archived") return false
+        if (t.status == "archived" || t.channel != null) return false
         val seen = t.seen?.get(who)
         if (seen == -1.0) return true
         return (t.viewAt ?: t.updatedAt) > (seen ?: FROM)

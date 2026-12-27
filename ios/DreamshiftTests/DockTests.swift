@@ -1,9 +1,71 @@
 import XCTest
 @testable import Dreamshift
 
-/// The open done card (web/dock.ts `movesOn`): a voice message in which nothing was said moves nothing on, while a
-/// voice message on its way does. The same rule as web/dock.test.ts and Android's DockTest.
+/// The open card and how past cards were answered: every case of web/dock.cases.json, the same cases web/dock.test.ts
+/// and Android's DockTest run; and the open done card (web/dock.ts `movesOn`).
 final class DockTests: XCTestCase {
+    /// A chat event of a case; `hidden` ones are left out, as the phone listener leaves out rewound events.
+    struct Event: Decodable {
+        var event: ChatEvent
+        var hidden: String?
+        init(from decoder: Decoder) throws {
+            event = try ChatEvent(from: decoder)
+            hidden = try decoder.container(keyedBy: Key.self).decodeIfPresent(String.self, forKey: .hidden)
+        }
+        enum Key: String, CodingKey { case hidden }
+    }
+    struct Cases: Decodable {
+        var open: [Open]
+        var readAnswer: [Read]
+        var sideQuestion: [Side]
+        var cardAnswers: [Answers]
+        var doneAnswers: [Dones]
+    }
+    struct Open: Decodable { var name: String; var me: String?; var open: String?; var events: [Event] }
+    struct Read: Decodable { var name: String; var options: [Option]; var text: String; var picked: [Int]; var note: String }
+    struct Side: Decodable { var name: String; var card: ChatEvent; var text: String; var side: Bool }
+    struct Answer: Decodable, Equatable { var evId: String; var picked: [Int]?; var note: String }
+    struct Answers: Decodable { var name: String; var answers: [String: Answer]; var events: [Event] }
+    struct Dones: Decodable { var name: String; var answers: [String: Answer]; var events: [Event] }
+
+    private func cases() throws -> Cases {
+        let url = try XCTUnwrap(Bundle(for: DockTests.self).url(forResource: "dock.cases", withExtension: "json"))
+        return try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url))
+    }
+
+    /// The chat's one pass (ChatModel.compute) over a case's events, as the phone gets them.
+    private func derived(_ events: [Event], me: String? = nil) -> ChatDerived {
+        ChatModel.compute(events.filter { $0.hidden == nil }.map(\.event), ChatInput(me: me), quotable: [:]).d
+    }
+
+    func testOpenCardSharedCases() throws {
+        let c = try cases()
+        XCTAssertGreaterThanOrEqual(c.open.count, 30)
+        for o in c.open {
+            XCTAssertEqual(derived(o.events, me: o.me).openCardId, o.open, o.name)
+        }
+    }
+
+    func testAnswersSharedCases() throws {
+        let c = try cases()
+        for r in c.readAnswer {
+            let got = PastAnswer.read(eventId: "", options: r.options, text: r.text)
+            XCTAssertEqual(got.picked, r.picked, r.name)
+            XCTAssertEqual(got.note, r.note, r.name)
+        }
+        for s in c.sideQuestion {
+            XCTAssertEqual(PastAnswer.sideQuestion(card: s.card, text: s.text), s.side, s.name)
+        }
+        for a in c.cardAnswers {
+            let got = derived(a.events).askAnswers.mapValues { Answer(evId: $0.eventId, picked: $0.picked, note: $0.note) }
+            XCTAssertEqual(got, a.answers, a.name)
+        }
+        for d in c.doneAnswers {
+            let got = derived(d.events).doneAnswers.mapValues { Answer(evId: $0.eventId, picked: nil, note: $0.note) }
+            XCTAssertEqual(got, d.answers, d.name)
+        }
+    }
+
     private func event(_ json: String) throws -> ChatEvent {
         try JSONDecoder().decode(ChatEvent.self, from: Data(json.utf8))
     }

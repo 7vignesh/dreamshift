@@ -1,0 +1,219 @@
+{
+  "about": "The open card and how past cards were answered (web/dock.ts, docs/cards.md). Run by web/dock.test.ts, the iPhone's DockTests and Android's DockTest: change the three together. \"open\": the one card the dock draws for a live chat (a question, else a decision stack, else a proposal, else the done card; null: none), `me` the viewer (multiplayer); web dockOf, iPhone ChatModel.compute, Android Cards.dockOf. The phones never get rewound (`hidden`) events: the iPhone's test leaves them out like the phone listener. \"readAnswer\": what a message after a card picked (option indexes) and the note after the pick. \"sideQuestion\": a message that asks something while a choice card stays open, which answers no card. \"cardAnswers\" / \"doneAnswers\": for each answered card the message that answered it (`evId`) and what it picked; cards not listed have none.",
+  "open": [
+    { "name": "only the newest open question shows; answered, closed, deciding and rewound ones leave", "open": "b", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build", "by": "person", "mode": "continue" },
+      { "id": "d1", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "a", "at": 3, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "x", "at": 4, "kind": "ask", "question": "x", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "y", "at": 5, "kind": "ask", "question": "y", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "closed": "not needed" },
+      { "id": "z", "at": 6, "kind": "ask", "question": "z", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "deciding": true },
+      { "id": "w", "at": 7, "kind": "ask", "question": "w", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "hidden": "rewound" },
+      { "id": "b", "at": 8, "kind": "ask", "question": "Name?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] } ] },
+    { "name": "a single open question", "open": "a", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build", "by": "person", "mode": "continue" },
+      { "id": "a", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] } ] },
+    { "name": "a proposal shows while no question is open", "open": "p", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "p", "at": 2, "kind": "ask", "question": "Merge with X?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "merge" } } ] },
+    { "name": "a question goes before a proposal", "open": "q", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "p", "at": 2, "kind": "ask", "question": "Merge with X?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "merge" } },
+      { "id": "q", "at": 3, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] } ] },
+    { "name": "an open decision stack shows while no question is open", "open": "s", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "s", "at": 2, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "open" }] } ] },
+    { "name": "a question goes before a decision stack", "open": "q", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "s", "at": 2, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "open" }] },
+      { "id": "q", "at": 3, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] } ] },
+    { "name": "a decision stack goes before the done card", "open": "s", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "s", "at": 3, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "open" }] } ] },
+    { "name": "a closed decision stack is no open card", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "s", "at": 2, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "open" }], "closed": "Closed by you" } ] },
+    { "name": "a done card closed by Back to Bots is no open card", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }], "closed": "Back to Bots" } ] },
+    { "name": "the done card stays open", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] } ] },
+    { "name": "the done card stays through a question only and the agent's answer", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "u2", "at": 3, "kind": "user", "text": "why?", "by": "person", "mode": "wait" },
+      { "id": "s1", "at": 4, "kind": "assistant", "text": "a" } ] },
+    { "name": "the done card stays through Explain", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "u2", "at": 3, "kind": "user", "text": "Explain", "by": "person", "mode": "continue", "explain": true } ] },
+    { "name": "a normal reply moves on: the done card folds", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "u2", "at": 3, "kind": "user", "text": "Now do Y", "by": "person", "mode": "continue" } ] },
+    { "name": "a done card whose step was chosen is not open", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }], "chosen": 0 } ] },
+    { "name": "a rewound reply does not move on", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "u2", "at": 3, "kind": "user", "text": "Now do Y", "by": "person", "mode": "continue", "hidden": "rewound" } ] },
+    { "name": "a system note (a restart) does not move on", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "u2", "at": 3, "kind": "user", "text": "restarted", "by": "system", "mode": "continue" } ] },
+    { "name": "Dreamshift's note of a merge moves on like the person's message", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "u2", "at": 3, "kind": "user", "text": "[Dreamshift: the person merged another chat into this one]", "by": "system", "mode": "continue", "handover": true } ] },
+    { "name": "a question the agent only answered (asks) keeps the done card", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "u2", "at": 3, "kind": "user", "text": "Why X?", "by": "person", "mode": "continue", "asks": true },
+      { "id": "s1", "at": 4, "kind": "assistant", "text": "Because." } ] },
+    { "name": "a voice message on its way answers the question before it at once", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "a", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "v", "at": 3, "kind": "user", "text": "", "by": "person", "mode": "continue", "voice": { "id": "w", "seconds": 4, "state": "pending" } } ] },
+    { "name": "a voice message in which nothing was said keeps the question", "open": "a", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "a", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "v", "at": 3, "kind": "user", "text": "", "by": "person", "mode": "continue", "voice": { "id": "w", "seconds": 4, "state": "empty" } } ] },
+    { "name": "a question after the voice message stays open", "open": "later", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "a", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "v", "at": 3, "kind": "user", "text": "", "by": "person", "mode": "continue", "voice": { "id": "w", "seconds": 4, "state": "pending" } },
+      { "id": "later", "at": 4, "kind": "ask", "question": "Name?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] } ] },
+    { "name": "a voice message in which nothing was said keeps the done card", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "v", "at": 3, "kind": "user", "text": "", "by": "person", "mode": "continue", "voice": { "id": "w", "seconds": 1, "state": "empty" } } ] },
+    { "name": "a voice message on its way moves the done card on", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "v", "at": 3, "kind": "user", "text": "", "by": "person", "mode": "continue", "voice": { "id": "w", "seconds": 1, "state": "pending" } } ] },
+    { "name": "a question only below an open question takes it off at once", "open": null, "events": [
+      { "id": "a", "at": 1, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "Hetzner" }, { "label": "OVH" }], "links": [], "commands": [] },
+      { "id": "m", "at": 2, "kind": "user", "text": "What does OVH cost?", "by": "person", "mode": "wait" } ] },
+    { "name": "a plain message below an open question takes it off at once", "open": null, "events": [
+      { "id": "a", "at": 1, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "Hetzner" }, { "label": "OVH" }], "links": [], "commands": [] },
+      { "id": "m", "at": 2, "kind": "user", "text": "Something else first", "by": "person", "mode": "continue" } ] },
+    { "name": "a message still on its way below an open question takes it off at once", "open": null, "events": [
+      { "id": "a", "at": 1, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "Hetzner" }, { "label": "OVH" }], "links": [], "commands": [] },
+      { "id": "m", "at": 2, "kind": "user", "text": "typed", "by": "person", "mode": "continue", "local": true } ] },
+    { "name": "Dreamshift's own message keeps the question", "open": "a", "events": [
+      { "id": "a", "at": 1, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "Hetzner" }, { "label": "OVH" }], "links": [], "commands": [] },
+      { "id": "m", "at": 2, "kind": "user", "text": "run", "by": "system", "mode": "continue" } ] },
+    { "name": "another agent's note keeps the question", "open": "a", "events": [
+      { "id": "a", "at": 1, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "Hetzner" }, { "label": "OVH" }], "links": [], "commands": [] },
+      { "id": "m", "at": 2, "kind": "user", "text": "go on", "by": "orchestrator", "mode": "continue" } ] },
+    { "name": "an Explain click keeps the question", "open": "a", "events": [
+      { "id": "a", "at": 1, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "Hetzner" }, { "label": "OVH" }], "links": [], "commands": [] },
+      { "id": "m", "at": 2, "kind": "user", "text": "?", "by": "person", "mode": "continue", "explain": true } ] },
+    { "name": "a card the agent puts up again after the message is open", "open": "again", "events": [
+      { "id": "a", "at": 1, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "Hetzner" }, { "label": "OVH" }], "links": [], "commands": [] },
+      { "id": "m", "at": 2, "kind": "user", "text": "Side question", "by": "person", "mode": "continue" },
+      { "id": "again", "at": 3, "kind": "ask", "question": "Hosting: what next?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] } ] },
+    { "name": "a message answers only the newest open question: an older card that waits for the computer stays", "open": "mac", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "go", "by": "person", "mode": "continue" },
+      { "id": "mac", "at": 2, "kind": "ask", "question": "Run this on your computer?", "options": [], "links": [], "commands": [{ "label": "Deploy", "command": "deploy.sh", "where": "mac" }] },
+      { "id": "q", "at": 3, "kind": "ask", "question": "Which region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "u2", "at": 4, "kind": "user", "text": "EU", "by": "person", "mode": "continue" } ] },
+    { "name": "the older card stays open also after the service marked the newer one", "open": "mac", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "go", "by": "person", "mode": "continue" },
+      { "id": "mac", "at": 2, "kind": "ask", "question": "Run this on your computer?", "options": [], "links": [], "commands": [{ "label": "Deploy", "command": "deploy.sh", "where": "mac" }] },
+      { "id": "q", "at": 3, "kind": "ask", "question": "Which region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "u2", "at": 4, "kind": "user", "text": "EU", "by": "person", "mode": "continue" } ] },
+    { "name": "a bug-report offer shows", "open": "bug", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "bug", "at": 2, "kind": "ask", "question": "Report this error to the Dreamshift team?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "bug", "report": "br_1" } } ] },
+    { "name": "a direct reply closes the bug offer, and a later skipped question does not bring it back", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "bug", "at": 2, "kind": "ask", "question": "Report this error to the Dreamshift team?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "bug", "report": "br_1" } },
+      { "id": "u2", "at": 3, "kind": "user", "text": "Fix that error directly", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 4, "kind": "ask", "question": "Which draft did you post?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "u3", "at": 5, "kind": "user", "text": "(skipped)", "by": "person", "mode": "continue" } ] },
+    { "name": "a done report closes the bug offer", "open": "d", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "bug", "at": 2, "kind": "ask", "question": "Report this error to the Dreamshift team?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "bug", "report": "br_1" } },
+      { "id": "d", "at": 3, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] } ] },
+    { "name": "a bug offer after the done report stays", "open": "bug2", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "d", "at": 2, "kind": "done", "summary": "Done.", "links": [], "nextSteps": [{ "label": "Go on", "kind": "here" }] },
+      { "id": "bug2", "at": 3, "kind": "ask", "question": "Report this error to the Dreamshift team?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "bug", "report": "br_2" } } ] },
+    { "name": "a bug offer stays when a plain question took the reply", "open": "bug", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "bug", "at": 2, "kind": "ask", "question": "Report this error to the Dreamshift team?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "bug", "report": "br_1" } },
+      { "id": "q", "at": 3, "kind": "ask", "question": "Which draft did you post?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "u2", "at": 4, "kind": "user", "text": "(skipped)", "by": "person", "mode": "continue" } ] },
+    { "name": "a merge proposal keeps waiting across plain messages", "open": "merge", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "merge", "at": 2, "kind": "ask", "question": "Merge with X?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "merge" } },
+      { "id": "u2", "at": 3, "kind": "user", "text": "More work", "by": "person", "mode": "continue" } ] },
+    { "name": "a teammate's message held for my OK goes before the agent's question", "me": "ann", "open": "held", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "held", "at": 3, "kind": "ask", "question": "Ben wrote: try the EU region", "options": [{ "label": "Allow", "reply": "teammate-allow" }, { "label": "Decline", "reply": "teammate-decline" }], "links": [], "commands": [], "proposal": { "kind": "teammate", "to": "ann", "from": "ben" } } ] },
+    { "name": "a teammate's held message shows only to the owner", "me": "cal", "open": "q", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "held", "at": 3, "kind": "ask", "question": "Ben wrote: try the EU region", "options": [{ "label": "Allow", "reply": "teammate-allow" }, { "label": "Decline", "reply": "teammate-decline" }], "links": [], "commands": [], "proposal": { "kind": "teammate", "to": "ann", "from": "ben" } } ] },
+    { "name": "a takeover offer shows to the person it is offered to", "me": "ben", "open": "offer", "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "offer", "at": 2, "kind": "ask", "question": "Take over X?", "options": [{ "label": "Take over", "reply": "takeover-yes" }, { "label": "No", "reply": "takeover-no" }], "links": [], "commands": [], "proposal": { "kind": "takeover", "to": "ben", "from": "ana" } } ] },
+    { "name": "a takeover offer does not show to anyone else", "me": "ana", "open": null, "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "a", "by": "person", "mode": "continue" },
+      { "id": "offer", "at": 2, "kind": "ask", "question": "Take over X?", "options": [{ "label": "Take over", "reply": "takeover-yes" }, { "label": "No", "reply": "takeover-no" }], "links": [], "commands": [], "proposal": { "kind": "takeover", "to": "ben", "from": "ana" } } ] }
+  ],
+  "readAnswer": [
+    { "name": "a reply picks its option", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "text": "Send", "picked": [0], "note": "" },
+    { "name": "the longer reply wins", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "text": "Send and archive", "picked": [1], "note": "" },
+    { "name": "a pick with a note: the note after it", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "text": "Send\n\nbut without the PS", "picked": [0], "note": "but without the PS" },
+    { "name": "several picked at once, with a note", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "text": "I pick several of the options:\n- Send\n- Send and archive\n\nboth please", "picked": [0, 1], "note": "both please" },
+    { "name": "a written answer picks nothing", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "text": "Why not tomorrow?", "picked": [], "note": "" },
+    { "name": "a reminder is no answer", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "text": "Later", "picked": [], "note": "" }
+  ],
+  "sideQuestion": [
+    { "name": "a question that picks nothing is a side question", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Region?", "options": [{ "label": "EU (Recommended)", "reply": "EU" }, { "label": "US" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [] }, "text": "What are the options again?", "side": true },
+    { "name": "a question about an option is a side question", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Region?", "options": [{ "label": "EU (Recommended)", "reply": "EU" }, { "label": "US" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [] }, "text": "Explain option 2 first?", "side": true },
+    { "name": "no question mark: a written answer", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Region?", "options": [{ "label": "EU (Recommended)", "reply": "EU" }, { "label": "US" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [] }, "text": "Go with US", "side": false },
+    { "name": "a pick", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Region?", "options": [{ "label": "EU (Recommended)", "reply": "EU" }, { "label": "US" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [] }, "text": "EU", "side": false },
+    { "name": "option + note is a pick, also with a question in the note", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Region?", "options": [{ "label": "EU (Recommended)", "reply": "EU" }, { "label": "US" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [] }, "text": "EU\n\nbut is it GDPR-safe?", "side": false },
+    { "name": "a question mark in code asks nothing", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Region?", "options": [{ "label": "EU (Recommended)", "reply": "EU" }, { "label": "US" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [] }, "text": "Run `ls ?` first", "side": false },
+    { "name": "a card that wants text takes the message as its answer", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Name?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "input": {} }, "text": "Maybe \"Atlas\"?", "side": false },
+    { "name": "a proposal has no side questions", "card": { "id": "c", "at": 1, "kind": "ask", "question": "Merge?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "merge" } }, "text": "Why?", "side": false },
+    { "name": "the answers of a card with several questions repeat its questions: an answer", "card": { "id": "c", "at": 1, "kind": "ask", "question": "How should the cap work?", "options": [{ "label": "Build it" }, { "label": "Not now" }], "links": [], "commands": [], "more": [{ "question": "What happens when all are past it?", "options": [{ "label": "Hold tasks" }] }] }, "text": "1. How should the cap work?\n→ Build it\n\n2. What happens when all are past it?\n→ Hold tasks", "side": false },
+    { "name": "a typed question on a card with several questions keeps it open", "card": { "id": "c", "at": 1, "kind": "ask", "question": "How should the cap work?", "options": [{ "label": "Build it" }, { "label": "Not now" }], "links": [], "commands": [], "more": [{ "question": "What happens when all are past it?", "options": [{ "label": "Hold tasks" }] }] }, "text": "What does the cap cost?", "side": true }
+  ],
+  "cardAnswers": [
+    { "name": "each answered card gets the next message of the person; a closed card none; an Explain click is no answer", "answers": { "q": { "evId": "u", "picked": [0], "note": "" }, "q3": { "evId": "u3", "picked": [], "note": "" } }, "events": [
+      { "id": "q", "at": 1, "kind": "ask", "question": "Send it?", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [], "answered": true },
+      { "id": "u", "at": 2, "kind": "user", "text": "Send", "by": "person", "mode": "continue" },
+      { "id": "q2", "at": 3, "kind": "ask", "question": "Gone?", "options": [], "links": [], "commands": [], "answered": true, "closed": "Replaced by a newer card." },
+      { "id": "q3", "at": 4, "kind": "ask", "question": "Explain first?", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [], "answered": true },
+      { "id": "x", "at": 5, "kind": "user", "text": "Explain this option", "by": "person", "mode": "wait", "explain": true },
+      { "id": "u3", "at": 6, "kind": "user", "text": "Wait for Bob", "by": "person", "mode": "continue" } ] },
+    { "name": "a card the orchestrator answered: no later message of the person is its answer", "answers": {}, "events": [
+      { "id": "o", "at": 1, "kind": "ask", "question": "Name it?", "options": [{ "label": "Send (Recommended)", "reply": "Send" }, { "label": "Send and archive" }, { "label": "Later", "kind": "remind", "at": "+2h" }], "links": [], "commands": [], "answered": true, "byOrchestrator": true },
+      { "id": "u", "at": 2, "kind": "user", "text": "Send", "by": "person", "mode": "continue" } ] },
+    { "name": "a side question the card stayed open for is not its answer: the pick after it is", "answers": { "q": { "evId": "pick", "picked": [1], "note": "" } }, "events": [
+      { "id": "q", "at": 1, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "side", "at": 2, "kind": "user", "text": "What do they cost?", "by": "person", "mode": "continue", "asks": true },
+      { "id": "s1", "at": 3, "kind": "assistant", "text": "EU is cheaper." },
+      { "id": "pick", "at": 4, "kind": "user", "text": "US", "by": "person", "mode": "continue" } ] },
+    { "name": "a written answer to a card that wants text counts, also when the agent only answered", "answers": { "t": { "evId": "named", "picked": [], "note": "" } }, "events": [
+      { "id": "t", "at": 1, "kind": "ask", "question": "Name?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true, "input": {} },
+      { "id": "named", "at": 2, "kind": "user", "text": "Atlas?", "by": "person", "mode": "continue", "asks": true } ] }
+  ],
+  "doneAnswers": [
+    { "name": "a picked step's message and its note; several steps at once; no step picked: none", "answers": { "d1": { "evId": "u1", "note": "and the trash too" }, "d2": { "evId": "u2", "note": "" } }, "events": [
+      { "id": "d1", "at": 1, "kind": "done", "summary": "Removed the old demo tasks.", "links": [], "nextSteps": [{ "label": "Check the archive", "kind": "here", "reply": "Check the archive" }, { "label": "Write the changelog", "kind": "here" }, { "label": "Docs page", "kind": "new", "prompt": "x" }], "chosen": 0 },
+      { "id": "u1", "at": 2, "kind": "user", "text": "Check the archive\n\nand the trash too", "by": "person", "mode": "continue" },
+      { "id": "d2", "at": 3, "kind": "done", "summary": "Done again.", "links": [], "nextSteps": [{ "label": "Check the archive", "kind": "here", "reply": "Check the archive" }, { "label": "Write the changelog", "kind": "here" }, { "label": "Docs page", "kind": "new", "prompt": "x" }], "chosen": 0, "chosenMany": [0, 1, 2] },
+      { "id": "u2", "at": 4, "kind": "user", "text": "Alice picked several next steps at once. Do all of them:\n1. Check the archive\n2. Write the changelog\n\n(Started as their own tasks: Docs page.)", "by": "person", "mode": "continue" },
+      { "id": "d3", "at": 5, "kind": "done", "summary": "Moved on.", "links": [], "nextSteps": [{ "label": "Check the archive", "kind": "here", "reply": "Check the archive" }, { "label": "Write the changelog", "kind": "here" }, { "label": "Docs page", "kind": "new", "prompt": "x" }] },
+      { "id": "u3", "at": 6, "kind": "user", "text": "Also rename the folder", "by": "person", "mode": "continue" } ] }
+  ]
+}

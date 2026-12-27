@@ -82,6 +82,9 @@ data class TaskItem(
     override val sideOf: String? = null,
     val createdAt: Double = 0.0,
     val channel: String? = null,
+    /** The GitHub pull requests the chat names ("owner/repo#123", lower case, server Task.prs): the chat list's search
+     *  finds the chat by them (SearchMatch.chatHit). Older servers leave it out of the phone's list. */
+    val prs: List<String>? = null,
     val contextWindow: Int? = null,
     /** Started from the system health notice ("Fix it", POST /api/system/fix). */
     val systemFix: Boolean? = null,

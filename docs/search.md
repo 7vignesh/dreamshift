@@ -36,6 +36,11 @@ chat (`web/find.ts`). The omnibox and the browser's address bar are address bars
 own behaviour. The server's archive search (`server/tasklist.ts`) uses the same terms and fold, so the phones and
 the web find the same archived chats.
 
+The chat lists also find a chat by a pull request its chat names (`Task.prs`, "owner/repo#123"): a search text that
+is "123", "#123", "repo#123", "owner/repo#123" or the PR's link (`web/prs.ts` `prQuery`/`hasPr`, ported as
+`SearchMatch.prQuery`/`hasPr`/`chatHit` on the iPhone and Android, the `pr` cases of `web/search.cases.json`). The
+phone's list carries `prs` for it.
+
 ## The field: one per platform
 
 - **Web and desktop**: `SearchField` from `web/ui.tsx` (`web/ui/SearchField.tsx`, styles in

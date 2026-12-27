@@ -6,6 +6,8 @@ paths:
   - "web/view.cases.json"
   - "android/app/src/main/java/dev/taskdesk/mobile/Dock.kt"
   - "web/dock.test.ts"
+  - "web/dock.cases.json"
+  - "web/chatrows.cases.json"
   - "android/app/src/main/java/dev/taskdesk/mobile/MultiAsk.kt"
   - "web/multiask.cases.json"
   - "android/app/src/main/java/dev/taskdesk/mobile/TodoRules.kt"

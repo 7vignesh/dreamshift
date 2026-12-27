@@ -1,19 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNREAD_FROM, boldRow, isUnread } from './unread.ts';
+import { readFileSync } from 'node:fs';
+import { UNREAD_FROM, boldRow, isUnread, type Seeable } from './unread.ts';
+
+// Every case of unread.cases.json, the same cases the iPhone (UnreadTests) and Android (UnreadTest) run.
+const file = JSON.parse(readFileSync(new URL('./unread.cases.json', import.meta.url), 'utf8')) as { from: number; cases: { name: string; who: string; task: Seeable; unread: boolean }[] };
+
+test('every case of unread.cases.json', () => {
+  assert.equal(file.from, UNREAD_FROM);
+  assert.ok(file.cases.length >= 10);
+  for (const c of file.cases) assert.equal(isUnread(c.task, c.who), c.unread, c.name);
+});
 
 const later = UNREAD_FROM + 1000;
-test('old tasks count as read', () => assert.equal(isUnread({ viewAt: UNREAD_FROM - 5 }, ''), false));
-test('news after the start is unread', () => assert.equal(isUnread({ viewAt: later }, ''), true));
-test('seen after the news is read', () => assert.equal(isUnread({ viewAt: later, seen: { '': later + 1 } }, ''), false));
-test('news after seen is unread again', () => assert.equal(isUnread({ viewAt: later + 5, seen: { '': later } }, ''), true));
-test('marked unread stays unread', () => assert.equal(isUnread({ viewAt: 1, seen: { '': -1 } }, ''), true));
-test('each person has their own', () => assert.equal(isUnread({ viewAt: later, seen: { a: later + 1 } }, 'b'), true));
-test('a working task is bold too', () => assert.equal(isUnread({ viewAt: later, busy: true }, ''), true));
-test('archived and chat tasks are never bold', () => {
-  assert.equal(isUnread({ viewAt: later, status: 'archived' }, ''), false);
-  assert.equal(isUnread({ viewAt: later, channel: 'whatsapp' }, ''), false);
-});
 test('the open row stays plain while its news shows', () => assert.equal(boldRow({ viewAt: later }, '', true), false));
 test('the open row turns bold when the person marks it unread', () => assert.equal(boldRow({ viewAt: 1, seen: { '': -1 } }, '', true), true));
 test('other unread rows are bold', () => assert.equal(boldRow({ viewAt: later }, '', false), true));

@@ -4439,7 +4439,7 @@ private struct HistorySearch: View {
     @State private var query = ""
     var body: some View {
         NavigationStack {
-            let found = SearchMatch.filter(tasks, query) { [$0.rowTitle, $0.cwd] }
+            let found = SearchMatch.terms(query).isEmpty ? tasks : tasks.filter { SearchMatch.chatHit([$0.rowTitle, $0.cwd], prs: $0.prs, query) }
             List {
                 ForEach(found) { task in
                     Button { dismiss(); open(task.id) } label: { Text(task.rowTitle, highlighting: query) }

@@ -240,6 +240,8 @@ targets:
         buildPhase: resources
       - path: ../web/readmark.cases.json  # the read mark (TaskPatch.seen), the same cases as Android's ReadMarkTest
         buildPhase: resources
+      - path: ../web/unread.cases.json  # which chats show bold (Unread.swift), the same cases as web/unread.test.ts and Android's UnreadTest
+        buildPhase: resources
       - path: ../web/picker.cases.json  # elements picked in the preview, the same cases as web/picker.test.ts
         buildPhase: resources
       - path: ../shared/feed/workline.cases.json  # the working line and the step list, the same cases as shared/feed/workline.test.ts
@@ -297,6 +299,10 @@ targets:
       - path: ../web/issues.cases.json  # the To-dos Display rules, the same cases as web/issues.test.ts
         buildPhase: resources
       - path: ../web/cardfold.cases.json  # the open card's fold, the same cases as web/dock.test.ts
+        buildPhase: resources
+      - path: ../web/dock.cases.json  # the open card and how past cards were answered (DockTests), the same cases as web/dock.test.ts and Android's DockTest
+        buildPhase: resources
+      - path: ../web/chatrows.cases.json  # the chat's rows in order (ChatRowsTests), the same cases as web/chatitems.test.ts and Android's ChatRowsTest
         buildPhase: resources
       - path: ../web/headline.cases.json  # Markdown marks out of a line (noMarks), the same cases as web/headline.test.ts
         buildPhase: resources

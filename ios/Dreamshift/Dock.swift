@@ -1469,6 +1469,23 @@ enum DockRules {
         e.kind == "user" && (e.handover == true || (e.by != "system" && e.by != "orchestrator")) && e.explain != true && e.asks != true && e.mode != "wait" && e.voice?.state != "empty"
     }
 
+    /// A person's message below an open card closes it (web/dock.ts `closesCard`): any message, also a question the
+    /// agent only answers or a voice message still on its way; not an Explain, not Dreamshift's or an agent's messages,
+    /// not a voice message in which nothing was said.
+    static func closesCard(_ e: ChatEvent) -> Bool {
+        e.kind == "user" && e.explain != true && e.by == "person" && e.voice?.state != "empty"
+    }
+
+    /// The question card a person's message below it answers (web/dock.ts `answeredBelow`): the newest question card
+    /// (not a proposal) above their last message. It leaves the dock at once, before Dreamshift marks it answered, and
+    /// shows right above that message; an older open card (one that waits for the computer) stays open. The cases of
+    /// web/dock.cases.json "open" and web/chatrows.cases.json.
+    static func answeredBelow(_ events: [ChatEvent]) -> Set<String> {
+        guard let last = events.lastIndex(where: closesCard),
+              let card = events[..<last].last(where: { $0.kind == "ask" && $0.proposal == nil }) else { return [] }
+        return [card.id]
+    }
+
     /// Open bug-report offer cards (`proposal.kind == "bug"`) superseded by a later `done` card or by a person's direct
     /// message while no plain question card consumed that message (web/dock.ts `supersededBugOffers`).
     static func supersededBugOffers(_ events: [ChatEvent]) -> Set<String> {

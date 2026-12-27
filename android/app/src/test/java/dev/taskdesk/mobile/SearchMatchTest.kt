@@ -2,6 +2,7 @@ package dev.taskdesk.mobile
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
@@ -37,6 +38,13 @@ class SearchMatchTest {
                 "text" in o -> {
                     val want = o["ranges"]!!.jsonArray.map { r -> r.jsonArray.map { it.jsonPrimitive.int } }
                     assertEquals(name, want, SearchMatch.highlight(s("text"), s("q")).map { listOf(it.start, it.end) })
+                }
+                "pr" in o -> {
+                    // The chat list finds a chat by its pull request too (web/prs.ts, TaskListScreen).
+                    val prs = o["prs"]?.jsonArray?.map { it.jsonPrimitive.content }
+                    val want = o["hit"]!!.jsonPrimitive.boolean
+                    assertEquals(name, want, SearchMatch.prQuery(s("pr"))?.let { SearchMatch.hasPr(prs, it) } ?: false)
+                    assertEquals(name, want, SearchMatch.chatHit(listOf("Unrelated title"), prs, SearchMatch.terms(s("pr")), SearchMatch.prQuery(s("pr"))))
                 }
                 else -> fail("unknown case $name")
             }

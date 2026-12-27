@@ -1,0 +1,69 @@
+{
+  "about": "The chat's rows in order (web/chatitems.ts toItems, iPhone ChatModel.compute, Android chatRows in ui/ChatScreen.kt). Run by web/chatitems.test.ts, the iPhone's ChatRowsTests and Android's ChatRowsTest: change the three together. `rows`: the ids of the events the chat shows, in order (a group of steps as its steps' ids). An answered card (a question card, or a decision stack that waits for nothing) stays where it was while it was open: right above the message that answered it, not above what the agent wrote after asking. The cases have no open card and no message that only picked an option (those show in the dock and on their card). The phones never get rewound (`hidden`) events: the iPhone's test leaves them out like the phone listener.",
+  "cases": [
+    { "name": "an answered card shows right above the reply that answered it, not above the agent's text after asking", "rows": ["u1", "a1", "a2", "q", "u2"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "a1", "at": 2, "kind": "assistant", "text": "Which region?" },
+      { "id": "q", "at": 3, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "a2", "at": 4, "kind": "assistant", "text": "I wait for your answer." },
+      { "id": "u2", "at": 5, "kind": "user", "text": "Take the one in Europe", "by": "person", "mode": "continue" } ] },
+    { "name": "a card a message answered before the service marks it moves above the message too", "rows": ["u1", "a1", "q", "u2"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "Tell me when you know." },
+      { "id": "u2", "at": 4, "kind": "user", "text": "Take the one in Europe", "by": "person", "mode": "continue" } ] },
+    { "name": "an answered card without a reply after it stays where it was", "rows": ["u1", "q", "a1"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "Going on." } ] },
+    { "name": "steps between the card and the reply stay where they are", "rows": ["u1", "t1", "t2", "a1", "q", "u2"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "t1", "at": 3, "kind": "tool", "name": "Read" },
+      { "id": "t2", "at": 4, "kind": "tool", "name": "Bash" },
+      { "id": "a1", "at": 5, "kind": "assistant", "text": "Looked around." },
+      { "id": "u2", "at": 6, "kind": "user", "text": "Take the one in Europe", "by": "person", "mode": "continue" } ] },
+    { "name": "a closed decision stack shows above the next reply", "rows": ["u1", "a1", "s", "u2"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "s", "at": 2, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "done" }], "closed": "Closed by you" },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "On it." },
+      { "id": "u2", "at": 4, "kind": "user", "text": "And the docs", "by": "person", "mode": "continue" } ] },
+    { "name": "a decision stack whose cards are all decided shows above the next reply", "rows": ["u1", "a1", "s", "u2"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "s", "at": 2, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "done" }] },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "On it." },
+      { "id": "u2", "at": 4, "kind": "user", "text": "And the docs", "by": "person", "mode": "continue" } ] },
+    { "name": "a closed decision stack without a reply after it goes to the end", "rows": ["u1", "a1", "s"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "s", "at": 2, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "done" }], "closed": "Closed by you" },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "On it." } ] },
+    { "name": "Dreamshift's message that sends the stack's decisions brings it too", "rows": ["u1", "a1", "s", "flush"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Go", "by": "person", "mode": "continue" },
+      { "id": "s", "at": 2, "kind": "stack", "title": "Decisions", "cards": [{ "id": "s-c1", "question": "Ship it?", "options": [{ "label": "Yes" }, { "label": "No" }], "rev": 1, "state": "done" }] },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "Prepared 1 decision." },
+      { "id": "flush", "at": 4, "kind": "user", "text": "Decisions: s-c1 Yes", "by": "system", "mode": "continue" } ] },
+    { "name": "a voice message on its way answers the card above it", "rows": ["u1", "a1", "q", "v"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [] },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "Tell me when you know." },
+      { "id": "v", "at": 4, "kind": "user", "text": "", "by": "person", "mode": "continue", "voice": { "id": "w", "seconds": 3, "state": "pending" } } ] },
+    { "name": "a rewound reply does not move the card", "rows": ["u1", "q", "a1"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "q", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "Going on." },
+      { "id": "u2", "at": 4, "kind": "user", "text": "Take the one in Europe", "by": "person", "mode": "continue", "hidden": "rewound" } ] },
+    { "name": "a bug-report offer a direct reply closed shows above that reply", "rows": ["u1", "a1", "bug", "u2"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "bug", "at": 2, "kind": "ask", "question": "Report this error to the Dreamshift team?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "proposal": { "kind": "bug", "report": "br_1" } },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "The build failed." },
+      { "id": "u2", "at": 4, "kind": "user", "text": "Fix that error directly", "by": "person", "mode": "continue" } ] },
+    { "name": "each answered card goes above its own reply", "rows": ["u1", "a1", "q1", "u2", "a2", "q2", "u3"], "events": [
+      { "id": "u1", "at": 1, "kind": "user", "text": "Build it", "by": "person", "mode": "continue" },
+      { "id": "q1", "at": 2, "kind": "ask", "question": "Region?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "a1", "at": 3, "kind": "assistant", "text": "Noted the question." },
+      { "id": "u2", "at": 4, "kind": "user", "text": "Take the one in Europe", "by": "person", "mode": "continue" },
+      { "id": "q2", "at": 5, "kind": "ask", "question": "Name?", "options": [{ "label": "EU" }, { "label": "US" }], "links": [], "commands": [], "answered": true },
+      { "id": "a2", "at": 6, "kind": "assistant", "text": "Noted that too." },
+      { "id": "u3", "at": 7, "kind": "user", "text": "Call it Atlas please", "by": "person", "mode": "continue" } ] }
+  ]
+}

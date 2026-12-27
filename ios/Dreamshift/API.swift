@@ -230,6 +230,9 @@ struct TaskItem: Codable, Identifiable, Equatable {
     var placeWait: PlaceWait?
     var contextWindow: Int?
     var channel: String?
+    /// The GitHub pull requests the chat names ("owner/repo#123", lower case, server Task.prs): the chat list's search
+    /// finds the chat by them (SearchMatch.chatHit). Older servers leave it out of the phone's list.
+    var prs: [String]?
     /// A side chat's parent. Projects and the chat list group the tabs under it.
     var sideOf: String?
 

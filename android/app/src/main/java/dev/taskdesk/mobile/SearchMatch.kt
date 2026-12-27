@@ -220,4 +220,48 @@ object SearchMatch {
             .sortedWith(compareBy<Triple<T, Int, Int>> { it.second }.thenBy { it.third })
             .map { it.first }
     }
+
+    /** A search that names one pull request (web/prs.ts `PrQuery`). */
+    data class PrQuery(val num: Int, val repo: String? = null, val name: String? = null)
+
+    private val PR_URL = Regex("https?://github\\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/([0-9]+)", RegexOption.IGNORE_CASE)
+    private val PR_REF = Regex("^(?:(?:([A-Za-z0-9_.-]+)/)?([A-Za-z0-9_.-]+))?#([0-9]{1,7})$")
+    private val PR_NUM = Regex("^([0-9]{1,7})$")
+
+    /**
+     * A search that names one pull request (web/prs.ts `prQuery`): "123", "#123", "repo#123", "owner/repo#123" or the
+     * PR's link; null for any other text. The chat list finds a chat by the PRs its chat names (`TaskItem.prs`,
+     * "owner/repo#123" in lower case) as well as by its words, like the web's sidebar search. The `pr` cases of
+     * web/search.cases.json.
+     */
+    fun prQuery(q: String): PrQuery? {
+        val s = q.trim()
+        PR_URL.find(s)?.let { m ->
+            val num = m.groupValues[3].toIntOrNull() ?: return null
+            return PrQuery(num, repo = "${m.groupValues[1]}/${m.groupValues[2]}".lowercase())
+        }
+        PR_REF.find(s)?.let { m ->
+            val num = m.groupValues[3].toIntOrNull() ?: return null
+            val owner = m.groupValues[1].ifEmpty { null }
+            val name = m.groupValues[2].ifEmpty { null }
+            return if (owner != null && name != null) PrQuery(num, repo = "$owner/$name".lowercase()) else PrQuery(num, name = name?.lowercase())
+        }
+        return PR_NUM.find(s)?.groupValues?.get(1)?.toIntOrNull()?.let { PrQuery(it) }
+    }
+
+    /** Whether one of the chat's PRs is the one searched for (web/prs.ts `hasPr`). */
+    fun hasPr(prs: List<String>?, q: PrQuery): Boolean = prs.orEmpty().any { p ->
+        val at = p.lastIndexOf('#')
+        if (at < 0 || p.substring(at + 1).toIntOrNull() != q.num) return@any false
+        val repo = p.substring(0, at)
+        when {
+            q.repo != null -> repo == q.repo
+            q.name != null -> repo.endsWith("/${q.name}")
+            else -> true
+        }
+    }
+
+    /** A chat found by the search text: by its words (`fields`, the search's `terms`) or, for a text that names a PR, by its PRs. */
+    fun chatHit(fields: List<String?>, prs: List<String>?, terms: List<String>, pr: PrQuery?): Boolean =
+        matchesTerms(fields, terms) || (pr != null && hasPr(prs, pr))
 }

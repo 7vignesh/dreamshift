@@ -301,6 +301,7 @@ fun TaskListScreen(
     else if (searching && pick == null) androidx.activity.compose.BackHandler { closeSearch() }
     // Chat rows keep their existing order and are filtered by the shared search terms.
     val terms = dev.taskdesk.mobile.SearchMatch.terms(query)
+    val pr = dev.taskdesk.mobile.SearchMatch.prQuery(query)
     LaunchedEffect(segment, query) {
         if (segment == Segment.ARCHIVE && pick == null) {
             val q = query.trim()
@@ -451,8 +452,9 @@ fun TaskListScreen(
                 listShow == dev.taskdesk.mobile.ListStatus.Show.ERROR && error != null ->
                     Text(error, color = p.danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
-            // The title the row shows is searched too (a Bot's name, #6395), so a title copied from the row finds its chat.
-            val found = { t: TaskItem -> dev.taskdesk.mobile.SearchMatch.matchesTerms(listOf(t.title, dev.taskdesk.mobile.RowStatus.title(t), t.cwd), terms) }
+            // The title the row shows is searched too (a Bot's name, #6395), so a title copied from the row finds its chat;
+            // and a pull request the chat names ("#123", "repo#123", its link; web/prs.ts), like the web's sidebar search.
+            val found = { t: TaskItem -> dev.taskdesk.mobile.SearchMatch.chatHit(listOf(t.title, dev.taskdesk.mobile.RowStatus.title(t), t.cwd), t.prs, terms, pr) }
             val rows = listFor(shown, segment, workingChip = workingChip, smartOrder = smartOrder, botsOn = botsOn, viewer = viewer).filter { it.second.id !in hidden && found(it.second) }
             val pinWho = viewer.person ?: ""
             val sections = sectionsWithPins(rows, tasks.filter { it.id !in hidden && found(it) }, segment, pinWho)

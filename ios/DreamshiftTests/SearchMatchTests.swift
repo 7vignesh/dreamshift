@@ -17,6 +17,9 @@ final class SearchMatchTests: XCTestCase {
         var score: Int?
         var text: String?
         var ranges: [[Int]]?
+        var pr: String?
+        var prs: [String]?
+        var hit: Bool?
     }
 
     func testCases() throws {
@@ -35,6 +38,10 @@ final class SearchMatchTests: XCTestCase {
             } else if let text = c.text {
                 let got = SearchMatch.highlight(text, c.q ?? "").map { [$0.lowerBound, $0.upperBound] }
                 XCTAssertEqual(got, c.ranges ?? [], c.name)
+            } else if let pr = c.pr {
+                // The chat list finds a chat by its pull request too (web/prs.ts, TaskListView).
+                XCTAssertEqual(SearchMatch.prQuery(pr).map { SearchMatch.hasPr(c.prs, $0) } ?? false, c.hit, c.name)
+                XCTAssertEqual(SearchMatch.chatHit(["Unrelated title"], prs: c.prs, pr), c.hit, c.name)
             } else {
                 XCTFail("unknown case \(c.name)")
             }

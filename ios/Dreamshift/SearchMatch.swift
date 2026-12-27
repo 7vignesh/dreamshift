@@ -261,4 +261,54 @@ enum SearchMatch {
         }
         return scored.sorted { $0.score != $1.score ? $0.score < $1.score : $0.at < $1.at }.map { $0.item }
     }
+
+    // MARK: Pull requests
+
+    /// A search that names one pull request (web/prs.ts `prQuery`): "123", "#123", "repo#123", "owner/repo#123" or the
+    /// PR's link. The chat lists find a chat by the PRs its chat names (`TaskItem.prs`, "owner/repo#123" in lower case)
+    /// as well as by its words, like the web's sidebar search. The `pr` cases of web/search.cases.json.
+    struct PrQuery: Equatable { var num: Int; var repo: String?; var name: String? }
+
+    private static let prURL = try! NSRegularExpression(pattern: #"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/([0-9]+)"#, options: [.caseInsensitive])
+    private static let prRef = try! NSRegularExpression(pattern: #"^(?:(?:([A-Za-z0-9_.-]+)/)?([A-Za-z0-9_.-]+))?#([0-9]{1,7})$"#)
+    private static let prNum = try! NSRegularExpression(pattern: #"^([0-9]{1,7})$"#)
+
+    static func prQuery(_ q: String) -> PrQuery? {
+        let s = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ns = s as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        func group(_ m: NSTextCheckingResult, _ i: Int) -> String? {
+            let r = m.range(at: i)
+            return r.location == NSNotFound ? nil : ns.substring(with: r)
+        }
+        if let m = prURL.firstMatch(in: s, range: all) {
+            guard let num = Int(group(m, 3) ?? "") else { return nil }
+            return PrQuery(num: num, repo: "\(group(m, 1) ?? "")/\(group(m, 2) ?? "")".lowercased(), name: nil)
+        }
+        if let m = prRef.firstMatch(in: s, range: all), let num = Int(group(m, 3) ?? "") {
+            let owner = group(m, 1).flatMap { $0.isEmpty ? nil : $0 }, name = group(m, 2).flatMap { $0.isEmpty ? nil : $0 }
+            if let owner, let name { return PrQuery(num: num, repo: "\(owner)/\(name)".lowercased(), name: nil) }
+            return PrQuery(num: num, repo: nil, name: name?.lowercased())
+        }
+        if let m = prNum.firstMatch(in: s, range: all), let num = Int(group(m, 1) ?? "") { return PrQuery(num: num, repo: nil, name: nil) }
+        return nil
+    }
+
+    /// Whether one of the chat's PRs is the one searched for (web/prs.ts `hasPr`).
+    static func hasPr(_ prs: [String]?, _ q: PrQuery) -> Bool {
+        (prs ?? []).contains { p in
+            guard let at = p.lastIndex(of: "#"), Int(p[p.index(after: at)...]) == q.num else { return false }
+            let repo = String(p[..<at])
+            if let r = q.repo { return repo == r }
+            if let n = q.name { return repo.hasSuffix("/" + n) }
+            return true
+        }
+    }
+
+    /// A chat found by the search text: by its words (`fields`) or, for a text that names a PR, by its PRs.
+    static func chatHit(_ fields: [String?], prs: [String]?, _ q: String) -> Bool {
+        if matches(fields, q) { return true }
+        guard let pr = prQuery(q) else { return false }
+        return hasPr(prs, pr)
+    }
 }

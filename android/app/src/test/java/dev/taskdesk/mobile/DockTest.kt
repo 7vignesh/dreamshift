@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
-/** The cases of web/dock.test.ts: the phone opens and folds cards exactly like the web and the iPhone. */
+/** The cases of web/dock.cases.json and the rest of web/dock.test.ts: the phone opens and folds cards exactly like the web and the iPhone. */
 class DockTest {
     private var n = 0
     private fun id() = "e${++n}"
@@ -30,55 +30,14 @@ class DockTest {
         ChatEvent(id(), kind = "done", summary = "Done.", nextSteps = steps, chosen = chosen)
     private fun said(text: String) = ChatEvent(id(), kind = "assistant", text = text)
 
-    @Test fun openQuestionFirstOnlyTheNewest() {
-        val a = ask("Region?")
-        val b = ask("Name?", input = InputField("A name"))
-        val gone = listOf(ask("x", answered = true), ask("y", closed = "not needed"), ask("z", deciding = true), ask("w", hidden = "rewound"))
-        val d = Cards.dockOf(listOf(user("Build"), done(), a) + gone + b, true)
-        assertEquals(b.id, d.ask?.id)
-        assertEquals(a.id, Cards.dockOf(listOf(user("Build"), a), true).ask?.id)
-        assertNull(d.done)
-        assertNull(d.proposal)
-    }
-
-    @Test fun proposalOnlyWithoutQuestionsArchivedHasNone() {
-        val p = ask("Merge with X?", proposal = Proposal("merge"))
-        assertEquals(p.id, Cards.dockOf(listOf(user("a"), p), true).proposal?.id)
+    /** An archived chat has no open card, but a takeover offered to me (the live dock is in web/dock.cases.json "open"). */
+    @Test fun archivedHasNoDockButATakeoverOfferedToMe() {
         val q = ask("Region?")
-        val both = Cards.dockOf(listOf(user("a"), p, q), true)
-        assertNull(both.proposal)
-        assertEquals(q.id, both.ask?.id)
         assertEquals(Dock(), Cards.dockOf(listOf(user("a"), q), false))
-        // A takeover offered to me stays on an archived task (web/dock.test.ts).
         val offer = ask("Take over X?", proposal = Proposal("takeover", to = "ben"))
         assertEquals(offer.id, Cards.dockOf(listOf(user("a"), q, offer), false, "ben").proposal?.id)
         assertNull(Cards.dockOf(listOf(user("a"), q, offer), false, "ana").proposal)
         assertNull(Cards.dockOf(listOf(user("a"), q, offer), false).proposal)
-    }
-
-    @Test fun doneCardStaysThroughSideQuestions() {
-        val d = done()
-        assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d))?.id)
-        assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("why?", mode = "wait"), said("a")))?.id)
-        assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("Explain", explain = true)))?.id)
-        assertNull(Cards.openDoneOf(listOf(user("a"), d, user("Now do Y"))))
-        assertNull(Cards.openDoneOf(listOf(user("a"), done(chosen = 0))))
-        assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("Now do Y", hidden = "rewound")))?.id)
-        assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("restarted", by = "system")))?.id)
-        assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("Why X?", asks = true), said("Because.")))?.id)
-    }
-
-    @Test fun doneCardClosedByBackToBotsIsNotOpen() {
-        val d = ChatEvent(id(), kind = "done", summary = "Done.", closed = "Back to Bots")
-        assertNull(Cards.openDoneOf(listOf(user("a"), d)))
-    }
-
-    @Test fun emptyVoiceDoesNotCloseDoneCard() {
-        val d = done()
-        assertEquals(d.id, Cards.openDoneOf(listOf(user("a"), d, user("", voice = "empty")))?.id)
-        // A voice message on its way moves on, as it answers a question card before it.
-        assertNull(Cards.openDoneOf(listOf(user("a"), d, user("", voice = "pending"))))
-        assertNull(Cards.openDoneOf(listOf(user("a"), d, user("more"))))
     }
 
     @Test fun archiveUnderTheLastText() {
@@ -120,83 +79,15 @@ class DockTest {
         assertNull(Cards.doneSteps(emptyList()).primary)
     }
 
-    @Test fun readsAnswers() {
-        val opts = listOf(Option("Send (Recommended)", reply = "Send"), Option("Send and archive"), Option("Later", kind = "remind", at = "+2h"))
-        assertEquals(listOf(0) to "", Cards.readAnswer(opts, "Send"))
-        assertEquals(listOf(1) to "", Cards.readAnswer(opts, "Send and archive"))
-        assertEquals(listOf(0) to "but without the PS", Cards.readAnswer(opts, "Send\n\nbut without the PS"))
-        assertEquals(listOf(0, 1) to "both please", Cards.readAnswer(opts, "I pick several of the options:\n- Send\n- Send and archive\n\nboth please"))
-        assertEquals(emptyList<Int>() to "", Cards.readAnswer(opts, "Why not tomorrow?"))
-        assertEquals(emptyList<Int>() to "", Cards.readAnswer(opts, "Later"))
+    @Test fun combinesSeveralPicks() {
         assertEquals("I pick several of the options:\n- Send\n- Send and archive", Cards.combine(listOf("Send", "Send and archive")))
         assertEquals("Send", Cards.combine(listOf("Send")))
-
-        val evs = listOf(
-            ChatEvent("q", kind = "ask", question = "Send it?", options = opts, answered = true),
-            ChatEvent("u", kind = "user", text = "Send", by = "person", mode = "continue"),
-            ChatEvent("q2", kind = "ask", question = "Gone?", options = emptyList(), answered = true, closed = "Replaced by a newer card."),
-            ChatEvent("q3", kind = "ask", question = "Explain first?", options = opts, answered = true),
-            ChatEvent("x", kind = "user", text = "Explain this option", by = "person", mode = "wait", explain = true),
-            ChatEvent("u3", kind = "user", text = "Wait for Bob", by = "person", mode = "continue"),
-        )
-        val a = Cards.cardAnswers(evs)
-        assertEquals(Cards.Answer("u", "Send", listOf(0), ""), a["q"])
-        assertNull(a["q2"])
-        assertEquals(Cards.Answer("u3", "Wait for Bob", emptyList(), ""), a["q3"])
-    }
-
-    @Test fun doneAnswers() {
-        val steps = listOf(NextStep("Check the archive", kind = "here", reply = "Check the archive"), NextStep("Write the changelog"), NextStep("Docs page", kind = "new", prompt = "x"))
-        val evs = listOf(
-            ChatEvent("d1", kind = "done", summary = "Removed the old demo tasks.", nextSteps = steps, chosen = 0),
-            ChatEvent("u1", kind = "user", text = "Check the archive\n\nand the trash too", by = "person", mode = "continue"),
-            ChatEvent("d2", kind = "done", summary = "Done again.", nextSteps = steps, chosen = 0, chosenMany = listOf(0, 1, 2)),
-            ChatEvent("u2", kind = "user", text = "Alice picked several next steps at once. Do all of them:\n1. Check the archive\n2. Write the changelog\n\n(Started as their own tasks: Docs page.)", by = "person", mode = "continue"),
-            ChatEvent("d3", kind = "done", summary = "Moved on.", nextSteps = steps),
-            ChatEvent("u3", kind = "user", text = "Also rename the folder", by = "person", mode = "continue"),
-        )
-        val a = Cards.doneAnswers(evs)
-        assertEquals(Cards.DoneAnswer("u1", "and the trash too"), a["d1"])
-        assertEquals(Cards.DoneAnswer("u2", ""), a["d2"])
-        assertNull(a["d3"])
-    }
-
-    @Test fun sideQuestionAnswersNothing() {
-        val card = ask("Region?", options = listOf(Option("EU (Recommended)", reply = "EU"), Option("US"), Option("Later", kind = "remind", at = "+2h")))
-        assertEquals(true, Cards.sideQuestion(card, "What are the options again?"))
-        assertEquals(true, Cards.sideQuestion(card, "Explain option 2 first?"))
-        assertEquals(false, Cards.sideQuestion(card, "Go with US"))
-        assertEquals(false, Cards.sideQuestion(card, "EU"))
-        assertEquals(false, Cards.sideQuestion(card, "EU\n\nbut is it GDPR-safe?"))
-        assertEquals(false, Cards.sideQuestion(card, "Run `ls ?` first"))
-        assertEquals(false, Cards.sideQuestion(ask("Name?", input = InputField()), "Maybe \"Atlas\"?"))
-        assertEquals(false, Cards.sideQuestion(ask("Merge?", proposal = Proposal(kind = "merge")), "Why?"))
-    }
-
-    @Test fun sideQuestionIsNotTheCardsAnswerThePickAfterItIs() {
-        val q = ask("Region?", answered = true)
-        val side = user("What do they cost?", asks = true)
-        val pick = user("US")
-        val a = Cards.cardAnswers(listOf(q, side, said("EU is cheaper."), pick))
-        assertEquals(pick.id, a[q.id]?.evId)
-        assertEquals(listOf(1), a[q.id]?.picked)
-        // A card that wants text still takes the message as its answer, also when the agent only answered.
-        val t = ask("Name?", answered = true, input = InputField())
-        val named = user("Atlas?", asks = true)
-        assertEquals(named.id, Cards.cardAnswers(listOf(t, named))[t.id]?.evId)
-        // A card the orchestrator answered: no later message of the person is its answer.
-        val o = ask("Region?", answered = true).copy(byOrchestrator = true)
-        assertNull(Cards.cardAnswers(listOf(o, user("EU")))[o.id])
     }
 
     @Test fun voiceMessageOnItsWayAnswersTheCardBefore() {
         val a = ask("Region?")
         val pending = user("", voice = "pending")
         assertEquals(setOf(a.id), Cards.voiceAnswered(listOf(user("a"), a, pending)))
-        assertNull(Cards.dockOf(listOf(user("a"), a, pending), true).ask)
-        assertEquals(a.id, Cards.dockOf(listOf(user("a"), a, user("EU", voice = "empty")), true).ask?.id)
-        val later = ask("Name?")
-        assertEquals(later.id, Cards.dockOf(listOf(user("a"), a, pending, later), true).ask?.id)
         assertEquals(emptySet<String>(), Cards.voiceAnswered(listOf(ask("Merge?", proposal = Proposal("merge")), pending)))
         assertEquals(emptySet<String>(), Cards.voiceAnswered(listOf(a, user("", explain = true, voice = "pending"))))
     }
@@ -259,18 +150,35 @@ class DockTest {
         }
     }
 
-    @Test fun bugOfferClosesOnDirectReplyOrDoneButStaysBehindPlainQuestionAnswer() {
-        val bug = ask("Report this error?", proposal = Proposal("bug"))
-        assertEquals(bug.id, Cards.dockOf(listOf(user("a"), bug), true).proposal?.id)
-        val q = ask("Which draft?", answered = true)
-        assertNull(Cards.dockOf(listOf(user("a"), bug, user("Fix that error directly"), q, user("(skipped)")), true).proposal)
-        val d = done()
-        assertNull(Cards.dockOf(listOf(user("a"), bug, d), true).proposal)
-        assertEquals(d.id, Cards.dockOf(listOf(user("a"), bug, d), true).done?.id)
-        val bugAfterDone = ask("Report this error?", proposal = Proposal("bug"))
-        assertEquals(bugAfterDone.id, Cards.dockOf(listOf(user("a"), d, bugAfterDone), true).proposal?.id)
-        assertEquals(bug.id, Cards.dockOf(listOf(user("a"), bug, q, user("(skipped)")), true).proposal?.id)
-        val merge = ask("Merge with X?", proposal = Proposal("merge"))
-        assertEquals(merge.id, Cards.dockOf(listOf(user("a"), merge, user("More work")), true).proposal?.id)
+    /** Every case of web/dock.cases.json (the test resources include web/), like the web (dock.test.ts) and the iPhone
+     *  (DockTests): the open card of a live chat, what a message after a card picked, side questions, and how past cards
+     *  were answered. */
+    @Test fun dockSharedCases() {
+        val file = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.classLoader!!.getResource("dock.cases.json")!!.readText()).jsonObject
+        fun events(o: kotlinx.serialization.json.JsonObject) = o["events"]!!.jsonArray.map { dev.taskdesk.mobile.api.json.decodeFromJsonElement(ChatEvent.serializer(), it) }
+        fun name(o: kotlinx.serialization.json.JsonObject) = o["name"]!!.jsonPrimitive.content
+        fun ints(e: kotlinx.serialization.json.JsonElement?) = e?.jsonArray?.map { it.jsonPrimitive.int }.orEmpty()
+        val open = file["open"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(open.size >= 30)
+        for (o in open) {
+            val me = o["me"]?.jsonPrimitive?.contentOrNull
+            assertEquals(name(o), o["open"]?.jsonPrimitive?.contentOrNull, Cards.dockOf(events(o), true, me).card?.id)
+        }
+        for (c in file["readAnswer"]!!.jsonArray.map { it.jsonObject }) {
+            val options = c["options"]!!.jsonArray.map { dev.taskdesk.mobile.api.json.decodeFromJsonElement(Option.serializer(), it) }
+            assertEquals(name(c), ints(c["picked"]) to c["note"]!!.jsonPrimitive.content, Cards.readAnswer(options, c["text"]!!.jsonPrimitive.content))
+        }
+        for (c in file["sideQuestion"]!!.jsonArray.map { it.jsonObject }) {
+            val card = dev.taskdesk.mobile.api.json.decodeFromJsonElement(ChatEvent.serializer(), c["card"]!!)
+            assertEquals(name(c), c["side"]!!.jsonPrimitive.boolean, Cards.sideQuestion(card, c["text"]!!.jsonPrimitive.content))
+        }
+        for (c in file["cardAnswers"]!!.jsonArray.map { it.jsonObject }) {
+            val want = c["answers"]!!.jsonObject.mapValues { (_, a) -> Triple(a.jsonObject["evId"]!!.jsonPrimitive.content, ints(a.jsonObject["picked"]), a.jsonObject["note"]!!.jsonPrimitive.content) }
+            assertEquals(name(c), want, Cards.cardAnswers(events(c)).mapValues { (_, a) -> Triple(a.evId, a.picked, a.note) })
+        }
+        for (c in file["doneAnswers"]!!.jsonArray.map { it.jsonObject }) {
+            val want = c["answers"]!!.jsonObject.mapValues { (_, a) -> Cards.DoneAnswer(a.jsonObject["evId"]!!.jsonPrimitive.content, a.jsonObject["note"]!!.jsonPrimitive.content) }
+            assertEquals(name(c), want, Cards.doneAnswers(events(c)))
+        }
     }
 }

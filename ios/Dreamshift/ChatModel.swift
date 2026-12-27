@@ -1019,7 +1019,8 @@ final class ChatModel {
         // A Bot takeover offer shows only to the person it is offered to, a teammate's held message only to the owner
         // (Takeover.shown); every other card to everyone.
         let shownToMe = { (e: ChatEvent) in e.proposal == nil || Takeover.shown(e.proposal, me: me) }
-        let replied = input.replied
+        // A question card a person's message below it answers leaves the dock at once (web/dock.ts `answeredBelow`).
+        let replied = input.replied.union(DockRules.answeredBelow(events))
         let openAsks = events.filter { $0.kind == "ask" && $0.answered != true && !replied.contains($0.id) && !voiceAnswered.contains($0.id) && !supersededBugs.contains($0.id) && shownToMe($0) }
         out.noOpenAsks = openAsks.isEmpty
 
