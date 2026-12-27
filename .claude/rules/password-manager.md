@@ -3,6 +3,7 @@ paths:
   - "server/pwstore.ts"
   - "server/pwimport.ts"
   - "server/pwsplit.ts"
+  - "server/csvsep.ts"
   - "server/routes/passwords.ts"
   - "web/PasswordVaults.tsx"
   - "android/app/src/main/java/dev/taskdesk/mobile/autofill/SaveActivity.kt"
@@ -30,6 +31,8 @@ See also (notes that name the same files; read them before you change shared rul
 - Kind `secret` (Settings › Passwords and keys › Keys, `.claude/rules/secrets.md`): left out of `itemsOf`, `phoneVaultsOf` and agent changes; `openSecretValue`, `secretValuesWithToken`, `noteSecret`. Vault tokens on a computer: `tokenstore.ts` (`<data>/secrets`, the Keychain `taskdesk-vault` on a Mac).
 
 Encoding of an import file (`text` in `server/pwimport.ts`): read with `csvText` (`web/csvtext.ts`), so a byte order mark decides, then UTF-8, then Windows-1252. Test in `server/pwimport.test.ts`.
+
+Separator of a CSV import: `csvSeparator` (`server/csvsep.ts`), the same rule as the to-do import (Excel's `sep=` line, else the most of , ; or tab in the header; comma when none). Change it there, never in a copy. Tests in `server/pwimport.test.ts` and `server/issueimport.test.ts`.
 
 Import of app logins (`okUrl` in `server/pwimport.ts`, #4726): Google Password Manager's `android://<certificate hash>@<package>/` (the Chrome, Edge and Brave CSV) is read as `androidapp://<package>`, the form the phone app fills by, and the package must pass the same check; the hash is dropped. Test in `server/pwimport.test.ts`.
 

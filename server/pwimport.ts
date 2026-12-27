@@ -3,6 +3,7 @@
 // Nothing here logs, and no warning or error message ever carries a value of the file (secrets stay out).
 import zlib from 'node:zlib';
 import { csvText } from '../web/csvtext.ts';
+import { csvSeparator } from './csvsep.ts';
 
 export type ImportFormat =
   | 'onepassword-1pux' | 'onepassword-csv' | 'bitwarden-json' | 'bitwarden-csv' | 'chrome-csv' | 'firefox-csv'
@@ -52,16 +53,12 @@ const MAX_ZIP_BYTES = 50 * 1024 * 1024;
 
 // ---------- CSV (RFC 4180) ----------
 
-/** Rows of a CSV text: quoted fields, "" inside quotes, CR/LF or LF line ends, newlines inside quotes, BOM stripped. */
+/** Rows of a CSV text: quoted fields, "" inside quotes, CR/LF or LF line ends, newlines inside quotes, BOM stripped;
+ * the separator as the to-do import finds it (`csvSeparator`), comma when the header has none. */
 export function parseCsv(text: string): string[][] {
-  // Leading blank lines (and an optional BOM) precede the `sep=` line and header; internal empty lines stay.
-  text = text.replace(/^\uFEFF?(?:[^\S\r\n]*(?:\r\n|\r|\n))*/, '');
-  // Excel on European Windows re-saves CSVs with `;` (and optionally a `sep=;` header line).
-  const directive = /^sep=([,;\t|])(?:\r\n?|\n)/i.exec(text);
-  if (directive) text = text.slice(directive[0].length).replace(/^(?:[^\S\r\n]*(?:\r\n|\r|\n))*/, '');
-  const head = (text.match(/^[^\r\n]*\S[^\r\n]*/m)?.[0] ?? '').replace(/"(?:[^"]|"")*"/g, '');
-  const [best, parts] = [',', ';', '\t'].map((s) => [s, head.split(s).length] as const).sort((a, b) => b[1] - a[1])[0];
-  const sep = directive?.[1] ?? (parts > 1 ? best : ',');
+  const found = csvSeparator(text);
+  text = found.body;
+  const sep = found.sep ?? ',';
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';

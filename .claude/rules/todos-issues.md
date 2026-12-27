@@ -4,6 +4,7 @@ paths:
   - "server/routes/issues.ts"
   - "server/issueimport.ts"
   - "web/csvtext.ts"
+  - "server/csvsep.ts"
   - "ios/Dreamshift/CsvText.swift"
   - "android/app/src/main/java/dev/taskdesk/mobile/CsvText.kt"
   - "server/issuetidy.ts"

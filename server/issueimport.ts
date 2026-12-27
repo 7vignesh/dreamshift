@@ -23,6 +23,7 @@ import type { IssueStatus } from '../web/issues.ts';
 import { personZone } from './cronzone.ts';
 import { wallOf } from '../web/wallclock.ts';
 import { clip } from '../web/imagerefs.ts';
+import { csvSeparator } from './csvsep.ts';
 
 export type ImportResult = { added: number; updated: number; skipped: number; groups: string[] };
 
@@ -324,17 +325,10 @@ export async function importGithub(personId: string | null, repos: string[]): Pr
 
 // ---------- CSV ----------
 
-/** RFC 4180 rows; the separator is the one of , ; or tab the header line has most of. A header with none of them is a
+/** RFC 4180 rows; the separator as `csvSeparator` finds it. A header with none of them is a
  * list of one column: each line is one cell, so a title with a comma ("Buy milk, eggs and bread") stays whole. */
 export function parseCsv(text: string): string[][] {
-  // Blank lines are ignored by the parser; skip them when finding the header, too.
-  const input = text.replace(/^﻿?(?:[^\S\r\n]*(?:\r\n|\r|\n))*/, '');
-  const directive = /^sep=([,;\t|])(?:\r\n?|\n)/i.exec(input);
-  const t = directive ? input.slice(directive[0].length) : input;
-  // The header line without its quoted names, so "Due date, local" in a ;-file is no comma separator.
-  const head = t.slice(0, t.search(/\r\n?|\n/) >>> 0 || t.length).replace(/"(?:[^"]|"")*"/g, '');
-  const [best, parts] = [',', ';', '\t'].map((s) => [s, head.split(s).length] as const).sort((a, b) => b[1] - a[1])[0];
-  const sep = directive?.[1] ?? (parts > 1 ? best : null);
+  const { sep, body: t } = csvSeparator(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
