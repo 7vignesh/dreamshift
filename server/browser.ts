@@ -2336,8 +2336,9 @@ export class LiveView {
         // Like Chrome: an address opens, anything else is a Google search.
         const raw = typeof m.url === 'string' ? m.url.trim() : '';
         const direct = navUrl(raw);
-        // Another scheme (javascript:, file:, chrome:) stays refused; only plain words become a search.
-        if (!direct && /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[a-z0-9.-]+:\d+/i.test(raw)) throw new Error('Type a web address (https://…).');
+        // Another scheme (javascript:, file:, chrome:) stays refused; only plain words become a search. With a space
+        // right after the colon it is words ("TypeError: x is not a function").
+        if (!direct && /^[a-z][a-z0-9+.-]*:(?!\s)/i.test(raw) && !/^[a-z0-9.-]+:\d+/i.test(raw)) throw new Error('Type a web address (https://…).');
         // DuckDuckGo: Google answers searches from a server address with a captcha (seen on a server).
         const url = direct ?? (raw ? `https://duckduckgo.com/?q=${encodeURIComponent(raw)}` : null);
         if (!url) return;

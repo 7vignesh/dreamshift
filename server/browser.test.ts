@@ -1214,6 +1214,16 @@ test('live view touch drag: a screenshot clearing inputK mid-drag does not re-pr
   assert.equal(view.touchK, null);
 });
 
+test('address bar: an error message with a colon is searched', async () => {
+  const view = new LiveView('default', () => null) as any;
+  let opened = '';
+  view.client = { closed: false };
+  view.session = 's1';
+  view.cdp = { call: async (_method: string, params: any) => { opened = params.url; return {}; } };
+  await view.input({}, { t: 'nav', url: 'TypeError: x is not a function' });
+  assert.equal(opened, 'https://duckduckgo.com/?q=TypeError%3A%20x%20is%20not%20a%20function');
+});
+
 test('live view snapshot: a pending initial snapshot does not block pointer input', async () => {
   const view = new LiveView('default', () => null) as any;
   const clicks: string[] = [];
