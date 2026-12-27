@@ -514,3 +514,11 @@ test('gateway sign-in on the own address: the kit gets the client metadata docum
     S.setSigninReturn(null);
   }
 });
+
+test('a key value is checked once for every way a key is stored', () => {
+  assert.equal(kit.keyValueProblem('  sk-live-1 \n'), null);
+  assert.equal(kit.keyValueProblem(' \t '), 'empty');
+  assert.equal(kit.keyValueProblem(undefined), 'empty');
+  assert.equal(kit.keyValueProblem('a\0b'), 'not-a-key');
+  assert.equal(kit.keyValueProblem('x'.repeat(64 * 1024 + 1)), 'not-a-key');
+});

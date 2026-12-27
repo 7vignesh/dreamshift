@@ -28,7 +28,7 @@ import { actingPerson } from '../authz.ts';
 import { isMultiplayer, type Person } from '../people.ts';
 import { DATA_DIR } from '../store.ts';
 import { isServer } from '../mode.ts';
-import { GATEWAY_KEY, KEY_NAME, KitError, addInput, gatewayStatus, kitJson, kitText, type KitPerson } from '../kit.ts';
+import { GATEWAY_KEY, KEY_NAME, KitError, addInput, keyValueProblem, gatewayStatus, kitJson, kitText, type KitPerson } from '../kit.ts';
 import { connectorIndex, type Manifest } from '../connectorindex.ts';
 import { githubList, type GithubEntry } from '../connectorgithub.ts';
 import { popularityData, type PopularityLookup } from '../connectorpopularity.ts';
@@ -151,12 +151,12 @@ function nameMap(v: unknown, what: string): Record<string, string> {
   return out;
 }
 
-/** A key's value, checked like setKey (kit.ts): not empty, at most 64 KB, no NUL. Never in an error message. */
+/** A key's value, checked by keyValueProblem (kit.ts). Never in an error message. */
 function checkKeyValue(name: string, value: string) {
   if (!KEY_NAME.test(name)) throw new Bad('A key name has upper-case letters, digits and underscores only.');
   if (name === GATEWAY_KEY) throw new Bad(`${GATEWAY_KEY} is your gateway key; Connect never changes it.`);
-  if (!value.trim()) throw new Bad(`${name} is empty.`);
-  if (value.length > 64 * 1024 || value.includes('\0')) throw new Bad(`${name} is not a key.`);
+  const problem = keyValueProblem(value);
+  if (problem) throw new Bad(problem === 'empty' ? `${name} is empty.` : `${name} is not a key.`);
 }
 
 /** `accounts`: every connector of the same service (the kit's madeFrom: recipe, registry entry or address). */
@@ -217,7 +217,7 @@ async function connect(ctx: Ctx, req: http.IncomingMessage, w: Who, body: Record
   const clientId = typeof body.clientId === 'string' && body.clientId.trim() ? body.clientId.trim() : undefined;
   if (clientId !== undefined && (clientId.length > 500 || PRINTABLE_BAD.test(clientId) || /\s/.test(clientId))) throw new Bad('That is not a client id.');
   const clientSecret = typeof body.clientSecret === 'string' && body.clientSecret ? body.clientSecret : undefined;
-  if (clientSecret !== undefined && (!clientSecret.trim() || clientSecret.length > 64 * 1024 || clientSecret.includes('\0'))) throw new Bad('That is not a client secret.');
+  if (clientSecret !== undefined && keyValueProblem(clientSecret)) throw new Bad('That is not a client secret.');
   const level = body.level === undefined || body.level === null || body.level === '' ? undefined : String(body.level);
   if (level !== undefined && !LEVELS.has(level)) throw new Bad('A level is free, approval or never.');
   // "Asks you" seals the sign-in to the person's devices (connseal.ts): only on a shared server, and not without one.

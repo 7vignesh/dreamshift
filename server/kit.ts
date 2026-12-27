@@ -353,12 +353,23 @@ export async function keyNames(person: KitPerson): Promise<{ backend: string; na
   return { backend: str(j?.backend) ?? 'file', names: Array.isArray(j?.names) ? j.names.filter((n): n is string => typeof n === 'string') : [] };
 }
 
+/** What is wrong with a key's value before it is stored (trimmed): empty, or no key at all (over 64 KiB, a NUL byte);
+ *  null when it is fine. The one check for every way a key is stored (setKey, setSecretItem, Connect's form). */
+export function keyValueProblem(value: unknown): 'empty' | 'not-a-key' | null {
+  if (typeof value !== 'string' || !value.trim()) return 'empty';
+  return value.length > 64 * 1024 || value.includes('\0') ? 'not-a-key' : null;
+}
+
+function checkValue(value: unknown) {
+  const problem = keyValueProblem(value);
+  if (problem) throw new KitError(problem === 'empty' ? 'The key is empty.' : 'That is not a key.', null);
+}
+
 /** Stores a key (value on stdin), then registers the connectors that waited for it. */
 export async function setKey(person: KitPerson | null, name: string, value: string): Promise<void> {
   if (!KEY_NAME.test(name)) throw new KitError('A key name has upper-case letters, digits and underscores only.', null);
   if (name === GATEWAY_KEY) throw new KitError(`${GATEWAY_KEY} is your gateway key; change it with taskdesk export-to from your Mac.`, null);
-  if (typeof value !== 'string' || !value.trim()) throw new KitError('The key is empty.', null);
-  if (value.length > 64 * 1024 || value.includes('\0')) throw new KitError('That is not a key.', null);
+  checkValue(value);
   await kitText(person, ['secret', 'set', name, '--stdin'], { stdin: value.trim() });
   await kitText(person, ['apply']).catch(() => '');
 }
@@ -447,8 +458,7 @@ export async function secretItems(person: KitPerson): Promise<SecretItem[]> {
 export async function setSecretItem(person: KitPerson, service: string, name: string, value: string): Promise<void> {
   if (service === KIT_SERVICE) return setKey(person, name, value);
   if (!SERVICE_NAME.test(service) || !ITEM_NAME.test(name)) throw new KitError('No such key.', null);
-  if (typeof value !== 'string' || !value.trim()) throw new KitError('The key is empty.', null);
-  if (value.length > 64 * 1024 || value.includes('\0')) throw new KitError('That is not a key.', null);
+  checkValue(value);
   await kitText(person, ['secret', 'set', name, '--service', service, '--stdin'], { stdin: value.trim() });
 }
 
