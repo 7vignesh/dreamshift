@@ -121,13 +121,7 @@ test('the logins helper bundle: its own id, its executable, no Dock icon', () =>
   assert.match(loginsInfoPlist('1.2.3<x>'), /<string>1\.2\.3x<\/string>/);
 });
 
-// The bash the test runs install.sh's own line in: on Windows, WSL's bash has neither this checkout's path nor its
-// node, but Git Bash has both.
-const BASH = process.platform === 'win32'
-  ? ['C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files\\Git\\usr\\bin\\bash.exe'].find((p) => fs.existsSync(p))
-  : 'bash';
-
-test('scripts/install.sh names the app like the release build: Taskdesk unlocalized, Dreamshift in InfoPlist.strings', { skip: !BASH ? 'no bash to run the line' : false }, () => {
+test('scripts/install.sh names the app like the release build: Taskdesk unlocalized, Dreamshift in InfoPlist.strings', { skip: process.platform === 'win32' ? 'install.sh is the Mac installer' : false }, () => {
   const root = path.join(import.meta.dirname, '..');
   const sh = fs.readFileSync(path.join(root, 'scripts/install.sh'), 'utf8');
   // The file is Taskdesk.app, so the unlocalized names stay Taskdesk, or Finder shows "Taskdesk" (#5346).
@@ -138,6 +132,6 @@ test('scripts/install.sh names the app like the release build: Taskdesk unlocali
   const line = sh.split('\n').find((l) => l.trim().startsWith('NAMES="$(node'));
   assert.ok(line, 'install.sh writes InfoPlist.strings from localizedNames');
   assert.match(sh, /for L in "\$STAGE"\/Contents\/Resources\/\*\.lproj; do .*printf '%s\\n' "\$NAMES" > "\$L\/InfoPlist\.strings"/);
-  const out = execFileSync(BASH, ['-c', `${line.trim()}; printf '%s\\n' "$NAMES"`], { cwd: root, encoding: 'utf8' });
+  const out = execFileSync('bash', ['-c', `${line.trim()}; printf '%s\\n' "$NAMES"`], { cwd: root, encoding: 'utf8' });
   assert.equal(out, localizedNames());
 });

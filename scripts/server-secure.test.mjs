@@ -6,18 +6,8 @@ import fs from 'node:fs';
 import { audit, listenerName, parseSs, parseUfw, statusOf, updatesOn } from './server/secure.mjs';
 import { parseSecurity } from '../server/serversecurity.ts';
 
-// On Windows the stubs and folders must reach bash as POSIX paths, and plain 'bash' there is WSL's: Git Bash runs them.
-const win = process.platform === 'win32';
-const bash = win ? (['C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files\\Git\\usr\\bin\\bash.exe'].find((p) => fs.existsSync(p)) ?? 'bash') : 'bash';
-const posix = (p) => {
-  if (!win) return p;
-  const s = String(p).replace(/\\/g, '/');
-  const m = /^([A-Za-z]):\//.exec(s);
-  return m ? `/${m[1].toLowerCase()}${s.slice(2)}` : s;
-};
-const posixPath = (p) => (win ? String(p ?? '').split(';').filter(Boolean).map(posix).join(':') : String(p ?? ''));
-// The real one is a Linux tool; the lock it guards is not what these tests are about.
-const flock = win ? { flock: 'exit 0' } : {};
+// The bash cases run the Linux scripts for real: skipped on Windows (CI and the servers are Linux and macOS).
+const noBash = process.platform === 'win32' ? 'the server scripts run only on Linux' : false;
 
 const SS = `tcp   LISTEN 0      4096         0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=812,fd=3))
 tcp   LISTEN 0      4096            [::]:22            [::]:*    users:(("sshd",pid=812,fd=4))
@@ -153,7 +143,7 @@ test('secure.sh: only the known words, never follows a link, closes SSH only ove
 // The functions that pick the private way in, run for real in bash with /etc/taskdesk swapped for a temp folder and a
 // fake `tailscale` that answers as a running system Tailscale: only the Dreamshift network counts, a system tailscaled
 // (one the machine uses for anything else) changes nothing (TAS-298).
-test('harden.sh and secure.sh: the Dreamshift network is the only way in, a running system Tailscale changes nothing', async () => {
+test('harden.sh and secure.sh: the Dreamshift network is the only way in, a running system Tailscale changes nothing', { skip: noBash }, async () => {
   const { execFileSync } = await import('node:child_process');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -176,9 +166,9 @@ test('harden.sh and secure.sh: the Dreamshift network is the only way in, a runn
       'have() { command -v "$1" >/dev/null 2>&1; }',
       fn(harden, 'mesh_up'), fn(harden, 'mesh_way_in'), fn(secure, 'network'),
       'if mesh_way_in; then echo harden=mesh; else echo harden=none; fi; echo secure=$(network)',
-    ].join('\n').replaceAll('/etc/taskdesk', posix(etc));
+    ].join('\n').replaceAll('/etc/taskdesk', etc);
     try {
-      return execFileSync(bash, ['--norc', '-c', body], { env: { PATH: `${posix(path.join(dir, 'bin'))}:/usr/bin:/bin` }, encoding: 'utf8' }).trim().split('\n');
+      return execFileSync('bash', ['--norc', '-c', body], { env: { PATH: `${path.join(dir, 'bin')}:/usr/bin:/bin` }, encoding: 'utf8' }).trim().split('\n');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -195,17 +185,17 @@ test('harden.sh and secure.sh: the Dreamshift network is the only way in, a runn
 
 // Without any SSH key harden.sh leaves passwords on (Dreamshift network). The real secure.sh and secure.mjs in a temp
 // folder; harden.sh and the system's commands are stand-ins.
-test('secure.sh apply: with SSH passwords still on, the app is not told "keys only"', async () => {
+test('secure.sh apply: with SSH passwords still on, the app is not told "keys only"', { skip: noBash }, async () => {
   const { execFileSync } = await import('node:child_process');
   const os = await import('node:os');
   const path = await import('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-secure-'));
   try {
     for (const f of ['secure.sh', 'secure.mjs', 'lib.sh']) fs.copyFileSync(new URL(`./server/${f}`, import.meta.url), path.join(dir, f));
-    const fakes = { 'harden.sh': 'exit 0', id: 'echo 0', sshd: 'echo passwordauthentication yes', ss: 'echo LISTEN', ufw: 'exit 0', tailscale: 'exit 1', ...flock };
+    const fakes = { 'harden.sh': 'exit 0', id: 'echo 0', sshd: 'echo passwordauthentication yes', ss: 'echo LISTEN', ufw: 'exit 0', tailscale: 'exit 1' };
     for (const [name, body] of Object.entries(fakes)) fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     // The script on stdin ($0 stays its path, which its dirname needs) and cwd its folder, so lib.sh is found.
-    execFileSync(bash, ['--norc', '-c', `PATH='${posix(dir)}:/usr/bin:/bin:${posixPath(process.env.PATH)}'; bash -s apply < '${posix(path.join(dir, 'secure.sh'))}'`], { cwd: dir, env: { ...process.env, TASKDESK_SECURITY_DIR: dir }, stdio: 'ignore' });
+    execFileSync('bash', ['--norc', '-c', `PATH='${dir}:/usr/bin:/bin:${process.env.PATH}'; bash -s apply < '${path.join(dir, 'secure.sh')}'`], { cwd: dir, env: { ...process.env, TASKDESK_SECURITY_DIR: dir }, stdio: 'ignore' });
     const { message } = JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8'));
     assert.match(message, /SSH still takes passwords/);
     assert.doesNotMatch(message, /keys only/);
@@ -214,7 +204,7 @@ test('secure.sh apply: with SSH passwords still on, the app is not told "keys on
   }
 });
 
-test('secure.sh: reports private SSH when locked-down exists without undefined command, and passes -C lport=22 to sshd -T', async () => {
+test('secure.sh: reports private SSH when locked-down exists without undefined command, and passes -C lport=22 to sshd -T', { skip: noBash }, async () => {
   const { spawnSync } = await import('node:child_process');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -237,11 +227,10 @@ test('secure.sh: reports private SSH when locked-down exists without undefined c
       ss: 'tcp LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=10,fd=3))\necho "tcp LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:((\\"sshd\\",pid=10,fd=3))"',
       ufw: 'echo "Status: active"',
       tailscale: 'exit 1',
-      ...flock,
     };
     fakes.ss = 'echo \'tcp LISTEN 0 4096 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=10,fd=3))\'';
     for (const [name, body] of Object.entries(fakes)) fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    const res = spawnSync(bash, ['--norc', '-c', `PATH='${posix(dir)}:/usr/bin:/bin:${posixPath(process.env.PATH)}'; bash -s apply < '${posix(path.join(dir, 'secure.sh'))}'`], {
+    const res = spawnSync('bash', ['--norc', '-c', `PATH='${dir}:/usr/bin:/bin:${process.env.PATH}'; bash -s apply < '${path.join(dir, 'secure.sh')}'`], {
       cwd: dir,
       env: { ...process.env, TASKDESK_SECURITY_DIR: dir, TASKDESK_LOCKED_FILE: lockedFile },
       encoding: 'utf8',
@@ -261,7 +250,7 @@ test('secure.sh: reports private SSH when locked-down exists without undefined c
 // On a single-user server the agents run as the service's own Linux user and can write the request file, so root takes
 // only check and apply from it; closing public SSH, undo and confirm only with TASKDESK_SECURITY_TRUST_PERSON=1 (several
 // people, install-server.sh). By hand (sudo) every word still works. The real secure.sh and secure.mjs, stand-in tools.
-test('secure.sh --from-request: the person-only words only where the agents cannot write the request file', async () => {
+test('secure.sh --from-request: the person-only words only where the agents cannot write the request file', { skip: noBash }, async () => {
   const { spawnSync } = await import('node:child_process');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -269,7 +258,7 @@ test('secure.sh --from-request: the person-only words only where the agents cann
   try {
     for (const f of ['secure.sh', 'secure.mjs', 'lib.sh']) fs.copyFileSync(new URL(`./server/${f}`, import.meta.url), path.join(dir, f));
     const ran = path.join(dir, 'harden-ran');
-    const fakes = { 'harden.sh': `echo "$*" >> '${posix(ran)}'`, id: 'echo 0', sshd: 'echo passwordauthentication no', ss: 'exit 0', ufw: 'exit 0', tailscale: 'exit 1', systemctl: 'exit 0', 'systemd-run': 'exit 0', journalctl: 'exit 0', ...flock };
+    const fakes = { 'harden.sh': `echo "$*" >> '${ran}'`, id: 'echo 0', sshd: 'echo passwordauthentication no', ss: 'exit 0', ufw: 'exit 0', tailscale: 'exit 1', systemctl: 'exit 0', 'systemd-run': 'exit 0', journalctl: 'exit 0' };
     for (const [name, body] of Object.entries(fakes)) fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     const data = path.join(dir, 'data');
     fs.mkdirSync(path.join(data, 'security'), { recursive: true });
@@ -278,11 +267,11 @@ test('secure.sh --from-request: the person-only words only where the agents cann
       fs.rmSync(path.join(dir, 'status.json'), { force: true });
       fs.rmSync(ran, { force: true });
       if (!byHand) fs.writeFileSync(req, `${word}\n`);
-      const args = byHand ? word : `-- --from-request '${posix(data)}'`;
+      const args = byHand ? word : `-- --from-request '${data}'`;
       const env = { ...process.env, TASKDESK_SECURITY_DIR: dir, SKIP_SYSTEMD: '1', TASKDESK_LOCKED_FILE: path.join(dir, 'locked-down') };
       delete env.TASKDESK_SECURITY_TRUST_PERSON;
       if (trust !== undefined) env.TASKDESK_SECURITY_TRUST_PERSON = trust;
-      const res = spawnSync(bash, ['--norc', '-c', `PATH='${posix(dir)}:/usr/bin:/bin:${posixPath(process.env.PATH)}'; bash -s ${args} < '${posix(path.join(dir, 'secure.sh'))}'`], { cwd: dir, env, encoding: 'utf8' });
+      const res = spawnSync('bash', ['--norc', '-c', `PATH='${dir}:/usr/bin:/bin:${process.env.PATH}'; bash -s ${args} < '${path.join(dir, 'secure.sh')}'`], { cwd: dir, env, encoding: 'utf8' });
       assert.ok(!fs.existsSync(req), 'the request is always removed');
       const st = fs.existsSync(path.join(dir, 'status.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8')) : {};
       return { code: res.status, st, harden: fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : '' };
@@ -328,11 +317,10 @@ test('the trust setting reaches root: install-server.sh fills it into taskdesk-s
   assert.ok(step.indexOf('-e "s#@TRUST_PERSON@#$trust_person#g" "$APP/deploy/taskdesk-security.service"') > set);
 });
 
-test('harden.sh ssh_already_locked_down: keeps public 22/tcp closed only when ufw already denies incoming, 22 is closed publicly and a private SSH way in works', async () => {
+test('harden.sh ssh_already_locked_down: keeps public 22/tcp closed only when ufw already denies incoming, 22 is closed publicly and a private SSH way in works', { skip: noBash }, async () => {
   const { execFileSync } = await import('node:child_process');
   const fsMod = await import('node:fs');
-  // LF: a checkout with CRLF line endings (Windows) would put a \r at the end of every line bash reads.
-  const harden = fsMod.readFileSync(new URL('./server/harden.sh', import.meta.url), 'utf8').replace(/\r/g, '');
+  const harden = fsMod.readFileSync(new URL('./server/harden.sh', import.meta.url), 'utf8');
   const fn = (src, name) => {
     const m = new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}$|^${name}\\(\\) \\{.*\\}$`, 'm').exec(src);
     assert.ok(m, name);
@@ -355,7 +343,7 @@ test('harden.sh ssh_already_locked_down: keeps public 22/tcp closed only when uf
       extracted,
       'if ssh_already_locked_down; then echo yes; else echo no; fi',
     ].join('\n');
-    return execFileSync(bash, ['--norc', '-c', script], { encoding: 'utf8' }).trim();
+    return execFileSync('bash', ['--norc', '-c', script], { encoding: 'utf8' }).trim();
   };
 
   const closedMeshOnly = [
