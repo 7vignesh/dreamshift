@@ -589,7 +589,6 @@ export const ES_PAGES: Record<string, string> = {
   "The server started, but the page still did not load ({error}).": "El servidor se inició, pero la página siguió sin cargar ({error}).",
   "At cap": "Al límite",
   "Not shared with you": "No compartido contigo",
-  "{n} chat working: it updates when they are done": "{n} chat trabajando: se actualiza cuando termine",
   "Newest of its channel: {latest}": "Lo más nuevo de su canal: {latest}",
   "Channel: {channel}. The server and all your computers follow it from the next check (never back to an older version)": "Canal: {channel}. El servidor y todos tus ordenadores lo siguen desde la próxima comprobación (nunca a una versión anterior)",
   "This server and all your computers": "Este servidor y todos tus ordenadores",

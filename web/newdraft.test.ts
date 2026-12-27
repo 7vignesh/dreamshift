@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interruptedStart, notStarted, openDraft, readWaiting, rescueStart, startFiles, saveDraft, saveWaiting, shownError } from './newdraft.ts';
+import { interruptedStart, notStarted, startDraft, openDraft, readWaiting, rescueStart, startFiles, saveDraft, saveWaiting, shownError } from './newdraft.ts';
 import { onViewOnly, setViewOnly, VIEW_ONLY } from './api.ts';
 
 test('a failed start waits across a reopen and further edits to another draft', () => {
@@ -111,4 +111,10 @@ test('reload rescues each start once even when two tasks have the same prompt an
   assert.equal(rescueStart(both, second), both);
   assert.deepEqual(notStarted(both, (id) => id === first.id), [second]);
   assert.deepEqual(rescueStart([{ text: first.text, project: null }], second).at(-1), second);
+});
+
+test('startDraft: a start back under New task keeps only what came with it', () => {
+  const doc = { path: 'a.pdf', image: false };
+  assert.deepEqual(startDraft('Check the totals', { project: 'Reports', repeat: undefined }, { folder: '~/work', files: [doc], error: 'Offline', id: 'abcd1234' }), { text: 'Check the totals', project: 'Reports', folder: '~/work', files: [doc], error: 'Offline', id: 'abcd1234' });
+  assert.deepEqual(JSON.parse(JSON.stringify(startDraft('Run tests', {}, { files: [] }))), { text: 'Run tests', project: null });
 });

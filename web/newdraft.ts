@@ -26,8 +26,17 @@ export type PendingStart = {
   files?: ReturnType<typeof startFiles>;
 };
 
-export function interruptedStart(id: string, text: string, { project, folder, files, repeat }: PendingStart): Draft {
-  return { id, text, project: project ?? null, folder, files: files?.uploaded(), repeat };
+/** A start's text back under New task (it failed, was taken back with Z, or the page went while it was on its way), with
+ *  what came with it: the project and repeat of the start, the folder picked, the files uploaded, the error and the id
+ *  (Start again sends the same id, #2973). */
+export function startDraft(text: string, { project, repeat }: PendingStart, more: { folder?: string; files?: DraftFile[]; error?: string; id?: string } = {}): Draft {
+  const { folder, files, error, id } = more;
+  return { text, project: project ?? null, folder, ...(files?.length ? { files } : {}), ...(repeat ? { repeat } : {}), ...(error ? { error } : {}), ...(id ? { id } : {}) };
+}
+
+/** A start still on its way when the page goes: its uploaded files so far, under its id. */
+export function interruptedStart(id: string, text: string, start: PendingStart): Draft {
+  return startDraft(text, start, { id, folder: start.folder, files: start.files?.uploaded() });
 }
 
 // Keep edits in this tab if the browser blocks storage or runs out of space.

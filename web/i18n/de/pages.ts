@@ -591,7 +591,6 @@ export const DE_PAGES: Record<string, string> = {
   "Dreamshift switches to it automatically. Click to ask first instead.": "Dreamshift wechselt automatisch darauf. Tippen, damit es stattdessen zuerst fragt.",
   "At cap": "Am Limit",
   "Not shared with you": "Nicht mit dir geteilt",
-  "{n} chat working: it updates when they are done": "{n} Chat arbeitet: es aktualisiert, wenn er fertig ist",
   "Newest of its channel: {latest}": "Neueste Version des Kanals: {latest}",
   "Channel: {channel}. The server and all your computers follow it from the next check (never back to an older version)": "Kanal: {channel}. Der Server und alle deine Computer folgen ab der nächsten Prüfung (nie zurück auf eine ältere Version)",
   "This server and all your computers": "Dieser Server und alle deine Computer",

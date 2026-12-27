@@ -588,7 +588,6 @@ export const FR_PAGES: Record<string, string> = {
   "The server started, but the page still did not load ({error}).": "Le serveur a démarré, mais la page n’a toujours pas chargé ({error}).",
   "At cap": "À la limite",
   "Not shared with you": "Non partagé avec vous",
-  "{n} chat working: it updates when they are done": "{n} discussion en cours : la mise à jour suit quand elle est terminée",
   "Newest of its channel: {latest}": "La plus récente de son canal : {latest}",
   "Channel: {channel}. The server and all your computers follow it from the next check (never back to an older version)": "Canal : {channel}. Le serveur et tous vos ordinateurs le suivent dès la prochaine vérification (jamais vers une version plus ancienne)",
   "This server and all your computers": "Ce serveur et tous vos ordinateurs",

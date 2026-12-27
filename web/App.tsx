@@ -56,7 +56,7 @@ import { SoundPick } from "./SoundPick.tsx";
 import { agentCommandAllowed, agentTarget, openOnRaise } from "./stayput.ts";
 import { clearShown, ensureWebPush, onWebPushOpen } from "./webpush.ts";
 import { PROJECT_SETTINGS, ProjectPage } from "./ProjectPage.tsx";
-import { type Draft, type PendingStart, interruptedStart, notStarted, readWaiting, rescueStart, saveWaiting } from "./newdraft.ts";
+import { type Draft, type PendingStart, interruptedStart, notStarted, startDraft, readWaiting, rescueStart, saveWaiting } from "./newdraft.ts";
 import { NEW_TASK_FOCUS, NewSession, newTaskId, openRepeat, type NewTask } from "./NewSession.tsx";
 import { cancelableVoice, retryableVoice, type Recording } from "./voice.ts";
 import { joinSaid, type Dictated } from "./voicetext.ts";
@@ -371,6 +371,12 @@ const store = {
 };
 
 /** Settings › Messenger apps: each messenger's own mark on a small white tile (web/public/channels, as the Inbox), Email a mail icon. */
+/** Whether a chat matches the search box's text: its title and text (taskMatches), or a pull request it names (prs.ts). */
+const searchHit = (t: Task, query: string, pr: ReturnType<typeof prQuery>) => taskMatches(t, query, serverText(t.title)) || (!!pr && hasPr(t.prs, pr));
+
+/** "1 needs you", "2 need you": the count of things that wait for the person (connectors, keys). */
+const needYou = (n: number) => tr(n === 1 ? "{n} needs you" : "{n} need you", { n });
+
 function ChatLogo({ id }: { id: "whatsapp" | "telegram" | "slack" | "discord" | "email" }) {
   return (
     <span className="ib-ch logo chat-logo" aria-hidden>
@@ -1246,9 +1252,9 @@ export function App() {
   const tourRef = useRef(false);
   const limitSeen = useRef<Set<string> | null>(null);
   const [term, setTerm] = useState<TermSpec | null>(null);
-  const reopenAccounts = useRef(false);
-  /** The full-screen Settings page a terminal was started from (GitHub's sign-in): it comes back when the terminal
-   *  ends, one shot (see `startTermFromSettings`). Beside the chat the page never closes, so nothing is remembered. */
+  /** The Settings page a terminal was started from (GitHub's sign-in on a full-screen page, a key or sign-in of the
+   *  account dialog or the Models page): it comes back when the terminal ends, one shot (`endTermFromSettings`).
+   *  Beside the chat the page never closes, so nothing is remembered. */
   const reopenSettings = useRef<SettingsId | null>(null);
   const [taskModel, setTaskModel] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
@@ -1363,10 +1369,8 @@ export function App() {
   const [sysHiddenDay, setSysHiddenDay] = useState<string>(() => {
     try { return localStorage.getItem(SYS_HIDE_KEY) ?? ""; } catch { return ""; }
   });
-  const [sysDay, setSysDay] = useState(() => localDay());
   const hideSysNotice = useCallback(() => {
     const day = localDay();
-    setSysDay(day);
     setSysHiddenDay(day);
     try { localStorage.setItem(SYS_HIDE_KEY, day); } catch {}
   }, []);
@@ -1379,14 +1383,8 @@ export function App() {
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
   }, []);
-  useEffect(() => {
-    if (sysHiddenDay !== sysDay) return;
-    const now = new Date();
-    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-    const t = setTimeout(() => setSysDay(localDay()), Math.max(1000, nextMidnight - now.getTime() + 50));
-    return () => clearTimeout(t);
-  }, [sysHiddenDay, sysDay]);
-  const sysWarnHidden = !!sys && !sys.saveError && sysHiddenDay === sysDay;
+  // Read on every render: the 30 s clock (now) draws again, so the warnings come back within half a minute of midnight.
+  const sysWarnHidden = !!sys && !sys.saveError && sysHiddenDay === localDay();
   // Other hosts (places over SSH, and the person's paired Mac while it is connected): their CPU, memory and disk
   // under this machine's line. Checked every minute.
   const [hosts, setHosts] = useState<Place[]>([]);
@@ -2099,7 +2097,7 @@ export function App() {
       // With its uploaded files (#2970): the text's "[image #n]" keeps its file.
       const bringBack = async (error?: string, pickedFolder?: string, id?: string) => {
         const back = text ? await (files?.settled ?? Promise.resolve([])).catch(() => []) : [];
-        if (text) setWaiting((list) => [...list, { text, project: project ?? null, folder: pickedFolder, ...(back.length ? { files: back } : {}), ...(repeat ? { repeat } : {}), error, ...(id ? { id } : {}) }]);
+        if (text) setWaiting((list) => [...list, startDraft(text, { project, repeat }, { folder: pickedFolder, files: back, error, id })]);
         else if (error) flash(error); // Voice only: there are no words to recover.
         reopen();
       };
@@ -3151,8 +3149,7 @@ export function App() {
     const match = (t: Task) =>
       !searching ||
       foundInArchive(t, query, archiveFound) ||
-      taskMatches(t, query, serverText(t.title)) ||
-      (!!pr && hasPr(t.prs, pr));
+      searchHit(t, query, pr);
     // Newest in its list on top; a task keeps its place while it stays in a list (viewAt, server store.ts).
     const sort = (a: Task, b: Task) => (b.viewAt ?? b.updatedAt) - (a.viewAt ?? a.updatedAt);
     const out: Record<View, Task[]> = {
@@ -3728,7 +3725,7 @@ export function App() {
     const every = [...byTab.input, ...byTab.working, ...byTab.workflows, ...byTab.reminders];
     const q = query.trim();
     const pr = q ? prQuery(q.toLowerCase()) : null;
-    const pinPool = q ? tasks.filter((t) => taskMatches(t, query, serverText(t.title)) || (!!pr && hasPr(t.prs, pr))) : tasks;
+    const pinPool = q ? tasks.filter((t) => searchHit(t, query, pr)) : tasks;
     // A handover offered to me waits on top of every list, above the pins (web/takeover.ts).
     const base = withOffers(withPins(rows, pinPool, tab === "archived", pinWho()), every, tab === "archived", myId());
     // A search shows only its matches: the open task does not keep a row there.
@@ -4061,10 +4058,11 @@ export function App() {
     [task, flash, denied],
   );
   /** The page a terminal was started from comes back when it ends (or never started). One shot, and never over a
-   *  Settings the person opened meanwhile (their page wins, like `reopenAccounts`). */
+   *  Settings the person opened meanwhile (their page wins). The account dialog shows the new status of its models. */
   const endTermFromSettings = useCallback(() => {
     const back = reopenSettings.current;
     reopenSettings.current = null;
+    if (back === "accounts") void refreshModels();
     const onSettings = routeRef.current.page === "settings";
     if (reopenPageForTerm(back, onSettings)) setSettings(back);
   }, [setSettings]);
@@ -4088,7 +4086,7 @@ export function App() {
   );
   /** A sign-in terminal started from a full-screen Settings page: the page would cover the sheet that prints the
    *  one-time code (and keep Tab inside itself), so it closes at once and comes back when the terminal ends, like the
-   *  account dialog (`reopenAccounts`). Beside the chat the sheet shows in the chat column: the page
+   *  account dialog. Beside the chat the sheet shows in the chat column: the page
    *  stays (`closePageForTerm`). `besideSettings` is read when the sign-in is clicked (declared further down). */
   const startTermFromSettings = (label: string, call: () => Promise<{ terminalId: string }>) => {
     reopenSettings.current = closePageForTerm(settings, besideSettings);
@@ -4150,9 +4148,8 @@ export function App() {
     // A reminder may rename the task for Later (server runner.ts); taking the reminder back takes that name back too.
     record(tr(what, { ...vars, title: quote(t.title) }), async () => {
       if (!tasksRef.current.some((x) => x.id === before.id)) throw new Error(tr("The chat is gone."));
-      const p = mutateRef.current(before.id, { status: before.status, pending: before.pending, remindAt: before.remindAt, remindThen: before.remindThen }, () =>
-        api.restore(before.id, { status: before.status, pending: before.pending, remindAt: before.remindAt, remindThen: before.remindThen, resume: before.busy, ...(jobs ? { jobs } : {}) }),
-      );
+      const fields = { status: before.status, pending: before.pending, remindAt: before.remindAt, remindThen: before.remindThen };
+      const p = mutateRef.current(before.id, fields, () => api.restore(before.id, { ...fields, resume: before.busy, ...(jobs ? { jobs } : {}) }));
       const now = tasksRef.current.find((x) => x.id === before.id);
       if (reminder && now && now.title !== before.title) void api.rename(before.id, before.title).catch(() => {});
       const back = { ...before, remindAt: before.remindAt ?? undefined } as unknown as Task;
@@ -5927,7 +5924,7 @@ export function App() {
         label: tr("Connectors…"),
         group: "Dreamshift",
         keys: "⇧ M",
-        hint: accessNeeds.connectors ? tr(accessNeeds.connectors === 1 ? "{n} needs you" : "{n} need you", { n: accessNeeds.connectors }) : mp ? undefined : tr("Per folder"),
+        hint: accessNeeds.connectors ? needYou(accessNeeds.connectors) : mp ? undefined : tr("Per folder"),
         run: () => setConnectors(true),
       },
       {
@@ -7409,13 +7406,13 @@ export function App() {
           onClose={() => setSettings(null)}
           onTerminal={(id, label) => {
             // Key or sign-in in the terminal; when it ends, the dialog comes back with the new status.
-            reopenAccounts.current = true;
+            reopenSettings.current = "accounts";
             leaveForTask();
             setTerm({ id, label, autoClose: true });
           }}
           onStartTerminal={(label, call) => {
             // The dialog closes at once; the terminal shows "Starting…" until the service has it.
-            reopenAccounts.current = true;
+            reopenSettings.current = "accounts";
             leaveForTask();
             void startTerm(label, call, true);
           }}
@@ -7489,10 +7486,10 @@ export function App() {
       memory: {},
       // Listed also while the assistant is off: its switch sits on top of the page (a module goes with its domain).
       chats: chatApps.length ? { state: chatsWarn ? "Needs you" : chatsLinked ? tr("{n} linked", { n: chatsLinked }) : undefined, warn: chatsWarn } : assistantOn ? {} : { state: tr("Off") },
-      connectors: mp ? { id: "logins", keys: "⇧M", state: accessNeeds.connectors ? tr(accessNeeds.connectors === 1 ? "{n} needs you" : "{n} need you", { n: accessNeeds.connectors }) : undefined, warn: accessNeeds.connectors > 0 } : { keys: "⇧M" },
+      connectors: mp ? { id: "logins", keys: "⇧M", state: accessNeeds.connectors ? needYou(accessNeeds.connectors) : undefined, warn: accessNeeds.connectors > 0 } : { keys: "⇧M" },
       // Website logins and the keys programs use are one section on every app: Keys is a page inside Passwords and
       // keys (the spec's `parent`), opened from the row under its switch. A key that needs you shows on the section's row.
-      passwords: { keys: "G P", ...pwEntry, ...(accessNeeds.secrets ? { state: tr(accessNeeds.secrets === 1 ? "{n} needs you" : "{n} need you", { n: accessNeeds.secrets }), warn: true } : {}) },
+      passwords: { keys: "G P", ...pwEntry, ...(accessNeeds.secrets ? { state: needYou(accessNeeds.secrets), warn: true } : {}) },
       secrets: { keys: "G K" },
       // The browser agents use: on a server its live view, network exits and sites signed out after each task; on a computer the Dreamshift Chrome profile.
       browser: has("browser", caps) ? { keys: server ? undefined : "⇧B" } : false,
@@ -7541,14 +7538,14 @@ export function App() {
   const closeSettings = () => setSettings(null);
   // A provider's sign-in from the Models page: the terminal takes the window, and when it ends the page comes back.
   const modelsSignIn = (label: string, call: () => Promise<{ terminalId: string }>) => {
-    reopenAccounts.current = true;
+    reopenSettings.current = "accounts";
     leaveForTask();
     void startTerm(label, call, true);
   };
   // Pages inside a section open from a row under its title (never tabs over the title): Load in Environments, Keys
   // in Passwords and keys, the phone app in Environments. Each page has a back link to its section (`parent`).
   const loadRow = <SubpageRow label={tr("Load")} status={server ? tr("Is this server big enough for its agents?") : tr("Is this computer big enough for its agents?")} keys="G L" onOpen={() => setSettings("load")} />;
-  const keysRow = <SubpageRow label={tr("Keys##api keys")} status={accessNeeds.secrets ? tr(accessNeeds.secrets === 1 ? "{n} needs you" : "{n} need you", { n: accessNeeds.secrets }) : tr("Keys for programs and connectors")} warn={accessNeeds.secrets > 0} keys="G K" onOpen={() => setSettings("secrets")} />;
+  const keysRow = <SubpageRow label={tr("Keys##api keys")} status={accessNeeds.secrets ? needYou(accessNeeds.secrets) : tr("Keys for programs and connectors")} warn={accessNeeds.secrets > 0} keys="G K" onOpen={() => setSettings("secrets")} />;
   // A module's switch (web/features.ts) sits on top of its own domain: Inbox in App › Advanced, Developer tools in App,
   // Personal assistant in Messenger apps, Passwords in Passwords and keys, Computer use in Your computer.
   const featureSwitch = (id: Feature) => {
@@ -7590,7 +7587,7 @@ export function App() {
     const lastUpdate = su?.updatedAt ? agoText(su.updatedAt, Date.now()) : null;
     const autoLine = selfUpdates ? (lastUpdate ? tr("Updates itself · last update {t}", { t: lastUpdate }) : tr("Updates itself")) : undefined;
     const waitLine = waiting
-      ? (su!.working ? tr(su!.working === 1 ? "{n} chat working: it updates when they are done" : "{n} chats working: it updates when they are done", { n: su!.working }) : tr("It updates when no chat works")) + (su!.waitUntil ? tr(", by {time} at the latest", { time: clockAt(su!.waitUntil) }) : "")
+      ? (su!.working ? tr(su!.working === 1 ? "{n} chat working: it updates when it is done" : "{n} chats working: it updates when they are done", { n: su!.working }) : tr("It updates when no chat works")) + (su!.waitUntil ? tr(", by {time} at the latest", { time: approvalClock(su!.waitUntil) }) : "")
       : undefined;
     const status = waitLine ?? (su?.state === "failed" && su.message ? su.message : line?.warn && badge?.text === line.text.split(/[;:]/)[0] ? line.text.slice((badge?.text.length ?? 0) + 1).trim().replace(/^./, (c) => c.toUpperCase()) || undefined : line?.warn ? line.text : autoLine);
     const tip = [
@@ -9554,13 +9551,8 @@ export function App() {
             spec={term}
             onClose={() => {
               setTerm(null);
-              if (reopenAccounts.current) {
-                reopenAccounts.current = false;
-                void refreshModels();
-                setAccounts(true);
-              }
-              // A sign-in started from a full-screen Settings page: the page comes back (manual Close, and the
-              // auto-close after a successful exit).
+              // A key or sign-in started from Settings: its page comes back (manual Close, and the auto-close after a
+              // successful exit).
               endTermFromSettings();
             }}
           />
@@ -10040,7 +10032,6 @@ function HostLine({ host }: { host: Place }) {
  *  a red notice says which, with a button that starts an agent to free it up (⌘K → "Let an agent free up this Mac"). */
 /** Settings › Updates and system on a server: how this server updates itself, and an admin's switches for it. */
 /** A time within the next minutes, as 14:32. */
-const clockAt = (ms: number) => new Date(ms).toLocaleTimeString(uiLocale() ?? [], { hour: "2-digit", minute: "2-digit" });
 
 /** The update channel: Stable, Beta or Edge, the chosen one explained under the label, each in its tooltip. */
 function ChannelPicker({ value, sub, onPick }: { value?: UpdateChannel; /** what follows it, under the label */ sub?: string; onPick: (c: UpdateChannel) => void }) {
