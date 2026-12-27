@@ -102,7 +102,6 @@ import { useHasStream, useStream } from "./streamstore.ts";
 import { StackRow } from "./Stack.tsx";
 import { QuestionThread } from "./CardQA.tsx";
 import { EmbeddedChat, owns, useOwns } from "./chatowner.ts";
-import { headline, plainLine } from "./headline.ts";
 
 /** An "Explain" click as a short message: only what it asks about, not the whole instruction to the agent. */
 function explainText(text: string): string {

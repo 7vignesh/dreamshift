@@ -3432,19 +3432,6 @@ struct DoneCard: View {
         return many.isEmpty ? (event.chosen.map { [$0] } ?? []) : many
     }
 
-    /// The first sentence of a summary as plain text, for a one-line preview (web/headline.ts `headline`).
-    static func headline(_ md: String) -> String {
-        let line = md.split(separator: "\n").lazy.map { l in
-            String(l).replacingOccurrences(of: #"^\s*(?:>\s*|(?:#{1,6}|[-*+])(?:\s+|$)|-{3,}\s*$)*"#, with: "", options: .regularExpression)
-                // A numbered list mark ("1. Fixed it.") is not the first sentence (web/headline.ts).
-                .replacingOccurrences(of: #"^\d{1,9}[.)]\s+"#, with: "", options: .regularExpression)
-                .noMarks
-                .trimmingCharacters(in: .whitespaces)
-        }.first { !$0.isEmpty } ?? ""
-        if let r = line.range(of: #"^.+?[.!?](?=\s|$)"#, options: .regularExpression) { return String(line[r]) }
-        return line
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             CardHead(icon: "checkmark", title: tr("Done"), strong: false)
@@ -4524,9 +4511,15 @@ private struct LinearIssuesSheet: View {
 extension String {
     private static let codeSpanRe = try! NSRegularExpression(pattern: #"`[^`\n]*`"#)
 
-    /// Without `*`, backticks and `_`/`__` emphasis, and a link as its text (web/headline.ts `noMarks`): an underscore
-    /// inside a name (`parse_date`) stays, and inline code keeps every sign it holds, only its backticks go
-    /// (`__init__.py`, `**kwargs`).
+    /// One line without its heading or quote marks at the start and without Markdown marks (`noMarks`), trimmed: what a
+    /// folded card's title (`CardFold.firstLine`) and its one-line question (`FoldedCard.plainLine`) are made of.
+    var unmarkedLine: String {
+        replacingOccurrences(of: #"^\s*(?:>\s*|#{1,6}(?:\s+|$))*"#, with: "", options: .regularExpression).noMarks.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Without `*`, backticks and `_`/`__` emphasis, and a link as its text (web/headline.ts `noMarks`, the cases of
+    /// web/headline.cases.json): an underscore inside a name (`parse_date`) stays, and inline code keeps every sign it
+    /// holds, only its backticks go (`__init__.py`, `**kwargs`).
     var noMarks: String {
         func strip(_ s: String) -> String {
             s.replacingOccurrences(of: #"(^|[^\p{L}\p{N}_])(__?)(?=\S)(.+?)(?<=\S)\2(?![\p{L}\p{N}_])"#, with: "$1$3", options: .regularExpression)

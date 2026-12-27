@@ -1,0 +1,60 @@
+{
+  "about": "Markdown marks out of a line of text (web/headline.ts noMarks): emphasis, * and backticks go, an underscore inside a name stays, inline code keeps its signs, a link reads as its text. The web (headline.test.ts), the iPhone (HeadlineTests, String.noMarks) and Android (DockTest, Cards.unmark) run every case; change them together.",
+  "noMarks": [
+    {
+      "name": "a name with underscores keeps them",
+      "text": "Set MAX_RETRIES and __init__ in my_config.py",
+      "want": "Set MAX_RETRIES and init in my_config.py"
+    },
+    {
+      "name": "a trailing underscore is no mark",
+      "text": "snake_case_name and class_",
+      "want": "snake_case_name and class_"
+    },
+    {
+      "name": "emphasis marks go",
+      "text": "_Done_, **all** tests __pass__ with `pnpm test`",
+      "want": "Done, all tests pass with pnpm test"
+    },
+    {
+      "name": "inline code keeps its signs, only its backticks go",
+      "text": "Fixed `__init__.py` and `**kwargs`",
+      "want": "Fixed __init__.py and **kwargs"
+    },
+    {
+      "name": "code next to emphasis",
+      "text": "**Shipped** `_private` and _this_",
+      "want": "Shipped _private and this"
+    },
+    {
+      "name": "a lone backtick goes, code on the next line stays code",
+      "text": "a `b\nc `__init__.py` _x_",
+      "want": "a b\nc __init__.py x"
+    },
+    {
+      "name": "a link reads as its text, outside inline code",
+      "text": "See [**the docs**](https://example.com/d) and `[x](y)`",
+      "want": "See the docs and [x](y)"
+    },
+    {
+      "name": "a link with parentheses in its URL, and code as its text",
+      "text": "[Rust](https://w.org/Rust_(lang)) and [`**kwargs`](u)",
+      "want": "Rust and **kwargs"
+    },
+    {
+      "name": "an open bracket without a link stays",
+      "text": "Check [draft\nSee [the PR](u)",
+      "want": "Check [draft\nSee the PR"
+    },
+    {
+      "name": "a link and an image read as their text",
+      "text": "Renamed [`user_id`](https://example.com/a) and ![logo](a.png).",
+      "want": "Renamed user_id and logo."
+    },
+    {
+      "name": "# and > inside the text stay",
+      "text": "#4512 is merged: close it if a > b?",
+      "want": "#4512 is merged: close it if a > b?"
+    }
+  ]
+}

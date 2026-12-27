@@ -239,7 +239,7 @@ export function foldLine(card: AskEv | DoneEv, answer?: { picked?: number[]; not
   if (labels.length) return { ...base, answer: withNote(labels, answer.note) };
   return { ...base, answerKey: 'You replied below' };
 }
-// The first line with text, without Markdown marks (`plainLines`, as the done card's folded line).
+// The first line with text, without Markdown marks (`plainLines` of headline.ts).
 const firstLine = (t: string): string => plainLines(t)[0] ?? '';
 
 type CardShape = Pick<AskEv, 'options' | 'input' | 'commands' | 'browser'> & { proposal?: unknown; question?: string; more?: AskEv['more'] };

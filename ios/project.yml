@@ -296,6 +296,8 @@ targets:
         buildPhase: resources
       - path: ../web/cardfold.cases.json  # the open card's fold, the same cases as web/dock.test.ts
         buildPhase: resources
+      - path: ../web/headline.cases.json  # Markdown marks out of a line (noMarks), the same cases as web/headline.test.ts
+        buildPhase: resources
       - path: ../web/multiask.cases.json  # a card with several questions (Other, Skip, the answer), the same cases as web/multiask.test.ts
         buildPhase: resources
       - path: ../web/takeover.cases.json  # who sees a Bot takeover card, the same cases as web/takeover.test.ts

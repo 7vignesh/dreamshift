@@ -8,6 +8,7 @@ import dev.taskdesk.mobile.api.Proposal
 import dev.taskdesk.mobile.api.VoiceMeta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
@@ -200,32 +201,22 @@ class DockTest {
         assertEquals(emptySet<String>(), Cards.voiceAnswered(listOf(a, user("", explain = true, voice = "pending"))))
     }
 
-    @Test fun noMarks() {
-        // A past question card's folded line: names keep their underscores, an issue number its #, inline code its signs.
+    /** Cards.noMarks: every line without its heading or quote mark at the start and without Markdown marks. */
+    @Test fun noMarksLineByLine() {
         assertEquals("Rename user_id in #4512?", Cards.noMarks("**Rename** `user_id` in #4512?"))
         assertEquals("Ship it\nnow", Cards.noMarks("## Ship _it_\n> now"))
-        assertEquals("Fixed __init__.py and **kwargs?", Cards.noMarks("Fixed `__init__.py` and `**kwargs`?"))
-        // A link reads as its text, outside inline code (web/headline.test.ts).
-        assertEquals("Merge the PR now?", Cards.noMarks("Merge [the PR](https://example.com/pull/1) now?"))
-        assertEquals("See the docs and [x](y)", Cards.noMarks("See [**the docs**](https://example.com/d) and `[x](y)`"))
-        assertEquals("Renamed user_id and logo.", Cards.firstSentence("Renamed [`user_id`](https://example.com/a) and ![logo](a.png). More."))
-        assertEquals("Rust and **kwargs", Cards.noMarks("[Rust](https://w.org/Rust_(lang)) and [`**kwargs`](u)"))
-        assertEquals("Check [draft\nSee the PR", Cards.noMarks("Check [draft\nSee [the PR](u)"))
     }
 
-    @Test fun firstSentence() {
-        assertEquals("Removed the old demo tasks.", Cards.firstSentence("**Removed the old demo tasks.** Then more."))
-        assertEquals("No dot here", Cards.firstSentence("No dot here\nsecond line"))
-        assertEquals("Fixed the parse_date helper in date_utils.ts.", Cards.firstSentence("Fixed the `parse_date` helper in date_utils.ts. 3 tests fixed."))
-        assertEquals("Done, all tests pass.", Cards.firstSentence("_Done_, **all** tests __pass__."))
-        assertEquals("Fixed the login bug.", Cards.firstSentence("1. Fixed the login bug.\n2. Added tests."))
-        assertEquals("step one done.", Cards.firstSentence("- 2. step one done. Then more."))
-        assertEquals("2026 was the year.", Cards.firstSentence("2026 was the year. More."))
-        // A sign that is no list or heading mark stays (web/headline.test.ts).
-        assertEquals("#4512: merged.", Cards.firstSentence("- #4512: **merged**. More."))
-        assertEquals("--force works now.", Cards.firstSentence("--force works now."))
-        // Inline code keeps every sign it holds (web/headline.test.ts).
-        assertEquals("Moved __main__.py into src/.", Cards.firstSentence("Moved `__main__.py` into `src/`. Then more."))
+    /** Every case of web/headline.cases.json (the test resources include web/), like the web (headline.test.ts) and
+     *  the iPhone (HeadlineTests). */
+    @Test fun noMarksSharedCases() {
+        val cases = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.classLoader!!.getResource("headline.cases.json")!!.readText()).jsonObject
+        val list = cases["noMarks"]!!.jsonArray
+        assertTrue(list.size >= 10)
+        for (c in list) {
+            val o = c.jsonObject
+            assertEquals(o["name"]!!.jsonPrimitive.content, o["want"]!!.jsonPrimitive.content, Cards.unmark(o["text"]!!.jsonPrimitive.content))
+        }
     }
 
     /** Every case of web/cardfold.cases.json (the test resources include web/): the open card folds to one line once
