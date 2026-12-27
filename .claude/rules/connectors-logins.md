@@ -26,6 +26,8 @@ paths:
 
 The sign-in listener serves a client metadata document at `/oauth/client-metadata/<person>/<connector>.json`. On the server’s own HTTPS address, both `/api/connectors/login` and `/api/logins/login` offer this URL as the OAuth client ID for services that advertise CIMD support. See `kit/docs/connectors.md`.
 
+Paths in a local connector's environment are filled by one helper, `expandKitPath(v, dir)` in `kit/lib/util.mjs` (`${HOME}` and `${TASKDESK_KIT_HOME}`, the config folder `dir`); connectors, credseal, login, msclient and signin all use it, so no module writes its own replace chain.
+
 Microsoft 365 connectors (`ms365`) keep their token cache and selected account per connector under `${TASKDESK_KIT_HOME}/ms365/<name>/`, stage `taskdesk login` before verifying the returned account and running the mail probe, report `codeLogin` and `signedIn` in `gateway status`, and filter/strip legacy shared caches by account during sealing and minting.
 
 A Google address that Google returns in other letter case than the connector's (`Alice.Smith@Example.com` saved, `alice.smith@example.com` returned) is the same account, not a different primary address: `checkGoogleAccount` (`kit/lib/login.mjs`) moves the staged token to the connector's own spelling, the name `tokenFile`, the Inbox sync, `credseal` and the running workspace-mcp (`USER_GOOGLE_EMAIL`, an exact file name, so letter case counts on a case-sensitive file system) look for. No lookup changes, so a token already saved under the connector's spelling stays found. Test: `kit/test/signin.test.mjs`.

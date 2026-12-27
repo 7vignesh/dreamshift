@@ -7,7 +7,7 @@ import path from 'node:path'
 import { loadConnectors, ms365Paths, pinMs365Client, saveConnectors } from './connectors.mjs'
 import { ms365Pin } from './msclient.mjs'
 import { emailOf, googleAccount, ms365Account, ms365AccountMatch, ms365EmailOf, ms365TokenFile, recordSignin, signinState, tokenFile } from './signin.mjs'
-import { BIN, CONFIG_DIR, HOME, NODE, readJson } from './util.mjs'
+import { BIN, NODE, expandKitPath, readJson } from './util.mjs'
 
 const PROBES = {
   // recipe → [tool, arguments, what to print from the answer]
@@ -17,7 +17,7 @@ const PROBES = {
 
 /** The connector's own environment, with ${HOME} and ${TASKDESK_KIT_HOME} filled in (as `taskdesk run` does). */
 export const envOf = c => Object.fromEntries(
-  Object.entries(c.env ?? {}).map(([k, v]) => [k, String(v).replaceAll('${HOME}', HOME).replaceAll('${TASKDESK_KIT_HOME}', CONFIG_DIR)]),
+  Object.entries(c.env ?? {}).map(([k, v]) => [k, expandKitPath(v)]),
 )
 
 /** Microsoft (ms365 recipe): the server's own device-code login, into a staged token cache before verification. */

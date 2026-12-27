@@ -11,7 +11,7 @@ import { test } from 'node:test'
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ckutil-')))
 process.env.HOME = root
 process.env.TASKDESK_KIT_HOME = path.join(root, 'kit')
-const { CONFIG_DIR, HOME, fill, placeholders, readJson, slug, writeJson } = await import('../lib/util.mjs')
+const { CONFIG_DIR, HOME, expandKitPath, fill, placeholders, readJson, slug, writeJson } = await import('../lib/util.mjs')
 
 test('HOME and the config folder come from the environment at import time', () => {
   assert.equal(HOME, root)
@@ -54,6 +54,13 @@ test('fill: ${HOME} and ${TASKDESK_KIT_HOME} are paths, other names come from th
   assert.equal(fill('Bearer ${API_KEY}', lookup), 'Bearer k-123')
   assert.equal(fill('${HOME}:${API_KEY}:${MISSING}', lookup), `${root}:k-123:`)
   assert.equal(fill('no placeholders here', lookup), 'no placeholders here')
+})
+
+test('expandKitPath: ${HOME} and ${TASKDESK_KIT_HOME} (the config folder, or the one given) filled in, nothing else', () => {
+  assert.equal(expandKitPath('${TASKDESK_KIT_HOME}/ms365/a.json'), path.join(root, 'kit', 'ms365/a.json'))
+  assert.equal(expandKitPath('${HOME}/x/${TASKDESK_KIT_HOME}', '/other'), `${root}/x//other`)
+  assert.equal(expandKitPath('${OTHER}/y'), '${OTHER}/y')
+  assert.equal(expandKitPath(undefined), '')
 })
 
 test('placeholders: the key names a value needs, never HOME or TASKDESK_KIT_HOME', () => {

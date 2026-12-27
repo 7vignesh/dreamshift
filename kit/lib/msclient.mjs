@@ -10,7 +10,7 @@
 // The person's own app always wins; TASKDESK_MICROSOFT_CLIENT=off turns the Cloud's off.
 import fs from 'node:fs'
 import { cloudClient } from './cloudclients.mjs'
-import { CONFIG_DIR, HOME } from './util.mjs'
+import { expandKitPath } from './util.mjs'
 
 /** The app ms-365-mcp-server signs in with when no MS365_MCP_CLIENT_ID is set (its cloud-config.js, global cloud). */
 export const PACKAGE_CLIENT = '084a3e9f-a9f4-43f7-89f9-d229cf97853e'
@@ -36,7 +36,7 @@ export function ms365Pin(c, env, { fresh = false, exists = (f) => fs.existsSync(
   if (c?.recipe !== 'ms365' || c.protected || c.env?.MS365_MCP_CLIENT_ID || env.MS365_MCP_CLIENT_ID) return null
   const ours = microsoftClient(base)?.desktop
   if (!ours) return null
-  const cache = String(env.MS365_MCP_TOKEN_CACHE_PATH ?? '').replaceAll('${HOME}', HOME).replaceAll('${TASKDESK_KIT_HOME}', CONFIG_DIR)
+  const cache = expandKitPath(env.MS365_MCP_TOKEN_CACHE_PATH)
   if (!fresh && cache && exists(cache)) return null
   return ours
 }

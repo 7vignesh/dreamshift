@@ -10,7 +10,7 @@
 // workspace-mcp rewrites the file on every access-token refresh.
 import fs from 'node:fs'
 import path from 'node:path'
-import { CONFIG_DIR, HOME, readJson, writeJson } from './util.mjs'
+import { CONFIG_DIR, expandKitPath, readJson, writeJson } from './util.mjs'
 
 const DAY = 24 * 3600_000
 const file = dir => path.join(dir, 'signins.json')
@@ -49,14 +49,14 @@ export function tokenFile(c, dir = CONFIG_DIR) {
   if (!googleAccount(c)) return null
   const email = emailOf(c)
   if (/[/\\]|^\.\.?$/.test(email)) return null
-  const d = String(c.env.WORKSPACE_MCP_CREDENTIALS_DIR).replaceAll('${HOME}', HOME).replaceAll('${TASKDESK_KIT_HOME}', dir)
+  const d = expandKitPath(c.env.WORKSPACE_MCP_CREDENTIALS_DIR, dir)
   return path.join(d, `${email}.json`)
 }
 
 /** The Microsoft 365 connector's token cache file, or null. */
 export function ms365TokenFile(c, dir = CONFIG_DIR) {
   if (!ms365Account(c)) return null
-  return String(c.env.MS365_MCP_TOKEN_CACHE_PATH).replaceAll('${HOME}', HOME).replaceAll('${TASKDESK_KIT_HOME}', dir)
+  return expandKitPath(c.env.MS365_MCP_TOKEN_CACHE_PATH, dir)
 }
 
 /** Whether an MSAL token cache holds a refresh token for `expected` (when given) or any account. */

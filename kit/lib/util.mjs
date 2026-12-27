@@ -111,4 +111,7 @@ export function fill(value, lookup) {
   return value.replace(/\$\{([A-Za-z0-9_]+)\}/g, (_, n) => (n === 'HOME' ? HOME : n === 'TASKDESK_KIT_HOME' ? CONFIG_DIR : lookup(n)))
 }
 
+/** A path from a connector's environment with ${HOME} and ${TASKDESK_KIT_HOME} (the config folder `dir`) filled in. */
+export const expandKitPath = (v, dir = CONFIG_DIR) => String(v ?? '').replaceAll('${HOME}', HOME).replaceAll('${TASKDESK_KIT_HOME}', dir)
+
 export const placeholders = value => [...String(value).matchAll(/\$\{([A-Za-z0-9_]+)\}/g)].map(m => m[1]).filter(n => n !== 'HOME' && n !== 'TASKDESK_KIT_HOME')

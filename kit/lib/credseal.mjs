@@ -19,7 +19,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { CONFIG_DIR, HOME, fill, readJson, writeJson } from './util.mjs'
+import { CONFIG_DIR, expandKitPath, fill, readJson, writeJson } from './util.mjs'
 import { ms365EmailOf, tokenFile } from './signin.mjs'
 
 export const CRED_V = 1
@@ -27,7 +27,6 @@ export const CRED_V = 1
 export const CRED_ENV = { WORKSPACE_MCP_CREDENTIALS_DIR: 'dir', MS365_MCP_TOKEN_CACHE_PATH: 'file', MS365_MCP_SELECTED_ACCOUNT_PATH: 'file' }
 const MAX_FILE = 256 * 1024
 
-const expand = (v, dir) => String(v).replaceAll('${HOME}', HOME).replaceAll('${TASKDESK_KIT_HOME}', dir)
 const loginsFile = dir => path.join(dir, 'gateway-logins.json')
 
 /** Whether a connector's credential can be sealed at all (the GitHub App sign-in is shared with gh and git). */
@@ -40,7 +39,7 @@ export function credFiles(c, dir = CONFIG_DIR) {
   for (const [env, kind] of Object.entries(CRED_ENV)) {
     const v = c.env?.[env]
     if (typeof v !== 'string' || !v) continue
-    if (kind === 'file') out.push({ env, path: expand(v, dir) })
+    if (kind === 'file') out.push({ env, path: expandKitPath(v, dir) })
     else {
       const f = tokenFile(c, dir)
       if (f) out.push({ env, path: f, name: path.basename(f) })
@@ -253,7 +252,7 @@ function ms365Key(c, dir) {
   const cachePath = c?.env?.MS365_MCP_TOKEN_CACHE_PATH
   if (typeof cachePath !== 'string' || !cachePath) return null
   try {
-    const key = Buffer.from(fs.readFileSync(path.join(path.dirname(expand(cachePath, dir)), '.cache-key'), 'utf8').trim(), 'base64')
+    const key = Buffer.from(fs.readFileSync(path.join(path.dirname(expandKitPath(cachePath, dir)), '.cache-key'), 'utf8').trim(), 'base64')
     return key.length === 32 ? key : null
   } catch {
     return null

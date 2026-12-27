@@ -15,7 +15,7 @@ import { LOGIN_TEXT, loginMethod } from './probe.mjs'
 import { applyPluginServersQuietly } from './plugins.mjs'
 import { deleteSecret, getSecret, hasSecret, keychainRead, keychainWrite, promptSecret } from './secrets.mjs'
 import { CONNECTOR_NAME, appConnector, isGithubMcp } from './github.mjs'
-import { BIN, CACHE_DIR, CONFIG_DIR, HOME, NODE, UPDATING, fail, fill, has, placeholders, readJson, slug, tryRun, writeJson } from './util.mjs'
+import { BIN, CACHE_DIR, CONFIG_DIR, HOME, NODE, UPDATING, expandKitPath, fail, fill, has, placeholders, readJson, slug, tryRun, writeJson } from './util.mjs'
 import { googleAccount, renameSignin, signinState } from './signin.mjs'
 import { defOf } from './credseal.mjs'
 import { ms365Pin } from './msclient.mjs'
@@ -611,8 +611,6 @@ export function printHeaders(name, { gateway = false, gatewayPort = null } = {})
 
 /** Per-connector file paths for Microsoft 365 (lib/providers/microsoft.mjs). */
 export { ms365Paths }
-
-const expandKitPath = v => String(v ?? '').replaceAll('${HOME}', HOME).replaceAll('${TASKDESK_KIT_HOME}', CONFIG_DIR)
 
 /** Saves `id` as the Microsoft app of ms365 connector `name` (its sign-in is bound to it from now on); returns it. */
 export function pinMs365Client(name, id) {
