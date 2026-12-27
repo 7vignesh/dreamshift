@@ -481,6 +481,18 @@ const LOOPBACK: Pick<net.TcpNetConnectOpts, 'host' | 'lookup' | 'autoSelectFamil
 const ORIGIN_WIDE = ['set-cookie', 'clear-site-data', 'strict-transport-security', 'alt-svc'];
 
 /**
+ * A redirect to the shared app's own loopback address, as a path. Some frameworks (FastAPI, Rails) build redirects
+ * from the Host header, which is `127.0.0.1:<port>` here (forwardHeaders); on a visitor's device that is the device itself.
+ * Every other address stays as it is, and so does a path that starts with `//`: alone it would name another host.
+ */
+function shareRedirect(location: string, port: number): string {
+  if (!URL.canParse(location, 'http://share.invalid')) return location;
+  const u = new URL(location, 'http://share.invalid');
+  const own = u.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && Number(u.port || 80) === port;
+  return own && !u.pathname.startsWith('//') ? `${u.pathname}${u.search}${u.hash}` : location;
+}
+
+/**
  * Proxies an authenticated HTTP request to `127.0.0.1:<share.port>` (or `[::1]:<share.port>`, see LOOPBACK).
  * - `prefix: false` (default on `<id>.share.*` origins): forwards paths directly at `/`.
  * - `prefix: true` (fallback `/s/<id>/`): rewrites root-relative redirects under `/s/<id>/`.
@@ -534,6 +546,7 @@ export function proxyShare(
       // (its cookies, its stored data and service worker, how browsers reach it), only on the sandboxed page.
       if (opts.sandbox) for (const h of ORIGIN_WIDE) delete headers[h];
       else if (headers['set-cookie']) headers['set-cookie'] = upRes.headers['set-cookie']!.map(hostOnlyCookie);
+      if (typeof headers.location === 'string') headers.location = shareRedirect(headers.location, share.port);
       // Rewrite root-relative redirects back under /s/<id>/ when serving on the prefixed fallback path.
       if (opts.prefix && typeof headers.location === 'string' && headers.location.startsWith('/') && !headers.location.startsWith('//')) {
         headers.location = `${SHARE_PREFIX}${share.id}${headers.location}`;

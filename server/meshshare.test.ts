@@ -330,6 +330,31 @@ test('proxyShare forwards on isolated origin without prefix and sandboxes same-o
   }
 });
 
+test('proxyShare: a redirect to the app\'s own loopback address stays in the share, every other address is left alone', async () => {
+  let location = '';
+  const upstream = http.createServer((_req, res) => void res.writeHead(307, { location }).end());
+  await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r));
+  const port = (upstream.address() as { port: number }).port;
+  const share = createShare({ port, label: 'FastAPI', owner: 'alice' });
+  const front = http.createServer((req, res) => proxyShare(req, res, share, '/items', '', { prefix: req.url === '/prefixed' }));
+  await new Promise<void>((r) => front.listen(0, '127.0.0.1', r));
+  const through = async (to: string, page = '/') => {
+    location = to;
+    const res = await fetch(`http://127.0.0.1:${(front.address() as { port: number }).port}${page}`, { redirect: 'manual' });
+    return res.headers.get('location');
+  };
+  try {
+    for (const host of ['127.0.0.1', 'localhost', '[::1]']) assert.equal(await through(`http://${host}:${port}/items/?q=1#top`), '/items/?q=1#top');
+    assert.equal(await through(`http://127.0.0.1:${port}/items/`, '/prefixed'), `/s/${share.id}/items/`);
+    for (const other of ['https://login.example.com/start', `http://127.0.0.1:${port + 1}/`, `http://127.0.0.1:${port}//example.com/`, 'next?x=1']) {
+      assert.equal(await through(other), other);
+    }
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
 test('deep link: taskdesk://netshare/<id>, the older taskdesk://share/<id> still reads, the share extension\'s does not', () => {
   const id = '0123456789abcdef';
   assert.equal(shareDeepLink(id), `taskdesk://netshare/${id}`);
