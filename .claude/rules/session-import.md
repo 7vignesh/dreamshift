@@ -19,6 +19,6 @@ Batches: one POST brings in at most `MAX_PICKS` (100; picks past it come back in
 
 Of several copies of a Claude Code session, the newest one that can be read is imported.
 
-Of a Claude Code session only the person's own words count: command output (`<bash-input>`, `<bash-stdout>`, `<local-command-stderr>`, …) and background task notes (`<task-notification>`) are left out. Cases: `kit/test/sessions.test.mjs`.
+Of a Claude Code session only the person's own words count: command output (`<bash-input>`, `<bash-stdout>`, `<local-command-stderr>`, …) and notes on background tasks, side sessions and CI runs (`<task-notification>`, `<side-sessions-event>`, `<ci-monitor-event>`) are left out; a `<system-reminder>` in front of the person's words is cut off and the words stay. Cases: `kit/test/sessions.test.mjs`.
 
 See also: `first-start-tour`, `computer-channel`, `providers-engines`.

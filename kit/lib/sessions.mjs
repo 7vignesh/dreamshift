@@ -49,9 +49,12 @@ function codexContext(text) {
   return payload?.page_id === null && Object.values(payload).every(value => value === null)
 }
 
-/** A Claude Code user line that is not the person's own words (command output, background task notes, reminders,
- *  interrupt notes). */
-const CLAUDE_NOISE = /^\s*(<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<local-command-caveat>|<bash-input>|<bash-stdout>|<bash-stderr>|<task-notification>|<system-reminder>|\[Request interrupted)/
+/** A Claude Code user message without the reminders that Claude Code or its desktop app put before the person's words. */
+const withoutReminders = (text) => text.replace(/^(?:\s*<system-reminder>[\s\S]*?<\/system-reminder>)+/, '').trim()
+
+/** A Claude Code user line that is not the person's own words (command output, notes on background tasks, side
+ *  sessions and CI runs, reminders, interrupt notes). */
+const CLAUDE_NOISE = /^\s*(<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<local-command-caveat>|<bash-input>|<bash-stdout>|<bash-stderr>|<task-notification>|<side-sessions-event>|<ci-monitor-event>|<system-reminder>|\[Request interrupted)/
 
 /** `s` cut to `n` UTF-16 units with …, never between the two halves of an emoji: the half shows as a broken character
  *  in the list and the imported chat (inboxsync.mjs `cutText` and web/imagerefs.ts `clip` are the same rule). */
@@ -68,7 +71,7 @@ const MAX_HEAD = 32 * 1024 * 1024
 /** Whether an entry holds words the person wrote. */
 const hasWords = (e) => {
   const m = e?.type === 'user' && !e.isSidechain && !e.isMeta && !e.isCompactSummary ? e.message : e?.payload?.role === 'user' ? e.payload : null
-  const text = textOf(m?.content).trim()
+  const text = withoutReminders(textOf(m?.content))
   return !!text && !CLAUDE_NOISE.test(text) && !codexContext(text)
 }
 
@@ -152,7 +155,8 @@ export function readClaude(lines, id) {
     if (!cwd && typeof e.cwd === 'string') cwd = e.cwd
     const at = Date.parse(e.timestamp ?? '') || 0
     if (at > last) last = at
-    const text = textOf(e.message?.content).trim()
+    const said = textOf(e.message?.content).trim()
+    const text = e.type === 'user' ? withoutReminders(said) : said
     if (!text) continue
     if (e.type === 'user' && CLAUDE_NOISE.test(text)) continue
     const role = e.type === 'user' ? 'user' : 'assistant'
