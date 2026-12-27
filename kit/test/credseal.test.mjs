@@ -120,6 +120,54 @@ test('mintOf opens the Microsoft cache the package encrypted, with the .cache-ke
   assert.equal(m?.refreshToken, 'MR')
 })
 
+test('back to "Fills at once": the encrypted Microsoft cache gets the refresh token the device rotated (#6776)', () => {
+  const dir = fs.mkdtempSync(path.join(root, 'krot-'))
+  fs.mkdirSync(path.join(dir, 'ms365'))
+  const key = randomBytes(32)
+  const keyFile = path.join(dir, 'ms365', '.cache-key')
+  const cacheFile = path.join(dir, 'ms365', 'token-cache.json')
+  fs.writeFileSync(keyFile, key.toString('base64'))
+  const aad = Buffer.from('ms365:v2:A256GCM:token-cache')
+  const seal = value => {
+    const iv = randomBytes(12)
+    const c = createCipheriv('aes-256-gcm', key, iv).setAAD(aad)
+    const data = Buffer.concat([c.update(JSON.stringify(value)), c.final()])
+    return JSON.stringify({ _cacheEnvelope: true, v: 2, alg: 'A256GCM', iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64') })
+  }
+  const open = raw => {
+    const j = JSON.parse(raw)
+    assert.equal(j._cacheEnvelope, true, 'still encrypted')
+    const d = createDecipheriv('aes-256-gcm', key, Buffer.from(j.iv, 'base64')).setAAD(aad).setAuthTag(Buffer.from(j.tag, 'base64'))
+    return JSON.parse(Buffer.concat([d.update(Buffer.from(j.data, 'base64')), d.final()]).toString('utf8'))
+  }
+  const cache = {
+    Account: { a: { home_account_id: 'u1', username: 'me@outlook.example' }, b: { home_account_id: 'u2', username: 'other@outlook.example' } },
+    RefreshToken: { r1: { home_account_id: 'u1', client_id: 'msid', secret: 'OLD' }, r2: { home_account_id: 'u2', client_id: 'msid', secret: 'OTHER' } },
+  }
+  const me = { ...ms, email: 'me@outlook.example', env: { ...ms.env, MS365_MCP_EXPECTED_USERNAME: 'me@outlook.example' } }
+  const content = seal(cache)
+  const sealed = { v: 1, files: [{ env: 'MS365_MCP_TOKEN_CACHE_PATH', content }] }
+  sealed.mint = cs.mintOf(me, sealed, { dir })
+  assert.equal(sealed.mint.refreshToken, 'OLD')
+
+  // Never approved since the seal: the file goes back as it was.
+  cs.importCred('ms', me, sealed, { dir })
+  assert.equal(fs.readFileSync(cacheFile, 'utf8'), content)
+
+  // The device rotated the token; it cannot open the envelope, so only the mint part has the new one.
+  const rotated = { ...sealed, mint: { ...sealed.mint, refreshToken: 'NEW' } }
+  cs.importCred('ms', me, rotated, { dir })
+  const back = open(fs.readFileSync(cacheFile, 'utf8'))
+  assert.equal(back.RefreshToken.r1.secret, 'NEW')
+  assert.equal(back.RefreshToken.r2.secret, 'OTHER', "another account's token stays")
+  assert.deepEqual(back.Account, cache.Account)
+
+  // Without the key nothing can be put into the envelope: it goes back as sealed.
+  fs.rmSync(keyFile)
+  cs.importCred('ms', me, rotated, { dir })
+  assert.equal(fs.readFileSync(cacheFile, 'utf8'), content)
+})
+
 test('shared legacy MS365 cache: sealing one connector only drops its own account and leaves siblings intact', () => {
   const dir = fs.mkdtempSync(path.join(root, 'kshared-'))
   const work = { ...ms, email: 'work@outlook.example', env: { ...ms.env, MS365_MCP_EXPECTED_USERNAME: 'work@outlook.example' } }

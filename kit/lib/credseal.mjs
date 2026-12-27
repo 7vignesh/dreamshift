@@ -223,7 +223,8 @@ export function importCred(name, c, bundle, { dir = CONFIG_DIR, connectors } = {
   const place = f => files.find(x => x.env === f.env && (x.name ?? null) === (f.name ?? null))
   const lost = (bundle.files ?? []).filter(f => !place(f) || typeof f.content !== 'string')
   if (lost.length) throw new Error(`${name} changed since its sign-in was sealed (${lost.map(f => f.env).join(', ')})`)
-  for (const f of bundle.files ?? []) {
+  for (const sealed of bundle.files ?? []) {
+    const f = { ...sealed, content: withRotated(sealed, c, bundle, dir) }
     const to = place(f)
     fs.mkdirSync(path.dirname(to.path), { recursive: true, mode: 0o700 })
     if (f.env === 'MS365_MCP_TOKEN_CACHE_PATH' && isSharedPath(name, to.path, dir, connectors) && fs.existsSync(to.path)) {
@@ -293,17 +294,38 @@ function readMs365(raw, c, purpose, dir) {
   return { json, sealed }
 }
 
-/** Writes a shared Microsoft 365 file back: in the package's envelope (v2, A256GCM, the same key) when it was one. */
-function writeMs365(file, data, c, purpose, dir, sealed) {
-  const key = sealed ? ms365Key(c, dir) : null
-  if (!key) return writeJson(file, data, { indent: 0, mode: 0o600 })
+/** A Microsoft 365 file's content in the package's envelope (v2, A256GCM), with a fresh IV. */
+function sealMs365(data, key, purpose) {
   const iv = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', key, iv)
   cipher.setAAD(Buffer.from(`ms365:v2:A256GCM:${purpose}`, 'utf8'))
   const body = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()])
+  return JSON.stringify({ _cacheEnvelope: true, v: 2, alg: 'A256GCM', iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: body.toString('base64') })
+}
+
+/** Writes a shared Microsoft 365 file back: in the package's envelope (the same key) when it was one. */
+function writeMs365(file, data, c, purpose, dir, sealed) {
+  const key = sealed ? ms365Key(c, dir) : null
+  if (!key) return writeJson(file, data, { indent: 0, mode: 0o600 })
   const tmp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
-  fs.writeFileSync(tmp, JSON.stringify({ _cacheEnvelope: true, v: 2, alg: 'A256GCM', iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: body.toString('base64') }), { mode: 0o600 })
+  fs.writeFileSync(tmp, sealMs365(data, key, purpose), { mode: 0o600 })
   fs.renameSync(tmp, file)
+}
+
+/**
+ * A bundle's file with the refresh token of its mint part. An approving device rotates the token but cannot open an
+ * encrypted Microsoft cache (its key stays here), so only `mint` has the new one (#6776). Only the entry the mint was
+ * made from changes. Without the key, or with nothing rotated, the content is as it was sealed.
+ */
+function withRotated(f, c, bundle, dir) {
+  const rt = bundle.mint?.refreshToken
+  if (f.env !== 'MS365_MCP_TOKEN_CACHE_PATH' || !rt) return f.content
+  const cache = readMs365(f.content, c, 'token-cache', dir)
+  if (!cache?.sealed || !cache.json.RefreshToken) return f.content
+  const old = mintOf(c, bundle, { dir })?.refreshToken
+  if (!old || old === rt) return f.content
+  for (const e of Object.values(cache.json.RefreshToken)) if (e?.secret === old) e.secret = rt
+  return sealMs365(cache.json, ms365Key(c, dir), 'token-cache')
 }
 
 /**
