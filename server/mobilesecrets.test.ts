@@ -93,3 +93,18 @@ test('a local agent using the shared phone token is not the person: reveal is re
     p.close();
   }
 });
+
+test('a local agent using the shared phone token cannot approve a request or touch push: the phone-only routes refuse it', async () => {
+  const v = await import('./vault.ts');
+  v._reset();
+  const g = v.request({ person: '', taskId: 't1', taskTitle: 'x', account: v._addAccount('', 'microsoft', 'a@b.example'), reason: 'read one mail' });
+  const p = await phone(async (_req, ctx) => ({ ...ctx, via: 'task-1' }));
+  try {
+    for (const path of [`/api/vault/grants/${g.id}/approve`, '/api/vault/accounts/remove', '/api/push', '/api/push/test']) {
+      assert.equal((await p.post(path, { accessToken: 'eyJ0eXAiOiJKV1QifQ.fake-access-token', expiresIn: 3600 })).status, 403, path);
+    }
+    assert.equal(v.getGrant(g.id)?.state, 'pending');
+  } finally {
+    p.close();
+  }
+});

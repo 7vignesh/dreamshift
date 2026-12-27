@@ -1053,6 +1053,9 @@ export function mobileHandler(api: ApiHandler, media: Handler, localCtx = mobile
         // A key's value (Keys › Show/Copy) is a read with nothing to repeat: it skips the kept answers, so the value is
         // never held in memory for a repeat.
         // Terminal snapshots are reads with the session key in the body. Never retain their output for a retry.
+        // Push and the vault (approve, deny, pairing, passwords) exist only here and are the person's own phone: never an
+        // agent, also not a local one that read the shared token (mobileCtxFor judges it like any local caller).
+        if (parts[0] === 'api' && (parts[1] === 'push' || parts[1] === 'vault') && byAgent(ctx)) return json(res, 403, { error: 'Forbidden' });
         if (isRevealPath(parts) || (parts[1] === 'tasks' && parts[3] === 'phone-terminal-read')) return allowed(method, parts) ? api(ctx, req, res, url) : json(res, 404, { error: 'Not found' });
         return idempotent(ctx.person ?? '', req, res, () => {
           if (parts[0] === 'api' && parts[1] === 'push' && parts.length <= 3 && method === 'POST') return pushRoute(ctx, req, res, parts[2]);
