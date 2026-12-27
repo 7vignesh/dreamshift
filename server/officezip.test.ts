@@ -93,3 +93,14 @@ test('parseXml: close tags with no open element of that name stay linear', () =>
   const stray = parseXml('<r><x></q>a</x><x>b</x></r>');
   assert.deepEqual(stray.children[0]!.children.map((c) => c.text), ['a', 'b']);
 });
+
+test('isOn: 1 and true are on, 0 and false off, anything else the fallback', async () => {
+  const { isOn } = await import('./officezip.ts');
+  for (const v of ['1', 'true']) assert.equal(isOn(v), true, v);
+  for (const v of ['0', 'false']) assert.equal(isOn(v, true), false, v);
+  // An element such as <b/> without a value is on; a missing attribute is off unless the caller says otherwise.
+  assert.equal(isOn(undefined), false);
+  assert.equal(isOn(undefined, true), true);
+  assert.equal(isOn('', true), true);
+  assert.equal(isOn('yes'), false);
+});

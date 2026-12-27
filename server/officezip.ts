@@ -132,6 +132,13 @@ function local(n: string): string {
 }
 
 /** The first child (direct) of that name. */
+/** An Office yes/no value (an attribute, or the `val` of an element such as `<b/>`): `1` and `true` are on, `0` and
+ *  `false` off, anything else (missing, empty, unknown) is `fallback`. XML Schema allows all four, and apps write both:
+ *  Excel `1`, other writers `true`. The one reader of these in the previews (docview.ts, pptxchart.ts). */
+export function isOn(v: string | undefined, fallback = false): boolean {
+  return v === '1' || v === 'true' ? true : v === '0' || v === 'false' ? false : fallback;
+}
+
 export function child(n: XmlNode | undefined, name: string): XmlNode | undefined {
   return n?.children.find((c) => c.name === name);
 }

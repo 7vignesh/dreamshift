@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { csvText } from '../web/csvtext.ts';
-import { child, find, findAll, kids, parseXml, rels, Zip, type XmlNode } from './officezip.ts';
+import { child, find, findAll, isOn, kids, parseXml, rels, Zip, type XmlNode } from './officezip.ts';
 import { chartSvg, readChart } from './pptxchart.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -735,7 +735,7 @@ export function xlsxPage(name: string, buf: Buffer, shim: string): string {
   const zip = new Zip(buf);
   const wbPart = 'xl/workbook.xml';
   const wb = parseXml(zip.text(wbPart) ?? '');
-  const date1904 = ['1', 'true'].includes(find(wb, 'workbookPr')?.attrs.date1904 ?? '');
+  const date1904 = isOn(find(wb, 'workbookPr')?.attrs.date1904);
   const wbRels = rels(zip, wbPart);
   const themePart = [...wbRels.values()].find((r) => r.type.endsWith('/theme'))?.target;
   const theme = themeColors(zip, themePart);
@@ -761,7 +761,7 @@ export function xlsxPage(name: string, buf: Buffer, shim: string): string {
       const css: string[] = [];
       const font = fonts[Number(xf.attrs.fontId ?? 0)];
       if (font && Number(xf.attrs.fontId ?? 0) !== 0) {
-        const on = (el: XmlNode | undefined) => !!el && !/^(?:0|false)$/.test(el.attrs.val ?? '');
+        const on = (el: XmlNode | undefined) => !!el && isOn(el.attrs.val, true);
         if (on(child(font, 'b'))) css.push('font-weight:600');
         if (on(child(font, 'i'))) css.push('font-style:italic');
         const u = child(font, 'u');
@@ -784,7 +784,7 @@ export function xlsxPage(name: string, buf: Buffer, shim: string): string {
         date: DATE_IDS.has(id),
         css: css.join(';'),
         align: al?.attrs.horizontal,
-        wrap: al?.attrs.wrapText === '1' || al?.attrs.wrapText === 'true',
+        wrap: isOn(al?.attrs.wrapText),
       });
     }
   }
@@ -878,7 +878,6 @@ function movedFormula(parts: (string | FormulaRef)[], down: number, right: numbe
 function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: boolean, room: { left: number }): string {
   const rows = new Map<number, Map<number, Cell>>();
   const hidden: Hidden = { rows: new Set(), cols: new Set() };
-  const isOn = (v: string | undefined) => v === '1' || v === 'true';
   let nRows = 0;
   let nCols = 0;
   const data = find(t, 'sheetData');
@@ -915,7 +914,7 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
       let num = false;
       if (type === 's') text = formatCellText(shared[Number(v)] ?? '', style?.fmt);
       else if (type === 'inlineStr') text = formatCellText(textOf(child(c, 'is') ?? c), style?.fmt);
-      else if (type === 'b') text = v === '1' ? 'TRUE' : 'FALSE';
+      else if (type === 'b') text = isOn(v) ? 'TRUE' : 'FALSE';
       else if (type === 'str') text = formatCellText(excelText(v), style?.fmt);
       else if (type === 'e') text = v;
       else if (type === 'd') text = v.replace('T', ' ').replace(/(\.000)?Z?$/, '');
@@ -968,7 +967,7 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
   for (const col of findAll(find(t, 'cols'), 'col')) {
     const w = Number(col.attrs.width);
     const off = isOn(col.attrs.hidden);
-    if (!off && (!Number.isFinite(w) || col.attrs.customWidth === '0')) continue;
+    if (!off && (!Number.isFinite(w) || !isOn(col.attrs.customWidth, true))) continue;
     const from = Math.max(0, Math.floor(Number(col.attrs.min)) - 1 || 0);
     if (budget <= 0) break;
     budget -= Math.max(0, Math.min(Math.floor(Number(col.attrs.max)) || 0, MAX_COLS) - from);
@@ -1282,8 +1281,8 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         const css: string[] = [];
         // <p> carries the first run's font-size (for bullets), so compare each run against `first`, not `base`.
         if (size !== first) css.push(`font-size:${fs(size)}`);
-        if (rPr?.attrs.b === '1') css.push('font-weight:700');
-        if (rPr?.attrs.i === '1') css.push('font-style:italic');
+        if (isOn(rPr?.attrs.b)) css.push('font-weight:700');
+        if (isOn(rPr?.attrs.i)) css.push('font-style:italic');
         const lines = [rPr?.attrs.u && rPr.attrs.u !== 'none' ? 'underline' : '', /^(?:sng|dbl)Strike$/.test(rPr?.attrs.strike ?? '') ? 'line-through' : ''].filter(Boolean);
         if (lines.length) css.push(`text-decoration:${lines.join(' ')}`);
         const c = color(rPr);
@@ -1390,7 +1389,7 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         for (const [i, tr] of trs.entries()) {
           t += heights[i] ? `<tr style="height:${heights[i]}">` : '<tr>';
           for (const tc of kids(tr, 'tc')) {
-            if (tc.attrs.hMerge === '1' || tc.attrs.vMerge === '1') continue;
+            if (isOn(tc.attrs.hMerge) || isOn(tc.attrs.vMerge)) continue;
             const n = (v: string | undefined) => Math.min(100, Math.max(1, Math.floor(Number(v)) || 1));
             const span = `${tc.attrs.gridSpan ? ` colspan="${n(tc.attrs.gridSpan)}"` : ''}${tc.attrs.rowSpan ? ` rowspan="${n(tc.attrs.rowSpan)}"` : ''}`;
             const bg = color(child(tc, 'tcPr'));
@@ -1421,7 +1420,7 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
   const id = (b: Box) => b;
   // The master's and the layout's own shapes (logos, bars) under the slide's, unless the slide hides them. A layout can
   // hide its master's too (a title layout often does); its own shapes stay.
-  const hides = (n: XmlNode | undefined) => /^(?:0|false)$/.test(n?.attrs.showMasterSp ?? '');
+  const hides = (n: XmlNode | undefined) => !isOn(n?.attrs.showMasterSp, true);
   const showMaster = !hides(find(slide.tree, 'sld'));
   let body = '';
   if (showMaster && master && !hides(find(layout?.tree, 'sldLayout'))) body += walk(find(master.tree, 'spTree'), master.rels, id, false);

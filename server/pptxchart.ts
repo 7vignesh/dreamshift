@@ -3,7 +3,7 @@
 // (clustered, stacked, 100 %), line, area, pie, doughnut and scatter; one value axis with gridlines, category labels,
 // a title and a legend. Other kinds (3D surfaces, radar, bubble, stock) draw what they can as columns or say so.
 // Pure: the file's text only goes into the SVG escaped, colours only through the caller's checked `color`.
-import { child, find, findAll, kids, type XmlNode } from './officezip.ts';
+import { child, find, findAll, isOn, kids, type XmlNode } from './officezip.ts';
 import { clip as cutAt } from '../web/imagerefs.ts';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -51,7 +51,7 @@ export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => stri
   const blanks = child(chart, 'dispBlanksAs')?.attrs.val;
   const displayBlanksAs = blanks === 'span' || blanks === 'zero' ? blanks : 'gap';
   const epoch = child(find(tree, 'chartSpace'), 'date1904');
-  const date1904 = !!epoch && !/^(?:0|false)$/.test(epoch.attrs.val ?? '1');
+  const date1904 = !!epoch && isOn(epoch.attrs.val, true);
   const label = format && ((v: number, code: string) => format(v, code, date1904));
   const groups: Group[] = [];
   for (const g of plot.children) {
@@ -106,7 +106,7 @@ export function readChart(tree: XmlNode, color: (n: XmlNode | undefined) => stri
   const deleted = child(chart, 'autoTitleDeleted')?.attrs.val;
   const all = groups.flatMap((g) => g.series);
   let title = t ? cache(child(t, 'tx')).pts.get(0) || text(t) || (all.length === 1 ? all[0]!.name : undefined) : undefined;
-  if (!t && deleted !== '1' && deleted !== 'true' && all.length === 1) title = all[0]!.name;
+  if (!t && !isOn(deleted) && all.length === 1) title = all[0]!.name;
   const lg = child(chart, 'legend');
   return { title: title?.trim() || undefined, groups, legend: lg ? (child(lg, 'legendPos')?.attrs.val ?? 'r') : undefined, displayBlanksAs };
 }

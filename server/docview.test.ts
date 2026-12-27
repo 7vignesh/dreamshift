@@ -1075,3 +1075,15 @@ test('pptx: a larger first run does not scale later default-sized runs in the sa
   }), '');
   assert.match(html, /<p style="font-size:5cqw">.*<span style="font-size:1\.875cqw">revenue growth<\/span><\/p>/);
 });
+
+test('pptx: bold and italic read b="true" and i="true" like b="1", and "0" or "false" as off', () => {
+  const run = (attrs: string, text: string) => `<a:r><a:rPr sz="1800" ${attrs}/><a:t>${text}</a:t></a:r>`;
+  const html = pptxPage('bool.pptx', zip({
+    'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldSz cx="12192000" cy="6858000"/><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide1.xml"/></Relationships>`,
+    'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6000000" cy="2000000"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p>${run('', 'plain')}${run('b="true" i="true"', 'both')}${run('b="1"', 'one')}${run('b="false" i="0"', 'off')}</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+  }), '');
+  assert.match(html, /<span style="font-weight:700;font-style:italic">both<\/span>/);
+  assert.match(html, /<span style="font-weight:700">one<\/span>/);
+  assert.doesNotMatch(html, /<span[^>]*>off<\/span>/);
+});
