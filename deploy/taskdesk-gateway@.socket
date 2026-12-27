@@ -1,0 +1,12 @@
+# The port of one person's connector gateway (taskdesk-gateway@<user>.service), held by systemd, so no other Linux
+# user can take it while the gateway restarts and collect the gateway key its callers send (kit/lib/loopowner.mjs).
+# The port is the person's own (gateway.json): scripts/person-gateway.sh writes it as a drop-in,
+# /etc/systemd/system/taskdesk-gateway@<user>.socket.d/port.conf, after checking that no one else uses it.
+[Unit]
+Description=Dreamshift connector gateway port for %i
+
+[Socket]
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

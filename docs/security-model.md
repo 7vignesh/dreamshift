@@ -33,6 +33,10 @@ More about each:
 - Provider keys reach Claude Code through an `apiKeyHelper`, not through the environment.
 - Connector keys and logins (on a server) live in the person's connector gateway (`taskdesk-gateway@<user>`), which runs the connectors; sessions talk to the gateway, not to the keys.
 
+### Loopback ports on a shared server
+
+Any Linux user may listen on a free loopback port at 1024 or above. So on a server with several people, systemd holds the service's port (`taskdesk.socket`) and each person's gateway port (`taskdesk-gateway@<user>.socket`, its port written by `scripts/person-gateway.sh`, never the service's or another person's), also while the service or a gateway restarts. On top, every caller that sends a key checks who holds the port first (`kit/lib/loopowner.mjs`, Linux): the kit's vault calls, the session's gateway headers and the service's calls to a gateway send nothing unless root's socket or the expected user holds it. A gateway takes an approval's headers (`x-taskdesk-grant*`) and sealed credentials only from a process of the service's own user (`TASKDESK_SERVICE_USER` in its unit), not from the person's own agents or another person who has the gateway key.
+
 ## The Mac guard
 
 When a server can run commands on your Mac (`run_on_mac`, Mac as a place), the Mac guard makes the Mac refuse every job of the server unless you approved it: with Face ID on your paired iPhone (a grant signed by the iPhone's Secure Enclave key) or with Touch ID on the Mac. Grants are limited in time (at most 24 h) and checked by the Mac with its own clock. Turning the guard off, ending a grant and unpairing are signed too, so a taken-over server cannot create, extend or switch off the guard. Details: [.claude/rules/mac-guard.md](../.claude/rules/mac-guard.md).

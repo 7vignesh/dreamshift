@@ -3,6 +3,7 @@
 // `taskdesk headers <name>` (headersHelper), local servers are started by `taskdesk run <name>`.
 // So ~/.claude.json never holds a key, and nothing depends on the claude.ai account.
 import { mayCall, proxyHeaders, readLive } from './meshlive.mjs'
+import { ownListener } from './loopowner.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -587,9 +588,13 @@ export function gatewayHeaders(token, { url = serverMode(), live = readLive() } 
  * gateway also for connectors this kit runs itself (a fresh scheduled run, a folder rule), and the gateway only
  * takes its bearer key.
  */
-export function printHeaders(name, { gateway = false } = {}) {
+export function printHeaders(name, { gateway = false, gatewayPort = null } = {}) {
   if (gateway || viaGateway(loadConnectors()[name] ?? {})) {
     const token = getSecret(GATEWAY_TOKEN) ?? fail(`taskdesk: key ${GATEWAY_TOKEN} missing`, 3)
+    // On the server itself the gateway is this user's own (or root's systemd socket): the key never goes to a port
+    // another user holds (lib/loopowner.mjs).
+    const port = gatewayPort && !serverMode() ? gatewayPort() : null
+    if (port !== null && !ownListener(port)) fail(`taskdesk: 127.0.0.1:${port} is not your gateway right now (another user holds the port)`, 3)
     let headers
     try {
       headers = gatewayHeaders(token)

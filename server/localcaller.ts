@@ -27,6 +27,7 @@
 import { execFile, spawn } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import type net from 'node:net';
+import { tcpHex } from '../kit/lib/loopowner.mjs';
 
 export type ProcInfo = {
   pid: number;
@@ -105,13 +106,8 @@ export function classify(peers: readonly number[], procs: ReadonlyMap<number, Pr
 
 // --- Linux ---------------------------------------------------------------------------------------------------------
 
-/** An IPv4 address and port as /proc/net/tcp writes them (address in host byte order, little endian here). */
-export function tcpHex(ip: string, port: number): string | null {
-  const m = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
-  if (!m) return null;
-  const bytes = [m[4], m[3], m[2], m[1]].map((b) => Number(b).toString(16).padStart(2, '0'));
-  return `${bytes.join('')}:${port.toString(16).padStart(4, '0')}`.toUpperCase();
-}
+// tcpHex: the kit's (kit/lib/loopowner.mjs), which also checks who holds a loopback port before a key goes there.
+export { tcpHex };
 
 /** The socket of the connection from `local` to `remote` (both in tcpHex form) in /proc/net/tcp: its owner uid and inode. */
 export function findTcp(table: string, local: string, remote: string): { uid: number; inode: number } | null {

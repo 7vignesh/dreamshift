@@ -10,6 +10,10 @@ paths:
   - "server/oauthcallback.ts"
   - "server/gatewayroute.ts"
   - "kit/lib/gateway.mjs"
+  - "kit/lib/loopowner.mjs"
+  - "kit/test/loopowner.test.mjs"
+  - "deploy/taskdesk-gateway@.socket"
+  - "deploy/taskdesk.socket"
   - "kit/test/gateway-key.test.mjs"
   - "kit/test/gateway-listchanged.test.mjs"
   - "server/mcpproxylistchanged.test.ts"
@@ -39,3 +43,10 @@ See also (notes that name the same files; read them before you change shared rul
 `engineSafeAnswer` / `engineSafeSchema` (`server/enginemcp.ts`, applied in `dispatchMcp` in `server/index.ts` and, for the agent loop, in `loopTools` in `server/runner.ts`) normalizes `tools/list` schemas returned over `/mcp/<task>[/<connector>]` and those the loop sends to its model without mutating the cached lists: null or empty top-level `inputSchema` objects become `{ type: 'object', properties: {} }`, array schemas without `items` (or with `items: null`) receive `items: {}` (Gemini refuses the whole `GenerateContentRequest` with `INVALID_ARGUMENT` otherwise), and every `pattern` / `patternProperties` is left out: Antigravity's Go draft-07 toolbox validator fails the whole turn on a regex Go cannot compile (a lookahead `(?!`, `.{1,2000}`, `\p{Emoji}`), a regex is only a hint for the model (the connector checks its own arguments), and so no hand-written list of what Go compiles has to keep up (`server/enginemcp.test.ts`). Do not bring back a regex checker for single patterns.
 
 `${VAR}` in a connector's config (`expandVars` in `server/mcpproxy.ts`) is filled only from the environment sessions get (`cleanEnv`), so the service's own secrets (`TASKDESK_SECRET_*`, `TASKDESK_ACCOUNT_*`, `CLAUDE_CODE_*`, the sockets) never reach a connector. On a shared server a person's connectors for engines (`engineServers` in `runner.ts`) are built by `personConnectorCfg`: `noExpand` (nothing of the service's environment, only `${VAR:-default}`) and the kit's headers as `fixedHeaders`. `cleanEnv` also drops the push keys' old names (`TASKDESK_APNS_KEY`, `TASKDESK_FCM_KEY`). Headers a helper prints (the service's `headersHelper`, or the person's kit as `fixedHeaders`) go through `checkHelperHeaders` (a JSON object of strings, header-token names, none of the connection's own such as `Host`, no name twice in any case, no CR/LF/NUL, size limits; `vaultmcp.ts` reads the gateway key through it too) and are merged after the expansion, as they are (GHSA-hxfr-74cj-rc9j). Tests `server/mcpproxyexpand.test.ts`.
+
+## Loopback ports on a shared server
+
+- systemd holds the service's port (`deploy/taskdesk.socket`, installed by `install-server.sh` at the server's port) and each person's gateway port (`deploy/taskdesk-gateway@.socket` plus the drop-in `taskdesk-gateway@<user>.socket.d/port.conf` that `scripts/person-gateway.sh` writes; it refuses the service's port and another person's). The service and the gateway listen on the fd systemd hands over (`systemdFd` in `kit/lib/loopowner.mjs`), else on the port as before (a computer, a test instance). A restart never frees the port.
+- Before a key goes to a loopback port, the caller checks who holds it (`ownListener`, Linux; a Mac or Windows always passes): root (the socket), its own user, or the expected one. Callers: `callLink` (kit → service), `taskdesk headers --gateway` (sessions → gateway), `gatewayOwned` in `server/gatewayroute.ts` (the device proxy and `vaultmcp.ts` → gateway).
+- The gateway takes approval headers and `/u/<person>/grant` only from the service's own user (`fromServiceUser`, `TASKDESK_SERVICE_USER` in the gateway unit); where the service is this same user (a computer, a server of one person) the loopback check stays the only one.
+

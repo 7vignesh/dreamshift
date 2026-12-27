@@ -29,6 +29,7 @@ import { MAC_PLACE } from './macplace.ts';
 import { setMcpDispatch } from './mcpdispatch.ts';
 import { handleChromeBridgePair, handleChromeBridgeUpgrade } from './chromebridge.ts';
 import { handleGateway, singleGatewayPort } from './gatewayroute.ts';
+import { systemdFd } from '../kit/lib/loopowner.mjs';
 import { serverMcp, startMacAgent } from './macagent.ts';
 import fs from 'node:fs';
 import { assetEncodings } from './assetencoding.ts';
@@ -428,7 +429,7 @@ const onRequest: http.RequestListener = (req, res) => {
   // app's proxy reaches only this port. Bearer key, no x-taskdesk header (Claude Code calls it); the Host check stops
   // DNS rebinding, and only the caller's own gateway.
   if (url.pathname.startsWith('/gateway/') && isServer()) {
-    handleGateway(req, res, url, ctx.person, { allowed: allowedHost, multi: isMultiplayer(), portOf: (id) => getPerson(id)?.gateway?.port, singlePort: singleGatewayPort() });
+    handleGateway(req, res, url, ctx.person, { allowed: allowedHost, multi: isMultiplayer(), portOf: (id) => getPerson(id)?.gateway?.port, userOf: (id) => getPerson(id)?.linuxUser, singlePort: singleGatewayPort() });
     return;
   }
   if (url.pathname.startsWith('/api/')) {
@@ -850,8 +851,11 @@ server.once('error', (e: NodeJS.ErrnoException) => {
   console.error(`Port ${PORT} is in use (another Dreamshift running?). Set TASKDESK_PORT to another port.`);
   process.exit(1);
 });
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Dreamshift on http://127.0.0.1:${PORT}`);
+// A server's systemd socket (deploy/taskdesk.socket) holds the port while the service restarts, so no other Linux user
+// can take it and collect the keys the kits send (kit/lib/loopowner.mjs); without one (a computer, a test instance) as before.
+const sdFd = systemdFd();
+const onListening = () => {
+  console.log(`Dreamshift on http://127.0.0.1:${PORT}${sdFd === null ? '' : ' (systemd socket)'}`);
   // What 1Password's op left behind in an earlier run of the service (op daemon, dbus-daemon; issue #249).
   if (isServer() && !DEMO) {
     const n = endOpStrays();
@@ -957,7 +961,9 @@ server.listen(PORT, '127.0.0.1', () => {
     planBrowsers(false);
     console.error(`[browser] ${(e as Error).message}`);
   });
-});
+};
+if (sdFd === null) server.listen(PORT, '127.0.0.1', onListening);
+else server.listen({ fd: sdFd }, onListening);
 
 // Server mode: a stop or restart of the service (deploy, `systemctl restart`) lets go of each session that runs behind
 // the relay (deploy/taskdesk-relay.mjs): Claude Code, Codex and Antigravity go on in their units and recover() attaches

@@ -716,7 +716,7 @@ async function main() {
       return
     }
     case 'headers':
-      return printHeaders(positional()[0], { gateway: flag('--gateway') })
+      return printHeaders(positional()[0], { gateway: flag('--gateway'), gatewayPort })
     case 'run':
       return runServer(positional()[0])
     case 'accounts':
