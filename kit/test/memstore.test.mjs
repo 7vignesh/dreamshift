@@ -283,6 +283,15 @@ test('search ranks title words over body words; brief puts this folder first and
   assert.ok(!store.search('googl').some((h) => h.name === 'go-toolchain'))
 })
 
+test('search excerpts find accent-folded matches without losing the original text', () => {
+  const { store } = fresh()
+  const prefix = 'Unrelated context. 🧭 '.repeat(25)
+  store.save({ type: 'reference', description: 'Travel notes', body: `${prefix}Café in İstanbul serves coffee.`, new: true })
+  const [hit] = store.search('cafe')
+  assert.ok(hit, 'search finds the accented match')
+  assert.match(hit.excerpt, /^….*Café in İstanbul serves coffee/)
+})
+
 test('lint finds duplicates, missing types, index drift and paths that are gone', () => {
   const { store, home } = fresh()
   fs.mkdirSync(store.dir, { recursive: true })

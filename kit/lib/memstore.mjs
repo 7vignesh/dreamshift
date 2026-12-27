@@ -194,7 +194,8 @@ export function secretIn(text) {
 // ---------- similarity ----------
 
 const STOP = new Set('the a an and or of to in on for with is are be it this that as at by from not no use when what how into only'.split(' '))
-const words = (s, min = 3) => new Set(String(s ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= min && !STOP.has(w)))
+const foldSearchText = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+const words = (s, min = 3) => new Set(foldSearchText(String(s ?? '')).split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= min && !STOP.has(w)))
 /** Word overlap of two texts, 0..1 (Jaccard). */
 export function similarity(a, b) {
   const A = words(a)
@@ -578,7 +579,18 @@ const fits = (n, project, home = os.homedir()) => {
 
 const excerpt = (body, q) => {
   const flat = body.replace(/\s+/g, ' ')
-  const i = q.map((w) => flat.toLowerCase().indexOf(w)).filter((x) => x >= 0).sort((a, b) => a - b)[0] ?? 0
+  // Search uses NFKD and folds accents. Keep a map back to the original UTF-16 offsets so an accented match late in
+  // the note produces an excerpt around the match while displaying the original text.
+  const folded = foldSearchText(flat)
+  const offsets = []
+  for (let pos = 0; pos < flat.length;) {
+    const char = String.fromCodePoint(flat.codePointAt(pos))
+    const part = foldSearchText(char)
+    for (let j = 0; j < part.length; j++) offsets.push(pos)
+    pos += char.length
+  }
+  const match = q.map((w) => folded.indexOf(w)).filter((x) => x >= 0).sort((a, b) => a - b)[0]
+  const i = match === undefined ? 0 : offsets[match]
   const from = Math.max(0, i - 60)
   return `${from ? '…' : ''}${flat.slice(from, from + 220)}${from + 220 < flat.length ? '…' : ''}`
 }
