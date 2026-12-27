@@ -8,7 +8,7 @@ import { LOCAL_CTX, type Ctx } from '../ctx.ts';
 import { openSafe, type Opened } from '../safefile.ts';
 import { safeFileName } from '../filenames.ts';
 import type { Router } from './router.ts';
-import { allowedHost, json, route } from './router.ts';
+import { allowedHost, json, readCapped, route } from './router.ts';
 import { DATA_DIR, eventPatches, getTask, listTasks, rawEvents, type ChatEvent } from '../store.ts';
 import { can, personHome } from '../authz.ts';
 import { getPerson, isMultiplayer, listPeople } from '../people.ts';
@@ -34,20 +34,13 @@ export function writeUnique(dir: string, name: string, buf: Buffer): string {
 }
 
 /** Saves a dropped or pasted file under ~/.taskdesk/uploads/<day>/ so the agent can read it by path. */
-async function saveUpload(req: http.IncomingMessage, name: string, person: string | null): Promise<{ path: string; name: string; size: number }> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > UPLOAD_LIMIT) throw new Error(TOO_LARGE);
-    chunks.push(chunk as Buffer);
-  }
+function saveUpload(buf: Buffer, name: string, person: string | null): { path: string; name: string; size: number } {
   const safe = safeFileName(name, 'file');
   // Several people: each one's uploads in a folder of their own, so /media knows whose a file is (sendMedia).
   const dir = path.join(uploadsDir(person), new Date().toISOString().slice(0, 10));
   fs.mkdirSync(dir, { recursive: true });
-  const file = writeUnique(dir, `${Date.now().toString(36)}-${safe}`, Buffer.concat(chunks));
-  return { path: file, name: safe, size };
+  const file = writeUnique(dir, `${Date.now().toString(36)}-${safe}`, buf);
+  return { path: file, name: safe, size: buf.length };
 }
 
 export function register(router: Router) {
@@ -55,12 +48,14 @@ export function register(router: Router) {
     const { parts, method } = route(req, url);
     if (parts[1] === 'upload' && method === 'POST') {
       try {
-        return json(res, 200, await saveUpload(req, url.searchParams.get('name') ?? 'file', ctx.person));
+        // A file over the limit is 413, answered while the rest of it is still coming (the app shows it and does not
+        // try again); anything else (the connection dropped mid-file, a full disk) is the server's, so the app tries
+        // again (web/uploadfile.ts).
+        const buf = await readCapped(req, res, UPLOAD_LIMIT, TOO_LARGE);
+        if (!buf) return true;
+        return json(res, 200, saveUpload(buf, url.searchParams.get('name') ?? 'file', ctx.person));
       } catch (e) {
-        // Only a file over the limit is 413; anything else (the connection dropped mid-file, a full disk) is the
-        // server's, so the app tries again (web/uploadfile.ts).
-        const tooLarge = (e as Error).message === TOO_LARGE;
-        return json(res, tooLarge ? 413 : 500, { error: tooLarge ? TOO_LARGE : `Could not save the file: ${(e as Error).message}` });
+        return json(res, 500, { error: `Could not save the file: ${(e as Error).message}` });
       }
     }
     return false;

@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { meshConfig } from '../mesh.ts';
 import type { Router } from './router.ts';
-import { DEMO, DEMO_CONNECTIONS, DEMO_LOGIN, DIST, ROOT, chunksOf, expandHome, json, readBody, route, tooLarge } from './router.ts';
+import { DEMO, DEMO_CONNECTIONS, DEMO_LOGIN, DIST, RECORDING_LIMIT, ROOT, expandHome, json, readBody, readCapped, route } from './router.ts';
 import { modelFor } from './accounts.ts';
 import { claudeBin } from '../runner.ts';
 import { projectsRoot, recentFolders, subfolders } from '../folderpick.ts';
@@ -304,18 +304,13 @@ export function register(router: Router) {
     }
     // A voice message (voice.ts): saved and transcribed in the background; the reply or new task carries its id.
     if (parts[1] === 'voice' && !parts[2] && method === 'POST') {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      for await (const chunk of chunksOf(req)) {
-        size += chunk.length;
-        if (size > 30 * 1024 * 1024) return tooLarge(req, res, 'The recording is too long.');
-        chunks.push(chunk);
-      }
+      const recording = await readCapped(req, res, RECORDING_LIMIT, 'The recording is too long.');
+      if (!recording) return true;
       if (!dictationStatus(ctx.person).installed) return json(res, 503, { error: 'Speech to text is not set up on this Dreamshift.' });
       if (!getSettings().voice) return json(res, 403, { error: 'Voice input is off (Settings › Voice).' });
       try {
         // `before`/`after`: the box's text around the cursor (dictation into a box), for the clean-up.
-        return json(res, 200, saveVoice(Buffer.concat(chunks), ctx.person, url.searchParams.get('lang') ?? 'auto', boxDraftOf(url.searchParams.get('before'), url.searchParams.get('after'))));
+        return json(res, 200, saveVoice(recording, ctx.person, url.searchParams.get('lang') ?? 'auto', boxDraftOf(url.searchParams.get('before'), url.searchParams.get('after'))));
       } catch (e) {
         return json(res, 400, { error: (e as Error).message });
       }
@@ -337,16 +332,11 @@ export function register(router: Router) {
       }
       if (method === 'POST') {
         if (!getSettings().voice) return json(res, 403, { error: 'Voice input is off (Settings › Voice).' });
-        const chunks: Buffer[] = [];
-        let size = 0;
-        for await (const chunk of chunksOf(req)) {
-          size += chunk.length;
-          if (size > 30 * 1024 * 1024) return tooLarge(req, res, 'Too long');
-          chunks.push(chunk);
-        }
+        const recording = await readCapped(req, res, RECORDING_LIMIT, 'Too long');
+        if (!recording) return true;
         const lang = url.searchParams.get('lang') ?? 'auto';
         try {
-          const text = await transcribe(Buffer.concat(chunks), /^(auto|[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)$/.test(lang) ? lang : 'auto', { person: ctx.person });
+          const text = await transcribe(recording, /^(auto|[a-z]{2,3}(-[A-Za-z0-9]{2,8})?)$/.test(lang) ? lang : 'auto', { person: ctx.person });
           // `language`: what the text is in, so the next request of the same dictation can skip detection.
           return json(res, 200, { text, language: heardLanguage(text, ctx.person) });
         } catch (e) {

@@ -29,7 +29,7 @@ import {
   webhookTaskNote,
 } from '../webhooks.ts';
 import { idempotent } from '../idempotency.ts';
-import { allowedHost, chunksOf, expandHome, json, readBody, requestHost, route, tooLarge, type Router } from './router.ts';
+import { allowedHost, expandHome, json, readBody, readCapped, requestHost, route, type Router } from './router.ts';
 import { replyTaskFromWebhook, startTaskFromWebhook } from './tasks.ts';
 
 
@@ -92,18 +92,6 @@ export function webhookBase(req: http.IncomingMessage): { url: string; public: b
   });
 }
 
-async function readRawBody(req: http.IncomingMessage, limit: number): Promise<{ ok: true; raw: string } | { ok: false; error: string }> {
-  let size = 0;
-  const chunks: Buffer[] = [];
-  for await (const chunk of chunksOf(req)) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    size += buf.length;
-    if (size > limit) return { ok: false, error: `Webhook payload exceeds ${limit} bytes.` };
-    chunks.push(buf);
-  }
-  return { ok: true, raw: Buffer.concat(chunks).toString('utf8') };
-}
-
 export type WebhookDispatchDeps = {
   startTask?: typeof startTaskFromWebhook;
   replyTask?: typeof replyTaskFromWebhook;
@@ -164,13 +152,11 @@ export async function handleIncomingWebhook(
       return;
     }
 
-    const bodyRes = await readRawBody(req, ev ? WEBHOOK_SENDER_BODY_LIMIT : WEBHOOK_BODY_LIMIT);
-    if (!bodyRes.ok) {
-      tooLarge(req, res, bodyRes.error);
-      return;
-    }
+    const limit = ev ? WEBHOOK_SENDER_BODY_LIMIT : WEBHOOK_BODY_LIMIT;
+    const body = await readCapped(req, res, limit, `Webhook payload exceeds ${limit} bytes.`);
+    if (!body) return;
 
-    const parsed = parseWebhookPayload(bodyRes.raw, String(req.headers['content-type'] ?? 'application/json'), ev);
+    const parsed = parseWebhookPayload(body.toString('utf8'), String(req.headers['content-type'] ?? 'application/json'), ev);
     if (!parsed.ok) {
       json(res, 400, { error: parsed.error });
       return;

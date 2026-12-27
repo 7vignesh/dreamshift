@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import { pipeline } from 'node:stream';
 import type { Router } from './router.ts';
-import { chunksOf, json, route, tooLarge } from './router.ts';
+import { json, readCapped, route } from './router.ts';
 import { isAdmin } from '../authz.ts';
 import { addSound, listSounds, removeSound, soundFile, SOUND_MAX } from '../sounds.ts';
 
@@ -18,14 +18,9 @@ export function register(router: Router) {
     try {
       if (parts.length === 2 && method === 'GET') return json(res, 200, listSounds().map(({ id, name, by, at }) => ({ id, name, by, at, mine: !!person && by === person, removable: isAdmin(ctx) || (!!person && by === person) })));
       if (parts.length === 2 && method === 'POST') {
-        const chunks: Buffer[] = [];
-        let size = 0;
-        for await (const c of chunksOf(req)) {
-          size += c.length;
-          if (size > SOUND_MAX) return tooLarge(req, res, `A sound can be at most ${SOUND_MAX / 1000} KB.`);
-          chunks.push(c);
-        }
-        return json(res, 200, addSound(Buffer.concat(chunks), url.searchParams.get('name') ?? 'sound', person));
+        const buf = await readCapped(req, res, SOUND_MAX, `A sound can be at most ${SOUND_MAX / 1000} KB.`);
+        if (!buf) return true;
+        return json(res, 200, addSound(buf, url.searchParams.get('name') ?? 'sound', person));
       }
       if (parts.length === 3 && method === 'GET') {
         const f = soundFile(parts[2]);

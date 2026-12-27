@@ -3,7 +3,7 @@
 // and cloud keys. Agents may change the person's choices (every button of the app);
 // keys and the machine's own settings only the person (an admin on a shared server).
 import type { Router } from './router.ts';
-import { chunksOf, json, readBody, route, tooLarge } from './router.ts';
+import { RECORDING_LIMIT, json, readBody, readCapped, route } from './router.ts';
 import { isAdmin } from '../authz.ts';
 import { isMultiplayer } from '../people.ts';
 import { caps } from '../mode.ts';
@@ -155,16 +155,11 @@ export function register(router: Router) {
     if (parts[2] === 'openrouter-models' && method === 'GET') return json(res, 200, { models: await openRouterSpeechModels() });
     // A test recording: the text the person's engine makes of it now, and how long it took.
     if (parts[2] === 'test' && method === 'POST') {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      for await (const chunk of chunksOf(req)) {
-        size += chunk.length;
-        if (size > 30 * 1024 * 1024) return tooLarge(req, res, 'The recording is too long.');
-        chunks.push(chunk);
-      }
+      const recording = await readCapped(req, res, RECORDING_LIMIT, 'The recording is too long.');
+      if (!recording) return true;
       const started = Date.now();
       try {
-        const raw = await transcribe(Buffer.concat(chunks), 'auto', { person });
+        const raw = await transcribe(recording, 'auto', { person });
         const ms = Date.now() - started;
         // Then the clean-up, as a dictation does it (the raw text when it is off or fails).
         const t = Date.now();

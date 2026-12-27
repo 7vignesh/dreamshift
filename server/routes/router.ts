@@ -357,6 +357,27 @@ export function tooLarge(req: http.IncomingMessage, res: http.ServerResponse, er
   return true;
 }
 
+/** A voice recording or dictation as it comes in (routes/speech.ts, routes/system.ts). */
+export const RECORDING_LIMIT = 30 * 1024 * 1024;
+
+/** The raw body of a route that takes bytes (a file, a recording, a webhook): the whole of it, or null when it is over
+ *  `limit` bytes, and then the 413 with `error` is already answered (`tooLarge`: the answer reaches the client, the
+ *  connection is not cut under it). A connection that drops mid-body throws. */
+export async function readCapped(req: http.IncomingMessage, res: http.ServerResponse, limit: number, error: string): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of chunksOf(req)) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buf.length;
+    if (size > limit) {
+      tooLarge(req, res, error);
+      return null;
+    }
+    chunks.push(buf);
+  }
+  return Buffer.concat(chunks);
+}
+
 export function expandHome(p: string, home = os.homedir()) {
   return p.startsWith('~') ? path.join(home, p.slice(1)) : p;
 }
