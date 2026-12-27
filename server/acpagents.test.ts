@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGENTS, AGENTS_ROOT, AGENT_ID, WRAPPER_MODES, agentAuthEnv, agentEnv, agentSpec, askingCalls, choicesOf, keyAuth, antigravityModel, fullAccessCalls, learn, learnedOptions, lowReasoningCalls, modelCall, readOnlyCalls, readPlan, resumeWay, sessionModels, sessionOptions, traitCalls, withConfig, withInstructions, type AcpSession } from './acpagents.ts';
+import { AGENTS, AGENTS_ROOT, AGENT_ID, WRAPPER_MODES, agentAuthEnv, agentEnv, pinnedFileEnv, agentSpec, askingCalls, choicesOf, keyAuth, antigravityModel, fullAccessCalls, learn, learnedOptions, lowReasoningCalls, modelCall, readOnlyCalls, readPlan, resumeWay, sessionModels, sessionOptions, traitCalls, withConfig, withInstructions, type AcpSession } from './acpagents.ts';
 import { ENGINES, can } from './engines.ts';
 import { runAsCommand } from './runas.ts';
 import { AGENT_VENDOR, vendorOf } from '../web/vendors.ts';
@@ -63,8 +63,8 @@ test('a settings file the env names is in the pin, as JSON the installer writes'
     }
     for (const name of Object.keys(pins.agents[a.id].settings ?? {})) assert.match(name, /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,59}\.json$/, a.id);
   }
-  // Gemini CLI: auto update and its check off.
-  assert.deepEqual(pins.agents.gemini.settings?.['system-defaults.json'], { general: { enableAutoUpdate: false, enableAutoUpdateNotification: false } });
+  // Gemini CLI: auto update and its check off, and its usage statistics and telemetry (server/telemetry.test.ts).
+  assert.deepEqual(pins.agents.gemini.settings?.['system-defaults.json'], { general: { enableAutoUpdate: false, enableAutoUpdateNotification: false }, privacy: { usageStatisticsEnabled: false }, telemetry: { enabled: false } });
 });
 
 test('the wrapper keeps Qwen Code on its own file, never a version it downloaded before', () => {
@@ -481,4 +481,10 @@ test('ACP model and option names cut at their limit keep whole characters', () =
   assert.equal(choices[0].name, 'a'.repeat(79));
   assert.equal(choices[0].description, 'd'.repeat(299));
   assert.ok(!lone.test(JSON.stringify(choices)), JSON.stringify(choices));
+});
+
+test('a settings file of the pinned install is left out where it is not (another machine, a computer without it)', () => {
+  const env = { KIRO_NO_AUTO_UPDATE: '1', KIRO_DEFAULT_SETTINGS: `${AGENTS_ROOT}/kiro/default-settings.json` };
+  assert.deepEqual(pinnedFileEnv(env), { KIRO_NO_AUTO_UPDATE: '1' });
+  assert.deepEqual(pinnedFileEnv(env, (f) => f === env.KIRO_DEFAULT_SETTINGS), env);
 });

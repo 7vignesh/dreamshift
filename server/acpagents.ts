@@ -113,7 +113,9 @@ export const AGENTS: AcpAgentSpec[] = [
     // V3 speaks ACP with session config options; `--auth-method=cli` keeps its tokens inside Kiro (T3 Code's Kiro driver).
     args: ['acp', '--agent-engine=v3', '--auth-method=cli'],
     // Else an ACP session downloads the newest kiro-cli in the background and swaps it in for its own file.
-    env: { KIRO_NO_AUTO_UPDATE: '1' },
+    // KIRO_DEFAULT_SETTINGS: a root-owned defaults file (the lowest settings layer, kiro.dev/docs/reference/settings)
+    // with telemetry and the sharing of content for service improvement off; install-acp-agent.sh writes it.
+    env: { KIRO_NO_AUTO_UPDATE: '1', KIRO_DEFAULT_SETTINGS: `${AGENTS_ROOT}/kiro/default-settings.json` },
     login: ['login'],
     status: ['whoami', '--format', 'json'],
     // Autopilot: no review of a turn's changes before it ends (Supervised asks).
@@ -132,8 +134,9 @@ export const AGENTS: AcpAgentSpec[] = [
     bin: 'opencode',
     system: sys('opencode', 'opencode'),
     args: ['acp'],
-    // Its update check (and upgrade) at the start of its own terminal app.
-    env: { OPENCODE_DISABLE_AUTOUPDATE: '1' },
+    // Its update check (and upgrade) at the start of its own terminal app. No telemetry of its own; its free Zen models
+    // may use what is sent to them to improve the model, so they are hidden (opencode.ai/docs/zen).
+    env: { OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_FREE_MODELS: '1' },
     login: ['auth', 'login'],
     hint: 'The open-source OpenCode agent with the providers you connect in it (opencode auth login).',
     short: 'Bring any model.',
@@ -166,7 +169,8 @@ export const AGENTS: AcpAgentSpec[] = [
     args: ['--acp'],
     // Its updater only reads settings (no env switch): the sign-in terminal would run `npm install -g` a newer one.
     // install-acp-agent.sh writes this root-owned defaults file from the pin's `settings` (auto update and its check
-    // off); the lowest settings level, so a computer without the file keeps everything else as it was.
+    // off, and its usage statistics and telemetry); the lowest settings level, so a computer without the file keeps
+    // everything else as it was.
     env: { GEMINI_CLI_SYSTEM_DEFAULTS_PATH: `${AGENTS_ROOT}/gemini/system-defaults.json` },
     // A plain start signs in (a Google link, then a code) and stays open: the person types /quit after.
     login: [],
@@ -185,10 +189,12 @@ export const AGENTS: AcpAgentSpec[] = [
     vendor: 'github',
     bin: 'copilot',
     system: sys('github-copilot-cli', 'node_modules/.bin/copilot'),
-    args: ['--acp'],
+    // --disable-client-telemetry: no client telemetry uploads (docs.github.com, configure Copilot CLI); the env var does
+    // the same for the sign-in terminal and every process it starts (its built-in environment help).
+    args: ['--acp', '--disable-client-telemetry'],
     // Else a session downloads a newer package into ~/.cache/copilot (and its own binary) and the next start runs it.
-    env: { COPILOT_AUTO_UPDATE: 'false' },
-    login: [],
+    env: { COPILOT_AUTO_UPDATE: 'false', COPILOT_TELEMETRY_DISABLED: 'true' },
+    login: ['--disable-client-telemetry'],
     hint: 'GitHub Copilot\'s agent with your Copilot plan (start copilot and type /login).',
     short: 'Sign in with your Copilot plan.',
     docs: 'https://github.com/features/copilot/cli/',
@@ -203,8 +209,9 @@ export const AGENTS: AcpAgentSpec[] = [
     system: sys('grok-build', 'grok'),
     // No --always-approve here: one-shots must stay read only; a turn gets full access through `turnMeta`.
     args: ['agent', 'stdio'],
-    // The pinned file stays as installed; a person's own install updates itself outside Dreamshift.
-    env: { GROK_DISABLE_AUTOUPDATER: '1' },
+    // The pinned file stays as installed; a person's own install updates itself outside Dreamshift. Its product
+    // analytics, usage metrics and crash reports off (its configuration docs, also built into the binary).
+    env: { GROK_DISABLE_AUTOUPDATER: '1', GROK_TELEMETRY_ENABLED: 'false', DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' },
     // Device code: a link and a code, also on a server without a browser.
     login: ['login', '--device-auth'],
     turnMeta: { yoloMode: true },
@@ -243,7 +250,9 @@ export const AGENTS: AcpAgentSpec[] = [
     bin: 'muse',
     system: sys('muse-code', 'muse'),
     args: ['acp'],
-    env: { MUSE_EXPERIMENTAL_ACP: 'on', MUSE_NO_AUTO_UPDATE: '1' },
+    // Contributor mode off: no training on what is sent (dev.meta.ai/docs/muse-code/subscriptions). Its telemetry has
+    // only a key in the person's own settings file, no env var or flag.
+    env: { MUSE_EXPERIMENTAL_ACP: 'on', MUSE_NO_AUTO_UPDATE: '1', MUSE_CONTRIBUTOR_MODE: '0' },
     login: ['login'],
     hint: 'Meta\'s Muse Code agent (muse login).',
     short: 'Sign in with your Meta account.',
@@ -258,8 +267,9 @@ export const AGENTS: AcpAgentSpec[] = [
     bin: 'goose',
     system: sys('goose', 'goose'),
     args: ['acp'],
-    // Auto: goose runs its tools without asking. It updates only through `goose update`, never by itself.
-    env: { GOOSE_MODE: 'auto' },
+    // Auto: goose runs its tools without asking. It updates only through `goose update`, never by itself. Its usage data
+    // stays off (goose-docs.ai, environment variables: GOOSE_TELEMETRY_ENABLED, read before its config file).
+    env: { GOOSE_MODE: 'auto', GOOSE_TELEMETRY_ENABLED: 'false' },
     login: ['configure'],
     oneShot: false,
     hint: 'Block\'s open-source goose agent with the provider you set up in it (goose configure).',
@@ -277,7 +287,8 @@ export const AGENTS: AcpAgentSpec[] = [
     // Its start-up update check (the sign-in terminal's) installs a newer version into ~/.qwen/updates, which every
     // later start runs instead of this one. The wrapper also pins the launcher to its own file
     // (QWEN_CODE_MANAGED_NPM_PIN), so an update fetched before stays unused.
-    env: { QWEN_CODE_SKIP_UPDATE_CHECK_ONCE: 'true' },
+    // Usage statistics off (its settings docs: the env var wins over every settings file, a project's too).
+    env: { QWEN_CODE_SKIP_UPDATE_CHECK_ONCE: 'true', QWEN_USAGE_STATISTICS_ENABLED: 'false' },
     login: [],
     fullAccessModes: ['yolo'],
     hint: 'Alibaba\'s Qwen Code agent: sign in with Qwen OAuth or an API key (start qwen).',
@@ -341,6 +352,12 @@ export const keyAuth = (spec: AcpAgentSpec | null | undefined, key?: Record<stri
 export function agentEnv(spec: AcpAgentSpec, basePath: string): Record<string, string> {
   return { ...(spec.env ?? {}), ...(spec.path?.length ? { PATH: [...spec.path, basePath].filter(Boolean).join(':') } : {}) };
 }
+
+/** An entry that names a settings file of the server's pinned install (Gemini CLI's defaults, Kiro's): the file is only
+ *  there, so a start with the person's own install (another machine, a computer without it) leaves it out (`exists`).
+ *  Kiro warns about a path it cannot read; neither may write a word into the ACP stream. */
+export const pinnedFileEnv = (env: Record<string, string>, exists: (file: string) => boolean = () => false) =>
+  Object.fromEntries(Object.entries(env).filter(([, v]) => !v.startsWith(`${AGENTS_ROOT}/`) || exists(v)));
 
 // ---- Session config (ACP configOptions) → option descriptors ----
 

@@ -145,7 +145,8 @@ if [ "${#PATHBINS[@]}" -gt 0 ]; then
   done
 fi
 echo "$version" >"$new/.version"
-# Settings files for the agent (the table's env names them; Gemini CLI's updater turns off only in a settings file).
+# Settings files for the agent (the table's env names them; Gemini CLI's updater and Kiro's telemetry turn off only in
+# a settings file).
 for s in "${!SETTINGS[@]}"; do
   [ ! -e "$new/$s" ] && [ ! -L "$new/$s" ] || { echo "$id: $s is in what was installed already" >&2; exit 1; }
   printf '%s\n' "${SETTINGS[$s]}" >"$new/$s"

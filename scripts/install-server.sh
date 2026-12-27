@@ -501,6 +501,14 @@ dictation_job() { TASKDESK_USER="$USER_NAME" TASKDESK_HOME="$HOME_DIR" "$ROOT/sc
 # Claude Code of the same lockfile, shared root-owned the same way: a new person runs it as themselves, with nothing
 # installed in their home (add-person.sh installs no engine; people added before keep their own ~/.local/bin/claude).
 "$APP/scripts/install-claude.sh" "$APP" | sed 's/^/  /' || warn "Claude Code not installed for everyone: new people get no Claude engine until it is"
+# The ACP agents installed here (scripts/install-acp-agent.sh), on their pin again: a no-op unless its version or its
+# settings files changed, so a switch in a settings file (Gemini CLI's updater, Kiro's telemetry) reaches an agent
+# installed before it.
+for agent_link in /usr/local/lib/taskdesk-agents/*; do
+  agent_id=${agent_link##*/}
+  { [ -L "$agent_link" ] || [ -d "$agent_link" ]; } && [[ $agent_id =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || continue
+  "$APP/scripts/install-acp-agent.sh" "$agent_id" 2>&1 | sed 's/^/  /' || warn "$agent_id: its pinned version was not installed again"
+done
 
 step "Kit (connectors, gateway, keys, accounts) in /opt/taskdesk/kit"
 # One copy for every person's user: root-owned and readable, updated with every deploy. Each person's own files stay

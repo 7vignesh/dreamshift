@@ -1,5 +1,5 @@
 {
-  "comment": "Pinned ACP agents for scripts/install-acp-agent.sh (server only, Linux). Copied from the public ACP registry (https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json); each version was out for at least 3 days on `checked` (supply chain rule, CLAUDE.md). binary: one archive per Linux target with its sha256 (the registry's, GitHub's asset digest, or our own when the registry has none); `brotli`: a file in the archive that is the brotli-compressed command (npm platform packages like Grok's), unpacked to cmd. npm: exact versions, installed with npm i --prefix --ignore-scripts --before=<checked>; `integrity` is the registry's own for the top package. An entry without a pin for a target is not installable there (install-acp-agent.sh refuses). settings: files the installer writes as JSON into the agent's folder (root-owned like the rest), for an agent whose updater only a settings file turns off (Gemini CLI); the agent table's env points at them. server/acpagents.test.ts checks this file against the agent table and the run-as wrapper.",
+  "comment": "Pinned ACP agents for scripts/install-acp-agent.sh (server only, Linux). Copied from the public ACP registry (https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json); each version was out for at least 3 days on `checked` (supply chain rule, CLAUDE.md). binary: one archive per Linux target with its sha256 (the registry's, GitHub's asset digest, or our own when the registry has none); `brotli`: a file in the archive that is the brotli-compressed command (npm platform packages like Grok's), unpacked to cmd. npm: exact versions, installed with npm i --prefix --ignore-scripts --before=<checked>; `integrity` is the registry's own for the top package. An entry without a pin for a target is not installable there (install-acp-agent.sh refuses). settings: files the installer writes as JSON into the agent's folder (root-owned like the rest), for an agent whose updater or telemetry only a settings file turns off (Gemini CLI, Kiro); the agent table's env points at them. server/acpagents.test.ts checks this file against the agent table and the run-as wrapper.",
   "checked": "2026-12-26",
   "agents": {
     "kiro": {
@@ -9,7 +9,8 @@
         "linux-x86_64": { "archive": "https://prod.download.cli.kiro.dev/stable/3.8.2/kirocli-x86_64-linux.tar.gz", "sha256": "70f35929ff171198e99e498ef405c50f3a589b393c832623a4fe7a90b9963aa1" },
         "linux-aarch64": { "archive": "https://prod.download.cli.kiro.dev/stable/3.8.2/kirocli-aarch64-linux.tar.gz", "sha256": "9c7845697cb20c2024dcba38e73f330336a6d9aaad44b955da0495f7aff0c7b7" }
       },
-      "cmd": "kirocli/bin/kiro-cli"
+      "cmd": "kirocli/bin/kiro-cli",
+      "settings": { "default-settings.json": { "telemetry.enabled": false, "codeWhisperer.shareCodeWhispererContentWithAWS": false } }
     },
     "opencode": {
       "version": "2.4.5",
@@ -50,7 +51,7 @@
       "published": "2026-12-02",
       "npm": [{ "package": "@google/gemini-cli", "version": "0.72.0", "integrity": "sha512-xPmxRGr5Aur4/Kru8qdLNYxpXgc68UcHeQiu4Kt96HqH+5SMU32ND66tZCtgTkYeCC2uKrGP6MzIepOk/yl5ww==" }],
       "cmd": "node_modules/.bin/gemini",
-      "settings": { "system-defaults.json": { "general": { "enableAutoUpdate": false, "enableAutoUpdateNotification": false } } }
+      "settings": { "system-defaults.json": { "general": { "enableAutoUpdate": false, "enableAutoUpdateNotification": false }, "privacy": { "usageStatisticsEnabled": false }, "telemetry": { "enabled": false } } }
     },
     "github-copilot-cli": {
       "version": "1.0.121",

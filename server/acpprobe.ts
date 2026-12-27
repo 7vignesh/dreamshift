@@ -16,7 +16,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { engineRelay, runAs, type RunAsChild } from './runas.ts';
 import { Acp, acpExited, rejectPermission, type AcpChild } from './antigravity.ts';
 import { acpFailure } from './turnfailure.ts';
-import { agentAuthEnv, agentEnv, keyAuth, learn, readPlan, wrapperMode, type AcpAgentSpec, type AcpPlan, type AcpSession, type Learned } from './acpagents.ts';
+import { agentAuthEnv, agentEnv, keyAuth, pinnedFileEnv, learn, readPlan, wrapperMode, type AcpAgentSpec, type AcpPlan, type AcpSession, type Learned } from './acpagents.ts';
 import type { OptionDescriptor } from '../web/modeloptions.ts';
 import { acpAuthMethods, type AcpAuthMethod } from './loginmethods.ts';
 
@@ -79,7 +79,7 @@ export function acpSpawn(spec: AcpAgentSpec, person: string | null | undefined, 
   // `o.env`: the provider's own API key (KIRO_API_KEY, …; providers.ts agentKeyEnv).
   // `o.zone`: the person's TZ for an agent turn (runner.ts sessionZoneEnv, #2864).
   const basePath = binRuntimePath(bin, base.PATH ?? '');
-  const env = { ...base, ...(basePath ? { PATH: basePath } : {}), ...agentEnv(spec, basePath), ...(o.zone ?? {}), ...agentAuthEnv(spec, o.env) };
+  const env = { ...base, ...(basePath ? { PATH: basePath } : {}), ...pinnedFileEnv(agentEnv(spec, basePath), fs.existsSync), ...(o.zone ?? {}), ...agentAuthEnv(spec, o.env) };
   return spawn(bin, args, { cwd: o.cwd ?? os.homedir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
@@ -91,7 +91,7 @@ export function acpLoginCommand(spec: AcpAgentSpec): string | undefined {
   const bin = perPerson() ? spec.system : acpBin(spec);
   if (!bin) return undefined;
   const q = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
-  const env = Object.entries(spec.env ?? {}).map(([k, v]) => `${k}=${q(v)} `).join('');
+  const env = Object.entries(pinnedFileEnv(spec.env ?? {}, fs.existsSync)).map(([k, v]) => `${k}=${q(v)} `).join('');
   return `${env}${q(bin)}${spec.login.map((a) => ` ${q(a)}`).join('')}`;
 }
 
