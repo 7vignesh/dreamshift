@@ -19,6 +19,7 @@ import { addEvent, createTask, getEvents, getTask, updateTask, type Task } from 
 import type { Bot } from './bots.ts';
 import { getPerson } from './people.ts';
 import { botDataDirFor } from './botdatadir.ts';
+import { writeAtomic } from './writeatomic.ts';
 
 export const STATE_DIR = process.env.TASKDESK_SECURITY_STATE ?? path.dirname(SECURITY_STATUS);
 /** The root side of Server Security is installed (install-server.sh puts the broker's path unit there). */
@@ -65,12 +66,8 @@ export function readGuardSettings(dir = SECURITY_DIR, now = Date.now()): GuardSe
   }
 }
 
-function writeAtomic(file: string, text: string, mode: number) {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o750 });
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-  fs.writeFileSync(tmp, text, { mode });
-  fs.renameSync(tmp, file);
-}
+/** The guard's own files: its folder made, only the service and the admin group read them. */
+const writeGuardFile = (file: string, text: string) => writeAtomic(file, text, { mode: 0o640, dirMode: 0o750 });
 
 /** A settings change from the app: checked fields only, anything else is an error text. Pure. */
 export function settingsPatch(body: Record<string, unknown>, now = Date.now()): Partial<GuardSettings> | string {
@@ -104,7 +101,7 @@ export function saveGuardSettings(patch: Partial<GuardSettings>, person: string 
   const cur = readGuardSettings(dir, now);
   const next = normalizeSettings({ ...cur, ...patch, ...(patch.mode && patch.mode !== cur.mode ? { chosenAt: now, ...(person ? { chosenBy: person } : {}) } : {}) }, now);
   if (patch.pausedUntil === 0) next.pausedUntil = 0;
-  writeAtomic(settingsFile(dir), `${JSON.stringify(next, null, 1)}\n`, 0o640);
+  writeGuardFile(settingsFile(dir), `${JSON.stringify(next, null, 1)}\n`);
   return next;
 }
 
@@ -202,7 +199,7 @@ export async function offerToUpdatedServer(dir = SECURITY_DIR, now = Date.now())
   // Its agent is at work in it: the card waits for the next tick rather than cutting into the turn.
   if (setup && taskId && (setup.busy || setup.status === 'working')) return null;
   // Noted before the card goes up: a crash in between leaves it unasked rather than asked twice.
-  writeAtomic(offeredFile(dir), `${JSON.stringify({ at: now, person: admin.id })}\n`, 0o640);
+  writeGuardFile(offeredFile(dir), `${JSON.stringify({ at: now, person: admin.id })}\n`);
   if (!taskId) {
     const { draftModel, homeFor } = await import('./inboxmanager.ts');
     const model = await draftModel(admin.id);
@@ -420,7 +417,7 @@ export function requestAction(r: ActionRequest, by: 'bot' | 'person', person: st
   // Root's log names the Linux user of the person who asked (or whose agent asked).
   const user = person ? getPerson(person)?.linuxUser : undefined;
   const body = { id, action: r.action, args: r.args, reason: r.reason, by, ...(user && /^td-[a-z0-9-]{1,40}$/.test(user) ? { person: user } : {}) };
-  writeAtomic(path.join(dir, 'requests', `${id}.json`), `${JSON.stringify(body)}\n`, 0o640);
+  writeGuardFile(path.join(dir, 'requests', `${id}.json`), `${JSON.stringify(body)}\n`);
   return id;
 }
 
@@ -531,7 +528,7 @@ export function ensureSecurityBot(person: string | null, cwd: string, model: { p
   const bot: Bot = { name: BOT_NAME, face: BOT_FACE, job: BOT_JOB, budget: 0, level: 2, dir: `~/${botDataDirFor(task)}/bots/server-security-${task.id.slice(0, 6)}`, since: now, metric: null };
   updateTask(task.id, { bot, status: 'input', pending: null });
   makeDir(task, bot.dir, botMd());
-  writeAtomic(botFile(dir), `${JSON.stringify({ taskId: task.id, at: now })}\n`, 0o640);
+  writeGuardFile(botFile(dir), `${JSON.stringify({ taskId: task.id, at: now })}\n`);
   return getTask(task.id) ?? task;
 }
 
@@ -595,6 +592,6 @@ export async function guardTick(wake: (taskId: string, text: string) => Promise<
   if (!task || task.status === 'archived' || task.busy || task.status === 'working') return false;
   const { news, seen } = newsOf(readScan(state), readJson(seenFile(dir)) as Seen | null, now, s.chosenAt ?? task.bot?.since);
   if (news) await wake(task.id, wakeText(news));
-  writeAtomic(seenFile(dir), `${JSON.stringify(seen)}\n`, 0o640);
+  writeGuardFile(seenFile(dir), `${JSON.stringify(seen)}\n`);
   return !!news;
 }

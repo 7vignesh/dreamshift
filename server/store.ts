@@ -378,6 +378,7 @@ import type { TeammateProposal } from './teammatemsg.ts';
 export type { SiteBlockedProposal } from './siteblock.ts';
 import type { SiteBlockedProposal } from './siteblock.ts';
 import { homeData } from './datahome.ts';
+import { writeAtomic } from './writeatomic.ts';
 
 /** The cards of hardsites.ts: a sign-in that waits (risky-login) or a hint (hard-site). */
 export type HardSiteProposal =
@@ -548,17 +549,6 @@ const taskFile = new TaskFileCache<Task>(60, (id) => {
   missed.add(id);
   console.error(`store: task ${id} changed without updateTask; written by the check in turn`);
 });
-function writeAtomic(file: string, text: string | Buffer) {
-  const tmp = `${file}.tmp`;
-  const fd = fs.openSync(tmp, 'w');
-  try {
-    fs.writeFileSync(fd, text);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-  fs.renameSync(tmp, file);
-}
 const unwritten = new Map<string, string>();
 /** Tasks deleted while the service runs: a turn still shutting down (stop only aborts) must not write their chat again. */
 const deleted = new Set<string>();
@@ -1047,9 +1037,8 @@ function compactEvents(taskId: string, list: ChatEvent[], size: number, patchByt
   try {
     writeAtomic(eventsFile(taskId), text);
   } catch (e) {
-    // The file is as it was (the rename did not happen). No half-written copy stays behind, and no retry on every
-    // read until the next start (a full disk).
-    fs.rmSync(`${eventsFile(taskId)}.tmp`, { force: true });
+    // The file is as it was and writeAtomic left no half-written copy behind. No retry on every read until the next
+    // start (a full disk).
     compactFailed.add(taskId);
     console.error(`[store] could not compact the events of ${taskId}: ${(e as Error).message}`);
     return size;

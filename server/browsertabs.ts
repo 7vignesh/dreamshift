@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import type { CdpCaller } from './cdpmux.ts';
 import { blankTab } from '../web/tabpick.ts';
+import { writeAtomicAsync } from './writeatomic.ts';
 
 export { blankTab };
 
@@ -45,13 +46,9 @@ export function readKept(file: string): KeptTab[] {
  * Chrome that reads the kept tabs then (readKept) brings none back.
  */
 export function savedWhole(file: string): (text: string) => void {
-  const tmp = `${file}.tmp`;
   let written: Promise<void> = Promise.resolve();
   return (text) => {
-    written = written
-      .then(() => fs.promises.writeFile(tmp, text, { mode: 0o600 }))
-      .then(() => fs.promises.rename(tmp, file))
-      .catch(() => {});
+    written = written.then(() => writeAtomicAsync(file, text, { mode: 0o600 })).catch(() => {});
   };
 }
 
