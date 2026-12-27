@@ -108,6 +108,8 @@ export const isSignoff = (line: string) => {
 export const isProse = (line: string) => {
   const l = line.trim();
   if (l.startsWith(">")) return false;
+  // Scripts without letter case can't match the lowercase word check below.
+  if (/\p{Lo}/u.test(l) && /\p{Sentence_Terminal}$/u.test(l)) return true;
   const lower = l.split(/\s+/).filter((w) => /^\p{Ll}[\p{Ll}'’-]+[,.;:!?]*$/u.test(w)).length;
   return lower >= 3 || (lower > 0 && /[.?!]$/.test(l));
 };
