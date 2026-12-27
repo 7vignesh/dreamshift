@@ -356,7 +356,8 @@ export function parseDiff(diff) {
   for (const line of String(diff).split('\n')) {
     let m
     if (line.startsWith('diff --git ')) file = null
-    else if ((m = /^\+\+\+ (.*)$/.exec(line)) && file === null) {
+    // git ends the line with a tab when the name has a space (a tab inside a name is quoted as \t).
+    else if ((m = /^\+\+\+ (.*?)\t?$/.exec(line)) && file === null) {
       const p = gitPath(m[1])
       file = p === '/dev/null' ? null : p
       if (file && !files.has(file)) files.set(file, new Map())
