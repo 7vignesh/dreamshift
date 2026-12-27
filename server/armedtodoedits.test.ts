@@ -78,3 +78,14 @@ test("a teammate's unknown group on a card to-do is refused without the owner's 
   assert.equal(ann.status, 400);
   assert.match(ann.body, /Secret plans/);
 });
+
+test("handing a teammate's card to-do to an agent starts in the person's own home", async () => {
+  await as('ann', 'POST', '/api/tasks/annt/todo', { index: 0, due: '2099-01-01' });
+  const card = (await as('ann', 'GET', '/api/issues')).issues.find((i: { taskId?: string }) => i.taskId === 'annt');
+  assert.ok(card, 'the card to-do is an issue');
+  await as('ann', 'POST', `/api/issues/${card.key}`, { assignee: 'bob' });
+
+  const started = await as('bob', 'POST', '/api/tasks', { todo: { id: card.id } });
+  const bobHome = path.join(svc.peopleHome, 'td-bob');
+  assert.equal(started.cwd, bobHome);
+});

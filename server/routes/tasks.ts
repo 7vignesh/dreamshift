@@ -1110,13 +1110,14 @@ export function register(router: Router) {
         const me = ctxPerson(ctx);
         if (ctx.person !== null && !me) return json(res, 403, { error: 'You are not a person of this server.' });
         // A to-do handed to an agent (the to-do list's "Let an agent do it"): the prompt says what and how to tick it,
-        // the person's text (body.prompt) is a note; the folder is the one of the task it came from, else Auto.
+        // the person's text (body.prompt) is a note; the folder is the one of the task it came from when it exists and
+        // is inside the person's home, else Auto.
         const fromTodo = body.todo ? todoSource(ctx, body.todo) : null;
         if (fromTodo && 'error' in fromTodo) return json(res, 400, { error: fromTodo.error });
         if (fromTodo) {
           if (body.incognito === true || body.voice !== undefined) return json(res, 400, { error: 'A to-do goes to a normal chat.' });
           body.prompt = todoTaskPrompt(userName(), fromTodo.todo, fromTodo.tick, fromTodo.from, String(body.prompt ?? '').trim() || undefined);
-          if (!body.cwd) body.cwd = fromTodo.from && fs.existsSync(fromTodo.from.cwd) ? fromTodo.from.cwd : AUTO_FOLDER;
+          if (!body.cwd) body.cwd = fromTodo.from && fs.existsSync(fromTodo.from.cwd) && (!me || insideHome(me, fromTodo.from.cwd)) ? fromTodo.from.cwd : AUTO_FOLDER;
         }
         const prompt = String(body.prompt ?? '').trim();
         const mayChooseProject = !body.incognito && !body.channel && !fromTodo;
