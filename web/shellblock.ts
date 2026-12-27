@@ -21,6 +21,11 @@ const joins = (line: string) => /^(?:&&|\|\|?)$/.test(shellTokens(code(line).tri
 const PROMPT = /^\s*\$ /;
 /** The prompt a shell shows, if any, on the line after `&&`, `||` or `|`: its own again or `> `. */
 const JOINED_PROMPT = /^\s*[$>] /;
+/** The shell's `> ` prompt on a line that goes on the command above (an empty line may have lost its space). Only at
+ *  the line's start: an indented `> file` is a redirect. */
+const MORE_PROMPT = /^>(?: |$)/;
+/** The lines without the shell's `> ` prompt when each one has it; else as they are (a `> ` is then their own text). */
+const unprompted = (lines: string[]) => (lines.every((l) => MORE_PROMPT.test(l)) ? lines.map((l) => l.replace(MORE_PROMPT, "")) : lines);
 /** The quote a command leaves open at its end (`"`, `'` or `$'`), or "": its last token is a string without its end. */
 function openQuote(cmd: string): string {
   const toks = shellTokens(cmd);
@@ -64,7 +69,7 @@ function heredocEnd(line: string): string | undefined {
 /** The command to run from a block's text: `$ ` prompts dropped; when some lines have a prompt, only those count (the
  *  rest is output), together with the lines that belong to a prompted command: those after a line ending in `\`, `&&`,
  *  `||` or `|`, those up to the end of a quoted string (when it ends before the next prompt) and a heredoc's body up to
- *  its end word. Empty when nothing is left. */
+ *  its end word. The shell's `> ` prompt on those lines goes too. Empty when nothing is left. */
 export function commandOf(text: string, lang: string): string {
   const lines = text.replace(/\n$/, "").split("\n");
   void lang;
@@ -81,18 +86,21 @@ export function commandOf(text: string, lang: string): string {
       continue;
     }
     if (more || joined || PROMPT.test(l)) {
-      let line = more ? l : l.replace(joined ? JOINED_PROMPT : PROMPT, "");
+      let line = more ? l.replace(MORE_PROMPT, "") : l.replace(joined ? JOINED_PROMPT : PROMPT, "");
       let quote = openQuote(line);
       let end = i;
       while (quote && end + 1 < lines.length && !PROMPT.test(lines[end + 1])) quote = openQuote(`${quote}\n${lines[++end]}`);
       if (!quote && end > i) {
-        line = [line, ...lines.slice(i + 1, end + 1)].join("\n");
+        line = [line, ...unprompted(lines.slice(i + 1, end + 1))].join("\n");
         i = end;
       }
       kept.push(line);
       more = continues(line);
       joined = joins(line);
       until = heredocEnd(line);
+      if (until === undefined) continue;
+      const last = lines.findIndex((x, at) => at > i && x.replace(MORE_PROMPT, "").trim() === until);
+      if (last > 0) lines.splice(i + 1, last - i, ...unprompted(lines.slice(i + 1, last + 1)));
     }
   }
   return kept.join("\n").trim();

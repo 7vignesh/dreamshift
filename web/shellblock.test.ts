@@ -43,6 +43,16 @@ test("commandOf keeps a prompted command's quoted string that spans lines", () =
   assert.equal(commandOf("$ echo it\\'s\nit's\n$ echo that's\nout", "console"), "echo it\\'s\necho that's");
 });
 
+test("commandOf drops the shell's \"> \" prompt from the lines a prompted command goes on in", () => {
+  assert.equal(commandOf("$ docker run --rm \\\n> -p 8080:80 \\\n> nginx\n3f2a", "console"), "docker run --rm \\\n-p 8080:80 \\\nnginx");
+  assert.equal(commandOf("$ cat > a.txt <<EOF\n> hello\n>\n>   there\n> EOF\n$ wc -l a.txt\n3 a.txt", "console"), "cat > a.txt <<EOF\nhello\n\n  there\nEOF\nwc -l a.txt");
+  assert.equal(commandOf('$ git commit -m "Fix login\n> \n> The token expired."\n[main 1a2b3c4] Fix login', "console"), 'git commit -m "Fix login\n\nThe token expired."');
+  // Without a prompt on every line, a "> " is the text's own (a Markdown quote), and an indented one a redirect.
+  assert.equal(commandOf("$ cat > a.md <<EOF\n> a quote\ntext\nEOF\nok", "console"), "cat > a.md <<EOF\n> a quote\ntext\nEOF");
+  assert.equal(commandOf('$ gh pr comment 7 -b "Hi\n> a quote\n\nYes"\nok', "console"), 'gh pr comment 7 -b "Hi\n> a quote\n\nYes"');
+  assert.equal(commandOf("$ curl -s https://example.com \\\n  > out.txt\nok", "console"), "curl -s https://example.com \\\n  > out.txt");
+});
+
 test("commandOf keeps the line after a prompted command that ends in &&, || or |", () => {
   assert.equal(commandOf("$ cd web &&\n  npm install\nadded 3 packages\n$ cat log |\n> grep x\nx", "console"), "cd web &&\n  npm install\ncat log |\ngrep x");
   // A prompt on the next line is still dropped; an operator in quotes joins nothing.
