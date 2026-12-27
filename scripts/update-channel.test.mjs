@@ -426,6 +426,24 @@ test('update-mac.sh: an update whose install stopped halfway is installed again'
   assert.equal(updateMac(origin, home).code, 1)
 
   fs.rmSync(path.join(home, 'offline'))
-  const r = updateMac(origin, home)
+  // The job waits an hour after the last try; a run by hand installs at once.
+  const unfinished = path.join(home, '.taskdesk/update-unfinished')
+  assert.equal(updateMac(origin, home, { ARGS: '--auto' }).installed.length, 1, 'the job: not again within the hour')
+  const hourAgo = new Date(Date.now() - 61 * 60_000)
+  fs.utimesSync(unfinished, hourAgo, hourAgo)
+  const r = updateMac(origin, home, { ARGS: '--auto' })
   assert.deepEqual(r.installed, ['installed c', 'installed d'], r.out)
+  assert.equal(fs.existsSync(unfinished), false, 'done: the marker is gone')
+})
+
+test('td_update_retry_due: by hand at once, else an hour after the last try; a missing marker is due', () => {
+  const marker = path.join(tmp(), 'failed-at')
+  const due = (byHand) => sh(`td_update_retry_due "${marker}" ${byHand}`).code === 0
+  assert.equal(due(0), true, 'no marker: the time of the last try is unknown')
+  fs.writeFileSync(marker, '')
+  assert.equal(due(0), false, 'tried just now')
+  assert.equal(due(1), true, 'by hand')
+  const hourAgo = new Date(Date.now() - 61 * 60_000)
+  fs.utimesSync(marker, hourAgo, hourAgo)
+  assert.equal(due(0), true, 'tried over an hour ago')
 })

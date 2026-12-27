@@ -280,19 +280,20 @@ if [ "$CHANNEL" = stable ] || [ "$CHANNEL" = beta ]; then
   esac
 fi
 
-# A failed install leaves the checkout on the new commit while the old one still runs: a run by hand and Update now
-# install it again at once, the timer at most once an hour (a broken release does not install every 5 minutes).
+# A failed install leaves the checkout on the new commit while the old one still runs (the deployed commit differs);
+# failed-at is touched before each install and removed once it is done. When it is tried again: td_update_retry_due
+# (update-channel.sh, the same rule as update-mac.sh; a run by hand and Update now count as by hand).
 RETRY=0
 LIVE="$(cat "$DEPLOYED_FILE" 2>/dev/null || true)"
 if [ -n "$LIVE" ] && [ "$LIVE" != "$(git_root rev-parse HEAD)" ]; then
-  FAILED_AT="$(cat "$STATE_DIR/failed-at" 2>/dev/null || echo 0)"
-  case "$FAILED_AT" in '' | *[!0-9]*) FAILED_AT=0 ;; esac
-  if [ "$AUTO" = 0 ] || [ "$NOW" = 1 ] || [ $(( $(date +%s) - FAILED_AT )) -ge 3600 ]; then RETRY=1; fi
+  BY_HAND=0
+  if [ "$AUTO" = 0 ] || [ "$NOW" = 1 ]; then BY_HAND=1; fi
+  if td_update_retry_due "$STATE_DIR/failed-at" "$BY_HAND"; then RETRY=1; fi
 fi
 if [ "$(git_root rev-parse "$NEW")" = "$(git_root rev-parse HEAD)" ] && [ "$RETRY" = 1 ]; then
   echo "$(date '+%F %T') Installing $BEFORE again (the last install did not finish)"
   status updating "Installing $BEFORE again (the last install did not finish)."
-  date +%s >"$STATE_DIR/failed-at"
+  touch "$STATE_DIR/failed-at"
   "$ROOT/scripts/install-server.sh"
   rm -f "$STATE_DIR/failed-at"
   status updated "Installed $BEFORE." updated
@@ -357,7 +358,7 @@ fi
 AFTER="$(git_root rev-parse --short HEAD)"
 echo "$(date '+%F %T') Updating $BEFORE → $AFTER ($WHAT from $SRC${CHANNEL:+, channel $CHANNEL})"
 status updating "Installing $AFTER."
-[ -d "$STATE_DIR" ] && date +%s >"$STATE_DIR/failed-at"
+[ -d "$STATE_DIR" ] && touch "$STATE_DIR/failed-at"
 "$ROOT/scripts/install-server.sh" 8>&-
 rm -f "$STATE_DIR/failed-at"
 if [ "$RESTARTS" = 1 ] && [ -d "$STATE_DIR" ]; then date +%s >"$STATE_DIR/restarted-at"; fi
