@@ -306,22 +306,9 @@ object Cards {
     }
 
     /** Text without Markdown marks, line by line: `_` only as emphasis, `#`/`>` only where they start a heading or a
-     *  quote, so `parse_date`, "#4512" and "a > b" keep theirs (web/headline.ts `noMarks`, as `foldLineText`). */
+     *  quote, so `parse_date`, "#4512" and "a > b" keep theirs (web/headline.ts `noMarks`, as `firstLine`). */
     fun noMarks(text: String): String =
         text.lineSequence().joinToString("\n") { unmark(it.replace(LINE_MARK, "")) }
-
-    /** What the folded line of the open card says (web/dock.ts `foldLineText`). */
-    fun foldLineText(card: ChatEvent): String {
-        // `_` only as emphasis, `#`/`>` only where they start a heading or a quote: `parse_date`, "#4512" and "a > b" stay.
-        fun first(t: String?) = t.orEmpty().lineSequence().map { unmark(it.replace(LINE_MARK, "")).trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
-        return when {
-            card.kind == "done" -> "Done · " + first(card.summary)
-            card.kind == "stack" -> "Decisions · " + first(card.title)
-            card.proposal?.kind == "risky-login" || card.proposal?.kind == "hard-site" || card.proposal?.kind == "site-blocked" -> "Dreamshift warns · " + first(card.question)
-            card.proposal != null -> "Dreamshift suggests · " + first(card.question)
-            else -> first(card.question)
-        }
-    }
 
     /** The person's answer to a folded card: the picked options (or none) and their note. */
     data class FoldAnswer(val picked: List<Int>, val note: String)
@@ -335,8 +322,10 @@ object Cards {
     private val FOLD_WARNS = setOf("risky-login", "hard-site", "site-blocked")
     private val SPACES = Regex("\\s+")
 
+    /** The first line with text, without Markdown marks (web/dock.ts `firstLine`). */
+    private fun first(t: String?) = t.orEmpty().lineSequence().map { unmark(it.replace(LINE_MARK, "")).trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+
     fun foldLine(card: ChatEvent, answer: FoldAnswer? = null): FoldLine {
-        fun first(t: String?) = t.orEmpty().lineSequence().map { unmark(it.replace(LINE_MARK, "")).trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
         fun withNote(labels: List<String>, note: String?) = listOf(labels.joinToString(" · "), note.orEmpty().trim().replace(SPACES, " ")).filter { it.isNotEmpty() }.joinToString(" · ")
         if (card.kind == "done") {
             val steps = card.nextSteps.orEmpty()

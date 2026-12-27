@@ -266,19 +266,6 @@ class DockTest {
             assertEquals(name, want["answerKey"]?.jsonPrimitive?.content, got.answerKey)
             assertEquals(name, want["n"]?.jsonPrimitive?.int, got.n)
         }
-        assertEquals("Done · Shipped the fix.", Cards.foldLineText(ChatEvent("d", kind = "done", summary = "**Shipped** the fix.\n\nMore text.")))
-        assertEquals("Which region?", Cards.foldLineText(ask("Which `region`?")))
-        assertEquals("Fixed __init__.py and **kwargs?", Cards.foldLineText(ask("Fixed `__init__.py` and `**kwargs`?")))
-        assertEquals("Dreamshift suggests · Merge with X?", Cards.foldLineText(ask("Merge with X?", proposal = Proposal("merge"))))
-    }
-
-    /** The folded line keeps the underscores of names and a # or > inside the text, like the web (dock.test.ts). */
-    @Test fun foldLineKeepsNames() {
-        assertEquals("Done · Fixed the parse_date helper in date_utils.ts.", Cards.foldLineText(ChatEvent("d", kind = "done", summary = "Fixed the `parse_date` helper in date_utils.ts.\n\n3 tests fixed.")))
-        assertEquals("Should I rename user_id to account_id in MAX_RETRIES?", Cards.foldLineText(ask("Should I rename `user_id` to `account_id` in MAX_RETRIES?")))
-        assertEquals("#4512 is merged: close it if a > b?", Cards.foldLineText(ask("#4512 is merged: close it if a > b?")))
-        assertEquals("Done · Shipped the fix", Cards.foldLineText(ChatEvent("d", kind = "done", summary = "## _Shipped_ the __fix__\n\nMore text.")))
-        assertEquals("Sign in again?", Cards.foldLineText(ask("> **Sign in** again?")))
     }
 
     @Test fun bugOfferClosesOnDirectReplyOrDoneButStaysBehindPlainQuestionAnswer() {

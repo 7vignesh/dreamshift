@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ChatEvent } from './api.ts';
 import fs from 'node:fs';
-import { foldLine, proposalButtons, withNote, cardAnswers, cardFolded, foldLineText, NO_FOLD, sentAfterCard, doneAnswers, dockOf, doneSteps, openDoneOf, readAnswer, replyArchiveOf, sideQuestion, answeredBelow, wantsText, withNoteLabel, letGoOfBox, openCardOf, fieldTabTarget } from './dock.ts';
+import { foldLine, proposalButtons, withNote, cardAnswers, cardFolded, NO_FOLD, sentAfterCard, doneAnswers, dockOf, doneSteps, openDoneOf, readAnswer, replyArchiveOf, sideQuestion, answeredBelow, wantsText, withNoteLabel, letGoOfBox, openCardOf, fieldTabTarget } from './dock.ts';
 
 let n = 0;
 const ev = (e: Record<string, unknown>): ChatEvent => ({ id: `e${++n}`, at: n, ...e }) as ChatEvent;
@@ -164,19 +164,6 @@ test('the open card folds to its line once the person sends something while it s
   for (const c of cases.sent) assert.equal(sentAfterCard(c.events as ChatEvent[], c.card), c.n, c.name);
   for (const c of cases.folded) assert.equal(cardFolded(c.card, c.sent, { fold: c.fold, opened: c.opened }), c.folded, c.name);
   assert.deepEqual(NO_FOLD, { fold: null, opened: null });
-  assert.equal(foldLineText(done({ summary: '**Shipped** the fix.\n\nMore text.' }) as never), 'Done · Shipped the fix.');
-  assert.equal(foldLineText(ask('Which `region`?') as never), 'Which region?');
-  assert.equal(foldLineText(ask('Merge with X?', { proposal: { kind: 'merge' } }) as never), 'Dreamshift suggests · Merge with X?');
-  assert.equal(foldLineText(ask('Sign in anyway?', { proposal: { kind: 'risky-login' } }) as never), 'Dreamshift warns · Sign in anyway?');
-});
-
-test("the open card's folded line keeps the underscores of names, and a # or > inside the text", () => {
-  assert.equal(foldLineText(done({ summary: 'Fixed the `parse_date` helper in date_utils.ts.\n\n3 tests fixed.' }) as never), 'Done · Fixed the parse_date helper in date_utils.ts.');
-  assert.equal(foldLineText(ask('Should I rename `user_id` to `account_id` in MAX_RETRIES?') as never), 'Should I rename user_id to account_id in MAX_RETRIES?');
-  assert.equal(foldLineText(ask('#4512 is merged: close it if a > b?') as never), '#4512 is merged: close it if a > b?');
-  // The marks still go: emphasis, and a heading's # or a quote's > at the start of a line.
-  assert.equal(foldLineText(done({ summary: '## _Shipped_ the __fix__\n\nMore text.' }) as never), 'Done · Shipped the fix');
-  assert.equal(foldLineText(ask('> **Sign in** again?') as never), 'Sign in again?');
 });
 
 test('an answered card shows what the person picked and their note, or what they wrote', () => {
