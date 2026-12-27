@@ -5,7 +5,7 @@ import { getDomain, getDomainWithoutSuffix, getPublicSuffix } from 'tldts';
 import { siteHost } from './browserproxy.ts';
 
 /** Sessions that never leave the Mac by handoff (security rule 8): Google and Apple accounts, email providers. */
-const NEVER = ['google.com', 'gmail.com', 'youtube.com', 'googleusercontent.com', 'apple.com', 'icloud.com', 'live.com', 'outlook.com', 'microsoftonline.com', 'microsoft.com', 'office.com', 'yahoo.com', 'proton.me', 'protonmail.com', 'gmx.de', 'gmx.net', 'web.de', 'fastmail.com'];
+const NEVER = ['google.com', 'gmail.com', 'youtube.com', 'googleusercontent.com', 'apple.com', 'icloud.com', 'live.com', 'outlook.com', 'microsoftonline.com', 'microsoft.com', 'office.com', 'yahoo.com', 'proton.me', 'protonmail.com', 'gmx.de', 'gmx.net', 'web.de', 'fastmail.com', 'aol.com', 'mail.ru', 'tuta.com', 'tutanota.com', 'naver.com', 'qq.com', '163.com', 'yahoo.co.jp', 'gmx.com', 'gmx.at', 'zoho.com', 'zoho.eu', 'yandex.ru', 'yandex.com'];
 /** Google's own names, blocked under any country suffix too (google.de, accounts.google.co.uk, youtube.com.br). */
 const NEVER_NAMES = ['google', 'gmail', 'youtube'];
 
