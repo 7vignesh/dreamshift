@@ -5,6 +5,7 @@ import { hireBrief } from '../hirebrief.ts';
 import type { Router } from './router.ts';
 import { json, jsonCachedBy, readBody, route } from './router.ts';
 import { isAdmin } from '../authz.ts';
+import { byAgent } from '../ctx.ts';
 import { cachedLastEventAt, cachedRawEvents, eventsRev, getTask, listTasks, rawEvents, readEventsTextAsync, tasksVersion, type ChatEvent } from '../store.ts';
 import { readConfig, summary } from '../whatsapp.ts';
 import { chatTaskId, linkedLabels } from '../channels.ts';
@@ -43,7 +44,7 @@ export function register(router: Router) {
       firstRead = undefined;
     });
     await firstRead;
-    const everyone = isAdmin(ctx) && url.searchParams.get('all') === '1';
+    const everyone = isAdmin(ctx) && !byAgent(ctx) && url.searchParams.get('all') === '1';
     const botIds = visibleBotIds(ctx.person, everyone);
     await ensureShipped(botIds, Date.now());
     // Built again only when a task changed (store.ts tasksVersion) or after CACHED_BODY_MS (15 s: the spend, chat and
@@ -85,7 +86,7 @@ async function warmBotUsage() {
   if (owners.size) await warmLedger(ledgerStart(owners, now), now);
 }
 
-/** The Bots of GET /api/bots, with their stats (`everyone`: an admin's ?all=1). */
+/** The Bots of GET /api/bots, with their stats (`everyone`: an admin's own ?all=1, never their agent's). */
 function botsFor(person: string | null, everyone: boolean): BotStats[] {
   const all = listTasks();
   // An archived Bot whose wake-ups go on is still at work (Archive only clears it from Needs you): it stays here.

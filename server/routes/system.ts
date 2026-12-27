@@ -476,10 +476,10 @@ export function register(router: Router) {
     }
     if (parts[1] === 'auth-events' && method === 'GET') {
       // The sign-in log (authevents.ts): renewals, refusals and sign-outs of AI provider logins. A person sees their own
-      // rows; an admin's `?all=1` sees everyone's (server diagnosis). Never a secret in a row.
+      // rows; an admin's own `?all=1` (not their agent's) sees everyone's (server diagnosis). Never a secret in a row.
       const since = Date.parse(url.searchParams.get('since') ?? '') || Date.now() - 7 * 864e5;
       const until = Date.parse(url.searchParams.get('until') ?? '') || Date.now();
-      const all = url.searchParams.get('all') === '1' && isAdmin(ctx);
+      const all = url.searchParams.get('all') === '1' && isAdmin(ctx) && !byAgent(ctx);
       const rows = readAuthEvents(since, until, all ? null : ctx.person);
       return json(res, 200, { summary: summarizeAuthEvents(rows), events: rows });
     }
