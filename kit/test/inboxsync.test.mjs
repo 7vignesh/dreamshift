@@ -265,6 +265,14 @@ test('decodeEntities: a capital letter stays capital, an all-caps name still rea
   assert.equal(s.decodeEntities('&constructor;&CONSTRUCTOR;&toString;&valueOf;'), '&constructor;&CONSTRUCTOR;&toString;&valueOf;')
 })
 
+test('bodyOf: arrows, spaces, maths signs and Greek letters of an HTML mail show, not their HTML names', () => {
+  const body = html => s.bodyOf({ mimeType: 'text/html', body: { data: enc(html) } })
+  assert.equal(body('<p>View your order &rarr;</p><p>Total:&ensp;&euro;12 &minus;&thinsp;20%</p>'), 'View your order →\nTotal: €12 − 20%')
+  assert.equal(body('<p>&lsaquo; Back &#124; Next &rsaquo;</p><p>&check; Du&scaron;an, 5 &le; 6</p>'), '‹ Back | Next ›\n✓ Dušan, 5 ≤ 6')
+  assert.equal(s.decodeEntities('&Delta; &delta; &Prime; &prime; &rArr; &there4;'), 'Δ δ ″ ′ ⇒ ∴', 'names that differ only in case')
+  assert.equal(body('<p>Hi</p>&emsp;&lrm;&emsp;&rlm;&emsp;'), 'Hi', 'preheader padding goes')
+})
+
 test('decodeEntities: the letters of Spanish, Portuguese and French, and signs as £ and °', () => {
   assert.equal(s.decodeEntities('&iquest;Ma&ntilde;ana la reuni&oacute;n, Mar&iacute;a?'), '¿Mañana la reunión, María?')
   assert.equal(s.decodeEntities('Jo&atilde;o, condi&ccedil;&otilde;es'), 'João, condições')
