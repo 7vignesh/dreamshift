@@ -21,7 +21,7 @@ struct ChatListInput {
     var onCardInSightChanged: (Bool) -> Void
     var onReadingCardChanged: (Bool) -> Void
     var onConsumedScroll: (UUID) -> Void
-    /// The person scrolled to within a screen of the top (the chat's older part may load, ChatModel.loadWhole).
+    /// The person scrolled to within a screen of the top (the page before the loaded rows may load, ChatModel.loadEarlier).
     var onNearTop: () -> Void = {}
 }
 

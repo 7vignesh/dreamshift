@@ -1134,7 +1134,9 @@ class MainActivity : ComponentActivity() {
             loadError = chatLoadError,
             onRetryLoad = store::reloadChat,
             olderEvents = chatOlder,
-            onLoadEarlier = store::loadWholeChat,
+            onLoadEarlier = store::loadEarlierChat,
+            onLoadAllEarlier = { store.loadAllEarlierChat() },
+            onDropEarlier = store::dropEarlierChat,
             sharedIn = sharedIn,
             onSharedTaken = { store.sharedInto.value = null },
             // Made once per chat: a new CardActions on every refresh of the task list (each step of a

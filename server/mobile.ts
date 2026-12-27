@@ -1021,14 +1021,17 @@ export function mobileHandler(api: ApiHandler, media: Handler, localCtx = mobile
           // every unfinished decision stack along), the whole chat only once the person scrolls to its top. A Bot's
           // chat of 37k events was 20 MB for the phone to download and decode at every change, the server ~2.3 s.
           const limit = tailParam(url.searchParams.get('limit'));
+          // `&before=<event id>` (with `limit`): the page before that event, as the person scrolls up. The phones once
+          // loaded the whole chat at the top of the page and kept loading it whole at every change (27 MB for a Bot).
+          const before = limit ? url.searchParams.get('before')?.replace(/^fold-/, '') || undefined : undefined;
           const stateTag = `${task.busy ? 1 : 0}.${task.status}`;
-          const tag = `mev.${eventsVersion(task.id)}.${task.owner ?? ''}.${stateTag}.${folded ? 'f' : ''}.${fold ?? ''}.${limit ?? ''}`;
+          const tag = `mev.${eventsVersion(task.id)}.${task.owner ?? ''}.${stateTag}.${folded ? 'f' : ''}.${fold ?? ''}.${limit ?? ''}.${before ?? ''}`;
           // gzipped with an ETag of the chat's version: the open chat polls every 2.5 s and mostly gets a 304, which
           // costs nothing (the body is built only when the chat changed).
           if (fold) return void jsonVersioned(req, res, tag, () => foldSteps(task, fold, slimEvents));
           if (limit) return void jsonVersioned(req, res, tag, () => {
-            if (folded) return foldedPage(task, { limit }, slimEvents);
-            const page = eventsPage(task.id, { limit });
+            if (folded) return foldedPage(task, { limit, before }, slimEvents);
+            const page = eventsPage(task.id, { limit, before });
             return { ...page, events: slimEvents(page.events, opts) };
           });
           return void jsonVersioned(req, res, tag, () => {

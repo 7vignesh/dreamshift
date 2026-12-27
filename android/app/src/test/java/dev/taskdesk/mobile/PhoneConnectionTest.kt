@@ -199,7 +199,7 @@ class PhoneConnectionTest {
 }
 
 /** Minimal loopback HTTP/1.1 server using only java.net.ServerSocket (available on Android unit-test classpath). */
-private class LocalHttpStub(private val handler: (Request) -> Action) {
+internal class LocalHttpStub(private val handler: (Request) -> Action) {
     data class Request(val method: String, val path: String, val headers: Map<String, String>, val body: ByteArray)
 
     sealed class Action {

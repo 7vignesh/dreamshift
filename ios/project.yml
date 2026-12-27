@@ -268,6 +268,8 @@ targets:
         buildPhase: resources
       - path: ../web/stack.cases.json  # the decision stack, the same cases as web/stack.test.ts
         buildPhase: resources
+      - path: ../web/chatpaging.cases.json  # the open chat in pages (ChatPaging.swift), the same cases as the Android app's ChatPagingTest
+        buildPhase: resources
       - path: ../web/modelpicker.cases.json  # the model picker's rows, the same cases as web/modelpicker.test.ts
         buildPhase: resources
       - path: ../web/modeloptions.cases.json  # a model's options (reasoning, speed), the same cases as web/modeloptions.test.ts

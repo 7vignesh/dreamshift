@@ -737,8 +737,9 @@ struct TaskChat: View {
         // How many rows the chat shows while the person types (the typing meter's "rows ≤", Perf.swift).
         .onChange(of: model.useLazyList ? rows.count : min(rows.count, pageLength), initial: true) { _, n in TypingMeter.shared.rows = n }
         .onDisappear { if focused { TypingMeter.shared.focus(false) } }
-        // Find in chat searches the whole chat: the part before the loaded page comes first (ChatModel.page).
-        .onChange(of: showFind) { _, on in if on { model.loadWhole() } }
+        // Find in chat searches the whole chat: the part before the loaded page comes once (ChatModel.loadAllEarlier);
+        // closed at the newest part, the chat holds its page again.
+        .onChange(of: showFind) { _, on in if on { model.loadAllEarlier() } else if layout.atEnd { model.dropEarlier() } }
         // The task's whole topic under the top bar (the bar itself has no room next to its buttons): one line, a tap
         // shows all of it.
         // iPad: files and pictures dragged in from another app (Files, Photos, Safari) attach to the reply, as a paste does.
@@ -1092,7 +1093,7 @@ struct TaskChat: View {
             onCardInSightChanged: { v in if cardInSight != v { cardInSight = v } },
             onReadingCardChanged: { r in if readingCard != r { readingCard = r } },
             onConsumedScroll: { id in if lazyScrollRequest?.id == id { lazyScrollRequest = nil } },
-            onNearTop: { model.loadWhole() }
+            onNearTop: { model.loadEarlier() }
         )
         ChatList(input: listInput)
             .ignoresSafeArea(.container, edges: .top)
@@ -1608,8 +1609,8 @@ struct TaskChat: View {
     private func loadEarlierIfNear() {
         guard !model.useLazyList else { return }
         guard layout.spinnerNear, layout.pagingReady, layout.earlierAnchor == nil else { return }
-        // Every loaded row shows: the chat before the loaded page comes from the server (ChatModel.page).
-        guard hiddenRows > 0 else { return model.loadWhole() }
+        // Every loaded row shows: the page before them comes from the server (ChatModel.loadEarlier).
+        guard hiddenRows > 0 else { return model.loadEarlier() }
         layout.earlierAnchor = visibleRows.first?.id
         shown += Self.pageSize
     }
@@ -1642,8 +1643,14 @@ struct TaskChat: View {
         syncCardPlace()
         rowsAtLeave = v ? nil : rows.count
         seenAtLeave = v ? nil : events.count
-        // Back at the newest part for a moment (not only passing through on a fling): the earlier pages go again.
-        if v { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { trimEarlier() } }
+        // Back at the newest part for a moment (not only passing through on a fling): the earlier pages go again, the
+        // rows shown and the older pages loaded from the server (ChatModel.dropEarlier).
+        if v {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                trimEarlier()
+                if layout.atEnd, !showFind { model.dropEarlier() }
+            }
+        }
     }
 
     /// At the newest part, the chat holds one page again (web: chatwindow.ts goes back to its size at the bottom).

@@ -67,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -274,10 +275,14 @@ fun ChatScreen(
     loadError: String? = null,
     /** Tapped "Try again" after a failed first load (#1417). */
     onRetryLoad: () -> Unit = {},
-    /** How many events are before the loaded page (ChatPage; 0: the whole chat is here). */
+    /** How many events are before the loaded pages (ChatPage; 0: the whole chat is here). */
     olderEvents: Int = 0,
-    /** The person scrolled up to the top of the loaded page or searches the chat: the whole chat loads (Store.loadWholeChat). */
+    /** The person scrolled up to the top of what is loaded: the next older page goes in front (Store.loadEarlierChat). */
     onLoadEarlier: () -> Unit = {},
+    /** The person searches the chat: the whole chat loads once (Store.loadAllEarlierChat). */
+    onLoadAllEarlier: () -> Unit = {},
+    /** The person is back at the chat's end with Find closed: the older pages go again (Store.dropEarlierChat). */
+    onDropEarlier: () -> Unit = {},
     /** The setup session's checklist (setup/SetupChecklist.kt): its top bar action, shown only in that task's chat. */
     setupAction: (@Composable () -> Unit)? = null,
     /** The open task's id, also before its row is loaded: the reply box's recording belongs to it (Recordings). */
@@ -352,8 +357,8 @@ fun ChatScreen(
     var changesDialogFiles by remember(taskId) { mutableStateOf<List<String>?>(null) }
     // One scroll state per chat, never kept from another task or an earlier visit: a chat always opens at its bottom.
     val list = remember(taskId) { LazyListState() }
-    // Only the chat's end is loaded (ChatPage): scrolled up to its top by the person (not the first layout, which scrolls
-    // down), or Find in chat, loads the part before it, like the iPhone's ChatModel.loadWhole.
+    // Only the chat's end is loaded (ChatPage): scrolled up to the top of what is loaded by the person (not the first
+    // layout, which scrolls down), the next older page goes in front, like the iPhone's ChatModel.loadEarlier.
     val upAtTop by remember(list) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex <= 1 && list.lastScrolledBackward } }
     // The draft and its quote are kept per task on this phone (Drafts.kt): leaving the task or the app keeps them.
     // A fork's draft lists the message's files (Store `branch`): they show as tiles.
@@ -544,7 +549,29 @@ fun ChatScreen(
         if (i >= 0) scope.launch { list.animateScrollToItem(i) }
     }
     var finding by remember(boxId) { mutableStateOf(false) }
-    LaunchedEffect(upAtTop, finding, olderEvents) { if (olderEvents > 0 && (upAtTop || finding)) onLoadEarlier() }
+    // One older page each time the person comes up to the top, not again when it lands: the rows keep their place by key,
+    // so the row in view moves down by a page and the top is reached again only by scrolling up once more. Above the
+    // Bot's tiles (always the first item) the list would keep the tiles and jump to the page's oldest row, so the row
+    // in view is noted and scrolled back to once the page is in.
+    val olderNow by rememberUpdatedState(olderEvents)
+    var earlierAnchor by remember(taskId) { mutableStateOf<Triple<String, Int, Int>?>(null) }
+    LaunchedEffect(upAtTop) {
+        if (!upAtTop || olderNow == 0) return@LaunchedEffect
+        val firstRow = list.layoutInfo.visibleItemsInfo.firstOrNull { info -> shown.any { it.id == info.key } }
+        earlierAnchor = firstRow?.let { info -> Triple(info.key as String, shown.indexOfFirst { it.id == info.key }, info.offset) }
+        onLoadEarlier()
+    }
+    LaunchedEffect(shown) {
+        val (key, was, offset) = earlierAnchor ?: return@LaunchedEffect
+        val now = shown.indexOfFirst { it.id == key }
+        if (now <= was) return@LaunchedEffect
+        earlierAnchor = null
+        val first = list.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+        val prefix = (if (bot != null) 1 else 0) + (if (loadState != dev.taskdesk.mobile.ChatLoad.State.CONTENT) 1 else 0)
+        if (first != key) list.scrollToItem(prefix + now, offset.coerceAtMost(0).let { -it })
+    }
+    // Find in chat searches every message: the whole chat loads once.
+    LaunchedEffect(finding, olderEvents) { if (finding) { earlierAnchor = null; if (olderEvents > 0) onLoadAllEarlier() } }
     var findQuery by remember(boxId) { mutableStateOf("") }
     var findIndex by remember(boxId) { mutableStateOf(-1) }
     val findMatches = remember(finding, findQuery, shown, toolRuns) {
@@ -684,6 +711,15 @@ fun ChatScreen(
         snapshotFlow { list.canScrollForward to dragged }.collect { (more, drag) ->
             if (!more) { follow = true; leftAt = null }
             else if (drag && follow) { follow = false; leftAt = rowsNow.size }
+        }
+    }
+    // Back at the chat's end for a second with Find closed: the older pages go again, so the chat holds one page and
+    // each change is worked out for one page only. Leaving the end within the second keeps them.
+    val dropEarlier by rememberUpdatedState(onDropEarlier)
+    LaunchedEffect(list, finding) {
+        if (finding) return@LaunchedEffect
+        snapshotFlow { !list.canScrollForward }.collectLatest { atEnd ->
+            if (atEnd) { kotlinx.coroutines.delay(1_000); dropEarlier() }
         }
     }
     val lastMine = rows.lastOrNull()?.let { it.kind == "user" && it.id.startsWith("local-") } == true

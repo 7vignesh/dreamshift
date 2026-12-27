@@ -1,0 +1,114 @@
+{
+  "_": "The phones' chat in pages (iOS ChatPaging in ChatModel.swift, Android ChatPaging.kt; .claude/rules/chat-load.md): the open chat polls only its end (a page: its own run from `from` on, and older open cards and stacks the server brings along before it), older pages go in front as the person scrolls up (`prepend`), and a polled page joins onto the older pages loaded (`join`). `carried`: the ids the page before brought along before its run; null: start again from the page alone. Events are written as id/text; `want` lists id/text.",
+  "cases": [
+    {
+      "name": "join: the new page's run replaces the old one, a carried card takes its new state in its own place",
+      "fn": "join",
+      "shown": ["e1/a", "s/v1", "e2/a", "p1/a", "p2/a"],
+      "page": ["s/v2", "p1/a", "p2/b", "p3/a"],
+      "from": "p1",
+      "carried": ["s"],
+      "want": ["e1/a", "s/v2", "e2/a", "p1/a", "p2/b", "p3/a"]
+    },
+    {
+      "name": "join: the run moved on (new events at the end), the rows it left stay",
+      "fn": "join",
+      "shown": ["e1/a", "e2/a", "p1/a", "p2/a", "p3/a"],
+      "page": ["p2/a", "p3/a", "p4/a"],
+      "from": "p2",
+      "carried": [],
+      "want": ["e1/a", "e2/a", "p1/a", "p2/a", "p3/a", "p4/a"]
+    },
+    {
+      "name": "join: an event hidden inside the run goes",
+      "fn": "join",
+      "shown": ["e1/a", "p1/a", "p2/a", "p3/a"],
+      "page": ["p1/a", "p3/a"],
+      "from": "p1",
+      "carried": [],
+      "want": ["e1/a", "p1/a", "p3/a"]
+    },
+    {
+      "name": "join: a newly carried card older than every loaded row goes in front",
+      "fn": "join",
+      "shown": ["e1/a", "e2/a", "p1/a"],
+      "page": ["x/a", "p1/a", "p2/a"],
+      "from": "p1",
+      "carried": [],
+      "want": ["x/a", "e1/a", "e2/a", "p1/a", "p2/a"]
+    },
+    {
+      "name": "join: the run's start is not among the shown rows (a gap): start again from the page",
+      "fn": "join",
+      "shown": ["e1/a", "p1/a", "p2/a"],
+      "page": ["p5/a", "p6/a"],
+      "from": "p5",
+      "carried": [],
+      "want": null
+    },
+    {
+      "name": "join: a card the page before carried is no longer carried (it finished): its new state is unknown, start again",
+      "fn": "join",
+      "shown": ["e1/a", "s/v1", "e2/a", "p1/a"],
+      "page": ["p1/a", "p2/a"],
+      "from": "p1",
+      "carried": ["s"],
+      "want": null
+    },
+    {
+      "name": "join: a page without a run start: start again",
+      "fn": "join",
+      "shown": ["e1/a", "p1/a"],
+      "page": [],
+      "from": null,
+      "carried": [],
+      "want": null
+    },
+    {
+      "name": "prepend: the older page goes in front of the run, a card the poll carried keeps its newer state at its own place",
+      "fn": "prepend",
+      "shown": ["s/v2", "p1/a", "p2/a"],
+      "from": "p1",
+      "page": ["e1/a", "s/v1", "e2/a"],
+      "want": ["e1/a", "s/v2", "e2/a", "p1/a", "p2/a"]
+    },
+    {
+      "name": "prepend: the next older page goes in front of the one before",
+      "fn": "prepend",
+      "shown": ["e1/a", "s/v2", "e2/a", "p1/a"],
+      "from": "e1",
+      "page": ["d1/a", "d2/a"],
+      "want": ["d1/a", "d2/a", "e1/a", "s/v2", "e2/a", "p1/a"]
+    },
+    {
+      "name": "prepend: a carried card the older page does not have stays in front (it is older still)",
+      "fn": "prepend",
+      "shown": ["x/a", "p1/a"],
+      "from": "p1",
+      "page": ["e1/a", "e2/a"],
+      "want": ["x/a", "e1/a", "e2/a", "p1/a"]
+    },
+    {
+      "name": "prepend: an empty page changes nothing",
+      "fn": "prepend",
+      "shown": ["p1/a", "p2/a"],
+      "from": "p1",
+      "page": [],
+      "want": ["p1/a", "p2/a"]
+    },
+    {
+      "name": "carried: the ids a page brings along before its run",
+      "fn": "carried",
+      "page": ["s/a", "q/a", "p1/a", "p2/a"],
+      "from": "p1",
+      "want": ["s/a", "q/a"]
+    },
+    {
+      "name": "carried: a page without a run start carries nothing",
+      "fn": "carried",
+      "page": ["p1/a"],
+      "from": null,
+      "want": []
+    }
+  ]
+}

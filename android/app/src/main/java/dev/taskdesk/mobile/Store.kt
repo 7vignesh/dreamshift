@@ -81,10 +81,40 @@ class Store(app: Application) : AndroidViewModel(app) {
     val events = MutableStateFlow<List<ChatEvent>>(emptyList())
     /** The open chat has been read from the server at least once (#1417). */
     val chatLoaded = MutableStateFlow(false)
-    /** How many events of the open chat are before its loaded page (0: the whole chat is here; ChatPage). */
+    /** How many events of the open chat are before its loaded pages (0: the whole chat is here; ChatPage). */
     val chatOlder = MutableStateFlow(0)
-    /** The open chat loads whole (the person scrolled to the top of its page or searches it), until another opens. */
-    private var chatWhole: String? = null
+    // The open chat in pages (ChatPaging, like the iPhone's ChatModel): the poll asks only for the chat's end, older
+    // pages go in front as the person scrolls up, and a changed end page joins onto them. Every poll used to load the
+    // whole chat once the person had scrolled to the top (a Bot's 10k rows: 27 MB decoded at every change).
+    /** Older pages are loaded in front of the polled page. */
+    private var chatEarlier = false
+    /** The `before` of the next older page: where the oldest loaded page's run starts. */
+    private var chatEarlierFrom: String? = null
+    /** An older page (or the whole chat for Find) is on its way: one at a time. */
+    private var chatEarlierLoading = false
+    /** The ids the last polled page carried along before its run (ChatPaging.carried). */
+    private var chatCarried: Set<String> = emptySet()
+    /** The server's events the chat shows (the polled page joined onto the older pages), before this phone's own stack
+     *  picks and closes: pages join onto this, not onto what is shown. */
+    private var chatServer: List<ChatEvent> = emptyList()
+    /** The last polled end page, how many events are before it and where its run starts: the older pages go again
+     *  (dropEarlierChat) back to exactly this. */
+    private var lastPage: List<ChatEvent> = emptyList()
+    private var lastPageOlder = 0
+    private var lastPageFrom: String? = null
+    /** Which chat and fold mode the pages above are of ("<id>|<folded>"): another one starts again from its page. */
+    private var chatPagingKey: String? = null
+    private fun resetPaging() {
+        chatEarlier = false
+        chatEarlierFrom = null
+        chatEarlierLoading = false
+        chatCarried = emptySet()
+        chatServer = emptyList()
+        lastPage = emptyList()
+        lastPageOlder = 0
+        lastPageFrom = null
+        chatPagingKey = null
+    }
     /** The open chat's first load failed with nothing cached: shown in place of placeholders with Try again (#1417). */
     val chatLoadError = MutableStateFlow<String?>(null)
     private var chatLoggedError: String? = null
@@ -235,7 +265,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     /** Counts the chat's local changes: a load that started before one must not bring its ETag back. */
     private var localGen = 0
     /** A change to the open chat the server does not have yet (a copy from the cache, a pick, a close, a new task's
-     *  first message): the next load asks without an ETag, so it brings the whole chat. */
+     *  first message): the next load asks without an ETag, so it brings the chat's end page again, not a 304. */
     private fun localEvents(list: List<ChatEvent>) {
         events.value = list
         chatEtag = null
@@ -765,7 +795,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         chatLoadGen++
         chatLoaded.value = false
         chatOlder.value = 0
-        chatWhole = null
+        resetPaging()
         chatLoadError.value = null
         chatLoggedError = null
         // A task this phone is still starting is not on the server yet: its "seen" would be a 404 (#1106); it is
@@ -815,12 +845,102 @@ class Store(app: Application) : AndroidViewModel(app) {
         savedEvents = id to ev
     }
 
-    /** The part of the open chat before its loaded page (ChatPage), once the person wants it: scrolled to the top, Find. */
-    fun loadWholeChat() {
+    /** A polled end page of the open chat (`key`: "<id>|<folded>"): what the chat shows of the server's events. With
+     *  older pages loaded the page joins onto them (ChatPaging.join); when it cannot (a gap, a carried card finished)
+     *  the older pages go and the chat starts again from the page alone. */
+    private fun takePage(key: String, page: List<ChatEvent>, older: Int, from: String?): List<ChatEvent> {
+        // Another chat or fold mode: its pages start again (an older page still on its way is for the one before).
+        if (chatPagingKey != key) {
+            resetPaging()
+            chatPagingKey = key
+        }
+        val carriedBefore = chatCarried
+        lastPage = page
+        lastPageOlder = older
+        lastPageFrom = from
+        chatCarried = ChatPaging.carried(page, from).mapTo(HashSet()) { it.id }
+        val joined = if (chatEarlier) ChatPaging.join(chatServer, page, from, carriedBefore) else null
+        if (joined != null) chatServer = joined
+        else {
+            chatEarlier = false
+            chatServer = page
+            chatOlder.value = older
+            chatEarlierFrom = from
+        }
+        return chatServer
+    }
+
+    /** The open chat's next older page, as the person scrolls up to the top of what is loaded (ChatScreen): one page
+     *  (ChatPage.SIZE events before the oldest run loaded) goes in front. One at a time; the polls go on asking only
+     *  for the chat's end. */
+    fun loadEarlierChat() {
+        val p = pairing.value ?: return
         val id = openTask.value ?: return
-        if (chatOlder.value == 0 || chatWhole == id) return
-        chatWhole = id
-        refresh()
+        if (chatOlder.value == 0 || chatEarlierLoading) return
+        val before = chatEarlierFrom ?: return
+        val gen = chatLoadGen
+        val key = chatPagingKey ?: return
+        val folded = wantFolded()
+        chatEarlierLoading = true
+        viewModelScope.launch {
+            try {
+                val got = runCatching { Api(p).events(id, folded, etag = null, limit = ChatPage.SIZE, before = before) }.getOrNull()
+                val page = got?.events ?: return@launch
+                if (pairing.value != p || gen != chatLoadGen || openTask.value != id || chatPagingKey != key) return@launch
+                // The older pages went again meanwhile (a poll could not join), or the run moved past where this page
+                // was asked: it no longer fits in front of what is shown.
+                if (chatServer.none { it.id == before }) return@launch
+                // A server from before older pages answers its end page again (it ignores `before`): no older pages
+                // come from it (as on the iPhone).
+                if (page.any { it.id == before }) { chatOlder.value = 0; return@launch }
+                chatServer = ChatPaging.prepend(chatServer, before, page)
+                chatEarlier = true
+                chatOlder.value = got.older
+                chatEarlierFrom = got.from
+                events.value = applyingStackLocal(id, chatServer)
+            } finally {
+                if (gen == chatLoadGen && chatPagingKey == key) chatEarlierLoading = false
+            }
+        }
+    }
+
+    /** Find in chat: the whole open chat loads once (no `limit`), so every message can be found. The polls go on asking
+     *  only for the chat's end and join onto it. */
+    fun loadAllEarlierChat() {
+        val p = pairing.value ?: return
+        val id = openTask.value ?: return
+        if (chatOlder.value == 0 || chatEarlierLoading) return
+        val gen = chatLoadGen
+        val key = chatPagingKey ?: return
+        val folded = wantFolded()
+        chatEarlierLoading = true
+        viewModelScope.launch {
+            try {
+                val whole = runCatching { Api(p).events(id, folded, etag = null, limit = null).events }.getOrNull() ?: return@launch
+                if (pairing.value != p || gen != chatLoadGen || openTask.value != id || chatPagingKey != key) return@launch
+                chatServer = whole
+                chatEarlier = true
+                chatOlder.value = 0
+                chatEarlierFrom = null
+                // The next poll joins onto the whole chat as onto older pages: what the last page carried must still be carried.
+                chatCarried = ChatPaging.carried(lastPage, lastPageFrom).mapTo(HashSet()) { it.id }
+                events.value = applyingStackLocal(id, chatServer)
+            } finally {
+                if (gen == chatLoadGen && chatPagingKey == key) chatEarlierLoading = false
+            }
+        }
+    }
+
+    /** The person is back at the chat's end (ChatScreen, Find closed): the older pages go again, back to the last
+     *  polled page, so memory and the work at each change stay one page. */
+    fun dropEarlierChat() {
+        val id = openTask.value ?: return
+        if (!chatEarlier || chatEarlierLoading || chatPagingKey?.startsWith("$id|") != true) return
+        chatEarlier = false
+        chatServer = lastPage
+        chatOlder.value = lastPageOlder
+        chatEarlierFrom = lastPageFrom
+        events.value = applyingStackLocal(id, lastPage)
     }
 
     /** Try again after a chat's first load failed (#1417): clears the error so placeholders show while it loads. */
@@ -828,6 +948,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         if (openTask.value == null) return
         chatLoadGen++
         chatEtag = null
+        resetPaging()
         chatLoadError.value = null
         chatLoggedError = null
         refresh()
@@ -979,14 +1100,14 @@ class Store(app: Application) : AndroidViewModel(app) {
                 // A task this phone just started may not be on the server yet: its 404 waits for the next poll (#1106).
                 val wantFolded = wantFolded()
                 // The ETag only once the chat shows the server's events in this fold mode (a cached copy has none).
-                val whole = chatWhole == id
-                val etagKey = "$id|$wantFolded|$whole"
+                val etagKey = "$id|$wantFolded"
                 val sentEtag = chatEtag?.takeIf { it.first == etagKey && chatLoaded.value }?.second
                 val startedLocal = localGen
                 val chatAt = System.currentTimeMillis()
-                val got = try { api.events(id, wantFolded, sentEtag, if (whole) null else ChatPage.SIZE) } catch (e: ApiException) { if (NewTaskRules.notYet(e.code, id, startedAt, System.currentTimeMillis())) null else throw e }
+                // Always only the chat's end, also with older pages loaded: a changed page joins onto them (takePage).
+                val got = try { api.events(id, wantFolded, sentEtag, ChatPage.SIZE) } catch (e: ApiException) { if (NewTaskRules.notYet(e.code, id, startedAt, System.currentTimeMillis())) null else throw e }
                 // 304: the chat did not change; nothing to decode or set (chatLoaded is already true with an ETag).
-                val ev = got?.first
+                val ev = got?.events
                 if (got != null && pairing.value == p) {
                     // Kept messages whose copy the chat shows leave the outbox, before they could go again (resendKept).
                     (ev ?: events.value.takeIf { gen == chatLoadGen && openTask.value == id && chatLoaded.value })?.let { TextOutbox.settle(id, it); chatReadAt[id] = chatAt }
@@ -1001,9 +1122,8 @@ class Store(app: Application) : AndroidViewModel(app) {
                                 pendingPicks = if (pruned.isEmpty()) pendingPicks - key else pendingPicks + (key to pruned)
                             }
                         }
-                        events.value = applyingStackLocal(id, ev)
-                        chatOlder.value = got?.third ?: 0
-                        chatEtag = got?.second?.takeIf { startedLocal == localGen }?.let { etagKey to it }
+                        events.value = applyingStackLocal(id, takePage(etagKey, ev, got?.older ?: 0, got?.from))
+                        chatEtag = got?.etag?.takeIf { startedLocal == localGen }?.let { etagKey to it }
                         chatLoaded.value = true
                         chatLoadError.value = null
                         chatLoggedError = null
@@ -1220,7 +1340,7 @@ class Store(app: Application) : AndroidViewModel(app) {
             .distinct().filter { (chatReadAt[it] ?: -1L) < backAt }
         for (taskId in unread) {
             val at = System.currentTimeMillis()
-            val ev = try { api.events(taskId, folded, etag = null).first } catch (e: Exception) {
+            val ev = try { api.events(taskId, folded, etag = null).events } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // The task is gone: no copy can come, so its messages go once and come back refused (TextOutbox.chatGone).
                 // A voice message of a new task still on its way is not gone (its task is not there yet).
