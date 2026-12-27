@@ -21,7 +21,7 @@ import nodemailer from 'nodemailer';
 import { readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
+import { botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, setAsideCode, store, MD_IMAGE, MD_WEB_LINK, type Channel } from './channels.ts';
 
 type Server = { host: string; port: number; secure: boolean };
 /**
@@ -111,17 +111,14 @@ export function serversFor(address: string, body: Record<string, unknown> = {}):
 /** Markdown as a plain-text mail: kept as it reads; links as "label (url)", images as their address. Fenced and inline
  *  code stay as written (set aside as `toChatText` does): a link, an image or blank lines in it are part of the code. */
 export function toEmail(md: string): string {
-  const code: string[] = [];
-  const aside = (m: string) => `\u0000${code.push(m) - 1}\u0000`;
-  return md
-    .replace(/[\r\u0000]/g, '')
-    .replace(/```[\s\S]*?```/g, aside)
-    .replace(/`([^`\n]+)`/g, aside)
-    .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, '$1')
-    .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/gi, (_m, label: string, url: string) => (label === url ? url : `${label} (${url})`))
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-    .replace(/\u0000(\d+)\u0000/g, (m, i: string) => code[Number(i)] ?? m);
+  const { text, back } = setAsideCode(md);
+  return back(
+    text
+      .replace(MD_IMAGE, '$1')
+      .replace(MD_WEB_LINK, (_m, label: string, url: string) => (label === url ? url : `${label} (${url})`))
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
+  );
 }
 
 // What reaches the agent is never cut, only marked (#1953): the person's own words first, then the rest of the mail

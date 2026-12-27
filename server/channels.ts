@@ -282,6 +282,39 @@ export const BOLD_UNDER = /(?<!\w)__(?=[^\s_])(.+?)(?<=[^\s_])__(?!\w)/g;
 // Markdown's **bold**. Marks with a space on their inside (`a ** 2 + b ** 2`) or between two slashes (`src/**/*.ts`) are text.
 export const BOLD = /(?<!\/(?=\*\*\/))\*\*(?!\s)((?:(?!\*\*).|(?<=\/)\*\*(?=\/))+)(?<!\s|\/(?=\*\*\/))\*\*/g;
 
+// A link's or an image's address may hold one pair of parentheses (`https://en.wikipedia.org/wiki/Foo_(bar)`).
+const ADDRESS = String.raw`(?:[^()\s]|\([^()\s]*\))+`;
+/** Markdown's image `![alt](url)`: the address is `$1`. */
+export const MD_IMAGE = new RegExp(String.raw`!\[[^\]]*\]\((${ADDRESS})\)`, 'g');
+/** Markdown's link `[label](url)` with any address: the label is `$1`, the address `$2`. */
+export const MD_LINK = new RegExp(String.raw`\[([^\]]+)\]\((${ADDRESS})\)`, 'g');
+/** A link to a web address only (`http:`, `https:`, any case), for messengers whose own link takes no other. */
+export const MD_WEB_LINK = new RegExp(String.raw`\[([^\]]+)\]\((https?:${ADDRESS})\)`, 'gi');
+
+/** Markdown's single-star emphasis (`*word*`): only with no space inside next to a star, so `*.log and *.tmp` and
+ *  `5 * 60 * 1000` keep their stars. What stands before it is `$1`, the text `$2`. */
+export const ITALIC_STAR = /(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,:;!?]|$)/g;
+/** The same with underscores (`_word_`): `_ a _ and _ b _` keep theirs. */
+export const ITALIC_UNDER = /(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=[\s).,:;!?]|$)/g;
+
+/** Sets fenced and inline code aside, so no mark, link or tag rule reads inside it: `text` holds a placeholder for
+ *  each part, `aside` sets any other part aside the same way (an address), and `back` puts every part back (also one
+ *  inside another, as an escape inside a link's address). `fence` and `inline` give what the messenger shows for the
+ *  code (`whole`: as written, `body`: the code alone); `inline: null` leaves inline code to the caller. Carriage
+ *  returns and NUL go first: a NUL in the text could be read as a placeholder. */
+export function setAsideCode(
+  md: string,
+  fence: (whole: string, body: string) => string = (whole) => whole,
+  inline: ((whole: string, body: string) => string) | null = (whole) => whole,
+) {
+  const parts: string[] = [];
+  const aside = (m: string) => `\u0000${parts.push(m) - 1}\u0000`;
+  let text = md.replace(/[\r\u0000]/g, '').replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (m, body: string) => aside(fence(m, body)));
+  if (inline) text = text.replace(/`([^`\n]+)`/g, (m, body: string) => aside(inline(m, body)));
+  const back = (t: string): string => t.replace(/\u0000(\d+)\u0000/g, (m, i: string) => (parts[Number(i)] === undefined ? m : back(parts[Number(i)])));
+  return { text, aside, back };
+}
+
 /** A heading's own bold marks (`## **Summary**`): the heading is bold already, and a bold inside it would close it. */
 export const unbold = (h: string) => h.replace(BOLD_ITALIC, '$1$2$3$4').replace(BOLD, '$1').replace(BOLD_UNDER, '$1');
 
@@ -313,45 +346,42 @@ export function asideUrls(s: string, aside: (url: string) => string): string {
 /** The HTML tags an agent's Markdown may carry, opening or closing, with or without attributes. */
 const HTML_TAG = /<\/?(?:a|abbr|b|big|blockquote|br|center|code|dd|del|details|div|dl|dt|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|s|small|span|strike|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul|var)\b[^<>]*>/gi;
 
+/** Drops those tags until none is left, so a tag split by another (`<<b>b>`) cannot come back whole once the inner one goes. */
+function dropTags(s: string): string {
+  for (let before = ''; before !== s; ) {
+    before = s;
+    s = s.replace(HTML_TAG, '');
+  }
+  return s;
+}
+
 /** Markdown as plain chat text (WhatsApp style): **bold** → *bold*, headings bold, [label](url) → label (url).
  *  Fenced and inline code stay as written: nothing inside it is a mark, a link or a tag (set aside as `toSlack` does);
  *  nor is a link's address or a bare one (`asideUrls`). */
 export function toChatText(md: string): string {
-  const code: string[] = [];
-  const aside = (m: string) => `\u0000${code.push(m) - 1}\u0000`;
-  const s = md
-    .replace(/[\r\u0000]/g, '')
-    .replace(/```[\s\S]*?```/g, aside)
-    .replace(/`([^`\n]+)`/g, aside)
-    .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, url: string) => aside(url))
-    .replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, label: string, url: string) => (label === url ? aside(url) : `${label} (${aside(url)})`))
+  const { text, aside, back } = setAsideCode(md);
+  const s = text
+    .replace(MD_IMAGE, (_m, url: string) => aside(url))
+    .replace(MD_LINK, (_m, label: string, url: string) => (label === url ? aside(url) : `${label} (${aside(url)})`))
     // Markdown's autolinks (`<https://…>`, `<ada@example.com>`) are the address itself, not a tag to drop.
     .replace(/<((?:https?|mailto):[^\s<>]+)>/gi, (_m, url: string) => aside(url))
     .replace(/<([^\s<>@]+@[^\s<>@]+\.[a-z]{2,})>/gi, (_m, mail: string) => aside(mail));
-  return asideUrls(s, aside)
+  const marked = asideUrls(s, aside)
     .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `*${unbold(h)}*`)
     .replace(BOLD_ITALIC, '*_$1$2$3$4_*')
     .replace(BOLD, '*$1*')
     .replace(BOLD_UNDER, '*$1*')
     .replace(/~~(.+?)~~/g, '~$1~')
     // Only HTML's own tags go (`<b>`, `<details>`; `<br>` is a new line): `Promise<void>` or `Map<string, number>` is text.
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(HTML_TAG, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-    .replace(/\u0000(\d+)\u0000/g, (m, i: string) => code[Number(i)] ?? m);
+    .replace(/<br\s*\/?>/gi, '\n');
+  return back(dropTags(marked).replace(/\n{3,}/g, '\n\n').trim());
 }
 
 /** Markdown without any marks, for messengers that show none (iMessage, an email's plain part). */
 export function toPlainText(md: string): string {
-  const code: string[] = [];
-  const aside = (m: string) => `\u0000${code.push(m) - 1}\u0000`;
-  return toChatText(md)
-    .replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, body: string) => aside(body))
-    .replace(/`([^`\n]+)`/g, (_m, body: string) => aside(body))
-    .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,:;!?]|$)/g, '$1$2')
-    .replace(/(^|[\s(])_([^\s_](?:[^_\n]*[^\s_])?)_(?=[\s).,:;!?]|$)/g, '$1$2')
-    .replace(/\u0000(\d+)\u0000/g, (m, i: string) => code[Number(i)] ?? m);
+  const body = (_whole: string, code: string) => code;
+  const { text, back } = setAsideCode(toChatText(md), body, body);
+  return back(text.replace(ITALIC_STAR, '$1$2').replace(ITALIC_UNDER, '$1$2'));
 }
 
 /** The language of a code block still open at the end of the text ('' for a plain ```), or null when none is. A fence

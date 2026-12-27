@@ -18,6 +18,8 @@ paths:
 
 Shared by every adapter, in `server/channels.ts`: `runsLate` decides whether a message that waited at the messenger still runs (`MISSED_MAX`, 24 hours; the first older one per user gets the "Dreamshift was away" line through the adapter's `tell`), `firstSeen` lets a message delivered twice (live and in a catch-up, a redelivered event) run once, and `lostFile` on `InMsg` makes `inbound` say that a file did not load (`lostFileNote` of the channel, Telegram's 20 MB bot limit, else 100 MB). Adapters only fetch, keep their cursor and set these.
 
+Every converter (`toChatText`, `toPlainText`, `toSlack`, `toTelegram`, `toDiscord`, `toEmail`) builds on the shared parts in `server/channels.ts`: `setAsideCode` (code set aside, `back` restores parts inside parts, NUL and CR dropped), `MD_IMAGE`, `MD_LINK`, `MD_WEB_LINK` (an address with one pair of parentheses), `BOLD`, `BOLD_ITALIC`, `BOLD_UNDER`, `ITALIC_STAR`, `ITALIC_UNDER`. A fix to a mark or a link goes there, not into one messenger's copy; test in `server/mdparts.test.ts`.
+
 Single stars on Telegram and Slack (`toTelegram`, `toSlack`): a `*…*` pair is emphasis only when no space is next to a star on its inside, as in Markdown and the app's own chat, so a glob (`*.log and *.tmp`) or a product (`5 * 60 * 1000`) keeps its stars; tests in `server/telegram.test.ts` and `server/slack.test.ts`.
 
 Double stars on every messenger (`BOLD` in `server/channels.ts`, used by `toTelegram`, `toSlack`, `toChatText` and `unbold`): a `**…**` pair is bold only when no space is next to the marks on their inside, and the `**` between two slashes is never a mark, so `a ** 2 + b ** 2` and `src/**/*.ts` keep their stars; tests in `server/telegram.test.ts`, `server/slack.test.ts` and `server/channels.test.ts`.

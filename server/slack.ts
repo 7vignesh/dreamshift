@@ -15,7 +15,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { asideUrls, BOLD, BOLD_ITALIC, BOLD_UNDER, botTaken, claimCode, dropCodes, firstSeen, unbold, inOrder, inbound, keyOf, linkCode, ownWords, pairSafe, personOfKey, registerChannel, runsLate, saveFile, say, store, type Channel } from './channels.ts';
+import { asideUrls, BOLD, BOLD_ITALIC, BOLD_UNDER, MD_IMAGE, ITALIC_STAR, setAsideCode, MD_WEB_LINK, botTaken, claimCode, dropCodes, firstSeen, unbold, inOrder, inbound, keyOf, linkCode, ownWords, pairSafe, personOfKey, registerChannel, runsLate, saveFile, say, store, type Channel } from './channels.ts';
 import { clip } from '../web/imagerefs.ts';
 
 /** `names`: how each allowed user is called ("Ada Lovelace"), shown next to their id in Settings. */
@@ -78,24 +78,25 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
  *  (a part set aside) and `\u0001` (bold, until it becomes `*`) go first, as `\u0000` does in `toChatText`: a message
  *  that holds one of its own would be read as such a mark and come back as another part's text or as a stray star. */
 export function toSlack(md: string): string {
-  const blocks: string[] = [];
-  let s = md.replace(/[\r\u0000\u0001]/g, '').replace(/```(?:[^\s`]*[ \t]*\n)?([\s\S]*?)```/g, (_m, code: string) => `\u0000${blocks.push('```' + esc(code.replace(/\n$/, '')) + '```') - 1}\u0000`);
-  s = s.replace(/`([^`\n]+)`/g, (_m, code: string) => `\u0000${blocks.push('`' + esc(code) + '`') - 1}\u0000`);
-  const aside = (m: string) => `\u0000${blocks.push(m) - 1}\u0000`;
-  s = esc(s)
-    .replace(/!\[[^\]]*\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_m, url: string) => aside(url))
-    .replace(/\[([^\]]+)\]\((https?:(?:[^()\s]|\([^()\s]*\))+)\)/gi, (_m, label: string, url: string) => `<${aside(url.replace(/\|/g, '%7C'))}|${label}>`);
-  s = asideUrls(s, aside)
-    .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `\u0001${unbold(h)}\u0001`)
-    .replace(BOLD_ITALIC, '\u0001_$1$2$3$4_\u0001')
-    .replace(BOLD, '\u0001$1\u0001')
-    .replace(BOLD_UNDER, '\u0001$1\u0001')
-    .replace(/~~(.+?)~~/g, '~$1~')
-    // A single star marks emphasis only with no space inside next to it, as in Markdown: `*.log and *.tmp` and `5 * 60 * 1000` keep their stars.
-    .replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,:;!?]|$)/g, '$1_$2_')
-    .replace(/\u0001/g, '*')
-    .replace(/\n{3,}/g, '\n\n');
-  return s.replace(/\u0000(\d+)\u0000/g, (m, i: string) => blocks[Number(i)] ?? m).trim();
+  const { text, aside, back } = setAsideCode(
+    md.replace(/\u0001/g, ''),
+    (_m, code) => '```' + esc(code.replace(/\n$/, '')) + '```',
+    (_m, code) => '`' + esc(code) + '`',
+  );
+  const s = esc(text)
+    .replace(MD_IMAGE, (_m, url: string) => aside(url))
+    .replace(MD_WEB_LINK, (_m, label: string, url: string) => `<${aside(url.replace(/\|/g, '%7C'))}|${label}>`);
+  return back(
+    asideUrls(s, aside)
+      .replace(/^#{1,6}\s+(.+)$/gm, (_m, h: string) => `\u0001${unbold(h)}\u0001`)
+      .replace(BOLD_ITALIC, '\u0001_$1$2$3$4_\u0001')
+      .replace(BOLD, '\u0001$1\u0001')
+      .replace(BOLD_UNDER, '\u0001$1\u0001')
+      .replace(/~~(.+?)~~/g, '~$1~')
+      .replace(ITALIC_STAR, '$1_$2_')
+      .replace(/\u0001/g, '*')
+      .replace(/\n{3,}/g, '\n\n'),
+  ).trim();
 }
 
 /** Slack's Block Kit section text limit. */
