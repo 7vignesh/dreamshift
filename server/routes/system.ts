@@ -19,7 +19,7 @@ import { defaultProvider, modelsReady } from '../modelready.ts';
 import { claudeInstalled } from '../claudebin.ts';
 import { chromeInstalled } from '../chromeinstalled.ts';
 import { activeAccount, chromeProfiles, cliLogin, connections, hasKit } from '../accounts.ts';
-import { broadcast, createTask, getEvents, getTask, listTasks } from '../store.ts';
+import { broadcast, createTask, getEvents, getTask, listTasks, tasksFor } from '../store.ts';
 import { OWNER_AVATAR, avatarState, avatarUrl, setUpload, withAvatars } from '../avatars.ts';
 import { readRoutes, routeOutcomes } from '../routelog.ts';
 import { readAuthEvents, summarizeAuthEvents } from '../authevents.ts';
@@ -41,7 +41,7 @@ import { serverLabel } from '../servername.ts';
 import { linkedServer } from '../linkedserver.ts';
 import { uiCaps } from '../caps.ts';
 import { mobileListening } from '../mobile.ts';
-import { pushConfigured } from '../push.ts';
+import { needingFor, pushConfigured } from '../push.ts';
 import { relayUrl } from '../pushrelay.ts';
 import { providers as vaultProviders } from '../vault.ts';
 import { hasVaults } from '../sitelogins.ts';
@@ -350,6 +350,14 @@ export function register(router: Router) {
       saveSettings({ sharedChatsSeen: true });
       broadcast({ type: 'me' });
       return json(res, 200, { ok: true });
+    }
+    // The chats that need the person now, as the badge counts them (push.ts needingFor): the desktop app's watcher of
+    // a saved server it does not show (electron/watch.cjs) counts and notifies from this. Only chats in the person's list.
+    if (parts[1] === 'me' && parts[2] === 'needs-you' && parts.length === 3 && method === 'GET') {
+      if (ctx.actor.kind === 'agent') return json(res, 403, { error: 'Only the person’s own apps read this.' });
+      const p = ctx.person ?? null;
+      const mine = new Set(tasksFor(p).map((t) => t.id));
+      return json(res, 200, needingFor(p).filter((t) => mine.has(t.id)).map((t) => ({ id: t.id, title: t.title, pending: t.pending ?? null, asking: !!t.asking })));
     }
     if (parts[1] === 'me' && method === 'GET') {
       const p = ctxPerson(ctx);

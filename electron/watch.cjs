@@ -1,50 +1,8 @@
 // Notifications from the saved servers the app does not show right now (multi-server phase 2, desktop app; every
-// platform). main.cjs keeps one light watcher per other saved server: it reads that server's task list (GET
-// /api/tasks?archived=none, slim and with an ETag, so most reads are a 304) every minute, longer after failures, and
-// shows a system notification when a task newly needs the person there. A click switches to that server and opens the
-// task. The rule of "needs the person" is the server's badge rule (server/push.ts badgeFor: web/view.ts viewOf,
-// quietAway, needsPerson, and a teammate's task offered to the person, offeredTo), written again here for CommonJS and
-// run against web/view.cases.json (watch.test.cjs).
-
-/** The task waits for the person: an open card, or a stop not yet put away (web/view.ts needsYou). */
-const needsYou = (t) => !!t.asking || (!t.busy && t.status !== 'working' && !!t.pending && t.pending !== 'reply');
-
-/** The list a task shows in (web/view.ts viewOf). */
-function viewOf(t, now = Date.now()) {
-  const workflow = !!t.workflow?.jobs?.length;
-  if (t.status === 'archived' && !workflow) return 'archived';
-  if (!t.asking && (t.busy || t.status === 'working')) return 'working';
-  if (t.remindAt && t.remindAt > now) return 'reminders';
-  if (needsYou(t)) return 'input';
-  // A Bot that is not ended counts like a schedule even without routines (web/view.ts viewOf, rule 5).
-  if ((workflow || !!t.bot) && !(t.status === 'input' && t.pending === 'reply')) return 'workflows';
-  return 'input';
-}
-
-/** The nightly care task with nothing for the person (web/view.ts quietAway, for Needs you). */
-const quietAway = (t) => !!t.quiet && !t.asking && !['ask', 'error', 'limit', 'stopped'].includes(t.pending ?? '');
-
-/** Whom a task's Needs you is for (web/view.ts needsPerson); `person` null: a single-person server, everyone. */
-function needsPerson(t, person) {
-  if (person === null || person === undefined) return true;
-  const b = t.bot;
-  if (!b || !t.owner) return !t.owner || t.owner === person || !!t.followers?.includes(person);
-  if (b.notify === 'team') return !t.owner || t.owner === person || !!b.team?.includes(person);
-  return (b.manager || t.owner) === person;
-}
-
-/** A teammate's task offered to the person, not taken yet (web/view.ts offeredTo): it waits for their Take it over. */
-const offeredTo = (t, person) => person !== null && person !== undefined && t.owner !== person && !!t.ownerOffer && t.ownerOffer.to === person && !t.ownerOffer.taken;
-
-/** A task the lists hide (server/store.ts isHiddenTask): the assistant's chat, the Inbox's sessions. The server counts one
- *  only as a fixed Bot with a row (server/fixedbots.ts: it works or needs the person). Which Inbox session is the
- *  manager is in the server's inbox.json, not in this list, so here a hidden task counts while it needs the person. */
-const hiddenTask = (t) => t.channel === 'whatsapp' || (t.channel === 'inbox' && !t.listed);
-
-/** The tasks of a server's list that need the person now (the server's own badge count, also the offers to them). */
-function needing(tasks, person, now = Date.now()) {
-  return (Array.isArray(tasks) ? tasks : []).filter((t) => t && typeof t.id === 'string' && (!hiddenTask(t) || needsYou(t)) && (offeredTo(t, person) || (viewOf(t, now) === 'input' && !quietAway(t) && needsPerson(t, person))));
-}
+// platform). main.cjs keeps one light watcher per other saved server: it reads that server's chats that need the person
+// (GET /api/me/needs-you, the server's own badge rule, server/push.ts needingFor) every minute, longer after failures,
+// and shows a system notification when a chat newly needs the person there. A click switches to that server and opens
+// the chat. A server from before that address answers 404: no count and no notifications from it until it updates.
 
 /**
  * What is new since the last read: the first read only remembers (nothing old pops up when the app starts), later reads
@@ -70,7 +28,7 @@ function notifyText(server, fresh, L = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) 
 
 /**
  * One watcher: reads the list of `base` with `headers` through `fetchImpl` and reports {count, fresh, seen} after each read
- * that worked. start/stop; nothing runs after stop. `person` comes from GET /api/me once. `seen` (the last watcher's for this
+ * that worked. start/stop; nothing runs after stop. `seen` (the last watcher's for this
  * server) carries what it saw, so a watcher made again notifies what began to wait in between.
  */
 /** The Dreamshift network's proxy says this computer was removed from that server (meshclient's ErrorHeader). */
@@ -82,11 +40,8 @@ function createWatcher({ base, headers = {}, seen: seenBefore = null, fetchImpl,
   let inFlight = false;
   let pendingPoke = false;
   let fails = 0;
-  let etag = '';
-  let tasks = [];
-  let person;
   let seen = seenBefore;
-  const get = (p, extra = {}) => fetchImpl(`${base}${p}`, { headers: { 'x-taskdesk': '1', ...headers, ...extra }, cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+  const get = (p) => fetchImpl(`${base}${p}`, { headers: { 'x-taskdesk': '1', ...headers }, cache: 'no-store', signal: AbortSignal.timeout(20_000) });
   // Removed from that server on another device: no read gets through again, the app signs out there (main.cjs).
   function removed() {
     stopped = true;
@@ -95,26 +50,13 @@ function createWatcher({ base, headers = {}, seen: seenBefore = null, fetchImpl,
     onRemoved();
   }
   async function read() {
-    if (person === undefined) {
-      const r = await get('/api/me');
-      if (stopped) return;
-      if (removedAnswer(r)) return removed();
-      if (!r.ok) throw new Error(`me ${r.status}`);
-      const me = await r.json();
-      if (stopped) return;
-      person = me?.multiplayer && me.person ? String(me.person) : null;
-    }
-    const r = await get('/api/tasks?archived=none', etag ? { 'if-none-match': etag } : {});
+    const r = await get('/api/me/needs-you');
     if (stopped) return;
     if (removedAnswer(r)) return removed();
-    if (r.status !== 304) {
-      if (!r.ok) throw new Error(`tasks ${r.status}`);
-      const list = await r.json();
-      if (stopped) return;
-      tasks = Array.isArray(list) ? list : Array.isArray(list?.tasks) ? list.tasks : [];
-      etag = r.headers?.get?.('etag') || '';
-    }
-    const now = needing(tasks, person);
+    if (!r.ok) throw new Error(`needs-you ${r.status}`);
+    const list = await r.json();
+    if (stopped) return;
+    const now = (Array.isArray(list) ? list : []).filter((t) => t && typeof t.id === 'string');
     const { fresh, ids } = freshOf(seen, now);
     seen = ids;
     onRead({ count: now.length, fresh, seen });
@@ -185,4 +127,4 @@ function withTask(address, task) {
   return `${address}${address.includes('?') ? '&' : address.endsWith('/') ? '?' : '/?'}task=${encodeURIComponent(task)}`;
 }
 
-module.exports = { needsYou, viewOf, quietAway, needsPerson, needing, freshOf, nextDelay, notifyText, removedAnswer, createWatcher, watchPlan, pendingOpen, withTask };
+module.exports = { freshOf, nextDelay, notifyText, removedAnswer, createWatcher, watchPlan, pendingOpen, withTask };

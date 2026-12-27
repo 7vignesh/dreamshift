@@ -465,6 +465,8 @@ export function allowed(method: string, parts: string[]): boolean {
   if ((parts[1] === 'me' || parts[1] === 'people') && parts.length === 2) return method === 'GET';
   // Closing the one-time notice of a shared server (teammates read your chats; their messages wait for your OK).
   if (parts[1] === 'me' && parts.length === 3 && parts[2] === 'shared-chats-seen') return method === 'POST';
+  // The chats that need the person, for the desktop app's watcher of a server it does not show (electron/watch.cjs).
+  if (parts[1] === 'me' && parts.length === 3 && parts[2] === 'needs-you') return method === 'GET';
   // The Bots section and a Bot's stat tiles (hiring stays on the web; a Bot's settings are task actions below).
   if (parts[1] === 'bots' && parts.length === 3) return (method === 'GET' && parts[2] === 'templates') || (method === 'POST' && parts[2] === 'brief');
   if (parts[1] === 'bots' && parts.length === 2) return method === 'GET';

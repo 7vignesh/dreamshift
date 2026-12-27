@@ -1,50 +1,11 @@
-// The watchers of the other saved servers (watch.cjs): the "needs you" rule against the shared view cases, what is new,
-// the backoff, the words, and one watcher against a fake server (ETag, first read only remembers).
+// The watchers of the other saved servers (watch.cjs): what is new, the backoff, the words, and one watcher against a
+// fake server (first read only remembers). Which chats need the person is the server's rule (push.ts needingFor, tested
+// in server/push.test.ts).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const W = require('./watch.cjs');
 
 const NOW = 1_800_000_000_000;
-const { cases } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'view.cases.json'), 'utf8'));
-const taskOf = ({ remindIn, workflow, bot, ...t }) => ({
-  ...t,
-  ...(bot ? { bot: {} } : {}),
-  remindAt: remindIn === undefined ? null : NOW + remindIn * 1000,
-  workflow: workflow ? { jobs: [{ id: 'j' }] } : null,
-});
-for (const c of cases) test(`view: ${c.name}`, () => assert.equal(W.viewOf(taskOf(c.task), NOW) === 'input', c.view === 'input'));
-
-test('needing: the badge rule (quiet care task, the person in a shared server)', () => {
-  const tasks = [
-    { id: 'a', status: 'input', busy: false, pending: 'ask', asking: true, owner: 'td-alice' },
-    { id: 'b', status: 'input', busy: false, pending: 'done', owner: 'td-bob' },
-    { id: 'c', status: 'input', busy: false, pending: 'done', quiet: true },
-    { id: 'd', status: 'working', busy: true, pending: null },
-    { id: 'e', status: 'input', busy: false, pending: 'error', owner: 'td-bob', bot: { manager: 'td-alice' } },
-  ];
-  assert.deepEqual(W.needing(tasks, null, NOW).map((t) => t.id), ['a', 'b', 'e']);
-  assert.deepEqual(W.needing(tasks, 'td-alice', NOW).map((t) => t.id), ['a', 'e']);
-  assert.deepEqual(W.needing('nope', null), []);
-});
-
-test('needing: a teammate’s chat offered to the person counts, like the server’s badge (web/view.ts viewFor)', () => {
-  const offer = (o) => ({ to: 'td-alice', from: 'td-bob', at: 1, ...o });
-  const tasks = [
-    // Bob hands Alice a chat that works on, or one he has nothing to do in: it waits for Alice's Take it over.
-    { id: 'a', status: 'working', busy: true, pending: null, owner: 'td-bob', ownerOffer: offer() },
-    { id: 'b', status: 'input', busy: false, pending: 'reply', owner: 'td-bob', ownerOffer: offer() },
-    // Taken already (it moves at the end of its turn), offered to someone else, or Alice's own: nothing new for her.
-    { id: 'c', status: 'working', busy: true, pending: null, owner: 'td-bob', ownerOffer: offer({ taken: true }) },
-    { id: 'd', status: 'working', busy: true, pending: null, owner: 'td-bob', ownerOffer: offer({ to: 'td-carol' }) },
-    { id: 'e', status: 'working', busy: true, pending: null, owner: 'td-alice', ownerOffer: offer() },
-  ];
-  assert.deepEqual(W.needing(tasks, 'td-alice', NOW).map((t) => t.id), ['a', 'b']);
-  assert.deepEqual(W.needing(tasks, 'td-bob', NOW).map((t) => t.id), ['b']);
-  // A single-person server has no offers.
-  assert.deepEqual(W.needing(tasks, null, NOW).map((t) => t.id), ['b']);
-});
 
 test('freshOf: the first read only remembers', () => {
   const one = W.freshOf(null, [{ id: 'a' }]);
@@ -82,39 +43,43 @@ test('pendingOpen and withTask: only for that server, fresh, and a plain id', ()
   assert.equal(W.withTask('https://a.example.com', null), 'https://a.example.com');
 });
 
-test('createWatcher: reads with the headers, sends the ETag, reports counts and new tasks', async () => {
+test('createWatcher: reads with the headers, reports counts and new chats', async () => {
   const calls = [];
-  let list = [{ id: 'a', title: 'A', status: 'input', busy: false, pending: 'done' }];
+  let list = [{ id: 'a', title: 'A', pending: 'done', asking: false }];
   const fetchImpl = async (u, o) => {
     calls.push([u, o.headers]);
-    if (u.endsWith('/api/me')) return { ok: true, status: 200, json: async () => ({ person: null, multiplayer: false }) };
-    if (o.headers['if-none-match'] === 'v2') return { ok: false, status: 304, headers: new Headers() };
-    return { ok: true, status: 200, json: async () => list, headers: new Headers({ etag: list.length > 1 ? 'v2' : 'v1' }) };
+    return { ok: true, status: 200, json: async () => list };
   };
   const reads = [];
   const timers = [];
   const w = W.createWatcher({ base: 'https://a.example.com', headers: { 'X-Taskdesk-Net': 's' }, fetchImpl, onRead: (r) => reads.push(r), setTimer: (fn) => (timers.push(fn), timers.length), clearTimer: () => {} });
   w.start();
   await timers.shift()();
-  list = [...list, { id: 'b', title: 'B', status: 'input', busy: false, pending: 'ask', asking: true }];
+  list = [...list, { id: 'b', title: 'B', pending: 'ask', asking: true }];
   await timers.shift()();
   await timers.shift()();
   w.stop();
   assert.deepEqual(reads.map((r) => [r.count, r.fresh.map((t) => t.id)]), [[1, []], [2, ['b']], [2, []]]);
+  assert.equal(calls[0][0], 'https://a.example.com/api/me/needs-you');
   assert.equal(calls[0][1]['X-Taskdesk-Net'], 's');
   assert.equal(calls[0][1]['x-taskdesk'], '1');
-  assert.equal(calls.filter((c) => c[0].endsWith('/api/me')).length, 1);
-  assert.equal(calls.at(-1)[1]['if-none-match'], 'v2');
+});
+
+test('createWatcher: a server without /api/me/needs-you (older) counts nothing and backs off like any failure', async () => {
+  const f = watcherFixture(async () => ({ ok: false, status: 404 }));
+  f.w.start();
+  await f.tick();
+  await f.tick();
+  assert.deepEqual(f.reads, []);
+  assert.match(f.logs[0], /needs-you 404/);
+  assert.equal([...f.timers.values()][0].ms, 4 * 60_000);
+  f.w.stop();
 });
 
 test('createWatcher: the network says this computer was removed from that server: it stops and says so once', async () => {
   let removedNow = false;
   const gone = { ok: false, status: 502, headers: new Headers({ 'x-taskdesk-net-error': 'removed' }) };
-  const fetchImpl = async (u) => {
-    if (u.endsWith('/api/me')) return { ok: true, status: 200, json: async () => ({ person: null, multiplayer: false }) };
-    if (removedNow) return gone;
-    return { ok: true, status: 200, json: async () => [], headers: new Headers({ etag: 'v1' }) };
-  };
+  const fetchImpl = async () => (removedNow ? gone : { ok: true, status: 200, json: async () => [] });
   const timers = [];
   let removed = 0;
   const w = W.createWatcher({ base: 'http://127.0.0.1:1', fetchImpl, onRead: () => {}, onRemoved: () => removed++, setTimer: (fn) => (timers.push(fn), timers.length), clearTimer: () => {} });
@@ -155,15 +120,12 @@ test('createWatcher: poke() during an in-flight read does not spawn duplicate po
     inFlightFetches += 1;
     maxConcurrentFetches = Math.max(maxConcurrentFetches, inFlightFetches);
     try {
-      if (u.endsWith('/api/me')) {
-        return { ok: true, status: 200, json: async () => ({ person: null, multiplayer: false }) };
-      }
       taskFetches += 1;
       if (taskFetches === 1) {
         firstTasksEntered();
         await new Promise((r) => { resolveFirstTasks = r; });
       }
-      return { ok: true, status: 200, json: async () => [], headers: new Headers() };
+      return { ok: true, status: 200, json: async () => [] };
     } finally {
       inFlightFetches -= 1;
     }
@@ -235,53 +197,42 @@ function watcherFixture(fetchImpl, publish = () => {}) {
   return { w, timers, reads, logs, tick };
 }
 
-const identity = { multiplayer: false };
-const attention = { id: 'a', title: 'A', status: 'input', pending: 'ask', asking: true };
-const response = (body) => ({ ok: true, status: 200, headers: new Headers(), json: async () => body });
+const attention = { id: 'a', title: 'A', pending: 'ask', asking: true };
+const response = (body) => ({ ok: true, status: 200, json: async () => body });
 
-for (const stage of ['identity fetch', 'identity body', 'tasks fetch', 'tasks body', 'tasks 304']) {
-  test(`createWatcher: stop during ${stage} does not publish or start another read`, async () => {
+for (const stage of ['fetch', 'body']) {
+  test(`createWatcher: stop during the ${stage} does not publish or start another read`, async () => {
     const entered = deferred();
     const pending = deferred();
-    const firstRead = stage.startsWith('identity');
-    let taskFetches = 0;
+    let fetches = 0;
     let lateBodyReads = 0;
     const lateResponse = (body) => ({ ...response(body), json: async () => { lateBodyReads++; return body; } });
-    const f = watcherFixture(async (u) => {
-      if (u.endsWith('/api/me')) {
-        if (stage === 'identity fetch') { entered.resolve(); return pending.promise; }
-        if (stage === 'identity body') return { ...response(identity), json: () => { entered.resolve(); return pending.promise; } };
-        return response(identity);
-      }
-      taskFetches++;
-      if (firstRead) return response([attention]);
-      if (taskFetches === 1) return response(stage === 'tasks 304' ? [attention] : []);
-      if (stage === 'tasks body') return { ...response([]), json: () => { entered.resolve(); return pending.promise; } };
+    const f = watcherFixture(async () => {
+      fetches++;
+      if (fetches === 1) return response([]);
+      if (stage === 'body') return { ...response([]), json: () => { entered.resolve(); return pending.promise; } };
       entered.resolve();
       return pending.promise;
     });
     f.w.start();
-    if (!firstRead) await f.tick();
+    await f.tick();
     const read = f.tick();
     await entered.promise;
     f.w.stop();
     f.w.poke();
-    if (stage === 'identity fetch') pending.resolve(lateResponse(identity));
-    else if (stage === 'identity body') pending.resolve(identity);
-    else if (stage === 'tasks fetch') pending.resolve(lateResponse([attention]));
-    else if (stage === 'tasks 304') pending.resolve({ ...lateResponse(null), ok: false, status: 304 });
+    if (stage === 'fetch') pending.resolve(lateResponse([attention]));
     else pending.resolve([attention]);
     await read;
     assert.equal(f.timers.size, 0);
     assert.equal(lateBodyReads, 0, 'a response arriving after stop must not have its body consumed');
-    assert.equal(taskFetches, firstRead ? 0 : 2);
-    assert.deepEqual(f.reads, firstRead ? [] : [{ count: stage === 'tasks 304' ? 1 : 0, fresh: [], seen: new Set(stage === 'tasks 304' ? ['a'] : []) }]);
+    assert.equal(fetches, 2);
+    assert.deepEqual(f.reads, [{ count: 0, fresh: [], seen: new Set() }]);
   });
 }
 
 test('createWatcher: a watcher made again for the same server notifies what changed in between', async () => {
-  let list = [{ id: 'chat1', title: 'Fix the login page', status: 'working', busy: true, pending: null }];
-  const fetchImpl = async (u) => (u.endsWith('/api/me') ? { ok: true, status: 200, json: async () => ({ multiplayer: false }) } : { ok: true, status: 200, json: async () => list, headers: new Headers() });
+  let list = [];
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => list });
   const reads = [];
   const read = async (seen) => {
     const timers = [];
@@ -291,7 +242,7 @@ test('createWatcher: a watcher made again for the same server notifies what chan
     w.stop();
   };
   await read();
-  list = [{ ...list[0], status: 'input', busy: false, pending: 'done' }];
+  list = [{ id: 'chat1', title: 'Fix the login page', pending: 'done', asking: false }];
   await read(reads.at(-1).seen);
   assert.deepEqual(reads.map((r) => [r.count, r.fresh.map((t) => t.id)]), [[0, []], [1, ['chat1']]]);
 });

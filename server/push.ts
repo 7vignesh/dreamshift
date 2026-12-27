@@ -554,14 +554,17 @@ async function sendViaRelay(d: Device, relay: NonNullable<Device['relay']>, payl
   return false;
 }
 
-/** The badge: the tasks in Needs input of this person (single-user: all). */
-export function badgeFor(person: string | null): number {
-  const now = Date.now();
+/** The tasks in Needs input of this person (single-user: all): the phones' badge and the desktop app's count and
+ *  notifications for its other saved servers (GET /api/me/needs-you, electron/watch.cjs). */
+export function needingFor(person: string | null, now = Date.now()): Task[] {
   // Only what the lists show (server/mobile.ts, web/App.tsx): a hidden task (store.ts isHiddenTask: the assistant's
   // chat between its answers, the Inbox's conversation sessions) counts only as a fixed Bot with a row (fixedbots.ts).
   // A teammate's task offered to the person counts too (web/view.ts viewFor): it waits for their Take it over.
-  return listTasks().filter((t) => (!isHiddenTask(t) || fixedBotShown(t, now)) && ((person !== null && t.owner !== person && offeredTo(t, person)) || (viewOf(t, now) === 'input' && !quietAway(t, 'input') && (person === null || needsPerson(t, person))))).length;
+  return listTasks().filter((t) => (!isHiddenTask(t) || fixedBotShown(t, now)) && ((person !== null && t.owner !== person && offeredTo(t, person)) || (viewOf(t, now) === 'input' && !quietAway(t, 'input') && (person === null || needsPerson(t, person)))));
 }
+
+/** The badge: how many tasks need this person (needingFor). */
+export const badgeFor = (person: string | null): number => needingFor(person).length;
 
 /** The browsers (Web Push, webpush.ts) of the person a task belongs to: the same rule as the phones. */
 export const browsersFor = (task: Pick<Task, 'owner'> & PeopleTask, kind?: NotifyKind) => (s: WebSub) => (s.person === null || needsPerson(task, s.person)) && (!kind || wants(s, kind));
