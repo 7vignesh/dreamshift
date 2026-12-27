@@ -303,6 +303,26 @@ export class Store {
   }
 
   /**
+   * Changes to MEMORY.md made together: `line(file)` is a note's line (the first that links it), `put(file, line)` puts
+   * a new one in its place or at the end, `write()` saves the index once, only when it changed.
+   */
+  indexEdit() {
+    const lines = this.indexLines()
+    let text = this.indexText()
+    return {
+      line: (f) => lines.get(f),
+      put: (f, line) => {
+        const had = lines.get(f)
+        text = had ? text.replace(had, () => line) : `${text.replace(/\n*$/, text ? '\n' : '')}${line}\n`
+        lines.set(f, line)
+      },
+      write: () => {
+        if (text !== this.indexText()) writeAtomic(path.join(this.dir, INDEX), text)
+      },
+    }
+  }
+
+  /**
    * MEMORY.md again from the notes: the lines it has, in its order (a title the person or an agent wrote stays), a line
    * for every note it lacks, none for a note that is gone. Text lines that link nothing stay.
    */
@@ -379,16 +399,14 @@ export class Store {
     writeAtomic(this.file(name), renderNote(meta, text))
     // The index: the note's line with its description now (a title given now wins, else the title the line had), so the
     // index agents get never keeps a description the note no longer has.
-    const lines = this.indexLines()
+    const ix = this.indexEdit()
     const f = `${name}.md`
-    const had = lines.get(f)
+    const had = ix.line(f)
     const kept = !input.title && had ? lineTitle(had) : undefined
     if (input.title || !had || kept) {
       // A hashed name says little: the index line keeps the words it came from.
-      const line = indexLine({ ...meta, file: f, title: input.title || kept || (name === given || name === slugOf(from) ? undefined : [...oneLine(from)].slice(0, 80).join('')) })
-      const idx = this.indexText()
-      const next = had ? idx.replace(had, () => line) : `${idx.replace(/\n*$/, idx ? '\n' : '')}${line}\n`
-      if (next !== idx) writeAtomic(path.join(this.dir, INDEX), next)
+      ix.put(f, indexLine({ ...meta, file: f, title: input.title || kept || (name === given || name === slugOf(from) ? undefined : [...oneLine(from)].slice(0, 80).join('')) }))
+      ix.write()
     }
     const stones = this.tombstones()
     if (stones[f]) {
@@ -623,8 +641,7 @@ export function importClaude({ home = os.homedir(), store = new Store(storeDir(h
   const owners = state['\u0000owners'] ?? {}
   const taken = new Set(Object.values(owners))
   const res = { imported: [], updated: [], skipped: 0, secrets: [], renamed: [], from: folders }
-  const lines = store.indexLines()
-  let index = store.indexText()
+  const ix = store.indexEdit()
   for (const dir of folders) {
     const theirLines = new Map()
     try {
@@ -686,17 +703,15 @@ export function importClaude({ home = os.homedir(), store = new Store(storeDir(h
       taken.add(src)
       if (stones[fname]) delete stones[fname]
       ;(have ? res.updated : res.imported).push(fname.slice(0, -3))
-      const had = lines.get(fname)
+      const had = ix.line(fname)
       const kept = had ? lineTitle(had) : undefined
       if (!had || kept) {
         const theirs = !had && fname === f ? theirLines.get(f) : null
-        const line = theirs ?? indexLine({ name: fname.slice(0, -3), file: fname, title: kept, description: meta.description || firstLine(body) })
-        index = had ? index.replace(had, () => line) : `${index.replace(/\n*$/, index ? '\n' : '')}${line}\n`
-        lines.set(fname, line)
+        ix.put(fname, theirs ?? indexLine({ name: fname.slice(0, -3), file: fname, title: kept, description: meta.description || firstLine(body) }))
       }
     }
   }
-  if (index !== store.indexText()) writeAtomic(path.join(store.dir, INDEX), index)
+  ix.write()
   state['\u0000owners'] = owners
   writeAtomic(stateFile, JSON.stringify(state, null, 2))
   writeAtomic(path.join(store.dir, '.tombstones.json'), JSON.stringify(stones, null, 2))
@@ -829,8 +844,7 @@ export function importOthers({ home = os.homedir(), store = new Store(storeDir(h
   const stateFile = path.join(store.dir, '.imported.json')
   const state = readJson(stateFile, {})
   const stones = store.tombstones()
-  const lines = store.indexLines()
-  let index = store.indexText()
+  const ix = store.indexEdit()
   for (const s of sources) {
     let items = []
     try {
@@ -872,17 +886,15 @@ export function importOthers({ home = os.homedir(), store = new Store(storeDir(h
       writeAtomic(dest, renderNote({ name: it.name, description, type: it.type, updated: today(it.mtime, tz), source: s.source, project: it.project }, clip(it.body.trim())), it.mtime)
       if (stones[fname]) delete stones[fname]
       ;(have ? res.updated : res.imported).push(it.name)
-      const had = lines.get(fname)
+      const had = ix.line(fname)
       const kept = had ? lineTitle(had) : undefined
       if (!had || kept) {
         const title = kept || (it.title ? [...oneLine(it.title)].slice(0, 80).join('') : undefined)
-        const line = indexLine({ name: it.name, file: fname, title, description })
-        index = had ? index.replace(had, () => line) : `${index.replace(/\n*$/, index ? '\n' : '')}${line}\n`
-        lines.set(fname, line)
+        ix.put(fname, indexLine({ name: it.name, file: fname, title, description }))
       }
     }
   }
-  if (index !== store.indexText()) writeAtomic(path.join(store.dir, INDEX), index)
+  ix.write()
   writeAtomic(stateFile, JSON.stringify(state, null, 2))
   writeAtomic(path.join(store.dir, '.tombstones.json'), JSON.stringify(stones, null, 2))
   store.reindex()

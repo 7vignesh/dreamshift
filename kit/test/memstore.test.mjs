@@ -23,6 +23,25 @@ const fresh = () => {
 }
 const fb = { type: 'feedback', description: 'Merge Taskdesk PRs without asking after green CI', body: 'Merge and deploy after CI is green.', why: 'Tim said so on 2026-12-01.' }
 
+test('indexEdit: a note\'s line is replaced where it stands or added at the end, and MEMORY.md is written once, only when changed', () => {
+  const { store } = fresh()
+  fs.mkdirSync(store.dir, { recursive: true })
+  const file = path.join(store.dir, 'MEMORY.md')
+  fs.writeFileSync(file, '# Notes\n- [A](a.md) — old\n- [B](b.md) — b\n')
+  const ix = store.indexEdit()
+  assert.equal(ix.line('b.md'), '- [B](b.md) — b')
+  ix.put('a.md', '- [A](a.md) — new $& stays')
+  ix.put('c.md', '- [C](c.md) — c')
+  assert.equal(fs.readFileSync(file, 'utf8'), '# Notes\n- [A](a.md) — old\n- [B](b.md) — b\n', 'nothing written before write()')
+  ix.write()
+  assert.equal(fs.readFileSync(file, 'utf8'), '# Notes\n- [A](a.md) — new $& stays\n- [B](b.md) — b\n- [C](c.md) — c\n')
+  fs.utimesSync(file, new Date(1e12), new Date(1e12))
+  const same = store.indexEdit()
+  same.put('b.md', '- [B](b.md) — b')
+  same.write()
+  assert.equal(fs.statSync(file).mtimeMs, 1e12, 'an unchanged index is not rewritten')
+})
+
 test('the store is ~/.taskdesk/memory unless TASKDESK_MEMORY_DIR names another', () => {
   assert.equal(storeDir('/home/alice', {}), '/home/alice/.taskdesk/memory')
   assert.equal(storeDir('/home/alice', { TASKDESK_MEMORY_DIR: '~/notes' }), '/home/alice/notes')
