@@ -19,11 +19,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # A PR: a new push replaces its run. master (and every other event): a group per run, so no run there ever waits
-  # behind or is replaced by another one; every run finishes (scripts/merge-queue/README.md).
-  group: private-scan-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# No `concurrency`: an edited PR has several scans of one commit, and they start together when a fork's runs are
+# approved. One could then cancel the newest, the one GitHub counts, and the merge queue refused the PR.
 
 jobs:
   scan:
