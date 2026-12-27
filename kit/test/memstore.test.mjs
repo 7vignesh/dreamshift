@@ -62,6 +62,13 @@ test('a note round-trips, and Claude Code notes (type at the top or under metada
   assert.equal(slugOf('STRAẞE'), 'strasse')
 })
 
+test('slugOf: the kit slug cut to 60 characters, never ending on a dash', () => {
+  assert.equal(slugOf(`${'a'.repeat(59)} b`), 'a'.repeat(59))
+  assert.equal(slugOf('Ünïcödé Ⅻ ﬁle'), 'unicode-xii-file')
+  assert.equal(slugOf(null), '')
+  assert.equal(slugOf(42), '42')
+})
+
 test('a backslash reads back as it was saved, so saving a note as read never doubles it', () => {
   const description = String.raw`Commit subjects never end with \n or a period`
   const project = String.raw`/srv/a\b`

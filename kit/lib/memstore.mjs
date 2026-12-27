@@ -12,7 +12,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { asciiFold } from './letters.mjs'
+import { slug } from './util.mjs'
 
 export const INDEX = 'MEMORY.md'
 export const TYPES = ['user', 'feedback', 'project', 'reference']
@@ -48,14 +48,8 @@ export const expand = (d, home = os.homedir()) => d.replace(/^~(?=\/|$)/, home)
 /** The store of a person: TASKDESK_MEMORY_DIR, else ~/.taskdesk/memory. */
 export const storeDir = (home = os.homedir(), env = process.env) => expand(env.TASKDESK_MEMORY_DIR || STORE_SETTING, home)
 
-/** A note's name from free text: lower-case kebab, at most 60 characters. */
-export const slugOf = (s) =>
-  asciiFold(String(s ?? ''))
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '')
+/** A note's name from free text: the kit's slug (lib/util.mjs), at most 60 characters. */
+export const slugOf = (s) => slug(String(s ?? '')).slice(0, 60).replace(/-+$/, '')
 
 /** A letter of a script other than Latin (Bengali, Japanese, Cyrillic, …): the slug drops it. */
 const OTHER_SCRIPT = /(?!\p{Script=Latin})\p{L}/u
@@ -71,8 +65,8 @@ const hashedName = (s) => `${slugOf(s).slice(0, 51).replace(/-+$/, '') || 'note'
  *  the text with case, Unicode form and spaces folded, so the same text keeps its note. */
 const noteName = (s) => {
   const t = String(s ?? '').trim()
-  const slug = slugOf(t)
-  if (!t || (slug && !OTHER_SCRIPT.test(t))) return slug
+  const name = slugOf(t)
+  if (!t || (name && !OTHER_SCRIPT.test(t))) return name
   return hashedName(t)
 }
 
