@@ -31,7 +31,7 @@ Now write to the Dreamshift number from your own WhatsApp.
 
 ## Who can reach your agent
 
-Only the numbers on your allowlist. Every other sender, every group, status and channel is ignored without an answer. Only you change the allowlist, in the app (Settings › WhatsApp); an agent can only suggest a number to you on a card. On a shared server another person can share your number: you make a one-time code in Settings › WhatsApp › Share this number (`POST /api/whatsapp/invite {person}`, valid 24 h; only you, never an agent) that they send from their WhatsApp; from then on their messages go to their own agent, never to yours. The code joins only a number the other person put on their own allowlist themselves (in their Settings › WhatsApp): you see the code, so a code alone never decides whose agent a number reaches. A code from any other number joins nothing and gets one line that says what to do. Their number stays on their own list, where they can see it; taking it off cuts it from your line at once. Unlinking your number ends every share of it. You always see what goes over your number: it is your WhatsApp account.
+Only the numbers on your allowlist. Every other sender, every group, status and channel is ignored without an answer. Only you change the allowlist, in the app (Settings › Messenger apps › WhatsApp); an agent can only suggest a number to you on a card. On a shared server another person can share your number: you make a one-time code in Settings › Messenger apps › WhatsApp › Share this number (`POST /api/whatsapp/invite {person}`, valid 24 h; only you, never an agent) that they send from their WhatsApp; from then on their messages go to their own agent, never to yours. The code joins only a number the other person put on their own allowlist themselves (in their Settings › Messenger apps › WhatsApp): you see the code, so a code alone never decides whose agent a number reaches. A code from any other number joins nothing and gets one line that says what to do. Their number stays on their own list, where they can see it; taking it off cuts it from your line at once. Unlinking your number ends every share of it. You always see what goes over your number: it is your WhatsApp account.
 
 ## Where the data is
 
@@ -50,7 +50,7 @@ Only the numbers on your allowlist. Every other sender, every group, status and 
 
 ## Unlink or turn it off
 
-- Unlink: Settings › WhatsApp › Unlink. Or on the phone: WhatsApp › Settings › Linked devices › Dreamshift › Log out. Dreamshift then forgets the keys.
+- Unlink: Settings › Messenger apps › WhatsApp › Unlink. Or on the phone: WhatsApp › Settings › Linked devices › Dreamshift › Log out. Dreamshift then forgets the keys.
 - Turn it off for everyone on a server: start the service with `TASKDESK_WHATSAPP=off`. The app then hides WhatsApp, and no link connects.
 
 ## API

@@ -13,7 +13,7 @@ Incoming webhooks are **off by default**: no tokens exist until you create one i
 
 ## Create a webhook
 
-1. Open **Settings › Webhooks** (under **Access**).
+1. Open **Settings › Webhooks** (under **Connections**).
 2. Give the webhook a name (for example `GitHub CI` or `Sentry alerts`), and optionally a default folder and whether it may reply to existing chats.
 3. Click **Create webhook** and copy the one-time URL (or the ready-to-run `curl` command).
 
