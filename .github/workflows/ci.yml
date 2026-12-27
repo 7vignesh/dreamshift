@@ -272,7 +272,9 @@ jobs:
   server:
     name: Server mode (${{ matrix.shard }})
     needs: changes
-    if: github.event_name != 'push' || needs.changes.outputs.core == 'true'
+    # Not on a fork's pull request: the merge queue runs all of it on the combined state before anything lands, and of
+    # 1,698 fork runs in a week only 11 failed here or in the chat e2e while the default tests passed.
+    if: (github.event_name != 'push' || needs.changes.outputs.core == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       matrix:
         shard: ${{ fromJson(needs.changes.outputs.server_shards) }}
@@ -391,7 +393,8 @@ jobs:
   chat-e2e:
     name: Chat Web UI e2e
     needs: changes
-    if: (github.event_name != 'push' || needs.changes.outputs.core == 'true') && needs.changes.outputs.chat_e2e == 'true'
+    # Not on a fork's pull request, as Server mode above.
+    if: (github.event_name != 'push' || needs.changes.outputs.core == 'true') && needs.changes.outputs.chat_e2e == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # Depot's and GitHub's ubuntu-24.04 images ship google-chrome preinstalled (scripts/headless.mjs); a fork's PR stays on
     # GitHub's runner, Depot takes no fork jobs (#2033).
     runs-on: ${{ vars.RUNNERS != 'github' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'depot-ubuntu-24.04' || 'ubuntu-24.04' }}
