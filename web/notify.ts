@@ -9,6 +9,14 @@ export function canNotify(): 'on' | 'ask' | 'off' {
   return Notification.permission === 'granted' ? 'on' : Notification.permission === 'default' ? 'ask' : 'off';
 }
 
+/** Reads the browser's notification permission again for Settings: the row's state and App's "notifications on"
+ *  together, so allowing or blocking the site keeps Web Push and the notification kinds in step. */
+export function readNotifyPermission(onChange: (on: boolean) => void): ReturnType<typeof canNotify> {
+  const now = canNotify();
+  onChange(now === 'on');
+  return now;
+}
+
 let seen: Set<string> | null = null;
 
 const WHY: Record<string, string> = {

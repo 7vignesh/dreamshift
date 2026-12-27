@@ -10,7 +10,7 @@ import { api, type ProfilePicture } from "./api.ts";
 import { Avatar } from "./Team.tsx";
 import { firstChar, isMultiplayer, myId, personColor } from "./team.ts";
 import { forgetLinkChoice, linkChoice, rememberLinkChoice, type LinkHow } from "./links.ts";
-import { canNotify } from "./notify.ts";
+import { canNotify, readNotifyPermission } from "./notify.ts";
 import { ensureWebPush, stopWebPush, webPushPossible } from "./webpush.ts";
 import { NOTIFY_KINDS, withKind } from "./notifykinds.ts";
 import { I } from "./icons.tsx";
@@ -717,21 +717,18 @@ export function BrowserNotify({ onChange }: { onChange: (on: boolean) => void })
   const tr = useT();
   const [state, setState] = useState(() => canNotify());
   const ask = () =>
-    void Notification.requestPermission().then((p) => {
-      setState(canNotify());
-      onChange(p === "granted");
+    void Notification.requestPermission().then(() => {
+      setState(readNotifyPermission(onChange));
     });
   // The browser says nothing when the person changes it in the site settings: read it again on demand and on return.
   const recheck = () => {
-    const now = canNotify();
-    setState(now);
-    if (now === "on") onChange(true);
+    setState(readNotifyPermission(onChange));
   };
   useEffect(() => {
-    const on = () => setState(canNotify());
+    const on = () => setState(readNotifyPermission(onChange));
     window.addEventListener("focus", on);
     return () => window.removeEventListener("focus", on);
-  }, []);
+  }, [onChange]);
   return (
     <SetRow label={tr("This browser")} tip={tr("A system notification when a chat needs you and this tab is in the background")}>
       {state === "on" ? (

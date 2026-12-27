@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Task } from './api.ts';
-import { newInNeedsInput, notifyTeammate } from './notify.ts';
+import { newInNeedsInput, notifyTeammate, readNotifyPermission } from './notify.ts';
 
 const t = (id: string) => ({ id }) as Task;
 
@@ -40,6 +40,24 @@ test('clicking a teammate notification opens that task, like clicking a Needs yo
     assert.ok(made.n);
     made.n!.onclick?.();
     assert.deepEqual(opened, ['t1']);
+  } finally {
+    for (const k of keys) if (saved[k] === undefined) delete g[k];
+    else g[k] = saved[k];
+  }
+});
+
+test('re-reading the browser permission updates App when notifications are allowed or blocked', () => {
+  const g = globalThis as unknown as Record<string, unknown>;
+  const keys = ['Notification', 'window'];
+  const saved = Object.fromEntries(keys.map((k) => [k, g[k]]));
+  g.window = { isSecureContext: true };
+  try {
+    for (const [permission, state, expected] of [['granted', 'on', true], ['denied', 'off', false], ['default', 'ask', false]] as const) {
+      g.Notification = { permission };
+      const got: boolean[] = [];
+      assert.equal(readNotifyPermission((on) => got.push(on)), state);
+      assert.deepEqual(got, [expected]);
+    }
   } finally {
     for (const k of keys) if (saved[k] === undefined) delete g[k];
     else g[k] = saved[k];
