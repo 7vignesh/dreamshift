@@ -1,18 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SLASH_OUT, bar, resetIn, slashOutput, tok, type SlashData } from './slashout.ts';
+import { SLASH_OUT, bar, resetIn, slashOutput, type SlashData } from './slashout.ts';
 
 const now = 1_800_000_000_000;
 const base: SlashData = { title: 'Fix the login redirect', provider: 'claude', model: 'opus', place: 'This server', folder: '/home/td-alice/app', window: 400_000, contextUsed: 168_000 };
 
-test('bar and tokens', () => {
+test('bar and reset time', () => {
   assert.equal(bar(50, 10), '█████░░░░░');
   assert.equal(bar(150, 4), '████');
-  assert.equal(tok(168_000), '168k');
-  assert.equal(tok(1_000_000), '1M');
-  assert.equal(tok(1_500_000), '1.5M');
-  assert.equal(tok(999_499), '999k');
-  assert.equal(tok(999_600), '1M');
   assert.equal(resetIn(now + 125 * 60_000, now), 'resets in 2 h 5 min');
   assert.equal(resetIn(null, now), null);
 });
@@ -37,6 +32,12 @@ test('/status: branch and session', () => {
   assert.match(t, /Branch: +fix\/login · 2 changed/);
   assert.match(t, /Session: +abc/);
   assert.match(t, /Context: +168k of 400k \(42%\)/);
+});
+
+test('token counts read as in the chat steps (stepnote.ts tokens): a 1M window is "1.0M"', () => {
+  const t = slashOutput('context', { ...base, window: 1_000_000, contextUsed: 999_600 }, now);
+  assert.match(t, /Used: +1\.0M tokens/);
+  assert.match(t, /Compacts at: +1\.0M/);
 });
 
 test('/usage: limits and this task', () => {
