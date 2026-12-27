@@ -268,3 +268,16 @@ test('a vault that only a replaced phone opened takes nothing more: a move keeps
   pw.moveItem(Q, free.slug, it.id, pw.createVault(Q, { name: 'New', level: 'approval' }).slug);
   assert.equal(pw.itemsOf(Q, free.slug).length, 0);
 });
+
+test('moveItem keeps a moved login out of the vault it left when the same export is imported again', () => {
+  const free = pw.createVault(P, { name: 'Reimport Free', level: 'free' });
+  const prot = pw.createVault(P, { name: 'Reimport Protected', level: 'approval' });
+  const exported = [{ kind: 'login' as const, title: 'Bank', urls: ['https://bank.example'], username: 'alice', password: ['bank', 'pw'].join('-') }];
+  pw.importItems(P, free.slug, exported, 'csv');
+  const bank = pw.itemsOf(P, free.slug).find((i) => i.title === 'Bank')!;
+  pw.moveItem(P, free.slug, bank.id, prot.slug);
+  const again = pw.importItems(P, free.slug, exported, 'csv');
+  assert.equal(again.added, 0);
+  assert.equal(pw.itemsOf(P, free.slug).some((i) => i.title === 'Bank'), false);
+  assert.equal(pw.itemsOf(P, prot.slug).filter((i) => i.title === 'Bank').length, 1);
+});

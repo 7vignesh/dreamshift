@@ -665,17 +665,15 @@ function privOf(person: string, v: StoredVault, token?: string): Buffer {
   return k.priv;
 }
 
-/** Moves (or copies) an item into another vault: it is read with the source's key, so only out of a free vault here. */
+/** Moves (or copies) an item into another vault: it is read with the source's key, so only out of a free vault here.
+ *  The same way as moveItems, so a moved item is remembered and a re-import or sync does not bring it back. */
 export function moveItem(person: string, from: unknown, id: unknown, to: unknown, copy = false): StoredItem {
   const src = mustRead(person, from);
   const dst = mustRead(person, to);
   if (src.slug === dst.slug) throw new Error('That is the same vault.');
   const it = src.items.find((i) => i.id === id);
   if (!it) throw new Error('No such item.');
-  const s = revealItem(person, src.slug, it.id);
-  const made = putItem(person, dst.slug, { kind: it.kind, title: it.title, urls: it.urls, folder: it.folder ?? '', ...s, card: s.card ?? undefined, passkey: s.passkey ?? undefined, ...(it.secret ? { secret: it.secret } : {}) });
-  if (!copy) deleteItem(person, src.slug, it.id, false);
-  return made;
+  return transferItems(person, src, dst, [it], copy)[0];
 }
 
 function parseMoveIds(ids: unknown): string[] {
@@ -701,17 +699,26 @@ export function moveItems(person: string, from: unknown, ids: unknown, to: unkno
   const dst = mustRead(person, to);
   if (src.slug === dst.slug) throw new Error('That is the same vault.');
   const unique = parseMoveIds(ids);
+  privOf(person, src);
+  const picked: StoredItem[] = [];
+  for (const id of unique) {
+    const it = src.items.find((i) => i.id === id && !i.archivedAt);
+    if (it) picked.push(it);
+  }
+  const made = transferItems(person, src, dst, picked);
+  return { moved: made.length, missing: unique.length - made.length };
+}
+
+/** The one way items leave a vault (moveItem, moveItems): each is read with the source's key and written into `dst`
+ *  with its history; unless `copy`, it then goes from the source and its source key goes into `movedSources`. */
+function transferItems(person: string, src: StoredVault, dst: StoredVault, items: StoredItem[], copy = false): StoredItem[] {
+  if (items.length === 0) return [];
   const priv = privOf(person, src);
   const movedIds = new Set<string>();
   const movedSrc = new Set(src.movedSources ?? []);
-  let missing = 0;
+  const out: StoredItem[] = [];
   const now = Date.now();
-  for (const id of unique) {
-    const it = src.items.find((i) => i.id === id && !i.archivedAt);
-    if (!it) {
-      missing++;
-      continue;
-    }
+  for (const it of items) {
     const s: Record<string, unknown> = {};
     for (const f of FIELDS) {
       const val = openField(person, src, priv, it, f);
@@ -731,6 +738,8 @@ export function moveItems(person: string, from: unknown, ids: unknown, to: unkno
         notes: s.notes,
         card: s.card,
         passkey: s.passkey,
+        value: s.value,
+        ...(it.secret ? { secret: it.secret } : {}),
       },
       it.source,
       now,
@@ -752,22 +761,23 @@ export function moveItems(person: string, from: unknown, ids: unknown, to: unkno
     if (it.agentSet) made.agentSet = true;
     if (it.source) movedSrc.add(it.source);
     movedIds.add(it.id);
+    out.push(made);
   }
-  if (movedIds.size > 0) {
-    write(person, dst);
-    publishIndex(person, dst);
-    src.items = src.items.filter((it) => !movedIds.has(it.id));
-    if (movedSrc.size > 0) src.movedSources = [...movedSrc].slice(-10_000);
-    write(person, src);
-    // Both vaults are already durably updated: a derived site-logins index write failure must not abort the move
-    // or trigger caller rollback (which would delete a newly created destination vault after src lost the items).
-    try {
-      publishIndex(person, src);
-    } catch (e) {
-      console.error(`[passwords] ${person}: could not refresh source vault index after move: ${String(e)}`);
-    }
+  write(person, dst);
+  publishIndex(person, dst);
+  if (copy) return out;
+  src.items = src.items.filter((it) => !movedIds.has(it.id));
+  if (movedSrc.size > 0) src.movedSources = [...movedSrc].slice(-10_000);
+  write(person, src);
+  for (const id of movedIds) forgetHeldItem(person, src.slug, id);
+  // Both vaults are already durably updated: a derived site-logins index write failure must not abort the move
+  // or trigger caller rollback (which would delete a newly created destination vault after src lost the items).
+  try {
+    publishIndex(person, src);
+  } catch (e) {
+    console.error(`[passwords] ${person}: could not refresh source vault index after move: ${String(e)}`);
   }
-  return { moved: movedIds.size, missing };
+  return out;
 }
 
 /** Banking, shopping, and card items currently in a free vault that could be moved to a protected vault (#927). */
