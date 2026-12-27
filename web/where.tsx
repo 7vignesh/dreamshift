@@ -20,11 +20,14 @@ import './styles.css';
 import './featurestyles.ts';
 import { localizeKeys } from './keys.ts';
 import { startTooltips } from './tooltip.ts';
+import { guardComposing } from './typing.ts';
 import { ServerWizard } from './ServerWizard.tsx';
 import { SetupFrame } from './SetupShell.tsx';
 import { setupApp } from './setupapp.ts';
 import { back, begin, forward, jump, phaseStates, retrace, type Answers, type Ctx, type Flow, type ScreenId } from './setupflow.ts';
 
+// Before any key handler, as in web/main.tsx: a key the input method is composing with is its own (typing.ts).
+guardComposing(window);
 document.documentElement.classList.add('electron');
 // The Mac app draws its window buttons over the page (room for them: --mac-buttons, as in web/main.tsx).
 if (navigator.userAgent.includes('Macintosh')) document.documentElement.classList.add('mac-app');

@@ -40,7 +40,7 @@ export function PageDialogBox({ dialog, onAnswer }: { dialog: PageDialog | null;
               value={text}
               onChange={(e) => setText(e.currentTarget.value)}
               onKeyDown={(e) => {
-                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                if (e.key !== 'Enter') return;
                 e.preventDefault();
                 answer(true);
               }}

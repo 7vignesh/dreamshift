@@ -3580,7 +3580,7 @@ export const Chat = memo(function Chat(props: {
                 moveQuote(e.key === "ArrowUp" ? -1 : 1);
                 return;
               }
-              if (slashItems && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+              if (slashItems && !e.altKey && !e.metaKey && !e.ctrlKey) {
                 const n = slashItems.length;
                 if (e.key === "Escape") {
                   e.preventDefault();
@@ -3604,11 +3604,7 @@ export const Chat = memo(function Chat(props: {
                   return;
                 }
               }
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
+              if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 void send();
               }

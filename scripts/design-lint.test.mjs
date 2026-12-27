@@ -295,6 +295,11 @@ test('control-raw: native fields, dropdowns, details and hand-made scrims outsid
   assert.deepEqual(rules('web/components/ui/input.tsx', '<input data-slot="input" />'), [])
 })
 
+test('ime-own-check: a web key handler leaves compositions to guardComposing', () => {
+  assert.deepEqual(rules('web/x.tsx', 'onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) send() }}'), ['ime-own-check'])
+  assert.deepEqual(rules('web/x.tsx', 'onKeyDown={(e) => { if (e.key === "Enter") send() }}'), [])
+})
+
 test('spinner: no turning spinners, in CSS or in a class', () => {
   assert.deepEqual(rules('web/css/x.css', '@keyframes rot { to { transform: rotate(360deg); } }'), ['spinner'])
   assert.deepEqual(rules('web/x.tsx', '<span className="spin sm" />\n<Shimmer>Checking…</Shimmer>'), ['spinner'])

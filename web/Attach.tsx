@@ -464,7 +464,7 @@ export function RefChips({ target, text, images, picks = [], onMove }: { target:
     const onKey = (e: KeyboardEvent) => {
       // Backspace or Delete next to a chip takes the whole label (also with ⌥/Ctrl, the word keys): select it and let the
       // key's own deletion remove it, so undo and the composer's change handler work as for any other edit.
-      if ((e.key === 'Backspace' || e.key === 'Delete') && !e.metaKey && !e.isComposing && ta.selectionStart === ta.selectionEnd) {
+      if ((e.key === 'Backspace' || e.key === 'Delete') && !e.metaKey && ta.selectionStart === ta.selectionEnd) {
         const r = refNextTo(ta.value, ta.selectionStart, e.key === 'Backspace');
         if (r) ta.setSelectionRange(r[0], r[1]);
       }

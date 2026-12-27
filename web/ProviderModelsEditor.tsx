@@ -101,7 +101,7 @@ export function ProviderModelsEditor({
         value={query}
         onChange={setQuery}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && customId && !e.nativeEvent.isComposing) {
+          if (e.key === 'Enter' && customId) {
             e.preventDefault();
             addCustom();
           }

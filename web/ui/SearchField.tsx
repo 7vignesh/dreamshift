@@ -41,7 +41,7 @@ export const SearchField = memo(function SearchField({ value, onChange, placehol
     // Radix may already have prevented dismissal in its capture listener. The field still owns Escape.
     const alreadyPrevented = e.defaultPrevented;
     onKeyDown?.(e);
-    if (e.isPropagationStopped() || (!alreadyPrevented && e.defaultPrevented) || e.nativeEvent.isComposing || e.key !== "Escape") return;
+    if (e.isPropagationStopped() || (!alreadyPrevented && e.defaultPrevented) || e.key !== "Escape") return;
     e.preventDefault();
     e.stopPropagation();
     if (value) {

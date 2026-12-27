@@ -2378,7 +2378,7 @@ export function InboxNoSession({ id, data, flash }: { id: string; data: InboxSta
         rows={Math.min(10, Math.max(1, draft.split("\n").length))}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             send();
           }

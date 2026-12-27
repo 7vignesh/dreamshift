@@ -1557,7 +1557,7 @@ function PickComment({ pick, view, onDone }: { pick: Picked; view: HTMLElement |
           aria-label={tr("Comment for the agent")}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               send();
             } else if (e.key === "Escape") {

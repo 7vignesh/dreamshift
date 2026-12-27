@@ -687,7 +687,7 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
                 if (at >= 0) setFolderPick({ from: at, to: at + 1 });
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   void submit();
                 }

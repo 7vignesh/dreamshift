@@ -33,7 +33,7 @@ export function useCardLetters(on: boolean, root: React.RefObject<HTMLElement | 
   useEffect(() => {
     if (!on) return;
     const h = (e: KeyboardEvent) => {
-      if (!mine() || !root.current?.getClientRects().length || e.defaultPrevented || e.isComposing) return;
+      if (!mine() || !root.current?.getClientRects().length || e.defaultPrevented) return;
       if (inOverlay(e) || document.activeElement?.closest(".term, .xterm, iframe, webview, [role=dialog]")) return;
       if (modKey(e) && !(e.metaKey && e.ctrlKey)) {
         const step = stepOf(e);

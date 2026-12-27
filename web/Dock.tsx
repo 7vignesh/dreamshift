@@ -530,7 +530,7 @@ function CardFieldRow({ task, card, field, index, count, value, on, can, onPoint
                 }
                 return;
               }
-              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              if (e.key !== "Enter") return;
               if (long && !e.metaKey && !e.ctrlKey) return;
               if (e.metaKey || e.ctrlKey) return; // ⌘↵ sends the card (useModEnter)
               e.preventDefault();

@@ -625,7 +625,6 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
   useEffect(() => {
     const typing = () => isTyping();
     const on = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
       // Display's own keys while it is open (each shows in its row's tooltip): G grouping, O ordering, R direction, 0 back
       // to the defaults; V, F and D as on the page, also with the focus inside it (Esc: Radix closes it). Not while one
       // of its dropdowns is open or the focus is in a field.
@@ -1507,7 +1506,6 @@ function NewGroup({ groups, onDone, onError, multi }: { groups: IssueGroup[]; on
       onChange={(e) => setName(e.target.value)}
       onBlur={save}
       onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
         if (e.key === "Enter") {
           // Handled here: the app must not also take this Enter (it would open a reply box behind this page).
           e.preventDefault();
@@ -1544,7 +1542,6 @@ function QuickAdd({ inputRef, onAdd, onClose, groupName, simple }: { inputRef: R
         aria-label={tr("New to-do")}
         aria-keyshortcuts={ariaKeys("C")}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter") {
             e.preventDefault();
             go(simple || e.shiftKey ? "me" : "backlog");
@@ -1797,7 +1794,6 @@ function Detail({
                   }
                 }}
                 onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing) return;
                   if (e.key === "Enter") (e.preventDefault(), (e.target as HTMLInputElement).blur());
                   if (e.key === "Escape") {
                     e.stopPropagation();
