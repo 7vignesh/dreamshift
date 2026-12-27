@@ -162,6 +162,15 @@ test('only the person deletes it, and only for its own box', async () => {
   assert.equal(recorder.active(), null);
 });
 
+test('a short recording that heard speech is kept; only silence is dropped', async () => {
+  await recorder.start('a', { fallback: () => {}, micError: noErr });
+  mics[0].stop = async () => ({ wav: new Blob([new Uint8Array(44)]), seconds: 0.4, heard: true });
+  assert.equal((await recorder.stop('a'))!.seconds, 0.4);
+  await recorder.start('b', { fallback: () => {}, micError: noErr });
+  mics[1].stop = async () => ({ wav: new Blob([new Uint8Array(44)]), seconds: 0.4, heard: false });
+  assert.equal(await recorder.stop('b'), null);
+});
+
 test('a microphone that does not start shows its problem in that box', async () => {
   failNext = Object.assign(new Error('x'), { name: 'NotAllowedError' });
   await recorder.start('a', { fallback: () => {}, micError: () => 'blocked' });

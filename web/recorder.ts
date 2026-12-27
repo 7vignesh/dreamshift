@@ -193,7 +193,7 @@ export async function stop(box: string): Promise<Recording | null> {
   const liveStopped = endLive(s);
   const out = await s.mic.stop();
   if (!out.heard && !heardLive) return null;
-  return out.seconds >= 0.5 ? { ...out, live: heardLive || undefined, liveStopped } : null;
+  return { ...out, live: heardLive || undefined, liveStopped };
 }
 
 /** Stops the box's recording and gives it to the box (its handler, else the fallback from the start). */
