@@ -613,6 +613,7 @@
   "Other folders": "Andere Ordner",
   "Reference a folder: type to search": "Auf einen Ordner verweisen: tippen zum Suchen",
   "First run starts now, then it repeats on this schedule.": "Der erste Lauf startet jetzt, danach wiederholt sich der Chat nach diesem Zeitplan.",
+  "A chat that repeats needs written words: wait for the dictated text, or turn Repeat off.": "Ein Chat, der sich wiederholt, braucht geschriebene Worte: warte auf den diktierten Text oder schalte Wiederholen aus.",
   "Terminal in the chat folder": "Terminal im Ordner des Chats",
   "The agent receives the last lines of output.": "Der Agent erhält die letzten Zeilen der Ausgabe.",
   "Terminal": "Terminal",

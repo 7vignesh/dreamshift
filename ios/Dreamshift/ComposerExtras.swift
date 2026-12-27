@@ -45,6 +45,10 @@ struct RepeatSchedule: Equatable {
         }
     }
 
+    /// A chat that repeats needs written words: every run starts with its text, so a voice message cannot start it
+    /// (web/NewSession.tsx; the server refuses it too, routes/tasks.ts).
+    var needsWords: Bool { toCron() != nil }
+
     static func fromCron(_ raw: String) -> RepeatSchedule {
         let c = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")

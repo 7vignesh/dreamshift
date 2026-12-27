@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -143,6 +144,13 @@ fun NewTaskScreen(
     // New task's recording lives in Recordings, not here: leaving this screen never ends it (the RecordingPill shows it).
     ShowsRecordingBox(dev.taskdesk.mobile.RecordOwner.NEW_TASK)
     val rec = Recordings.of(dev.taskdesk.mobile.RecordOwner.NEW_TASK)
+    // Voice messages sent on a chat that repeats, on their way into the box as words: it says why the chat did not start, and Start waits.
+    var refused by remember { mutableIntStateOf(0) }
+    val waits = refused > 0 && repeatSchedule.needsWords
+    fun toBox(wav: ByteArray, done: () -> Unit = {}) {
+        Recordings.end()
+        onDictate(wav) { t -> done(); if (t.isNotBlank()) prompt = if (prompt.isBlank()) t else prompt.trimEnd() + " " + t }
+    }
     // "auto": Dreamshift picks the folder from the task, or makes a new one. The default for every new task.
     var cwd by rememberSaveable { mutableStateOf(NewTask.AUTO) }
     var place by rememberSaveable { mutableStateOf<String?>(null) }
@@ -188,8 +196,11 @@ fun NewTaskScreen(
             val r = rec?.recorder
             if (rec != null && r != null) {
                 RecordingBar(r, rec.level, onCancel = Recordings::end,
-                    onText = { wav -> Recordings.end(); onDictate(wav) { t -> if (t.isNotBlank()) prompt = if (prompt.isBlank()) t else prompt.trimEnd() + " " + t } },
-                    onSend = { wav -> Recordings.end(); onStart(NewTask(prompt, sendCwd, place, sendModel, files, wav, isIncognito, sendTraits, if (isIncognito) null else activeProject?.id)) },
+                    onText = { wav -> toBox(wav) },
+                    onSend = { wav ->
+                        if (repeatSchedule.needsWords) { refused++; toBox(wav) { refused-- } }
+                        else { Recordings.end(); onStart(NewTask(prompt, sendCwd, place, sendModel, files, wav, isIncognito, sendTraits, if (isIncognito) null else activeProject?.id)) }
+                    },
                     live = rec.live, started = rec.started)
             } else {
                 OutlinedTextField(
@@ -213,6 +224,7 @@ fun NewTaskScreen(
                 }
                 FileChips(files, { files = it }, onRemoveImage = { n -> prompt = dev.taskdesk.mobile.Attachments.dropRef(prompt, n) })
             }
+            if (waits) Notice(NoticeTone.danger) { Text(tr("A chat that repeats needs written words: wait for the dictated text, or turn Repeat off.")) }
             if (!isIncognito) {
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedTextField(
@@ -320,7 +332,7 @@ fun NewTaskScreen(
                     val tz = if (cron != null) ZoneId.systemDefault().id else null
                     onStart(NewTask(prompt, sendCwd, place, sendModel, files, null, isIncognito, sendTraits, if (isIncognito) null else activeProject?.id, cron, tz))
                 },
-                enabled = (prompt.isNotBlank() || files.isNotEmpty()) && sendCwd.isNotBlank() && !sending && !offline,
+                enabled = (prompt.isNotBlank() || files.isNotEmpty()) && sendCwd.isNotBlank() && !sending && !offline && !waits,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(if (sending) tr("Starting…") else tr("Start##verb"), Modifier.busy(sending))

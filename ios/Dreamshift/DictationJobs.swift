@@ -161,9 +161,14 @@ private extension String {
 /// why it failed.
 struct DictationJobStatus: View {
     let box: String
+    /// Send takes the text along when it is ready; false: it waits for it (a new chat that repeats).
+    let sends: Bool
     @ObservedObject private var jobs = DictationJobs.shared
 
-    init(box: String) { self.box = box }
+    init(box: String, sends: Bool = true) {
+        self.box = box
+        self.sends = sends
+    }
 
     var body: some View {
         if jobs.working(box) {
@@ -171,10 +176,12 @@ struct DictationJobStatus: View {
                 Image(systemName: "waveform").font(.footnote.weight(.semibold)).foregroundStyle(Palette.live)
                     .symbolEffect(.variableColor.iterative, isActive: true)
                 Text(tr("Transcribing…")).font(.footnote.weight(.medium)).foregroundStyle(Palette.live).shimmer()
-                // The key keeps its arrow (shared with the web); the arrow shows as the send button's symbol.
-                let sends = tr("↑ sends it when ready")
-                (Text(Image(systemName: "arrow.up")) + Text(" " + (sends.hasPrefix("↑ ") ? String(sends.dropFirst(2)) : sends)))
-                    .font(.footnote).foregroundStyle(Palette.inkFaint).lineLimit(1)
+                if sends {
+                    // The key keeps its arrow (shared with the web); the arrow shows as the send button's symbol.
+                    let hint = tr("↑ sends it when ready")
+                    (Text(Image(systemName: "arrow.up")) + Text(" " + (hint.hasPrefix("↑ ") ? String(hint.dropFirst(2)) : hint)))
+                        .font(.footnote).foregroundStyle(Palette.inkFaint).lineLimit(1)
+                }
                 Spacer(minLength: 4)
                 Button { withAnimation { jobs.drop(box) } } label: { Image(systemName: "xmark") }
                 .buttonStyle(IconButtonStyle(tint: Palette.inkFaint))

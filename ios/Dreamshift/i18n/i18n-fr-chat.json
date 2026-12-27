@@ -696,6 +696,7 @@
   "Other folders": "Autres dossiers",
   "Reference a folder: type to search": "Référencer un dossier : tapez pour rechercher",
   "First run starts now, then it repeats on this schedule.": "La première exécution démarre maintenant, puis se répète selon cette planification.",
+  "A chat that repeats needs written words: wait for the dictated text, or turn Repeat off.": "Une discussion qui se répète a besoin de mots écrits : attendez le texte dicté ou désactivez Répéter.",
   "Terminal in the chat folder": "Terminal dans le dossier de la discussion",
   "The agent receives the last lines of output.": "L’agent reçoit les dernières lignes de sortie.",
   "Terminal": "Terminal",

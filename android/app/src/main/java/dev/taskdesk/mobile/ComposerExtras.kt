@@ -29,6 +29,10 @@ data class RepeatSchedule(
         Kind.MONTH -> "$minute $hour ${dayOfMonth.coerceIn(1, 28)} * *"
     }
 
+    /** A chat that repeats needs written words: every run starts with its text, so a voice message cannot start it
+     *  (web/NewSession.tsx; the server refuses it too, routes/tasks.ts). */
+    val needsWords: Boolean get() = toCron() != null
+
     val problem: String? get() = if (kind == Kind.CRON) cronProblem(cron) else null
 
     val timeText: String get() = "$hour:${"%02d".format(minute)}"

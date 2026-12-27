@@ -730,6 +730,7 @@
   "Other folders": "Otras carpetas",
   "Reference a folder: type to search": "Referenciar una carpeta: escribe para buscar",
   "First run starts now, then it repeats on this schedule.": "La primera ejecución empieza ahora y luego se repite según esta programación.",
+  "A chat that repeats needs written words: wait for the dictated text, or turn Repeat off.": "Un chat que se repite necesita palabras escritas: espera al texto dictado o desactiva Repetir.",
   "Terminal in the chat folder": "Terminal en la carpeta del chat",
   "The agent receives the last lines of output.": "El agente recibe las últimas líneas de salida.",
   "Terminal": "Terminal",

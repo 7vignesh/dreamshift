@@ -23,6 +23,8 @@ struct NewTaskView: View {
     /// Repeat on a schedule (web/repeat.ts).
     @State private var repeatSchedule: RepeatSchedule
     @State private var pickingRepeat = false
+    /// Start came before the words of a chat that repeats were there (RepeatSchedule.needsWords): it says so until they are.
+    @State private var refused = false
     @State private var showFolderRef = false
     @State private var folderRefFromAt = false
 
@@ -122,8 +124,13 @@ struct NewTaskView: View {
                                 }
                             }
                             .animation(.easeOut(duration: 0.18), value: voice.phase)
-                            DictationJobStatus(box: DictationJobs.newTask)
+                            DictationJobStatus(box: DictationJobs.newTask, sends: !repeatSchedule.needsWords)
+                            if refused && speaking && repeatSchedule.needsWords {
+                                Text(tr("A chat that repeats needs written words: wait for the dictated text, or turn Repeat off."))
+                                    .font(.footnote).foregroundStyle(Palette.danger)
+                            }
                         }
+                        .onChange(of: speaking) { _, on in if !on { refused = false } }
                     }
                     if !files.isEmpty {
                         AttachmentChips(files: files)
@@ -418,11 +425,17 @@ struct NewTaskView: View {
         }
     }
 
+    /// A recording runs or its text is still being written down.
+    private var speaking: Bool { voice.phase != .idle || dictationJobs.working(DictationJobs.newTask) }
+
     /// Start: with dictated text still being written down (or a recording running), the task starts at once and its
-    /// text follows when it is ready (VoiceOutbox with `asText`); else as typed.
+    /// text follows when it is ready (VoiceOutbox with `asText`); else as typed. A chat that repeats waits for the text:
+    /// it says so, and a recording that runs is written down (the web's `submit`).
     private func start() {
-        if voice.phase != .idle || dictationJobs.working(DictationJobs.newTask) { return sendDictated() }
-        create()
+        guard speaking else { return create() }
+        guard repeatSchedule.needsWords else { return sendDictated() }
+        refused = true
+        if voice.phase != .idle { stopToBox() }
     }
 
     /// ↑ in the recording bar (or Start while "Transcribing…"): the task starts now with the typed text, and the

@@ -1260,7 +1260,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         return UploadRetry.run(name) { api.upload(bytes, name) }.path
     }
 
-    /** Dictation: the recording as text for the reply box. */
+    /** Dictation: the recording as text for the reply box, "" when it could not be written down. */
     fun dictate(wav: ByteArray, done: (String) -> Unit) {
         val p = pairing.value ?: return
         viewModelScope.launch {
@@ -1269,7 +1269,7 @@ class Store(app: Application) : AndroidViewModel(app) {
                 val raw = api.dictate(wav)
                 // Then Dreamshift's AI clean-up, like the iPhone's Dictation.swift; the raw text wins when it fails.
                 done(if (raw.isBlank()) raw else runCatching { api.cleanup(raw) }.getOrNull()?.ifBlank { null } ?: raw)
-            } catch (e: Exception) { error.value = e.message }
+            } catch (e: Exception) { error.value = e.message; done("") }
         }
     }
 

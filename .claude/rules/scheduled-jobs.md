@@ -29,6 +29,8 @@ A job that ran in the task's own session has no connector list. Made fresh by th
 
 New task keeps its Repeat choice with its draft (`web/newdraft.ts`): a refused or interrupted start brings the schedule back with the text, even if the cron itself was refused. A different draft or a new blank composer does not inherit it; an incognito start has no repeat. On Android a turned phone keeps it too: `RepeatSchedule.Saver` saves the choice and `newTaskRepeat` (`MainActivity.kt`) how the form was opened, so New chat in the list beside it still starts without one.
 
+A chat that repeats starts from written words, never from a voice message (the server refuses the pair). New chat says so on every app, in the same words, writes the recording down into the box and keeps the Repeat choice: Start on the web (`submit` in `web/NewSession.tsx`) and the iPhone (`start` in `NewTaskView.swift`), Send voice message on Android (`NewTaskScreen.kt`; Start waits until the words are there). The phones' rule is `RepeatSchedule.needsWords`; tests `ComposerExtrasTests` (iPhone) and `NewTaskVoiceTest` (Android).
+
 Repeat and the server share the one-date check in `web/repeat.ts`. A fixed day and month with a weekday restriction can repeat several times in the month: `0 9 1 12 1` runs on December 1 and every Monday in December.
 
 Jobs due together run one at a time (`tick` in `server/runner.ts`): the others wait up to 2 h while their task's gate, repair or scheduled run goes on, counted from the wake or service start for jobs due before it (`wokeAt`), so routines a sleeping computer missed get their turn; busy for another reason, due jobs are skipped (tests `server/schedgate.test.ts`, `server/carerepair.test.ts`).
