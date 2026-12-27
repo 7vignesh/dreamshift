@@ -220,6 +220,24 @@ test('a manual /compact only compacts; errors carry their status', async () => {
   await s.close();
 });
 
+test('a manual /compact that summarizes the whole chat keeps user and assistant turns alternating', async () => {
+  for (const [name, messages] of [
+    ['manual-single', [{ role: 'user', content: 'Refactor parser' }, { role: 'assistant', content: 'Done.' }]],
+    ['manual-longtail', [{ role: 'user', content: 'First' }, { role: 'assistant', content: 'Ok.' }, { role: 'user', content: 'Second' }, { role: 'assistant', content: 'x'.repeat(2000) }]],
+  ] as [string, Msg[]][]) {
+    fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ id: `loop-${name}`, updatedAt: 1, messages }));
+    const s = await fakeServer([{ plain: true, text: 'SUMMARY: work done.' }, { text: 'Updated.' }]);
+    const o = { ...base(s.url, name), contextWindow: 1000 };
+    await runLoop(o, '/compact', `loop-${name}`);
+    await runLoop(o, 'Now update the docs', `loop-${name}`);
+    await s.close();
+    const next = s.seen[1].req.messages;
+    assert.deepEqual(next.map((m) => m.role), ['system', 'user', 'assistant', 'user'], name);
+    assert.doesNotMatch(String(next[1].content), /Go on with the task/, name);
+    assert.equal(next[3].content, 'Now update the docs', name);
+  }
+});
+
 test('LoopHttpError cuts a 500-character body without half an emoji', () => {
   assert.equal(new LoopHttpError(400, `${'a'.repeat(499)}📅tail`).message, `HTTP 400: ${'a'.repeat(499)}`);
   assert.equal(new LoopHttpError(500, 'boom').message, 'HTTP 500: boom');

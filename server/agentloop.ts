@@ -841,9 +841,10 @@ function asText(messages: Msg[], max: number): string {
 
 /**
  * Replaces the older part of the session with a summary. The current turn (from its last person message on) stays,
- * unless it alone is the bulk: then everything is summarized and the agent is told to go on. Returns the sizes.
+ * unless it alone is the bulk: then everything is summarized and the agent is told to go on (unless compacted by hand,
+ * where the next message is the person's). Returns the sizes.
  */
-export async function compactSession(o: LoopOptions, s: Session, instructions = ''): Promise<{ before: number; after: number; summary: string } | null> {
+export async function compactSession(o: LoopOptions, s: Session, instructions = '', manual = false): Promise<{ before: number; after: number; summary: string } | null> {
   if (s.messages.length < 2) return null;
   // The sizes the chat shows: the whole context, the system prompt (and tools, roughly) included.
   const fixed = Math.ceil(o.system.length / 4) + 2000;
@@ -870,8 +871,9 @@ export async function compactSession(o: LoopOptions, s: Session, instructions = 
   // content filter) never replaces the conversation: the older messages would be gone for good. It counts like an
   // empty one (#3252).
   if (!summary || ans.finish === 'length' || ans.finish === 'content_filter') return null;
-  const note: Msg = { role: 'user', content: `[Dreamshift: the earlier part of this conversation was compacted. Its summary:\n${summary}\n]${keepTail ? '' : '\n\nGo on with the task from where the summary ends.'}` };
-  s.messages = keepTail ? [note, { role: 'assistant', content: 'Understood.' }, ...tail] : [note];
+  const resume = !keepTail && !manual;
+  const note: Msg = { role: 'user', content: `[Dreamshift: the earlier part of this conversation was compacted. Its summary:\n${summary}\n]${resume ? '\n\nGo on with the task from where the summary ends.' : ''}` };
+  s.messages = resume ? [note] : [note, { role: 'assistant', content: 'Understood.' }, ...tail];
   delete s.counted; // it counted the messages the summary replaced
   const after = estimate(s.messages) + fixed;
   o.onCompact?.(before, after, summary);
@@ -908,7 +910,7 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
   const save = () => saveSession(o.sessionFile, s);
   const compactMatch = message.trim().match(/^\/compact(?:\s+([\s\S]*))?$/i);
   if (compactMatch) {
-    await compactSession(o, s, compactMatch[1] ?? '');
+    await compactSession(o, s, compactMatch[1] ?? '', true);
     save();
     return { lastText: '', steps: 0, stopped: 'end', sessionId: s.id };
   }
