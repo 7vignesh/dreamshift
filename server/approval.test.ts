@@ -23,25 +23,11 @@ test('parseApproval: only https pages, not this machine; check optional', () => 
   assert.deepEqual(parseApproval({ url: GUARD }), { url: GUARD });
   assert.equal(typeof parseApproval({ url: 'http://guard.example/' }), 'string');
   assert.equal(typeof parseApproval({ url: 'https://localhost:8443/' }), 'string');
-  assert.equal(typeof parseApproval({ url: 'https://localhost./' }), 'string');
-  assert.equal(typeof parseApproval({ url: 'https://taskdesk.localhost/' }), 'string');
-  assert.equal(typeof parseApproval({ url: 'https://sub.localhost./' }), 'string');
   assert.equal(typeof parseApproval({ url: 'https://127.0.0.1/' }), 'string');
-  assert.equal(typeof parseApproval({ url: 'https://[::1]/' }), 'string');
-  assert.equal(typeof parseApproval({ url: 'https://[::ffff:127.0.0.1]/' }), 'string');
-  assert.equal(typeof parseApproval({ url: 'https://[::ffff:0.0.0.0]/' }), 'string');
   assert.equal(httpsUrl('https://localhosting.example/approve'), 'https://localhosting.example/approve');
   assert.equal(typeof parseApproval({ url: GUARD, check: 'javascript:alert(1)' }), 'string');
   assert.equal(typeof parseApproval(null), 'string');
   assert.equal(httpsUrl('https://'), null);
-});
-
-test('httpsUrl: only IPv4 loopback is refused, not host names that start with 127.', () => {
-  assert.equal(httpsUrl('https://127.example.com/'), 'https://127.example.com/');
-  assert.equal(httpsUrl('https://127.0.0.1/'), null);
-  assert.equal(httpsUrl('https://127.255.255.254/'), null);
-  assert.equal(httpsUrl('https://127.1/'), null);
-  assert.equal(httpsUrl('https://2130706433/'), null);
 });
 
 test('watched: open cards with a check, not done, not answered, not too old', () => {

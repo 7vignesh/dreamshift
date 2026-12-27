@@ -13,6 +13,7 @@
 // so instead of offering a dead page, and the card's "New request" option asks the agent for a fresh one. That option
 // is on every approval card, also without `expires` or `check`: the person sees a page with nothing to approve and
 // taps it.
+import { createRequire } from 'node:module';
 import type { ChatEvent } from './store.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -42,14 +43,8 @@ export const RENEW_LABEL = 'New request';
 /** The longest `expires` an agent may give (a week): anything later is a mistake, not a request. */
 const MAX_LIFE_MS = 7 * 86_400_000;
 
-/** Whether a URL hostname names this machine (localhost / *.localhost, loopback, unspecified, or IPv4-mapped IPv6). */
-function isLocalHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/\.$/, '');
-  if (h === 'localhost' || h.endsWith('.localhost')) return true;
-  if (h === "0.0.0.0" || /^127(\.\d{1,3}){3}$/.test(h)) return true;
-  const ip6 = h.startsWith('[') && h.endsWith(']') ? h.slice(1, -1) : h;
-  return ip6 === '::1' || ip6 === '::' || ip6 === '::ffff:0:0' || /^::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}$/.test(ip6);
-}
+/** Whether a URL hostname names this machine: the desktop app's rule (electron/approval.cjs), one copy for both. */
+const { isLocalHost } = createRequire(import.meta.url)('../electron/approval.cjs') as { isLocalHost: (hostname: string) => boolean };
 
 /** An https URL that is not this machine; null otherwise. */
 export function httpsUrl(raw: unknown): string | null {

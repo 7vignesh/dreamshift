@@ -108,7 +108,7 @@ export const NODE_PIN = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'd
  * (server/agentready.ts requires electron/agentsready.cjs; without it the app's own service ends at its start).
  * desktop-service.test.mjs fails when server/ or kit/ requires another one that is not listed here.
  */
-export const SHARED_SHELL = ['electron/agentsready.cjs', 'electron/connmint.cjs', 'electron/cuadriver.cjs', 'electron/tokenretry.cjs'];
+export const SHARED_SHELL = ['electron/agentsready.cjs', 'electron/approval.cjs', 'electron/connmint.cjs', 'electron/cuadriver.cjs', 'electron/tokenretry.cjs'];
 
 /**
  * Whether a tracked file of the repository goes into the app's service (path relative to the repository, `/`).

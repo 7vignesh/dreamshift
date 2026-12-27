@@ -16,12 +16,14 @@ test('approvalUrl: https pages only', () => {
   assert.equal(approvalUrl('https://[::1]/'), null);
   assert.equal(approvalUrl('https://[::ffff:127.0.0.1]/'), null);
   assert.equal(approvalUrl('https://[::ffff:0.0.0.0]/'), null);
+  assert.equal(approvalUrl('https://sub.localhost./'), null);
   assert.equal(approvalUrl('https://localhosting.example/approve'), 'https://localhosting.example/approve');
   assert.equal(approvalUrl('not a url'), null);
 });
 
 test('approvalUrl: only IPv4 loopback is refused, not host names that start with 127.', () => {
   assert.equal(approvalUrl('https://example.com'), 'https://example.com/');
+  assert.equal(approvalUrl('https://127.example.com/'), 'https://127.example.com/');
   assert.equal(approvalUrl('https://127.0.0.1/'), null);
   assert.equal(approvalUrl('https://127.255.255'), null);
   assert.equal(approvalUrl('https://127.1/'), null);
