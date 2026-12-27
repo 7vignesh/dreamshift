@@ -2556,7 +2556,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         val p = pairing.value ?: return
         if ((prompt.isBlank() && voice == null && files.isEmpty()) || (cwd.isBlank() && !incognito)) return
         val project = projectId?.takeIf { !incognito }
-        if (voice != null) { newVoiceTask(prompt, cwd, place, provider, model, files, voice, project, done); return }
+        if (voice != null) { newVoiceTask(prompt, files, voice, VoiceOutbox.NewTask(cwd, place, provider, model, project, incognito, traits), done); return }
         val text = prompt.trim()
         // The same text as a task that did not start keeps its id (and so its Idempotency-Key): if that one did start
         // and only its answer was lost, the server answers with it instead of starting a second task (#984).
@@ -2717,7 +2717,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         projectsAt = 0
     }
 
-    private fun newVoiceTask(prompt: String, cwd: String, place: String?, provider: String?, model: String?, files: List<Uri>, voice: ByteArray, projectId: String?, done: () -> Unit) {
+    private fun newVoiceTask(prompt: String, files: List<Uri>, voice: ByteArray, newTask: VoiceOutbox.NewTask, done: () -> Unit) {
         val p = pairing.value ?: return
         val id = "%08x".format(kotlin.random.Random.nextInt())
         startedAt[id] = System.currentTimeMillis()
@@ -2726,9 +2726,9 @@ class Store(app: Application) : AndroidViewModel(app) {
             val paths = try { val api = Api(p); files.map { upload(api, it) } } catch (e: Exception) {
                 error.value = e.message; sending.value = false; return@launch
             }
-            VoiceOutbox.send(ctx, id, voice, Attachments.compose(prompt, paths), null, VoiceOutbox.NewTask(cwd, place, provider, model, projectId)) { err ->
+            VoiceOutbox.send(ctx, id, voice, Attachments.compose(prompt, paths), null, newTask) { err ->
                 sending.value = false
-                if (err == null) { inProject(id, projectId); shared.value = null; done(); openNew(id) }
+                if (err == null) { inProject(id, newTask.projectId); shared.value = null; done(); openNew(id) }
                 else error.value = tr("The chat did not start: {error} Your recording is kept in New chat.", "error" to err)
             }
         }
