@@ -96,3 +96,32 @@ test('the line under a button comes from what its click sends: the prompt for "n
   assert.equal(stepDescription({ label: 'More', kind: 'new', reply: 'Ask about the schedule.', prompt: 'Prepare a report.' }), 'Prepare a report.');
   assert.equal(stepDescription({ label: 'Go on', kind: 'here', prompt: 'Prepare a report.' }), undefined);
 });
+
+test('one step and the same step as a one-item list answer in their own shapes and mark the card the same way', async () => {
+  // `index` (older clients, iOS) and `indices` (multi-pick) run the same path; only the answer's shape differs.
+  const steps = [{ label: 'Here', kind: 'here' as const, reply: 'Go on here.' }, { label: 'New', kind: 'new' as const, prompt: 'Do it.' }];
+  const one = await doneTask(steps);
+  const a = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${one.id}/next`, { index: 0 });
+  assert.deepEqual(a.body, { ok: true });
+  const d = store.getEvents(one.id).findLast((e) => e.kind === 'done');
+  assert.ok(d?.kind === 'done' && d.chosen === 0 && d.chosenMany === undefined);
+  // A second click on the same card is refused, by either form.
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${one.id}/next`, { index: 1 })).status, 409);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${one.id}/next`, { indices: [1] })).status, 409);
+
+  const fresh = await doneTask(steps);
+  const b = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${fresh.id}/next`, { index: 1 });
+  const body = b.body as { ok: boolean; newTaskId?: string; newTaskIds?: string[] };
+  assert.ok(body.newTaskId && store.getTask(body.newTaskId));
+  assert.equal(body.newTaskIds, undefined);
+  const d2 = store.getEvents(fresh.id).findLast((e) => e.kind === 'done');
+  assert.ok(d2?.kind === 'done' && d2.chosen === 1 && d2.newTaskId === body.newTaskId);
+
+  const list = await doneTask(steps);
+  const c = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${list.id}/next`, { indices: [1] });
+  const cb = c.body as { newTaskIds?: string[]; archived?: boolean };
+  assert.equal(cb.newTaskIds?.length, 1);
+  assert.equal(cb.archived, false);
+  const d3 = store.getEvents(list.id).findLast((e) => e.kind === 'done');
+  assert.ok(d3?.kind === 'done' && d3.chosen === 1 && d3.chosenMany?.[0] === 1);
+});

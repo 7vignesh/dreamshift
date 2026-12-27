@@ -1632,88 +1632,72 @@ export function register(router: Router) {
           const rawNote = typeof body.note === 'string' ? body.note.trim() : '';
           if (rawNote && !by.foreign && commandRefused(ctx, task, rawNote)) return json(res, 403, { error: commandRefused(ctx, task, rawNote) });
           const stepNote = rawNote && by.foreign ? `[A note from the agent of the chat "${by.ref?.title ?? 'another chat'}", not from ${ownerName(task)}.]\n${rawNote}` : rawNote;
-          if (Array.isArray(body.indices)) {
-            // Several steps at once: the "here" ones go to this task as one message; each "new" one starts its own
-            // task. This task stays where it is.
-            const indices = [...new Set((body.indices as unknown[]).map(Number))].filter((i) => Number.isInteger(i) && done?.nextSteps?.[i] && done.nextSteps[i].kind !== 'remind');
+          // One step (`index`) or several at once (`indices`, the phones and the web's multi-pick): one way for both. The
+          // "here" ones go to this task as one message; each "new" one starts its own task. This task stays where it is.
+          // Only `remind` is its own path (it does not end the card). The answer keeps its two shapes: `newTaskId` for
+          // one step, `newTaskIds` for several (older clients read either).
+          const many = Array.isArray(body.indices);
+          let indices: number[];
+          if (many) {
+            indices = [...new Set((body.indices as unknown[]).map(Number))].filter((i) => Number.isInteger(i) && done?.nextSteps?.[i] && done.nextSteps[i].kind !== 'remind');
             if (!done || !indices.length) return json(res, 400, { error: 'No such next step.' });
             // Alternatives (report_done `one_of`): only one of them may start.
             if (done.oneOf && indices.length > 1) return json(res, 400, { error: 'These next steps are alternatives: pick one.' });
             if (done.chosen !== undefined || nextInFlight.has(done.id)) return json(res, 409, { error: 'A next step of this card was already chosen.' });
-            const steps = indices.map((i) => done.nextSteps![i]);
-            const here = steps.filter((st) => st.kind === 'here');
-            const fresh = steps.filter((st) => st.kind === 'new');
-            if (fresh.length && !fs.existsSync(task.cwd)) return json(res, 400, { error: 'The folder of this chat does not exist any more.' });
-            const newTaskIds: string[] = [];
-            nextInFlight.add(done.id);
-            try {
-              if (fresh.length) {
-                const m = await sameModel(task);
-                if ('error' in m) return json(res, 400, { error: m.error });
-                // Only new tasks picked: the person's note goes to each of them (with a "here" step it goes to this task).
-                const freshNote = !here.length ? stepNote : '';
-                for (const st of fresh) {
-                  const prompt = `${withNote(st.prompt ?? '', freshNote)}\n\n(Follow-up from the Dreamshift chat "${task.title}".)`;
-                  const next = createTask({ prompt, cwd: task.cwd, provider: m.want, model: m.model, title: st.label, place: task.place, ...(m.routed ? routeFrom(task) : {}), ...origin(ctx, task.owner) });
-                  void sendAs(ctx, next.id, prompt, 'continue');
-                  void summarize(next.id);
-                  newTaskIds.push(next.id);
-                }
-              }
-              patchEvent(task.id, done.id, { chosen: indices[0], chosenMany: indices, ...(newTaskIds.length ? { newTaskIds, newTaskId: newTaskIds[0] } : {}) });
-            } finally {
-              nextInFlight.delete(done.id);
+          } else {
+            const index = Number(body.index);
+            const step = done?.nextSteps?.[index];
+            if (!done || !step) return json(res, 400, { error: 'No such next step.' });
+            if (done.chosen !== undefined || nextInFlight.has(done.id)) return json(res, 409, { error: 'A next step of this card was already chosen.' });
+            if (step.kind === 'remind') {
+              // Not a choice that ends the card: the task hides until then and comes back with the card still open.
+              if (!can(ctx, task, 'remind')) return json(res, 403, { error: deniedMessage(task, 'remind') });
+              // Set once per card: a second click (a stale card, a double tap) makes no second reminder.
+              if (done.reminded?.includes(index)) return json(res, 200, { ok: true, already: true });
+              const r = resolveRemind(task, { step: index });
+              if ('error' in r) return json(res, 400, { error: r.error });
+              const done2 = await remindTask(ctx, task, r.until, r.then, r.title);
+              if (done2.error) return json(res, 400, { error: done2.error });
+              patchEvent(task.id, done.id, { reminded: [...(done.reminded ?? []), index] });
+              return json(res, 200, { ok: true, until: r.until, ...(done2.newTaskId ? { newTaskId: done2.newTaskId } : {}) });
             }
-            if (here.length) {
-              if (task.status === 'archived' || task.remindAt) updateTask(task.id, { status: 'input', remindAt: null });
-              const replies = here.map((st) => st.reply?.trim() || st.label);
-              const nextNote = stepNote;
-              const started = fresh.length ? `\n\n(Started as their own chats: ${fresh.map((st) => st.label).join(', ')}.)` : '';
-              const text = withNote(replies.length === 1 ? replies[0] + started : `${userName(task.owner ?? currentPerson())} picked several next steps at once. Do all of them:\n${replies.map((r, i) => `${i + 1}. ${r}`).join('\n')}${started}`, nextNote);
-              void sendAs(ctx, task.id, text, 'continue');
-              return json(res, 200, { ok: true, newTaskIds, archived: false });
-            }
-            return json(res, 200, { ok: true, newTaskIds, archived: false });
+            indices = [index];
           }
-          const index = Number(body.index);
-          const step = done?.nextSteps?.[index];
-          if (!done || !step) return json(res, 400, { error: 'No such next step.' });
-          if (done.chosen !== undefined || nextInFlight.has(done.id)) return json(res, 409, { error: 'A next step of this card was already chosen.' });
-          if (step.kind === 'remind') {
-            // Not a choice that ends the card: the task hides until then and comes back with the card still open.
-            if (!can(ctx, task, 'remind')) return json(res, 403, { error: deniedMessage(task, 'remind') });
-            // Set once per card: a second click (a stale card, a double tap) makes no second reminder.
-            if (done.reminded?.includes(index)) return json(res, 200, { ok: true, already: true });
-            const r = resolveRemind(task, { step: index });
-            if ('error' in r) return json(res, 400, { error: r.error });
-            const done2 = await remindTask(ctx, task, r.until, r.then, r.title);
-            if (done2.error) return json(res, 400, { error: done2.error });
-            patchEvent(task.id, done.id, { reminded: [...(done.reminded ?? []), index] });
-            return json(res, 200, { ok: true, until: r.until, ...(done2.newTaskId ? { newTaskId: done2.newTaskId } : {}) });
-          }
-          if (step.kind === 'here') {
-            patchEvent(task.id, done.id, { chosen: index });
-            if (task.status === 'archived' || task.remindAt) updateTask(task.id, { status: 'input', remindAt: null });
-            void sendAs(ctx, task.id, withNote(step.reply?.trim() || step.label, stepNote), 'continue');
-            return json(res, 200, { ok: true });
-          }
-          if (!fs.existsSync(task.cwd)) return json(res, 400, { error: 'The folder of this chat does not exist any more.' });
+          const steps = indices.map((i) => done.nextSteps![i]);
+          const here = steps.filter((st) => st.kind === 'here');
+          const fresh = steps.filter((st) => st.kind === 'new');
+          if (fresh.length && !fs.existsSync(task.cwd)) return json(res, 400, { error: 'The folder of this chat does not exist any more.' });
+          const newTaskIds: string[] = [];
           nextInFlight.add(done.id);
-          let nextId: string;
           try {
-            const m = await sameModel(task);
-            if ('error' in m) return json(res, 400, { error: m.error });
-            const prompt = `${withNote(step.prompt ?? '', stepNote)}\n\n(Follow-up from the Dreamshift chat "${task.title}".)`;
-            // The follow-up runs in the same folder, so it belongs to the same person (whoever picked the step).
-            const next = createTask({ prompt, cwd: task.cwd, provider: m.want, model: m.model, title: step.label, place: task.place, ...(m.routed ? routeFrom(task) : {}), ...origin(ctx, task.owner) });
-            void sendAs(ctx, next.id, prompt, 'continue');
-            void summarize(next.id);
-            patchEvent(task.id, done.id, { chosen: index, newTaskId: next.id });
-            nextId = next.id;
+            if (fresh.length) {
+              const m = await sameModel(task);
+              if ('error' in m) return json(res, 400, { error: m.error });
+              // Only new tasks picked: the person's note goes to each of them (with a "here" step it goes to this task).
+              const freshNote = !here.length ? stepNote : '';
+              for (const st of fresh) {
+                const prompt = `${withNote(st.prompt ?? '', freshNote)}\n\n(Follow-up from the Dreamshift chat "${task.title}".)`;
+                // The follow-up runs in the same folder, so it belongs to the same person (whoever picked the step).
+                const next = createTask({ prompt, cwd: task.cwd, provider: m.want, model: m.model, title: st.label, place: task.place, ...(m.routed ? routeFrom(task) : {}), ...origin(ctx, task.owner) });
+                void sendAs(ctx, next.id, prompt, 'continue');
+                void summarize(next.id);
+                newTaskIds.push(next.id);
+              }
+            }
+            const started = newTaskIds.length ? (many ? { newTaskIds, newTaskId: newTaskIds[0] } : { newTaskId: newTaskIds[0] }) : {};
+            patchEvent(task.id, done.id, { chosen: indices[0], ...(many ? { chosenMany: indices } : {}), ...started });
           } finally {
             nextInFlight.delete(done.id);
           }
-          return json(res, 200, { ok: true, newTaskId: nextId });
+          if (here.length) {
+            if (task.status === 'archived' || task.remindAt) updateTask(task.id, { status: 'input', remindAt: null });
+            const replies = here.map((st) => st.reply?.trim() || st.label);
+            const started = fresh.length ? `\n\n(Started as their own chats: ${fresh.map((st) => st.label).join(', ')}.)` : '';
+            const text = withNote(replies.length === 1 ? replies[0] + started : `${userName(task.owner ?? currentPerson())} picked several next steps at once. Do all of them:\n${replies.map((r, i) => `${i + 1}. ${r}`).join('\n')}${started}`, stepNote);
+            void sendAs(ctx, task.id, text, 'continue');
+          }
+          if (many) return json(res, 200, { ok: true, newTaskIds, archived: false });
+          return json(res, 200, { ok: true, ...(newTaskIds.length ? { newTaskId: newTaskIds[0] } : {}) });
         }
         if (action === 'todo') {
           // The person turned off agent edits of their to-dos (settings.ts `agentTodos`).
