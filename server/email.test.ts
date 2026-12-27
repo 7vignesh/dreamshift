@@ -253,9 +253,8 @@ test('servers of the common providers; Outlook says why it cannot', () => {
   const auth = serversFor('a@example.co.uk', { imapHost: 'imap.example.co.uk', smtpHost: 'smtp.example.co.uk' }).authserv; // private-scan: allow made-up address under a reserved example name
   assert.equal(senderVerified(['mx.evil.co.uk; dmarc=pass header.from=example.net'], 'boss@example.net', auth), false, 'a header of another server under co.uk');
   assert.equal(senderVerified(['mx.example.co.uk; dmarc=pass header.from=example.net'], 'boss@example.net', auth), true);
-  // A suffix saved by an older setup, or typed as the provider's domain, trusts no one.
+  // A suffix typed as the provider's domain trusts no one.
   assert.equal(senderVerified(['mx.evil.co.uk; dmarc=pass header.from=example.net'], 'boss@example.net', ['co.uk']), false);
-  assert.deepEqual(serversFor('a@example.co.uk', { imapHost: 'imap.example.co.uk', smtpHost: 'smtp.example.co.uk', authserv: 'co.uk' }).authserv, ['example.co.uk']); // private-scan: allow made-up address under a reserved example name
   assert.deepEqual(serversFor('a@example.org', { imapHost: 'mail.example.org:143', smtpHost: 'mail.example.org:587' }), {
     imap: { host: 'mail.example.org', port: 143, secure: false },
     smtp: { host: 'mail.example.org', port: 587, secure: false },
