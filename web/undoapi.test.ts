@@ -68,6 +68,27 @@ test("withUndo: archive goes through without a step here (App.tsx records it); a
   assert.equal(history.size(), 0);
 });
 
+test("Z keeps the chat of the computer's fix once it has an answer", async () => {
+  history.clear();
+  calls.length = 0;
+  let evs: { kind: string }[] = [{ kind: "user" }, { kind: "assistant" }];
+  const fixApi = withUndo({
+    ...raw,
+    fixSystem: async () => ({ id: "f1" }),
+    events: async () => evs,
+  });
+  await fixApi.fixSystem();
+  const kept = await undoLast();
+  assert.equal(kept.ok, false);
+  assert.match(kept.text, /The chat has work in it now/);
+  assert.deepEqual(calls, []);
+
+  evs = [{ kind: "user" }];
+  await fixApi.fixSystem();
+  assert.equal((await undoLast()).ok, true);
+  assert.deepEqual(calls, ["stop f1", "delete f1"]);
+});
+
 test("withUndo: every entry names a call that exists", async () => {
   const { api: real } = await import("./api.ts").catch(() => ({ api: null }));
   if (!real) return; // api.ts needs a browser-ish global in some runs

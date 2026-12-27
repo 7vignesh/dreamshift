@@ -6,7 +6,7 @@
 // entry here. Tested in undoapi.test.ts.
 // The texts are thunks (`() => t("…")`): translated at the click in the person's language, never at import time.
 
-import { recordCant, record, history, pendingWhile, type UndoStep } from "./undo.ts";
+import { chatWentOn, recordCant, record, history, pendingWhile, type UndoStep } from "./undo.ts";
 import { t } from "./i18n.ts";
 
 type Fn = (...a: never[]) => Promise<unknown>;
@@ -82,9 +82,17 @@ export const UNDO_TABLE: Record<string, Entry> = {
   bugGithub: { what: () => t("Took a bug report to GitHub"), why: () => t("A chat already started on it; stop it with X.") },
   fixSystem: {
     what: () => t("Started an agent to free up this computer"),
-    inverse: (api, _a, t) => {
-      const id = (t as { id?: string } | null)?.id;
-      return id ? async () => { await api.action(...([id, "stop"] as never[])).catch(() => {}); await api.action(...([id, "delete"] as never[])); } : null;
+    inverse: (api, _a, task) => {
+      const id = (task as { id?: string } | null)?.id;
+      return id
+        ? async () => {
+            if (chatWentOn((await api.events(...([id] as never[]))) as Parameters<typeof chatWentOn>[0])) {
+              throw new Error(t("The chat has work in it now. Delete it from its menu."));
+            }
+            await api.action(...([id, "stop"] as never[])).catch(() => {});
+            await api.action(...([id, "delete"] as never[]));
+          }
+        : null;
     },
   },
   // Bots and workflows
