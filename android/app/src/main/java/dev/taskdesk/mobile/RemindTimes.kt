@@ -8,7 +8,6 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 /** Remind me: the times the Later menu offers, and how the toast says when a task comes back. Pure, tested. */
 object RemindTimes {
@@ -46,21 +45,13 @@ object RemindTimes {
         val t = ZonedDateTime.ofInstant(Instant.ofEpochMilli(at), zone)
         val n = ZonedDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
         val days = ChronoUnit.DAYS.between(n.toLocalDate(), t.toLocalDate())
-        val loc = when (lang) {
-            Lang.DE -> Locale.GERMANY
-            Lang.ES -> Locale.forLanguageTag("es-ES")
-            Lang.FR -> Locale.FRANCE
-            Lang.EN -> Locale.ENGLISH
-        }
-        val time = t.format(DateTimeFormatter.ofPattern("H:mm", loc))
+        val time = t.format(DateTimeFormatter.ofPattern("H:mm"))
         return when {
             days == 0L -> time
-            days == 1L -> tr("tomorrow {time}", "time" to time)
-            days in 2..6 -> t.format(DateTimeFormatter.ofPattern("EEE", loc)) + " $time"
-            // The app's German locale is Locale.GERMANY (de-DE), never equal to Locale.GERMAN (de): ask the language.
+            days == 1L -> translate(lang, "tomorrow {time}", I18n.dicts[lang].orEmpty(), "time" to time)
+            days in 2..6 -> DateText.weekday(t, lang) + " $time"
             // Another year's day names its year: a yearly job's next run is "17 Dec 2027", never "17 Dec" (yesterday).
-            t.year != n.year -> t.format(DateTimeFormatter.ofPattern(if (lang == Lang.DE) "d. MMM yyyy" else "d MMM yyyy", loc)) + " $time"
-            else -> t.format(DateTimeFormatter.ofPattern(if (lang == Lang.DE) "d. MMM" else "d MMM", loc)) + " $time"
+            else -> DateText.day(t, t.year != n.year, lang) + " $time"
         }
     }
 

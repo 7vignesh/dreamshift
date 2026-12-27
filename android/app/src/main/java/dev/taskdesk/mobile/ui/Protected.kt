@@ -367,7 +367,7 @@ private fun Calls(calls: List<VaultCall>) {
     calls.takeLast(30).reversed().forEach { c ->
         Row {
             // An earlier access ran days ago: its calls name the day then ("Tue 09:30", "24 Nov 09:30"), as on the iPhone.
-            Text(dev.taskdesk.mobile.BotRules.whenText(c.at), style = MaterialTheme.typography.labelSmall, color = p.inkFaint, modifier = Modifier.padding(end = 8.dp))
+            Text(dev.taskdesk.mobile.DateText.stamp(c.at.toLong()), style = MaterialTheme.typography.labelSmall, color = p.inkFaint, modifier = Modifier.padding(end = 8.dp))
             Text(c.name, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 2)
             Text(when (c.state) { "ok" -> tr("ok"); "error" -> tr("error"); else -> c.state }, style = MaterialTheme.typography.labelSmall, color = if (c.state == "ok") p.inkFaint else p.danger)
         }

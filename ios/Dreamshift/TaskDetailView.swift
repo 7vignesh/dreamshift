@@ -4143,14 +4143,11 @@ enum RemindTime {
     static func text(_ ms: Double) -> String {
         let d = Date(timeIntervalSince1970: ms / 1000)
         let cal = Calendar.current
-        let locale = L10n.shared.locale
-        let time = d.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
+        let time = DateText.time(d)
         if cal.isDateInToday(d) { return tr("today {time}", ["time": time]) }
         if cal.isDateInTomorrow(d) { return tr("tomorrow {time}", ["time": time]) }
         // Another year's day names its year: a yearly job's next run is "Fri 17 Dec 2027", never "Fri 17 Dec" (yesterday).
-        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()
-        if cal.component(.year, from: d) != cal.component(.year, from: Date()) { style = style.year() }
-        return d.formatted(style.locale(locale))
+        return "\(DateText.weekday(d)) \(DateText.day(d, year: cal.component(.year, from: d) != cal.component(.year, from: Date()))) \(time)"
     }
 
     /// The tag on an agent's remind button: its time, or what the agent wrote.

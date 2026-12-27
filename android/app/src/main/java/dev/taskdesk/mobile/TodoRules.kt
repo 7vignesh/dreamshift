@@ -34,8 +34,6 @@ object TodoRules {
 
     fun label(due: String, now: LocalDateTime = LocalDateTime.now()): Pair<String, Tone> {
         val d = date(due) ?: return due to Tone.LATER
-        val de = I18n.lang == Lang.DE
-        val loc = if (I18n.lang == Lang.EN) Locale.ENGLISH else I18n.locale
         val days = daysAway(d, now)
         val time = if (hasTime(due)) " " + d.format(DateTimeFormatter.ofPattern("HH:mm")) else ""
         val overdue = if (hasTime(due)) d.isBefore(now) else days < 0
@@ -45,9 +43,8 @@ object TodoRules {
         }
         if (days == 0) return tr("Today") + time to Tone.TODAY
         if (days == 1) return tr("Tomorrow") + time to Tone.SOON
-        if (days < 7) return d.format(DateTimeFormatter.ofPattern("EEE", loc)) + time to (if (days <= 3) Tone.SOON else Tone.LATER)
-        val pattern = if (d.year == now.year) (if (de) "d. MMM" else "d MMM") else (if (de) "d. MMM yyyy" else "d MMM yyyy")
-        return d.format(DateTimeFormatter.ofPattern(pattern, loc)) + time to Tone.LATER
+        if (days < 7) return DateText.weekday(d) + time to (if (days <= 3) Tone.SOON else Tone.LATER)
+        return DateText.day(d, d.year != now.year) + time to Tone.LATER
     }
 
     /** Calendar days from today to [d]: 0 today, 1 tomorrow, -1 yesterday. */

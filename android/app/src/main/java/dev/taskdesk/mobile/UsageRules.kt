@@ -135,7 +135,7 @@ object UsageRules {
     }
 
     /** "Mon 14 Dec" in the app's language (a cell's read-out). */
-    fun dayName(d: String): String = runCatching { LocalDate.parse(d).format(DateTimeFormatter.ofPattern(if (I18n.lang == Lang.DE) "EEE d. MMM" else "EEE d MMM", I18n.locale)) }.getOrDefault(d)
+    fun dayName(d: String): String = runCatching { LocalDate.parse(d).let { "${DateText.weekday(it)} ${DateText.day(it)}" } }.getOrDefault(d)
 
     /** One cell read out (the web's tip): "Mon 14 Dec · Alice: 12K tokens · $3.20 at API prices", or "…: nothing". */
     fun cellText(d: UsageSummary.Day, p: UsageSummary.Share, listPrice: Boolean = true): String {

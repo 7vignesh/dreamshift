@@ -498,7 +498,7 @@ private fun Routine(j: TaskItem.Workflow.Job, enabled: Boolean, working: Boolean
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(BotRules.cronWords(j.cron), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(if (paused) tr("Paused") else j.nextRunAt?.let { tr("Next {when}", "when" to BotRules.whenText(it)) }.orEmpty(),
+            Text(if (paused) tr("Paused") else j.nextRunAt?.let { tr("Next {when}", "when" to dev.taskdesk.mobile.DateText.stamp(it.toLong())) }.orEmpty(),
                 style = MaterialTheme.typography.labelMedium, color = if (paused) p.danger else p.inkMuted)
         }
         val n = j.title?.takeIf { it.isNotBlank() }
@@ -509,7 +509,7 @@ private fun Routine(j: TaskItem.Workflow.Job, enabled: Boolean, working: Boolean
             val tone = when (l.end) { "failed" -> DotTone.bad; "quiet" -> DotTone.ok; else -> DotTone.info }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Dot(tone, PartSize.sm)
-                Text(WorkRules.lastText(l) + " · " + BotRules.whenText(l.at), style = MaterialTheme.typography.bodySmall,
+                Text(WorkRules.lastText(l) + " · " + dev.taskdesk.mobile.DateText.stamp(l.at.toLong()), style = MaterialTheme.typography.bodySmall,
                     color = if (l.end == "failed") p.danger else p.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }

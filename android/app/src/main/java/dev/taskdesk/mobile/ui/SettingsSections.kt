@@ -300,8 +300,7 @@ private fun kb(b: Long): String = if (b < 1024) "$b B" else if (b < 10240) Strin
 
 private fun shortDay(ms: Double): String {
     val d = java.time.Instant.ofEpochMilli(ms.toLong()).atZone(java.time.ZoneId.systemDefault())
-    val pattern = if (d.year == java.time.LocalDate.now().year) "d MMM" else "d MMM yyyy" // i18n-ignore: a date pattern
-    return java.time.format.DateTimeFormatter.ofPattern(pattern, I18n.locale).format(d)
+    return dev.taskdesk.mobile.DateText.day(d, d.year != java.time.LocalDate.now().year)
 }
 
 /**

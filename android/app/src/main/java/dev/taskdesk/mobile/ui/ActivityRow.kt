@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.taskdesk.mobile.Activities
-import dev.taskdesk.mobile.I18n
 import dev.taskdesk.mobile.api.ChatEvent
 import dev.taskdesk.mobile.gen.ActivityItem
 import dev.taskdesk.mobile.tr
@@ -74,8 +73,8 @@ fun activityIcon(icon: String): ImageVector = when (icon) {
 /** "14:05" today, else "3 Dec, 14:05" (the web's and the iPhone's activity time). */
 private fun activityTime(at: Double): String {
     val t = Instant.ofEpochMilli(at.toLong()).atZone(ZoneId.systemDefault())
-    val pattern = if (t.toLocalDate() == LocalDate.now()) "HH:mm" else "d MMM, HH:mm"
-    return t.format(DateTimeFormatter.ofPattern(pattern, I18n.locale))
+    val time = t.format(DateTimeFormatter.ofPattern("HH:mm"))
+    return if (t.toLocalDate() == LocalDate.now()) time else "${dev.taskdesk.mobile.DateText.day(t)}, $time"
 }
 
 /** What happened to a task, as one quiet line unified with NoteRow (server/activity.ts): icon, text, the task it points

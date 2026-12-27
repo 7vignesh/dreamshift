@@ -61,7 +61,10 @@ object I18n {
         (Json.parseToJsonElement(text) as JsonObject).mapValues { it.value.jsonPrimitive.content }
 
     /** The locale for dates and numbers in the app's language. */
-    val locale: java.util.Locale get() = when (lang) {
+    val locale: java.util.Locale get() = localeOf(lang)
+
+    /** The locale for dates and numbers in `lang` (DateText takes the language for its tests). */
+    fun localeOf(lang: Lang): java.util.Locale = when (lang) {
         Lang.DE -> java.util.Locale.GERMANY
         Lang.ES -> java.util.Locale.forLanguageTag("es-ES")
         Lang.FR -> java.util.Locale.FRANCE

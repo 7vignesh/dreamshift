@@ -81,7 +81,7 @@ struct LinkCardRow: View {
     @Environment(\.openURL) private var openURL
 
     private var time: String {
-        Calendar.current.isDateInToday(event.date) ? event.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.shared.locale)) : event.date.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(L10n.shared.locale))
+        Calendar.current.isDateInToday(event.date) ? DateText.time(event.date) : "\(DateText.day(event.date)), \(DateText.time(event.date))"
     }
 
     private var target: URL? { card.url.flatMap { URL(string: $0) } }

@@ -406,14 +406,7 @@ struct OfflineNote: View {
 /// When an old list is from: the time today ("01:24"), the day and time within the last six days ("Tue 01:24"), else
 /// the date ("24 Nov 01:24", with the year in another year). The saved list can be weeks old when the app was not
 /// opened for that long, and "Tue 01:24" then read as this week's.
-func listTime(_ d: Date, now: Date = Date()) -> String {
-    let cal = Calendar.current
-    let days = abs(cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 0)
-    let f = DateFormatter()
-    f.locale = L10n.shared.locale
-    f.setLocalizedDateFormatFromTemplate(days == 0 ? "HH:mm" : days < 7 ? "EEEHHmm" : cal.component(.year, from: d) != cal.component(.year, from: now) ? "dMMMyyyyHHmm" : "dMMMHHmm")
-    return f.string(from: d)
-}
+func listTime(_ d: Date, now: Date = Date()) -> String { DateText.stamp(d, now: now) }
 
 /// The list on screen is old and no new one is in yet (the app just opened, the network is slow): says from when it
 /// is, in a box like OfflineNote, so the old copy never looks current.

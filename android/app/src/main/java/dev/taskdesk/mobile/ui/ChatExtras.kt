@@ -125,7 +125,7 @@ private fun shownTile(t: ChatMenu.Tile, b: BotStats): String = when (t.label) {
     "Shipped" -> if (b.shipped == 1) tr("{n} PR", "n" to 1) else tr("{n} PRs", "n" to b.shipped) // i18n-ignore
     "Next" -> when { // i18n-ignore
         b.working -> tr("now")
-        b.nextWake != null && b.nextWake > 0 -> shownWhen(b.nextWake.toLong())
+        b.nextWake != null && b.nextWake > 0 -> RemindTimes.text(b.nextWake.toLong())
         else -> tr("none")
     }
     else -> t.value
@@ -136,24 +136,8 @@ private fun botState(b: BotStats, now: Double = System.currentTimeMillis().toDou
     b.needsYou -> tr("Needs you")
     b.stuck != null -> tr("Stuck: {why}", "why" to tr(b.stuck.why))
     b.working -> tr("Working")
-    b.nextWake != null && b.nextWake > now -> tr("Next wake {when}", "when" to shownWhen(b.nextWake.toLong()))
+    b.nextWake != null && b.nextWake > now -> tr("Next wake {when}", "when" to RemindTimes.text(b.nextWake.toLong()))
     else -> tr("Idle")
-}
-
-/** RemindTimes.text in the app's language: the same English, else "morgen 9:00", "Mo. 9:00", "12. Dez. 9:00". */
-private fun shownWhen(at: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
-    if (dev.taskdesk.mobile.I18n.lang == dev.taskdesk.mobile.Lang.EN) return RemindTimes.text(at, now, zone)
-    val loc = dev.taskdesk.mobile.I18n.locale
-    val t = ZonedDateTime.ofInstant(Instant.ofEpochMilli(at), zone)
-    val n = ZonedDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
-    val days = java.time.temporal.ChronoUnit.DAYS.between(n.toLocalDate(), t.toLocalDate())
-    val time = t.format(java.time.format.DateTimeFormatter.ofPattern("H:mm", loc))
-    return when {
-        days == 0L -> time
-        days == 1L -> tr("tomorrow {time}", "time" to time)
-        days in 2..6 -> t.format(java.time.format.DateTimeFormatter.ofPattern("EEE", loc)) + " $time"
-        else -> t.format(java.time.format.DateTimeFormatter.ofPattern(if (dev.taskdesk.mobile.I18n.lang == dev.taskdesk.mobile.Lang.DE) "d. MMM" else "d MMM", loc)) + " $time"
-    }
 }
 
 /** A Bot's tiles at the top of its chat; a tap opens its work list. */
@@ -297,7 +281,7 @@ fun RemindAtDialog(onPick: (Long) -> Unit, onDismiss: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TimePicker(time)
                     Text(
-                        if (past) tr("That time has passed.") else tr("Back {when}", "when" to shownWhen(at)),
+                        if (past) tr("That time has passed.") else tr("Back {when}", "when" to RemindTimes.text(at)),
                         style = MaterialTheme.typography.bodySmall, color = if (past) p.danger else p.inkMuted,
                         modifier = Modifier.padding(top = 4.dp).height(20.dp),
                     )

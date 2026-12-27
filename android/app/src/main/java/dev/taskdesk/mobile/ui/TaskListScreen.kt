@@ -1399,7 +1399,7 @@ fun StaleLine(host: String, since: Long) {
         Icon(Glyphs.Sync, null, tint = p.inkMuted, modifier = Modifier.size(IconSize.inline))
         Spacer(Modifier.width(6.dp))
         Text(
-            tr("Connecting to {host}… Showing the list from {time}.", "host" to host, "time" to dev.taskdesk.mobile.BotRules.whenText(since.toDouble())),
+            tr("Connecting to {host}… Showing the list from {time}.", "host" to host, "time" to dev.taskdesk.mobile.DateText.stamp(since)),
             color = p.inkMuted, style = MaterialTheme.typography.labelMedium,
         )
     }

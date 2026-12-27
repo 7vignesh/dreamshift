@@ -1,9 +1,5 @@
 package dev.taskdesk.mobile
 
-import java.time.Instant
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The Bot sheet's words and checks (ios/Dreamshift/BotSheet.swift, API.swift `BotStats`). Pure, tested. */
@@ -58,23 +54,6 @@ object BotRules {
 
     /** The budget as the field shows it first: empty for none, else the exact amount (`money` rounds $100+, and Save would send that). */
     fun budgetField(budget: Double): String = if (budget == 0.0) "" else if (budget == Math.rint(budget)) "${Math.round(budget)}" else String.format(Locale.ROOT, "%.2f", budget)
-
-    /** "09:30" today, "Tue 09:30" within six days (before or after), else the date: "24 Dec 09:30" ("3 Jan 2027 09:30" in
-     *  another year). A monthly job's next run three weeks on is never "Tue 09:30", which reads as this coming Tuesday.
-     *  Same rule as iOS BotStats.when. */
-    fun whenText(ms: Double, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
-        val t = Instant.ofEpochMilli(ms.toLong()).atZone(zone)
-        val n = Instant.ofEpochMilli(now).atZone(zone)
-        val days = Math.abs(ChronoUnit.DAYS.between(n.toLocalDate(), t.toLocalDate()))
-        val de = I18n.lang == Lang.DE
-        val pattern = when {
-            days == 0L -> "HH:mm"
-            days < 7 -> "EEE HH:mm"
-            t.year != n.year -> if (de) "d. MMM yyyy HH:mm" else "d MMM yyyy HH:mm"
-            else -> if (de) "d. MMM HH:mm" else "d MMM HH:mm"
-        }
-        return t.format(DateTimeFormatter.ofPattern(pattern, if (I18n.lang == Lang.EN) Locale.ENGLISH else I18n.locale))
-    }
 
     /** A cron line in a few words ("Every day 07:00", "Every 30 min"); anything unusual shows as it is (CronText). */
     fun cronWords(cron: String): String {

@@ -641,7 +641,7 @@ private fun toneOf(t: String?): CellTone = when (t) { "bad" -> CellTone.BAD; "ok
 
 /** "17 Dec" in the app's language (an account's sign-in ends on that day). */
 private fun dayOf(iso: String): String = runCatching {
-    java.time.format.DateTimeFormatter.ofPattern(if (dev.taskdesk.mobile.I18n.lang == dev.taskdesk.mobile.Lang.DE) "d. MMM" else "d MMM", dev.taskdesk.mobile.I18n.locale).format(java.time.OffsetDateTime.parse(iso))
+    dev.taskdesk.mobile.DateText.day(java.time.OffsetDateTime.parse(iso))
 }.getOrElse { iso.take(10) }
 
 /** A Microsoft account's sign-in: the code from the server (a copy line) and Microsoft's page, until it ends. */
