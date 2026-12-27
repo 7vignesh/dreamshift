@@ -72,7 +72,7 @@ Then every local caller is the person, agents too. Use it only on an instance wh
 ## 5. What you can skip
 
 - **The welcome tour.** It installs Claude Code only when you pick Claude on "Connect your AI account", and the GitHub CLI only on "Connect GitHub"; only agents need them. Pick another AI account or Connect later (S), or press Esc to skip the whole tour. The UI, settings and most pages work without them.
-- **The Windows desktop app.** For now it connects to a Dreamshift server and asks for its join link. To develop, the browser is enough.
+- **The Windows desktop app.** It sets up a Dreamshift server for you or connects to one you have (see the README). To develop, the browser is enough.
 
 ## 6. Try a change
 

@@ -53,32 +53,9 @@ Dreamshift's own vaults ([passwords.md](passwords.md)) are the default; 1Passwor
 
 The full threat model is in [logins.md](logins.md).
 
-### Approvals in a browser (proposed, not built)
+### Approvals in a browser (not planned)
 
-Not built: this is the threat model for the design question in [#563](https://github.com/dreamshiftdev/dreamshift/issues/563), so the choice between its two variants can rest on it. Today an on-request vault is approved only on a device that holds a key the server cannot read: the phone app (Secure Enclave or Android Keystore), a Mac (Touch ID), or the desktop app on Windows or Linux (Windows Hello or the app's own dialog; a weaker key, see "Windows and Linux as devices" above). Approve, deny and end count only from such a device's own connection (the phone listener, the computer channel of a computer that is set up), never from the app's API. The proposal adds a passkey for people without any of these: WebAuthn with the PRF extension derives a P-256 key in the page, its public key goes to the server like the phone's, and the vaults the person picks are also sealed to it, with the same ECIES and AAD ([`server/sealed.ts`](../server/sealed.ts), `aadFor`; [logins.md](logins.md), "Sealed tokens").
-
-The baseline: even with the phone, an approval hands the vault's whole token to the server for the seconds of the fetch ([logins.md](logins.md), "On-request vaults during an approval"). A server that is broken into at that moment reads that vault. Both variants are measured against that line.
-
-What a passkey changes, whichever page asks for it:
-
-- **Where the key lives.** The phone's and a Mac's keys never leave their secure hardware (the desktop app's key on Windows and Linux is kept by the operating system, above). A PRF output is handed to the page's JavaScript, and the key derived from it is in that page's memory during the approval. Whatever runs in that page (its own code, a browser extension allowed on that site, a script injected into it) can take it and open every box sealed to it, not only the one the request shows.
-- **Synced passkeys.** A passkey kept by a password manager or a browser account (iCloud Keychain, Google Password Manager) carries its PRF secret to every device of that account, so whoever controls that account can approve. A device-bound passkey (a security key, or a platform passkey that does not sync) does not. Open point: whether setup can tell the two apart and show it.
-- **User verification.** With `userVerification: "required"` an approval needs a fingerprint, a face or the device PIN; without it, a tap on a security key alone approves.
-- **Support.** PRF is missing on some browsers and authenticators. A silent fallback to something weaker there would not keep the properties below.
-
-The two variants differ in who serves that page:
-
-| | Variant 1: approval page from a fixed static origin | Variant 2: approval page served by the Dreamshift server |
-| --- | --- | --- |
-| Protects against | A server broken into before an approval taking more than the vault the request names: the passkey's RP ID is the static origin, so a page the server serves cannot use the passkey, and the page opens only the box of the named vault (the AAD binds each box to its purpose, person and vault). Someone who copies the stored boxes without the passkey. | Someone who copies the stored boxes without the passkey. Approvals without the person's fingerprint, face or PIN. |
-| Does not protect against | The server reading that one vault during the approval (the baseline). A made-up request that looks real (as with the phone). A change to the static origin or its deploy. Whatever else runs in the page (above). | A server broken into before an approval: it serves changed JavaScript, waits for the next approval and takes the derived key, so every vault sealed to that passkey, then and later. One PRF salt per vault only slows this down. A made-up request that looks real. |
-| Bound to one request? | To one vault, not to one request: boxes are sealed at setup, before any request exists, so the AAD cannot name one. | No. |
-| What the person sees | The server's text (chat, reason, sites), as for on-request vaults on the phone today; only which vault opens is bound by the box. | The server's text. |
-| New things to trust | The static origin and its deploy (the repository, the Pages account, the domain's DNS). A change there gives that origin's users what variant 2 gives a broken-into server. Named in #563: a build from a tagged commit, its hash published with the release, Subresource Integrity for every file it loads. | Nothing beyond the server. |
-| Which server it talks to | Must come from somewhere other than the server's word (a link is written by the server). Named in #563: paired once, kept in the page's own storage and shown on every approval. | The server that serves it. |
-| Forks and self-hosted installs | Need their own static origin and RP ID. | No change. |
-
-In both: cards, the Mac guard, connectors that ask you and SMS codes keep their device approvals. Removing a passkey drops the boxes sealed to it, but a server that was broken into may have copied them, so, as today, rotating the vault's service account is what takes access away. The conditions named in #563 for variant 2, if it is built: per vault, off by default, named "fingerprint required" rather than "on request", with the warning that if the server is broken into, everything in that vault can be taken at the next approval.
+Approving an on-request vault with a passkey in a browser instead of the phone app was discussed and closed as not planned ([#563](https://github.com/dreamshiftdev/dreamshift/issues/563), which holds the threat model of both variants). Approvals stay on a device that holds a key the server cannot read.
 
 ## Connectors that ask you
 

@@ -581,7 +581,7 @@ A server from before this has the units after its next update (`sudo /opt/taskde
   - `TASKDESK_CPU_WARN=90` — percent of CPU busy, averaged over a minute, at which the system status counts as high (`server/system.ts`).
   - `TASKDESK_MEM_WARN=80` — percent of memory used at which the low-memory warning starts (on macOS and Linux; on other platforms the warning only fires when this is set).
   - `TASKDESK_DISK_WARN_GB` — free disk below this many GB counts as low; unset means the smaller of 20 GB and 5% of the disk.
-  - `TASKDESK_CRASH_RETRIES=3` — how many times a chat retries by itself after a crash or a short-lived API/network failure before it waits for the person (`server/runner.ts`).
+  - `TASKDESK_CRASH_RETRIES=3` — how many times a chat retries by itself after a crash or a short-lived API/network failure before it waits for the person (`CRASH_RETRIES` in `server/turnfailure.ts`).
   - `TASKDESK_JUDGE_TIMEOUT_MS=180000` — how long the orchestrator may judge one stop (3 minutes); after that the person decides.
   - `TASKDESK_TERMINAL_GRACE_MS=600000` — how long a terminal with no client attached lives (10 minutes) before it is killed (`server/terminal.ts`).
   - `TASKDESK_EMAIL_POLL_MS` — how often the mail watcher checks for new mail: every 5 minutes when the server supports IDLE, every 30 seconds when it does not (`server/email.ts`).
