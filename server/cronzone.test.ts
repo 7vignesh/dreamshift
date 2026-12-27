@@ -137,14 +137,14 @@ test("a job keeps the app's zone; without one it follows the person's current zo
 
   // The person's app reports Los Angeles: the old job follows it at once; the one with its own zone keeps its time.
   const before = store.getTask(t.id)!.workflow!.jobs[0].nextRunAt;
-  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings', { timeZone: LA })).status, 200);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/time-zone', { timeZone: LA })).status, 200);
   assert.equal(getSettings().timeZone, LA);
   job = store.getTask(old.id)!.workflow!.jobs[0];
   assert.equal(jobZone(old, job), LA);
   assert.equal(new Intl.DateTimeFormat('en-US', { timeZone: LA, hour: 'numeric', hourCycle: 'h23' }).format(job.nextRunAt), '09');
   assert.equal(store.getTask(t.id)!.workflow!.jobs[0].nextRunAt, before);
   assert.equal(replanJobs(null), 0, 'nothing more to move');
-  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings', { timeZone: 'Mars/Base' })).status, 400);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/time-zone', { timeZone: 'Mars/Base' })).status, 400);
 
   // A job an agent makes now (no app zone in the request) keeps the person's current zone.
   const agent = store.createTask({ prompt: 'z', cwd: dir, model: 'opus' });
@@ -174,10 +174,10 @@ test('editing a cron without tz leaves a job following the person’s zone unpin
   const task = store.createTask({ prompt: 'Follow me', cwd: dir, model: 'opus' });
   addJob(task.id, { cron: '0 9 * * *', prompt: 'Follow me' });
   const jobId = store.getTask(task.id)!.workflow!.jobs[0].id;
-  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings', { timeZone: LA })).status, 200);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/time-zone', { timeZone: LA })).status, 200);
   assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${task.id}/name-job`, { jobId, cron: '0 7 * * *' })).status, 200);
   assert.equal(store.getTask(task.id)!.workflow!.jobs[0].tz, undefined);
-  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings', { timeZone: 'America/New_York' })).status, 200);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/time-zone', { timeZone: 'America/New_York' })).status, 200);
   assert.equal(jobZone(store.getTask(task.id)!, store.getTask(task.id)!.workflow!.jobs[0]), 'America/New_York');
   saveSettings({ timeZone: null });
 });
@@ -190,11 +190,11 @@ test('a paused job without its own zone follows a new zone too, and Resume runs 
   addJob(id, { cron: '0 9 * * *', prompt: 'Daily', title: 'Daily' });
   const job = () => store.getTask(id)!.workflow!.jobs[0];
   const post = async (path: string, body: Record<string, unknown>) => assert.equal((await callApi(LOCAL_CTX, 'POST', path, body)).status, 200);
-  await post('/api/settings', { timeZone: LA });
+  await post('/api/settings/time-zone', { timeZone: LA });
   assert.equal(iso(job().nextRunAt), '2026-12-14T17:00:00.000Z');
   await post(`/api/tasks/${id}/pause-job`, { jobId: job().id });
   // Moved to New York while paused: 9:00 there, not Los Angeles' old time.
-  await post('/api/settings', { timeZone: 'America/New_York' });
+  await post('/api/settings/time-zone', { timeZone: 'America/New_York' });
   assert.equal(iso(job().nextRunAt), '2026-12-14T14:00:00.000Z');
   assert.ok(job().paused);
   now = at('2026-12-14T13:00:00Z');
@@ -258,7 +258,7 @@ test("schedule tool: the same cron keeps the job's zone, and a job without one s
     const tool = dreamshiftTools(id, () => ({ ask: null, done: null }) as never).find((x) => x.name === 'schedule')!;
     return { job: () => store.getTask(id)!.workflow!.jobs[0], set: (prompt: string) => tool.handler({ cron, prompt, title: 'R' }) };
   };
-  const zone = async (timeZone: string) => assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings', { timeZone })).status, 200);
+  const zone = async (timeZone: string) => assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/time-zone', { timeZone })).status, 200);
 
   // Made while the person's zone is not known: it has no zone of its own.
   saveSettings({ timeZone: null });
@@ -294,7 +294,7 @@ test('timeLabel: a day in another year names its year (a yearly job), in the zon
 test('zoneForEdit: one rule for a new job and a new time; the app\'s zone wins, null follows the person, none keeps the job\'s own', async () => {
   const BER = 'Europe/Berlin';
   const NY = 'America/New_York';
-  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings', { timeZone: NY })).status, 200);
+  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/time-zone', { timeZone: NY })).status, 200);
   assert.equal(personZone(null), NY);
   // The app's zone wins, for a new job and for one with its own zone.
   assert.deepEqual(zoneForEdit(null, undefined, BER), { tz: BER, run: BER });

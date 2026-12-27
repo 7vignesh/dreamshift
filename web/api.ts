@@ -1476,7 +1476,7 @@ const rawApi = {
   openCreateServer: (provider?: string, size?: string) => call<{ ok: boolean; preset: { provider?: string; size?: string }; note: string }>('POST', '/api/setup/create-server', { provider, size }),
   settings: () => call<Settings>('GET', '/api/settings'),
   /** The app reports the person's time zone (server/cronzone.ts): their scheduled jobs run on its wall clock. */
-  setTimeZone: (timeZone: string) => call<Settings>('POST', '/api/settings', { timeZone }),
+  setTimeZone: (timeZone: string) => call<{ timeZone: string }>('POST', '/api/settings/time-zone', { timeZone }),
   /** The GitHub star prompt (StarPrompt.tsx): done = the person starred or closed it before. */
   githubStar: () => call<{ repo: string; done: 'dismissed' | 'starred' | null; starred: boolean }>('GET', '/api/github-star'),
   githubStarNow: () => call<{ ok: boolean; repo: string }>('POST', '/api/github-star', { action: 'star' }),

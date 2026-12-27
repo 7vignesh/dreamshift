@@ -130,8 +130,9 @@ test('the time zone report updates only the caller’s time zone', async () => {
   assert.equal((await callApi(agent, 'POST', route, { timeZone: 'Asia/Tokyo' })).status, 403);
   assert.equal(settings.getSettings('ana').timeZone, report.timeZone);
   assert.equal(settings.getSettings(null).timeZone, serverZone);
-  assert.equal((await callApi(caller, 'POST', '/api/settings', { timeZone: 'Asia/Tokyo' })).status, 200);
-  assert.equal(settings.getSettings('ana').timeZone, 'Asia/Tokyo');
+  // One way in: the general settings route does not set the time zone.
+  await callApi(caller, 'POST', '/api/settings', { timeZone: 'Asia/Tokyo' });
+  assert.equal(settings.getSettings('ana').timeZone, report.timeZone);
 });
 
 test('keybindings API asks before taking a key another action uses, like Settings on the web', async () => {
