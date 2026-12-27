@@ -87,6 +87,7 @@ test('dates for the tools: a day, a time, the end of a day, junk refused', () =>
   assert.equal(parseWhen('2026-12-03 18:30'), at('2026-12-03T18:30'));
   assert.equal(parseWhen('2026-12-03', true), at('2026-12-04T00:00') - 1);
   assert.equal(parseWhen('2026-12-03T18:30'), at('2026-12-03T18:30'));
+  assert.equal(parseWhen('2026-12-03 9:05'), at('2026-12-03T09:05'));
   assert.equal(parseWhen(undefined), undefined);
   assert.throws(() => parseWhen('yesterday'), /Not a date/);
   // Out-of-range fields roll over inside new Date instead of failing; they are refused too.

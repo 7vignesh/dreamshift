@@ -42,3 +42,5 @@ State files of fresh runs live in `~/.taskdesk/workflow-state/<task>-<job>.md` (
 Gate results (`server/schedgate.ts`, tested): one `skipped` check decides for both `gateDecision` (run or not) and `gateFailure` (care log): exit 1 without a timeout, or a `TASKDESK_SKIP` line even after a timeout. When the output passes 64 KB, `gateResult` keeps only the end and remembers a skip line it cut off as `skipLine`; it never writes a made-up line into the output.
 
 Daylight saving time in `nextCron` (`server/cronzone.ts`, tested in `cronzone.test.ts`): one rule, no special cases. Walk the wall clock and turn the first match into its first instant (`instantOf`): a skipped 2:30 runs at 3:30 when it was planned before the jump, the next day when planned after it; a time shown twice runs once, so an interval job does not run again in the repeated hour. Several times inside one skipped window (a 30-minute zone like Lord Howe) may lose one run that night: accepted, two nights a year. No further DST special cases.
+
+The job with a given cron that is not a goal check: `jobWithCron` in `server/addjob.ts`, used by `addJob` and the `schedule` tool alike.

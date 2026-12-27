@@ -21,6 +21,9 @@ import { stopTaskDevServers } from './devservers.ts';
 import { stopRunAs, unitForTask } from './runas.ts';
 import { TAKEOVER_NO, TAKEOVER_YES } from '../web/takeover.ts';
 
+/** A turn runs or is being placed: a handover waits for it. */
+const busyNow = (t: Pick<Task, 'id' | 'busy'>) => !!t.busy || isRunning(t.id) || isPlacing(t.id);
+
 type Fail = { error: string; status: number };
 const fail = (status: number, error: string): Fail => ({ status, error });
 /** Only a person's own click (the app, the phone): no agent, also not one acting for the person. */
@@ -116,7 +119,7 @@ export function takeHandover(ctx: Ctx, task: Task): { owner: string; cwd: string
     return fail(409, 'The offer is out of date: you are no longer on the Bot’s team.');
   }
   // It works now: the click counts, and it moves when its turn ends (afterTurnHandover).
-  if (task.busy || isRunning(task.id) || isPlacing(task.id)) {
+  if (busyNow(task)) {
     updateTask(task.id, { ownerOffer: { ...o, taken: true, ...(task.bot ? { bot: true } : {}) } });
     syncOfferCard(task.id);
     activity(task.id, 'schedule', `${getPerson(o.to)?.name ?? o.to} takes it over: it moves when this turn ends`, { by: byOf(ctx, task.id) });
@@ -181,7 +184,7 @@ function moveBot(task: Task, from: string, to: string, ctx: Ctx | null, routeQue
       if (t.owner !== from) continue;
       queue.push(t.id);
       if (t.status === 'archived') continue;
-      if (t.busy || isRunning(t.id) || isPlacing(t.id)) {
+      if (busyNow(t)) {
         updateTask(t.id, { ownerOffer: { to, from, at: Date.now(), taken: true } });
         later++;
       } else {
@@ -199,7 +202,7 @@ export function afterTurnHandover(taskId: string): void {
   const t = getTask(taskId);
   const o = t?.ownerOffer;
   // A turn that still waits for its place (a message sent as this one ended) runs first, as the old owner.
-  if (!t || !o?.taken || t.busy || isRunning(taskId) || isPlacing(taskId)) return;
+  if (!t || !o?.taken || busyNow(t)) return;
   if (t.owner !== o.from) return void updateTask(taskId, { ownerOffer: null });
   // A task that went along with its Bot moves as it is (also when it is a Bot itself); only the Bot taken itself goes on.
   if (!o.bot || !t.bot) return void moveWithSides(t, o.from, o.to, null);
@@ -220,7 +223,7 @@ function moveWithSides(task: Task, from: string, to: string, ctx: Ctx | null): s
 function moveSides(mainId: string, from: string, to: string, ctx: Ctx | null) {
   for (const s of listTasks()) {
     if (s.sideOf !== mainId || s.owner !== from) continue;
-    if (s.busy || isRunning(s.id) || isPlacing(s.id)) {
+    if (busyNow(s)) {
       updateTask(s.id, { ownerOffer: { to, from, at: Date.now(), taken: true } });
       syncOfferCard(s.id);
     } else moveTask(s, from, to, ctx);

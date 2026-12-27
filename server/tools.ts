@@ -42,8 +42,9 @@ import { approvedOption, parseApproval, renewOption } from './approval.ts';
 import { deriveWatch, parseWatch, type CardWatch, type DerivedWatch } from './cardwatch.ts';
 import { askBeforeAnswer, cardNeedsText, closableAsks, questionOnlyDone, closeAsk, openAsks, orchestrate, placeMedia, send } from './runner.ts';
 import { jobConnectors } from './schedgate.ts';
-import { addJob, checkCron, normalizeCron } from './addjob.ts';
+import { addJob, checkCron, jobWithCron, normalizeCron } from './addjob.ts';
 import { metrics } from './goaltypes.ts';
+import { cleanDue } from '../web/todos.ts';
 import { workText } from './worklist.ts';
 import { can, deniedMessage, isAdmin, personHome } from './authz.ts';
 import { proposeSplit } from './streams.ts';
@@ -768,11 +769,7 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
       },
       async (args) => {
         // Calling it again with the same cron updates that job: fields not given keep their current values.
-        // Match addJob: a goal check at the same time is a separate job.
-        const task = getTask(taskId);
-        const goalIds = new Set(metrics(task?.bot).map((g) => g.id));
-        const cron = normalizeCron(args.cron);
-        const old = task?.workflow?.jobs.find((j) => !goalIds.has(j.id) && normalizeCron(j.cron) === cron);
+        const old = jobWithCron(getTask(taskId), args.cron);
         const gate = args.gate !== undefined ? args.gate.trim() || undefined : old?.gate;
         const c = checkCron(args.cron, gate);
         if (!c.ok && c.why === 'invalid') return text('Invalid cron. Use 5 fields: minute hour day-of-month month day-of-week.', true);
@@ -1196,15 +1193,13 @@ export function pageRow(taskId: string, url: string, label: string, where: 'loca
 export function parseWhen(v: string | undefined, end = false, tz?: string | null): number | undefined {
   if (!v?.trim()) return undefined;
   const bad = () => new Error(`Not a date: "${v}" (use 2026-12-03 or 2026-12-03 18:30)`);
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(v.trim());
-  if (!m) throw bad();
-  const [y, mo, d, h, mi] = m.slice(1).map((x) => (x === undefined ? undefined : Number(x)));
-  // Date.UTC rolls out-of-range fields over instead of failing (2026-02-31 → Mar 3, 25:10 → 1:10 next
-  // day); a field that moved means the caller reads a silently shifted range, so it is refused too.
-  const dt = new Date(Date.UTC(y!, mo! - 1, d!, h ?? 0, mi ?? 0));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo! - 1 || dt.getUTCDate() !== d || dt.getUTCHours() !== (h ?? 0) || dt.getUTCMinutes() !== (mi ?? 0)) throw bad();
-  if (h !== undefined || !end) return instantAt(dt.getTime(), tz);
-  return instantAt(dt.getTime() + 86_400_000, tz) - 1;
+  // The to-do due check (cleanDue) also refuses impossible dates and times (2026-02-31, 25:10).
+  const due = cleanDue(v.trim().replace(/^(\S+)[ T](\d):/, '$1T0$2:').replace(' ', 'T'));
+  if (!due) throw bad();
+  const [y, mo, d, h, mi] = due.split(/[-T:]/).map(Number);
+  const wall = Date.UTC(y, mo - 1, d, h ?? 0, mi ?? 0);
+  if (h !== undefined || !end) return instantAt(wall, tz);
+  return instantAt(wall + 86_400_000, tz) - 1;
 }
 
 /** `cwd` with a home-dir prefix shown as `~`; a home-dir string mid-path is left alone. */

@@ -652,3 +652,15 @@ test('agentTodos: an agent that assigns a to-do by display name meets that perso
     saveSettings({ agentTodos: 'ask' }, 'ann');
   }
 });
+
+test('personByRef: a person by id, else by name or git email, any case, spaces at the ends ignored', () => {
+  const person = (id: string, name: string, email: string) => ({ id, name, git: { name, email } }) as Parameters<typeof issues.personByRef>[0][number];
+  const people = [person('ann', 'Ann Lee', 'ann@example.com'), person('bob', ' Bob Marsh', 'bob@example.com')];
+  assert.equal(issues.personByRef(people, 'bob')?.id, 'bob');
+  assert.equal(issues.personByRef(people, 'BOB')?.id, 'bob');
+  assert.equal(issues.personByRef(people, '  ann lee ')?.id, 'ann');
+  assert.equal(issues.personByRef(people, 'bob marsh')?.id, 'bob');
+  assert.equal(issues.personByRef(people, 'Ann@Example.com')?.id, 'ann');
+  assert.equal(issues.personByRef(people, 'carl'), undefined);
+  assert.equal(issues.personByRef(people, ''), undefined);
+});

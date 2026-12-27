@@ -8,8 +8,7 @@ import { getEvents, listTasks, patchEvent, type ChatEvent, type Task } from './s
 import { isMultiplayer, listPeople } from './people.ts';
 import { dueZone, personZone } from './cronzone.ts';
 import { dueFires, pastFires, remindLabel, type Fire } from '../web/todos.ts';
-import { clip } from '../web/imagerefs.ts';
-import { addGroup as addIssueGroup, addIssue, allGroups, allIssues, findIssue, issueZone, listIssues, meOf, myTodos, remindsWhom, removeGroup as removeIssueGroup, removeIssue, resetIssuesCache, saveFired, updateGroup as updateIssueGroup, updateIssue, type Group, type Issue } from './issues.ts';
+import { addGroup as addIssueGroup, addIssue, allGroups, allIssues, findIssue, issueZone, listIssues, meOf, myTodos, remindsWhom, removeGroup as removeIssueGroup, removeIssue, resetIssuesCache, saveFired, text, updateGroup as updateIssueGroup, updateIssue, type Group, type Issue } from './issues.ts';
 
 // The to-dos are issues now (server/issues.ts): "my to-dos" are the issues a person does themselves. These calls keep
 // the to-do API (/api/todos, the phone apps, the agents' `api` calls) as it was.
@@ -72,8 +71,6 @@ function cardGroup(person: string | null, v: unknown, names: boolean): { id: str
   if (g) return { id: g.id };
   return { error: names ? `No group "${String(v)}". Groups: ${groups.map((x) => x.name).join(', ') || 'none yet'}.` : `No group "${String(v)}".` };
 }
-
-const text = (v: unknown, max: number) => (typeof v === 'string' ? clip(v.replace(/\r/g, '').trim(), max) : '');
 
 /** The fields a card to-do can get (text, group, due, remind). */
 function fieldsOf(person: string | null, body: Record<string, unknown>, names: boolean): { error?: string; set: { text?: string; group?: string | null; due?: string | null; remind?: number[] } } {

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { linearKeyFor } from './linear.ts';
-import { importIssues, importedCount, openImported, type ImportedIssue } from './issues.ts';
+import { importIssues, importedCount, openImported, personByRef, type ImportedIssue } from './issues.ts';
 import { DATA_DIR } from './store.ts';
 import { getPerson, isMultiplayer, listPeople, type Person } from './people.ts';
 import { githubLogin, githubLoginNow } from './github.ts';
@@ -535,8 +535,8 @@ function personByCell(): (cell: string) => string | null {
   if (!isMultiplayer()) return (c) => (c.trim() ? 'me' : null);
   const people = listPeople();
   return (cell) => {
-    for (const part of cell.split(/[,;]/).map((x) => x.trim().toLowerCase()).filter(Boolean)) {
-      const p = people.find((x) => x.git.email.toLowerCase() === part || x.name.toLowerCase() === part || x.id === part);
+    for (const part of cell.split(/[,;]/).map((x) => x.trim()).filter(Boolean)) {
+      const p = personByRef(people, part);
       if (p) return p.id;
     }
     return null;

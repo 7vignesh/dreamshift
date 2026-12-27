@@ -13,7 +13,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DATA_DIR, broadcast, eventsLoaded, getEvents, getTask, listTasks, onChange, patchEvent, type ChatEvent, type Task } from './store.ts';
 import { setAside } from './setaside.ts';
-import { isMultiplayer, listPeople } from './people.ts';
+import { isMultiplayer, listPeople, type Person } from './people.ts';
 import { dueZone, personZone } from './cronzone.ts';
 import { cleanDue, cleanGroupName, nextColor, pastFires, type Zone } from '../web/todos.ts';
 import { blockState, byIdOf, cleanLabel, groupKeyFor, ISSUE_STATUSES, makesLoop, type IssueStatus } from '../web/issues.ts';
@@ -298,7 +298,14 @@ export const issuesOfTask = (taskId: string) => load().issues.filter((i) => i.ag
 
 // ---------- writing ----------
 
-const text = (v: unknown, max: number) => (typeof v === 'string' ? clip(v.replace(/\r/g, '').trim(), max) : '');
+/** A text field from a request: no carriage returns, trimmed, at most `max` characters; '' for anything else. */
+export const text = (v: unknown, max: number) => (typeof v === 'string' ? clip(v.replace(/\r/g, '').trim(), max) : '');
+
+/** The person a reference names: their id, else their name or git email (any case, spaces at either end ignored). */
+export function personByRef(people: Person[], ref: string): Person | undefined {
+  const r = ref.trim().toLowerCase();
+  return people.find((x) => x.id === ref || x.id === r) ?? people.find((x) => x.name.trim().toLowerCase() === r || (!!r && x.git.email.toLowerCase() === r));
+}
 const isTaskId = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v);
 
 /** The fields an issue can get from a request; only the ones given. `title` is the same as `text`. `was`: the issue it changes. */
@@ -337,7 +344,7 @@ function fieldsOf(f: File, me: string, body: Record<string, unknown>, was?: Issu
     else if (a === 'me' || a === 'self') set.assignee = me;
     else {
       const people = isMultiplayer() ? listPeople() : [];
-      const p = people.find((x) => x.id === a) ?? people.find((x) => x.name.toLowerCase() === String(a).trim().toLowerCase());
+      const p = personByRef(people, String(a));
       if (!p) return { error: `No person "${String(a)}". Use "me", "agent", null${people.length ? ` or one of ${people.map((x) => x.id).join(', ')}` : ''}.`, set };
       set.assignee = p.id;
     }
@@ -462,8 +469,7 @@ export function agentTodoRefusal(me: string, before: Pick<Issue, 'assignee'> | u
     const raw = todoOwnerOf(assignee, me);
     if (!raw) return null;
     const people = isMultiplayer() ? listPeople() : [];
-    const p = people.find((x) => x.id === raw) ?? people.find((x) => x.name.trim().toLowerCase() === raw.trim().toLowerCase());
-    return p?.id ?? raw;
+    return personByRef(people, raw)?.id ?? raw;
   };
   const was = before ? ownerOf(before.assignee) : null;
   if (was) owners.add(was);
