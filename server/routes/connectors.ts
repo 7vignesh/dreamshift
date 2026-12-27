@@ -286,7 +286,7 @@ export function register(router: Router) {
         return false;
       }
       // Single user: reading connectors/rules is fine for an agent, changing them is the person's own click.
-      if (method !== 'GET' && byAgent(ctx)) return json(res, 403, { error: 'Only the person changes connectors, keys and folder rules here, in Settings �?� Connectors.' });
+      if (method !== 'GET' && byAgent(ctx)) return json(res, 403, { error: 'Only the person changes connectors, keys and folder rules here, in Settings › Connectors.' });
       // Connectors per folder: which MCP servers the sessions in a folder get.
       const servers = DEMO ? DEMO_SERVERS : userServers();
       if (method === 'GET') return json(res, 200, { ...getSettings().mcp, servers });
