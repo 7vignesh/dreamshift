@@ -12,7 +12,7 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import { getDomain, getPublicSuffix } from 'tldts';
 import { internalAddress } from './netaddr.ts';
-import { outlookHeadAt, quoteHeadAt, WHEN } from '../kit/lib/quotehead.mjs';
+import { ORIGINAL_MESSAGE, outlookHeadAt, quoteHeadAt, sentFromAt, WHEN } from '../kit/lib/quotehead.mjs';
 import { clip } from '../web/imagerefs.ts';
 import { isSignoff } from '../web/mailview.ts';
 import { ImapFlow } from 'imapflow';
@@ -144,21 +144,17 @@ function attribAt(lines: string[], i: number): number {
 }
 /** A line below which the mail is no longer the person's message: a signature ("-- "), an earlier or forwarded mail. */
 const SIG = /^-- ?$/;
-/** In any language a phrase between dashes is one too: "-----Mensaje original-----", "---------- Mesaj redirecționat ---------". */
-const SEPARATOR = /^(-{2,}\s*(Original Message|Ursprüngliche Nachricht|Forwarded message|Weitergeleitete Nachricht)\s*-{2,}|-{4,}\s*\p{L}[^-]{0,60}?\s*-{4,}|_{10,}|Begin forwarded message:|Anfang der weitergeleiteten Nachricht:)\s*$/iu;
+/** A reply's line above the earlier mail (`ORIGINAL_MESSAGE`, shared with the Inbox), a forward's, and in any language a
+ *  phrase between dashes: "---------- Mesaj redirecționat ---------". */
+const FORWARD_OR_RULE = /^(-{2,}\s*(Forwarded message|Weitergeleitete Nachricht)\s*-{2,}|-{4,}\s*\p{L}[^-]{0,60}?\s*-{4,}|_{10,}|Begin forwarded message:|Anfang der weitergeleiteten Nachricht:)\s*$/iu;
+const isSeparator = (l: string) => ORIGINAL_MESSAGE.test(l) || FORWARD_OR_RULE.test(l);
 const isQuote = (l: string) => /^>/.test(l);
-/**
- * "Sent from my iPhone" and the like, that mail apps add at the end, in the app's languages. In Spanish and French also the
- * apps that name themselves ("Enviado desde Outlook para iOS", "Envoyé à partir de Outlook pour iOS"), each in full:
- * "Enviado desde la oficina" can be the person's own line.
- */
-const SENT_FROM = /^(sent from (my )?|von meinem |gesendet von |enviado desde (mi |outlook para |yahoo mail |correo(<[^\s<>]*>)? para windows)|envoyé (de mon |depuis (mon |yahoo mail )|à partir de (outlook pour |courrier(<[^\s<>]*>)? pour windows))|(télécharger|obtenir) outlook pour (ios|android)\s*(<[^\s<>]*>)?$|get outlook for )/i;
 /** Outlook's header fields of a quoted or forwarded mail, in any language by their shape: a short label and ":" ("From:", "Asunto:", "De :"). */
 const FIELD = /^\p{L}[\p{L} ]{0,20}\s?:\s/u;
 /**
  * Apple Mail's forward in any language by its shape: a short line ending with ":" ("Begin forwarded message:", and the
  * same in French or Spanish), then the forwarded mail's header fields, at least three, the first naming an <address>
- * and one with a date and a time (`WHEN`). Its words are only known in English and German (`SEPARATOR`).
+ * and one with a date and a time (`WHEN`). Its words are only known in English and German (`FORWARD_OR_RULE`).
  */
 function forwardAt(lines: string[], i: number): boolean {
   if (!/^\p{L}[\p{L}\p{M}' ]{2,60}\s?:\s*$/u.test(lines[i] ?? '')) return false;
@@ -179,13 +175,13 @@ const tidy = (lines: string[]) => lines.join('\n').replace(/\n{3,}/g, '\n\n').tr
  */
 function dropOwnQuote(rest: string[], sent: string[]): string[] {
   if (!sent.length) return rest;
-  const q = rest.findIndex((l, i) => SEPARATOR.test(l) || attribAt(rest, i) > 0 || isQuote(l) || outlookHeadAt(rest, i));
+  const q = rest.findIndex((l, i) => isSeparator(l) || attribAt(rest, i) > 0 || isQuote(l) || outlookHeadAt(rest, i));
   if (q < 0) return rest;
   let i = q;
   while (i < rest.length) {
     const a = attribAt(rest, i);
     if (a) i += a;
-    else if (SEPARATOR.test(rest[i]) || FIELD.test(rest[i]) || !rest[i].trim()) i++;
+    else if (isSeparator(rest[i]) || FIELD.test(rest[i]) || !rest[i].trim()) i++;
     else break;
   }
   const quoted = isQuote(rest[i] ?? '');
@@ -209,7 +205,7 @@ function dropOwnQuote(rest: string[], sent: string[]): string[] {
       body.push(inner);
     } else {
       // Outlook quotes without "> ": an older mail below starts with its own separator or From line.
-      if (SEPARATOR.test(l) || /^(from|von):\s/i.test(l)) break;
+      if (isSeparator(l) || /^(from|von):\s/i.test(l)) break;
       body.push(l);
     }
   }
@@ -228,7 +224,7 @@ export function splitMail(mail: string, sent: string[] = []): { text: string; ow
   const lines = mail.replace(/\r/g, '').split('\n');
   // Outlook's header of the earlier mail without a separator above it (`outlookHeadAt`, as the Inbox reads it): the
   // earlier mail starts there.
-  const hard = lines.findIndex((l, i) => SIG.test(l) || SEPARATOR.test(l) || forwardAt(lines, i) || outlookHeadAt(lines, i));
+  const hard = lines.findIndex((l, i) => SIG.test(l) || isSeparator(l) || forwardAt(lines, i) || outlookHeadAt(lines, i));
   const head = hard < 0 ? lines : lines.slice(0, hard);
   const tail = hard < 0 ? [] : lines.slice(hard);
   // The person's text ends with its last typed line: quotes and attributions below it belong to the rest, the ones
@@ -239,13 +235,9 @@ export function splitMail(mail: string, sent: string[] = []): { text: string; ow
   let body = head.slice(0, last + 1);
   const below = head.slice(last + 1);
   // "Sent from my iPhone" at the end of the text: the mail app's, not the person's.
-  let trailer: string[] = [];
-  for (let k = body.length - 1; k > 0; k--) {
-    if (!body[k].trim()) continue;
-    if (!SENT_FROM.test(body[k].trim())) break;
-    trailer = body.slice(k);
-    body = body.slice(0, k);
-  }
+  const end = sentFromAt(body);
+  const trailer = body.slice(end);
+  body = body.slice(0, end);
   const attribs = new Set<number>();
   body.forEach((_l, i) => {
     const a = attribAt(body, i);

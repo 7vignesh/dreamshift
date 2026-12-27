@@ -11,7 +11,7 @@
 // Tokens stay in this process (a cached Google access token in ~/.cache/taskdesk/inbox-sync, mode 600); nothing logs them.
 import fs from 'node:fs'
 import path from 'node:path'
-import { outlookHeadAt, quoteHeadAt } from './quotehead.mjs'
+import { ORIGINAL_MESSAGE, outlookHeadAt, quoteHeadAt, sentFromAt } from './quotehead.mjs'
 import { getSecret } from './secrets.mjs'
 import { emailOf, googleAccount, tokenFile } from './signin.mjs'
 import { CACHE_DIR, CONFIG_DIR, fill, readJson, writeJson } from './util.mjs'
@@ -363,7 +363,7 @@ export function stripQuoted(text) {
     const next = (lines[i + 1] ?? '').trim()
     const two = `${l.trimEnd()} ${next}`
     if (/^\s*(On|Am)\s/.test(l) && !next.startsWith('>') && /@/.test(two) && QUOTE_HEAD.test(two)) break
-    if (/^\s*-{2,}\s*(Original Message|Ursprüngliche Nachricht)\s*-{2,}/i.test(l)) break
+    if (ORIGINAL_MESSAGE.test(l)) break
     if (outlookHeadAt(lines, i)) {
       // The line of underscores that Outlook puts above the header goes with it.
       while (out.length && !out.at(-1).trim()) out.pop()
@@ -380,7 +380,8 @@ export function stripQuoted(text) {
     }
     out.push(l)
   }
-  return out.join('\n').trim()
+  // "Sent from my iPhone" at the end: the mail app's, not the person's (as the Email channel reads it).
+  return out.slice(0, sentFromAt(out)).join('\n').trim()
 }
 
 const SKIP = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL'] // automatic mail

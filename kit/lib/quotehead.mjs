@@ -54,3 +54,26 @@ export function outlookHeadAt(lines, i) {
   }
   return false
 }
+
+/** The line a mail app writes above the earlier mail in a reply, in the app's languages: "-----Original Message-----",
+ *  "-----Ursprüngliche Nachricht-----", "-----Mensaje original-----", "-----Message d'origine-----". */
+export const ORIGINAL_MESSAGE = /^\s*-{2,}\s*(Original Message|Ursprüngliche Nachricht|Mensaje original|Message d['’]origine)\s*-{2,}/i
+
+/**
+ * "Sent from my iPhone" and the like, that mail apps add at the end, in the app's languages. In Spanish and French also the
+ * apps that name themselves ("Enviado desde Outlook para iOS", "Envoyé à partir de Outlook pour iOS"), each in full:
+ * "Enviado desde la oficina" can be the person's own line.
+ */
+export const SENT_FROM = /^(sent from (my )?|von meinem |gesendet von |enviado desde (mi |outlook para |yahoo mail |correo(<[^\s<>]*>)? para windows)|envoyé (de mon |depuis (mon |yahoo mail )|à partir de (outlook pour |courrier(<[^\s<>]*>)? pour windows))|(télécharger|obtenir) outlook pour (ios|android)\s*(<[^\s<>]*>)?$|get outlook for )/i
+
+/** Where the mail app's lines at the end of `lines` start (`SENT_FROM`, blank lines between them), or `lines.length`
+ *  when there are none. The first line never counts: a mail that is only "Sent from my iPhone" keeps it. */
+export function sentFromAt(lines) {
+  let at = lines.length
+  for (let k = lines.length - 1; k > 0; k--) {
+    if (!lines[k].trim()) continue
+    if (!SENT_FROM.test(lines[k].trim())) break
+    at = k
+  }
+  return at
+}

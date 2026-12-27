@@ -1612,3 +1612,16 @@ for (const list of ['ul', 'ol']) {
     assert.equal(s.bodyOf(mail(`Seats: 12<${list}><li>3 assigned</li></${list}>`)), text)
   })
 }
+
+test('stripQuoted: the reply line above the earlier mail and the mail app\'s end line, in the app\'s languages (as the Email channel)', () => {
+  for (const sep of ['-----Original Message-----', '-----Ursprüngliche Nachricht-----', '-----Mensaje original-----', "-----Message d'origine-----"]) {
+    assert.equal(s.stripQuoted(`Gracias.\n\n${sep}\nFrom: Jane\nOld mail`), 'Gracias.', sep)
+  }
+  for (const end of ['Sent from my iPhone', 'Von meinem iPhone gesendet', 'Enviado desde mi iPhone', 'Envoyé de mon iPhone']) {
+    assert.equal(s.stripQuoted(`Passt.\n\n${end}`), 'Passt.', end)
+  }
+  // A forward keeps what it forwards; a line of the person's own that only starts like an app's stays.
+  assert.equal(s.stripQuoted('FYI\n\n---------- Forwarded message ---------\nFrom: Jane\nHi'), 'FYI\n\n---------- Forwarded message ---------\nFrom: Jane\nHi')
+  assert.equal(s.stripQuoted('Hola\n\nEnviado desde la oficina de Bob'), 'Hola\n\nEnviado desde la oficina de Bob')
+  assert.equal(s.stripQuoted('Sent from my iPhone'), 'Sent from my iPhone')
+})
