@@ -150,13 +150,13 @@ export function buildReport(input) {
     if (l.exe) publicExe.set(`exe:${l.exe}`, label);
     if (l.pkg) publicExe.set(`pkg:${l.pkg}`, label);
   }
-  const imagePublic = new Map(); // image → [container names that publish publicly]
-  const imageOwners = new Map();
-  for (const c of containers) {
-    c.public = containerPublic(c, openPorts);
-    if (c.public) imagePublic.set(c.image, [...(imagePublic.get(c.image) ?? []), c.name]);
-    imageOwners.set(c.image, [...new Set([...(imageOwners.get(c.image) ?? []), c.owner])]);
-  }
+  for (const c of containers) c.public = containerPublic(c, openPorts);
+  // scan.sh scans an image once, under the first name it sees. Containers that run the same image under another tag
+  // have the same id, so they count for its findings too.
+  const containersOf = (image) => {
+    const ids = new Set(containers.filter((c) => c.image === image && c.id && c.id !== '-').map((c) => c.id));
+    return containers.filter((c) => c.image === image || ids.has(c.id));
+  };
 
   const groups = new Map();
   const kernel = { running: host.running, newest: host.newest, cves: new Set(), kev: new Set(), critical: 0, fixed: new Set() };
@@ -201,8 +201,10 @@ export function buildReport(input) {
     const id = fid(g.kind, g.image ?? '', g.target, g.pkg, g.installed);
     let exposed = false;
     let why = '';
+    const running = g.kind === 'image' ? containersOf(g.image) : [];
+    const tags = [...new Set(running.map((c) => c.image))];
     if (g.kind === 'image') {
-      const names = imagePublic.get(g.image) ?? [];
+      const names = running.filter((c) => c.public).map((c) => c.name);
       exposed = names.length > 0;
       why = exposed ? `container ${names.slice(0, 3).join(', ')} publishes a port on a public address` : 'no container of this image publishes a public port';
     } else {
@@ -226,7 +228,8 @@ export function buildReport(input) {
     findings.push({
       id,
       kind: g.kind,
-      ...(g.image ? { image: g.image, owners: imageOwners.get(g.image) ?? [] } : {}),
+      ...(g.image ? { image: g.image, owners: [...new Set(running.map((c) => c.owner))] } : {}),
+      ...(tags.length > 1 ? { images: tags } : {}), // every name it runs under, for the broker's stop-container
       target: g.target.slice(0, 300),
       pkg: g.pkg.slice(0, 120),
       installed: g.installed.slice(0, 80),

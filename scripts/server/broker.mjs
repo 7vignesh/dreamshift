@@ -170,7 +170,7 @@ export function decide(req, ctx) {
       }
       if (!c) return refuse('no such running container');
       if (bot) {
-        const e = emergencyFor(ctx, (f) => f.kind === 'image' && f.image === c.image);
+        const e = emergencyFor(ctx, (f) => f.kind === 'image' && (f.images ?? [f.image]).includes(c.image));
         if (!e) return refuse('the bot stops a container only for a known exploited vulnerability the internet reaches; it belongs to someone, ask them');
         return { ok: true, message: `container ${name} (${owner}) stopped: ${e.kev.join(', ')} (known exploited) in ${c.image}, reachable from the internet`, run: [[...cmd, 'stop', name]], undo: { action: 'start-container', args: { name, owner } }, emergency: { cves: e.kev, finding: e.id } };
       }
