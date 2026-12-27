@@ -8,8 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The to-do import's file text: every case of web/csvtext.cases.json (the test resources include web/), the cases
- *  web/csvtext.test.ts and ios/DreamshiftTests/CsvTextTests.swift run too. */
+/** The to-do import's file text: every case of web/csvtext.cases.json (the test resources include web/), with the
+ *  case's languages, the cases web/csvtext.test.ts and ios/DreamshiftTests/CsvTextTests.swift run too. */
 class CsvTextTest {
     private val cases = Json.parseToJsonElement(javaClass.classLoader!!.getResource("csvtext.cases.json")!!.readText()).jsonObject
 
@@ -21,7 +21,8 @@ class CsvTextTest {
             val o = c.jsonObject
             val hex = o["hex"]!!.jsonPrimitive.content
             val bytes = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
-            assertEquals(o["name"]!!.jsonPrimitive.content, o["text"]!!.jsonPrimitive.content, CsvText.decode(bytes))
+            val languages = o["languages"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+            assertEquals(o["name"]!!.jsonPrimitive.content, o["text"]!!.jsonPrimitive.content, CsvText.decode(bytes, languages))
         }
     }
 }

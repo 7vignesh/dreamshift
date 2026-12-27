@@ -321,6 +321,12 @@ test('a CSV that is not UTF-8 reads as Windows-1252, as Excel on Windows saves i
   assert.deepEqual(populatedPreviewRows(await documentPage('csv', 'kunden.csv', csv, '')), [['Name', 'Ort', 'Betrag'], ['Müller', 'Köln', '12,50 €']]);
 });
 
+test('a Shift_JIS CSV reads as Japanese for a viewer whose language is Japanese, and as Windows-1252 for others', async () => {
+  const csv = Buffer.from('96bc914f2c8fea8f8a0a8e5293632c938c8b9e', 'hex'); // "名前,場所\n山田,東京" as Excel on a Japanese Windows saves it
+  assert.deepEqual(populatedPreviewRows(await documentPage('csv', 'list.csv', csv, '', ['ja-JP', 'en'])), [['名前', '場所'], ['山田', '東京']]);
+  assert.notDeepEqual(populatedPreviewRows(await documentPage('csv', 'list.csv', csv, '')), [['名前', '場所'], ['山田', '東京']]);
+});
+
 test('CSV preview keeps decimal commas in semicolon-separated amounts', async () => {
   const csv = 'Price;Tax;Total\n10,00;1,10;11,10\n20,00;2,20;22,20\n30,00;3,30;33,30\n40,00;4,40;44,40\n';
   assert.equal(guessSep(csv), ';');

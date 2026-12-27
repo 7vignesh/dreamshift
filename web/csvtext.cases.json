@@ -7,6 +7,21 @@
     { "name": "Windows-1252 quotes and dashes", "hex": "93476f942096206e6f77", "text": "“Go” – now" },
     { "name": "UTF-16 little endian with its mark (Excel's Unicode Text)", "hex": "fffe54006900090044006f000a00fc00", "text": "Ti\tDo\nü" },
     { "name": "UTF-16 big endian with its mark", "hex": "feff005400690009004400fc", "text": "Ti\tDü" },
-    { "name": "empty file", "hex": "", "text": "" }
+    { "name": "empty file", "hex": "", "text": "" },
+    { "name": "Shift_JIS with Japanese preferred (Excel on a Japanese Windows)", "hex": "835e83438367838b2c8afa8cc00a8b8d93fb82f0948382a42c96be93fa", "languages": ["ja-JP", "en-US"], "text": "タイトル,期限\n牛乳を買う,明日" },
+    { "name": "GB18030 with Chinese preferred", "hex": "b1eacce22cbdd8d6b90ac2f2c5a3c4cc2cc3f7ccec", "languages": ["zh-CN"], "text": "标题,截止\n买牛奶,明天" },
+    { "name": "Big5 with Traditional Chinese preferred", "hex": "bcd0c3442cba49a4ee0ab652a4fba5a42ca9faa4d1", "languages": ["zh-TW", "en"], "text": "標題,截止\n買牛奶,明天" },
+    { "name": "EUC-KR with Korean preferred", "hex": "c1a6b8f12cb1e2c7d10abfecc0af20bbe7b1e22cb3bbc0cf", "languages": ["ko-KR"], "text": "제목,기한\n우유 사기,내일" },
+    { "name": "the second language's code page when the first has none", "hex": "c1a6b8f12cb1e2c7d10abfecc0af20bbe7b1e22cb3bbc0cf", "languages": ["en-US", "ko"], "text": "제목,기한\n우유 사기,내일" },
+    { "name": "Shift_JIS without a Japanese preference stays Windows-1252", "hex": "93fa967b", "languages": ["en-US"], "text": "“ú–{" },
+    { "name": "a German Windows-1252 file with Japanese preferred stays Windows-1252", "hex": "5469746c653b4475650a4dfc6c6c65722066fc722053747261df653b3031", "languages": ["ja-JP"], "text": "Title;Due\nMüller für Straße;01" },
+    { "name": "a German Windows-1252 file with Chinese preferred stays Windows-1252", "hex": "5469746c653b4475650a4dfc6c6c65722066fc722053747261df653b3031", "languages": ["zh-CN"], "text": "Title;Due\nMüller für Straße;01" },
+    { "name": "a German Windows-1252 file with Korean preferred stays Windows-1252", "hex": "5469746c653b4475650a4dfc6c6c65722066fc722053747261df653b3031", "languages": ["ko-KR"], "text": "Title;Due\nMüller für Straße;01" },
+    { "name": "Shift_JIS with only kanji (names and places)", "hex": "96bc914f2c8fea8f8a0a8e5293632c938c8b9e0a97d12c91e58de3", "languages": ["ja"], "text": "名前,場所\n山田,東京\n林,大阪" },
+    { "name": "a Windows-1252 file that is valid Shift_JIS stays Windows-1252", "hex": "546974656c0ac47066656c206b617566656e0ac4727a746520616e727566656e", "languages": ["ja-JP"], "text": "Titel\nÄpfel kaufen\nÄrzte anrufen" },
+    { "name": "a Windows-1252 file that is valid Big5 stays Windows-1252", "hex": "546974656c0ac47066656c206b617566656e0ac4727a746520616e727566656e", "languages": ["zh-TW"], "text": "Titel\nÄpfel kaufen\nÄrzte anrufen" },
+    { "name": "a Windows-1252 file that is valid EUC-KR stays Windows-1252", "hex": "546974656c0ac47066656c206b617566656e0ac4727a746520616e727566656e", "languages": ["ko"], "text": "Titel\nÄpfel kaufen\nÄrzte anrufen" },
+    { "name": "a Windows-1252 file that is valid Big5 and Shift_JIS stays Windows-1252", "hex": "4e616d650a47e972617264204de96e6172640a426af6726e20c56b6573736f6e", "languages": ["zh-Hant", "ja"], "text": "Name\nGérard Ménard\nBjörn Åkesson" },
+    { "name": "UTF-8 wins over every code page", "hex": "e382bfe382a4e38388e383ab2ce69c9fe999900ae7899be4b9b3e38292e8b2b7e381862ce6988ee697a5", "languages": ["ja-JP"], "text": "タイトル,期限\n牛乳を買う,明日" }
   ]
 }

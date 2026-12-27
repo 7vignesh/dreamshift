@@ -1446,18 +1446,19 @@ export function failedPage(name: string, why: string, shim: string): string {
 }
 
 /** The page for an Office or CSV file's bytes (PDF has its own, `pdfPage`). Never throws: a broken file gets a page that says so. */
-export async function documentPage(kind: string, name: string, buf: Buffer, shim: string): Promise<string> {
+export async function documentPage(kind: string, name: string, buf: Buffer, shim: string, languages: readonly string[] = []): Promise<string> {
   let html: string;
   try {
     if (kind === 'xlsx') html = xlsxPage(name, buf, shim);
     else if (kind === 'pptx') html = pptxPage(name, buf, shim);
     else if (kind === 'csv' || kind === 'tsv') {
-      // The encoding rule of the to-do import (csvText): a byte order mark, else UTF-8, else Windows-1252 as Excel on
-      // Windows saves "CSV (Comma delimited)". The separator guess reads only ASCII (separators, quotes, line ends),
+      // The encoding rule of the to-do import (csvText): a byte order mark, else UTF-8, else the code page of the
+      // viewer's language (`languages`, from the request's Accept-Language) or Windows-1252 as Excel on Windows saves
+      // "CSV (Comma delimited)". The separator guess reads only ASCII (separators, quotes, line ends),
       // which reads the same in all of them, so the sample may be decoded on its own.
       const sample = buf.subarray(0, 4096);
-      const sep = kind === 'tsv' ? '\t' : guessSep(csvText(sample), sample.length < buf.length);
-      html = delimitedPage(name, csvText(buf), sep, shim);
+      const sep = kind === 'tsv' ? '\t' : guessSep(csvText(sample, languages), sample.length < buf.length);
+      html = delimitedPage(name, csvText(buf, languages), sep, shim);
     } else html = legacyPage(name, shim);
   } catch (e) {
     html = failedPage(name, (e as Error).message || String(e), shim);

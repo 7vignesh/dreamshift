@@ -579,7 +579,7 @@ private fun CsvImport(call: SettingsCall, offline: Boolean, ran: (Note) -> Unit,
                 runCatching {
                     val size = ctx.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
                     if (size > 8L * 1024 * 1024) null
-                    else ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.takeIf { it.size <= 8 * 1024 * 1024 }?.let(CsvText::decode) // Excel on Windows saves Windows-1252
+                    else ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.takeIf { it.size <= 8 * 1024 * 1024 }?.let { CsvText.decode(it) } // Excel on Windows saves Windows-1252 (or its region's code page)
                 }.getOrNull()
             }
             if (text == null) { onNote(Note(false, tr("The file is larger than 8 MB."))); return@launch }

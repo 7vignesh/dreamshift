@@ -35,7 +35,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { DATA_DIR, getEvents, getTask } from './store.ts';
 import { dataDirNames } from './datahome.ts';
 import { WIDGET_CSP, widgetDoc, type WidgetTheme } from '../web/widget.ts';
-import { csvText } from '../web/csvtext.ts';
+import { acceptLanguages, csvText } from '../web/csvtext.ts';
 
 export const LOCAL_BROWSER_PREFIX = '/local-browser/';
 export const LEGACY_PREVIEW_PREFIX = '/preview/';
@@ -630,7 +630,7 @@ export function serveLocalBrowser(req: http.IncomingMessage, res: http.ServerRes
     } finally {
       fs.closeSync(r.fd);
     }
-    documentPage(doc, name, buf, shim).then(
+    documentPage(doc, name, buf, shim, acceptLanguages(req.headers['accept-language'])).then(
       (html) => send('text/html', html),
       () => notFound(),
     );

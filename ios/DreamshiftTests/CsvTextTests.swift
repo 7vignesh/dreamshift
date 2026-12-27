@@ -1,12 +1,12 @@
 import XCTest
 @testable import Dreamshift
 
-/// The to-do import's file text: every case of web/csvtext.cases.json, the same cases web/csvtext.test.ts and the
-/// Android app's CsvTextTest run.
+/// The to-do import's file text: every case of web/csvtext.cases.json with the case's languages, the same cases
+/// web/csvtext.test.ts and the Android app's CsvTextTest run.
 final class CsvTextTests: XCTestCase {
     struct Cases: Decodable {
         var decode: [Case]
-        struct Case: Decodable { var name: String; var hex: String; var text: String }
+        struct Case: Decodable { var name: String; var hex: String; var languages: [String]?; var text: String }
     }
 
     func testDecodeCases() throws {
@@ -21,7 +21,7 @@ final class CsvTextTests: XCTestCase {
                 bytes.append(try XCTUnwrap(UInt8(c.hex[i..<j], radix: 16)))
                 i = j
             }
-            XCTAssertEqual(CsvText.decode(Data(bytes)), c.text, c.name)
+            XCTAssertEqual(CsvText.decode(Data(bytes), languages: c.languages ?? []), c.text, c.name)
         }
     }
 }

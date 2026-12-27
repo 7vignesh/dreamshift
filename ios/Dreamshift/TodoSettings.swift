@@ -706,7 +706,7 @@ struct TodoImportSourceView: View {
         do {
             let data = try Data(contentsOf: url)
             if data.count > 8 * 1024 * 1024 { error = tr("The file is larger than 8 MB."); return }
-            let text = CsvText.decode(data)  // Excel on Windows saves Windows-1252, not UTF-8
+            let text = CsvText.decode(data)  // Excel on Windows saves Windows-1252 (or its region's code page), not UTF-8
             file = (url.lastPathComponent, text)
             preview = try await api.previewCsv(text, name: url.lastPathComponent)
         } catch {
