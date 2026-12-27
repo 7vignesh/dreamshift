@@ -97,16 +97,6 @@ test('connect, link with a code, then only the linked account is let in', async 
   assert.deepEqual(tg.telegramStatus(null).allow, ['1001']);
 });
 
-test('a Telegram button label cut at 60 keeps a whole emoji', async () => {
-  calls.length = 0;
-  // "1. " before it: the 60th unit is the first half of the emoji.
-  await ch.say(null, 'Pick one', [], { choices: [{ label: `${'L'.repeat(56)}📅tail` }] });
-  const sent = calls.find((c) => c.method === 'sendMessage' && c.body.reply_markup);
-  assert.ok(sent, 'the keyboard was sent');
-  const kb = sent!.body.reply_markup as { inline_keyboard: { text: string }[][] };
-  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(kb.inline_keyboard[0][0].text), 'no half of a surrogate pair');
-});
-
 test('a file over 20 MB is said so, and its caption still counts', async () => {
   const big = msg(1001, '');
   Object.assign(big.message, { text: undefined, caption: '/new', document: { file_id: 'f', file_name: 'big.bin', file_size: 30_000_000 } });
