@@ -519,6 +519,7 @@
   "Name on card": "Name auf der Karte",
   "Security code": "Sicherheitscode",
   "A card number has 12 to 19 digits.": "Eine Kartennummer hat 12 bis 19 Ziffern.",
+  "Type the expiry as MM/YY too: the card is saved as a whole.": "Tippe auch den Ablauf als MM/JJ: Die Karte wird als Ganzes gespeichert.",
   "Move {name} to {vault}": "{name} nach {vault} verschieben",
   "Open the vault first.": "Öffne zuerst den Tresor.",
   "Sign in again on the server": "Auf dem Server neu anmelden",

@@ -821,6 +821,7 @@
   "{n} items look like banking, shopping or cards.": "{n} elementos parecen de banca, compras o tarjetas.",
   "A passkey for {site}. It was made on your phone and signs in there: the phone app is your phone's passkey provider. Agents never use it.": "Una passkey para {site}. Se creó en tu móvil e inicia sesión allí: la app del móvil es el proveedor de passkeys de tu móvil. Los agentes nunca la usan.",
   "A card number has 12 to 19 digits.": "Un número de tarjeta tiene entre 12 y 19 dígitos.",
+  "Type the expiry as MM/YY too: the card is saved as a whole.": "Escribe también la caducidad como MM/AA: la tarjeta se guarda completa.",
   "Move {name} to {vault}": "Mover {name} a {vault}",
   "Move {name} to": "Mover {name} a",
   "Update & reload extension": "Actualizar y recargar extensión",

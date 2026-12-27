@@ -20,7 +20,7 @@ import { Label } from "./components/ui/label.tsx";
 import { MacLogins, SITE_LOGINS_EVENT } from "./Mac.tsx";
 import { PW_APPS, PwAppLogo, type PwApp } from "./pwapps.tsx";
 import { isTyping, inOverlay } from "./typing.ts";
-import { cardProblem } from "./pwcard.ts";
+import { cardExp, cardProblem } from "./pwcard.ts";
 import { computerLabel } from "./device.ts";
 import { needsSwitch } from "./bindswitch.ts";
 import { BIND_SWITCH_CLOSED, openBindSwitch } from "./BindSwitch.tsx";
@@ -830,8 +830,8 @@ function ItemEditor({ vault, item, all, onClose, flash }: { vault: Vault; item: 
     const missing = kind === "card" && cardProblem(v, !!item?.exp && !secrets);
     if (missing) return setError(missing === "number" ? tr("Type the card number too: the card is saved as a whole.") : tr("Type the expiry as MM/YY too: the card is saved as a whole."));
     if (kind === "card" && v.number) {
-      const [m, y] = (v.exp ?? "").split("/");
-      body.card = { number: v.number, name: v.name, expMonth: m, expYear: y, cvc: v.cvc, zip: v.zip };
+      const e = cardExp(v.exp);
+      body.card = { number: v.number, name: v.name, expMonth: e ? e.expMonth : undefined, expYear: e ? e.expYear : undefined, cvc: v.cvc, zip: v.zip };
     }
     api
       .passwordItem(vault.slug, body)

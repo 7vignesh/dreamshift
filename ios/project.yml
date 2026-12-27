@@ -244,6 +244,8 @@ targets:
         buildPhase: resources
       - path: ../web/linkcard.cases.json  # the card of a page or a visual, the same cases as web/linkcard.test.ts
         buildPhase: resources
+      - path: ../web/cardexp.cases.json  # a card's typed expiry (PwCardValue.expiry), the same cases as web/pwcard.test.ts
+        buildPhase: resources
       - path: ../shared/items/toolargs.cases.json  # the lines of an opened step, the same cases as shared/items/toolitem.test.ts
         buildPhase: resources
       - path: ../shared/feed/turnfold.cases.json  # the fold of finished turns, the same cases as shared/feed/turnfold.test.ts

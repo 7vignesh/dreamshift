@@ -3,6 +3,10 @@ package dev.taskdesk.mobile
 import dev.taskdesk.mobile.vault.PwEdit
 import dev.taskdesk.mobile.vault.PwItem
 import dev.taskdesk.mobile.vault.PwSecrets
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,9 +69,30 @@ class PwEditTest {
         assertEquals("03/30", PwEdit.expText(c))
         assertEquals(null, PwEdit.cardOf("", "x", "", "", ""))
         assertTrue(runCatching { PwEdit.cardOf("4242", "", "", "", "") }.isFailure)
-        val noExp = PwEdit.cardOf("4242424242424242", "", "13/30", "", "")!!
+        val noExp = PwEdit.cardOf("4242424242424242", "", "", "", "")!!
         assertEquals(null, noExp.expMonth)
-        assertEquals("""{"number":"4242424242424242","expYear":"2030"}""", PwEdit.cardJson(noExp))
+        assertEquals("""{"number":"4242424242424242"}""", PwEdit.cardJson(noExp))
+        // An expiry it cannot read is asked for again, not saved half ("13/30" kept only the year before).
+        assertEquals(
+            "Type the expiry as MM/YY too: the card is saved as a whole.",
+            runCatching { PwEdit.cardOf("4242424242424242", "", "13/30", "", "") }.exceptionOrNull()?.message,
+        )
+    }
+
+    /** Every case of web/cardexp.cases.json (the web's pwcard.test.ts and the iPhone's CardExpiryTests run them too). */
+    @Test fun cardExpiryLikeTheWeb() {
+        val cases = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.classLoader!!.getResource("cardexp.cases.json")!!.readText())
+            .jsonObject["cases"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(cases.isNotEmpty())
+        for (c in cases) {
+            val exp = c["exp"]!!.jsonPrimitive.content
+            val saved = c["saved"]!!.jsonPrimitive.contentOrNull
+            val got = PwEdit.expiryOf(exp)?.let { (m, y) -> if (m == null) "" else "$m/$y" }
+            assertEquals(exp, saved, got)
+            val card = runCatching { PwEdit.cardOf("4111111111111111", "", exp, "", "") }
+            if (saved == null) assertTrue(exp, card.isFailure)
+            else assertEquals(exp, saved, card.getOrThrow()?.let { PwEdit.expOf(it) } ?: "")
+        }
     }
 
     @Test fun newCardAndNoteWithFolder() {

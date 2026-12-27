@@ -1,0 +1,25 @@
+{
+  "about": "A card's typed expiry: what is saved (MM/YYYY), \"\" for none typed, null when it is asked for again. web/pwcard.ts cardExp, ios PwCardValue.expiry, android PwEdit.expiryOf.",
+  "cases": [
+    { "exp": "12/29", "saved": "12/2029" },
+    { "exp": "1/29", "saved": "01/2029" },
+    { "exp": "01/29", "saved": "01/2029" },
+    { "exp": "12/2029", "saved": "12/2029" },
+    { "exp": " 1 / 2029 ", "saved": "01/2029" },
+    { "exp": "12-29", "saved": "12/2029" },
+    { "exp": "12 29", "saved": "12/2029" },
+    { "exp": "", "saved": "" },
+    { "exp": "   ", "saved": "" },
+    { "exp": "1229", "saved": null },
+    { "exp": "122029", "saved": null },
+    { "exp": "13/29", "saved": null },
+    { "exp": "0/29", "saved": null },
+    { "exp": "00/29", "saved": null },
+    { "exp": "12/029", "saved": null },
+    { "exp": "12/", "saved": null },
+    { "exp": "/29", "saved": null },
+    { "exp": "12/29/30", "saved": null },
+    { "exp": "12a/29", "saved": null },
+    { "exp": "ab/cd", "saved": null }
+  ]
+}

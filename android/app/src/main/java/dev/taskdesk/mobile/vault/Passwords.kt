@@ -644,19 +644,31 @@ object PwEdit {
     /**
      * A card from the editor's fields, as the server keeps one (pwstore.ts cleanCard): the number's digits (12 to 19),
      * month MM, year YYYY, the code's digits (up to 4). Null when no number was typed; throws on a number of the
-     * wrong length.
+     * wrong length or an expiry it cannot read.
      */
     fun cardOf(number: String, name: String, exp: String, cvc: String, zip: String): PwCard? {
         val n = number.filter { it.isDigit() }
         if (n.isEmpty()) return null
         require(n.length in 12..19) { tr("A card number has 12 to 19 digits.") }
-        val parts = exp.split('/', '-', ' ').map { p -> p.filter { it.isDigit() } }.filter { it.isNotEmpty() }
-        val m = parts.getOrNull(0)?.padStart(2, '0')?.takeIf { it.length == 2 && it.toInt() in 1..12 }
-        val y = parts.getOrNull(1)?.let { if (it.length == 2) "20$it" else it }?.takeIf { it.length == 4 }
+        // An expiry it cannot read ("1229", "13/29") is asked for again instead of being dropped (the web's cardProblem).
+        val (m, y) = requireNotNull(expiryOf(exp)) { tr("Type the expiry as MM/YY too: the card is saved as a whole.") }
         return PwCard(
             name = name.trim().take(100).ifEmpty { null }, number = n, expMonth = m, expYear = y,
             cvc = cvc.filter { it.isDigit() }.take(4).ifEmpty { null }, zip = zip.trim().take(20).ifEmpty { null },
         )
+    }
+
+    private val EXPIRY = Regex("""(0?[1-9]|1[0-2])\s*[-/\s]\s*([0-9]{2}|[0-9]{4})""")
+
+    /**
+     * A typed expiry as the card keeps it: (MM, YYYY), (null, null) when none was typed, null for one it cannot read
+     * ("1229", "13/29"). The same rule as web/pwcard.ts cardExp and the iPhone's PwCardValue.expiry (web/cardexp.cases.json).
+     */
+    fun expiryOf(exp: String): Pair<String?, String?>? {
+        val t = exp.trim()
+        if (t.isEmpty()) return null to null
+        val g = EXPIRY.matchEntire(t)?.groupValues ?: return null
+        return g[1].padStart(2, '0') to (if (g[2].length == 2) "20${g[2]}" else g[2])
     }
 
     /** The card field's JSON in the server's own key order, without empty keys. */
