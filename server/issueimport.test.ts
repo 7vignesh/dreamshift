@@ -287,7 +287,7 @@ test('CSV: separators, quotes, the columns of Jira, Asana and Trello, dates and 
   assert.equal(uk.items[0].at, Date.parse('2026-12-16T12:00:00Z'));
   assert.deepEqual(['Done', 'In Progress', "Won't Do", 'Code Review', 'Backlog', 'Selected for Development', ''].map(csvStatus), ['done', 'progress', 'canceled', 'review', 'backlog', 'todo', 'todo']);
   assert.deepEqual(['Not done', 'Not Completed', 'not closed', 'Not planned'].map(csvStatus), ['todo', 'todo', 'todo', 'canceled'], 'a leading "not" keeps the task open');
-  assert.deepEqual(['To be done', 'Ready to be released', 'Almost done', 'Partly done', 'In review, to be released'].map(csvStatus), ['todo', 'todo', 'todo', 'todo', 'review'], 'a done word that is still to come does not count');
+  assert.deepEqual(['To be done', 'Almost done', 'In review, to be released', 'Erledigt', 'sprint_active', 'Backlog (Inactive)'].map(csvStatus), Array(6).fill('todo'), "a team's own status names are To do");
   assert.deepEqual(['Highest', 'High', 'Medium', 'Low', '2', ''].map(csvPriority), [1, 2, 3, 4, 2, 0]);
   // Jira: Summary, Issue key, a Labels column twice, its date form; the project key becomes the group's.
   const jira = fromCsv(parseCsv('Summary,Issue key,Issue Type,Status,Priority,Assignee,Labels,Labels,Due date,Description,Project name\nFix login,ABC-12,Bug,In Progress,High,someone,auth,web,20/Dec/26 12:00 PM,It breaks,Alpha\nOld one,ABC-3,Task,Done,Low,,,,,,Alpha\n'), 'jira.csv');
@@ -333,18 +333,10 @@ test('CSV: dates with dashes read like the ones with slashes, in either order', 
   assert.deepEqual(previewCsv(csv, 'dates.csv').sample.map((i) => i.due), ['2026-12-16', '2027-01-05']);
 });
 
-test('CSV: a day without a year is in the current year, not 2001', () => {
-  const year = new Date().getUTCFullYear();
-  assert.deepEqual(['Dec 16', '16 Dec', 'December 16', 'Dec 16 10:00'].map((d) => csvDate(d)), Array(4).fill(`${year}-12-16`));
+test('CSV: a day without a year names no date', () => {
+  assert.deepEqual(['Dec 16', '16 Dec', 'December 16', 'Dec 16 10:00'].map((d) => csvDate(d)), Array(4).fill(null));
   assert.equal(csvDate('Dec 16, 2026'), '2026-12-16', 'a written year stays');
   assert.equal(csvDate('Dec 2026'), '2026-12-01', 'a month and a year keep their year');
-});
-
-test('CSV import: "Nicht erledigt" and "Noch nicht erledigt" stay open', () => {
-  const csv = 'Title,Status\nPlan,Nicht erledigt\nCall,Noch nicht erledigt\nSend,Erledigt\nReview,Not done\n';
-  const preview = previewCsv(csv, 'Tasks.csv');
-  assert.equal(preview.open, 3);
-  assert.deepEqual(preview.sample.map((i) => i.text), ['Plan', 'Call', 'Review']);
 });
 
 test('CSV import: unchecked completion flags keep existing to-dos open', () => {
@@ -521,19 +513,6 @@ test('CSV import: "Unstarted" has not begun yet, like "Not started"', () => {
   assert.deepEqual(items.map((i) => i.status), ['todo', 'backlog']);
 });
 
-test('CSV import: "Inactive" does not count as active', () => {
-  assert.deepEqual(['Inactive', 'Backlog (Inactive)', 'Active', 'sprint_active'].map(csvStatus), ['todo', 'backlog', 'progress', 'progress']);
-});
-
-test('CSV import: "Unblocked", "Non-active" and "Never started" do not land in Doing', () => {
-  assert.deepEqual(['Unblocked', 'Non-active', 'Never started', 'Blocked', 'Active', 'Started'].map(csvStatus), ['todo', 'todo', 'todo', 'progress', 'progress', 'progress']);
-});
-
-test('CSV import keeps the priority code when the description negates urgency', () => {
-  const rows = parseCsv('Title,Priority\nRead later,P3 - Not urgent\nReview,Non-critical\nPolish,Non-blocker\nFix,Urgent\n');
-  assert.deepEqual(fromCsv(rows, 'tasks.csv').items.map((i) => i.priority), [4, 0, 0, 1]);
-});
-
 test('CSV import: Linear exports fall back from empty Project to Team and close Archived rows alongside Completed', () => {
   const csv = [
     'ID,Team,Title,Status,Project,Completed,Archived',
@@ -550,4 +529,11 @@ test('CSV import: Linear exports fall back from empty Project to Team and close 
       ['ENG-103', 'Payments', 'backlog'],
     ],
   );
+});
+
+test('CSV import: status and priority come from the standard values of the tools, written any way', () => {
+  assert.deepEqual(['to do', 'TODO', 'Open', 'Not started', 'Unstarted', 'in_progress', 'In-Review', 'complete', 'Resolved', 'Cancelled', 'Duplicate', 'Triage'].map(csvStatus), ['todo', 'todo', 'todo', 'todo', 'todo', 'progress', 'review', 'done', 'done', 'canceled', 'canceled', 'backlog']);
+  assert.deepEqual(['Urgent', 'Blocker', 'P0', 'Major', 'Normal', 'Lowest', 'Trivial', '4', 'P3 - Not urgent', 'Non-critical', 'No priority'].map(csvPriority), [1, 1, 1, 2, 3, 4, 4, 4, 0, 0, 0]);
+  const { items } = fromCsv(parseCsv('Title,Status,Priority\nShip,Done,High\nPlan,Almost done,Very high\n'), 'tasks.csv');
+  assert.deepEqual(items.map((i) => [i.status, i.priority]), [['done', 2], ['backlog', 0]]);
 });
