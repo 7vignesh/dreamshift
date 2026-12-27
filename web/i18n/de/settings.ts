@@ -661,7 +661,6 @@ export const DE_SETTINGS: Record<string, string> = {
   "Hide the terminal": "Terminal ausblenden",
   "Show the terminal": "Terminal zeigen",
   "Open the terminal": "Terminal öffnen",
-  "Runs: {cmd}": "Führt aus: {cmd}",
   "Get a key": "Schlüssel holen",
   "link from the agent": "Link vom Agenten",
   "Open the docs · D": "Doku öffnen · D",

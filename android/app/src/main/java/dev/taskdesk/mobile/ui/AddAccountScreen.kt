@@ -343,6 +343,7 @@ fun AddAccountScreen(api: Api, shared: Boolean, adds: Boolean = shared, connecto
                             Button(onClick = { onChanged(); onBack() }) { Text(tr("Done")) }
                         }
                     }
+                    e.turnedOff?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall, color = p.inkMuted) }
                     e.training?.let { t ->
                         Text(tr(t.note), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
                         TextButton(onClick = { runCatching { uri.openUri(t.url) } }) { Text(tr("Privacy settings")) }

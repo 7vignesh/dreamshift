@@ -673,6 +673,8 @@ data class ChatEvent(
     val docs: String? = null,
     /** Whether the provider trains on the person's chats and where they turn it off (server KIND_TRAINING). */
     val training: Training? = null,
+    /** What Dreamshift turns off when it starts it (server KIND_TURNED_OFF, AGENT_TURNED_OFF), one short line. */
+    val turnedOff: String? = null,
     val installed: Boolean? = null,
     /** An agent on this machine or one Dreamshift can install; the tour lists only these. */
     val installable: Boolean? = null,

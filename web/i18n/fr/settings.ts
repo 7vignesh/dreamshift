@@ -645,7 +645,6 @@ export const FR_SETTINGS: Record<string, string> = {
   "Hide the terminal": "Masquer le terminal",
   "Show the terminal": "Afficher le terminal",
   "Open the terminal": "Ouvrir le terminal",
-  "Runs: {cmd}": "Exécute : {cmd}",
   "Get a key": "Obtenir une clé",
   "link from the agent": "lien de l’agent",
   "Open the docs · D": "Ouvrir la documentation · D",

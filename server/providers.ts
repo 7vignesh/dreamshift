@@ -1841,6 +1841,48 @@ export const KIND_TRAINING: Partial<Record<Kind, Training>> = {
   },
 };
 
+/** The same for an ACP agent whose training is an account setting (acpagents.ts id → note and page; checked 2026-12-27).
+ *  Its telemetry switches are set at its start (server/telemetry.test.ts `ACP`); an agent without a training note has
+ *  no backend of its own (OpenCode, Pi, goose, Qwen Code: the provider it uses decides) or one Dreamshift switches
+ *  itself (Kiro's sharing setting, Muse's contributor mode). */
+export const AGENT_TRAINING: Record<string, Training> = {
+  cursor: {
+    note: 'With Privacy Mode off, Cursor may use your prompts and code for training. Turn on Privacy Mode in your Cursor settings.',
+    url: 'https://cursor.com/data-use',
+  },
+  'github-copilot-cli': {
+    note: 'Copilot Free, Pro, Pro+ and Max may use your data for training. Set “Allow GitHub to use my data for AI model training” to Disabled in your Copilot settings. Business and Enterprise data is never used.',
+    url: 'https://github.com/settings/copilot',
+  },
+  'grok-build': {
+    note: 'Grok Build keeps and trains on your coding data only if you opt in. Check “Coding data, retention, and training” in its settings (/privacy).',
+    url: 'https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/05-configuration.md',
+  },
+  devin: {
+    note: 'Devin may use your data for training by default. On a paid plan, turn off “Allow training” under Settings › General › Data controls & privacy.',
+    url: 'https://app.devin.ai/settings/general',
+  },
+};
+
+/** What Dreamshift turns off when it starts the tool (.claude/rules/telemetry.md), one short line the wizard shows on the
+ *  sign-in step of every app instead of the raw command. Only what is really set: Claude Code's umbrella switch
+ *  (server/env.ts `TELEMETRY_OFF`), Codex's config (`CODEX_TELEMETRY_OFF`), each ACP agent's audited switches
+ *  (server/telemetry.test.ts `ACP`; agents without a switch Dreamshift can set have no line). */
+export const KIND_TURNED_OFF: Partial<Record<Kind, string>> = {
+  claude: 'Dreamshift turns off Claude Code’s telemetry, error reports and auto-updates.',
+  codex: 'Dreamshift turns off Codex’s usage data and feedback.',
+};
+export const AGENT_TURNED_OFF: Record<string, string> = {
+  kiro: 'Dreamshift turns off Kiro’s telemetry and the sharing of your content with AWS.',
+  opencode: 'Dreamshift hides OpenCode’s free models, which may use what you send them for training.',
+  gemini: 'Dreamshift turns off Gemini CLI’s usage statistics and telemetry.',
+  'github-copilot-cli': 'Dreamshift turns off GitHub Copilot’s telemetry.',
+  'grok-build': 'Dreamshift turns off Grok Build’s telemetry, error reports and auto-updates.',
+  'muse-code': 'Dreamshift turns off Muse Code’s contributor mode, which trains on what you send.',
+  goose: 'Dreamshift turns off goose’s telemetry.',
+  'qwen-code': 'Dreamshift turns off Qwen Code’s usage statistics.',
+};
+
 /** The docs of each kind (the wizard's "Open docs"); an ACP agent has its own (acpagents.ts `docs`). */
 const KIND_DOCS: Partial<Record<Kind, string>> = {
   claude: 'https://code.claude.com/docs/en/setup',
@@ -2230,8 +2272,10 @@ export type CatalogEntry = {
   short?: string;
   vendor?: string;
   docs?: string;
-  /** Whether the provider trains on the person's chats and where they turn it off (KIND_TRAINING). */
+  /** Whether the provider trains on the person's chats and where they turn it off (KIND_TRAINING, AGENT_TRAINING). */
   training?: Training;
+  /** What Dreamshift turns off when it starts it (KIND_TURNED_OFF, AGENT_TURNED_OFF), shown on the sign-in step. */
+  turnedOff?: string;
   /** An agent that is on this machine or that Dreamshift can install (a pinned version with its release day); the
    *  welcome tour lists only these. */
   installable?: boolean;
@@ -2287,6 +2331,7 @@ export function providerCatalog(): CatalogEntry[] {
       short: kind === 'ollama' || kind === 'lmstudio' ? localShort(server) : KIND_SHORT[kind],
       ...(KIND_DOCS[kind] ? { docs: KIND_DOCS[kind] } : {}),
       ...(KIND_TRAINING[kind] ? { training: KIND_TRAINING[kind] } : {}),
+      ...(KIND_TURNED_OFF[kind] ? { turnedOff: KIND_TURNED_OFF[kind] } : {}),
       ...(installed !== undefined ? { installed } : {}),
       ...(installed === false && server && script ? { install: `sudo ${DEPLOY}/scripts/${script}` } : {}),
       // Both Codex (CODEX_HOME) and Antigravity (per-account HOME/GEMINI_HOME + forced file token storage) support multiple accounts everywhere.
@@ -2301,7 +2346,7 @@ export function providerCatalog(): CatalogEntry[] {
     const installed = DEMO ? !demoMissing.has(a.id) : !!acpBin(a);
     if (server && !DEMO && !installed && !pins.has(a.id)) return [];
     // Only an agent with a pin that has its release day (out 3 days) installs: install-acp-agent.sh refuses the rest.
-    return [{ kind: 'acp' as const, agent: a.id, label: a.label, hint: a.hint, short: a.short, vendor: a.vendor, ...(a.docs ? { docs: a.docs } : {}), installed, installable: installed || pins.has(a.id), ...(!installed && server && pins.has(a.id) ? { install: `sudo ${DEPLOY}/scripts/install-acp-agent.sh ${a.id}` } : {}), multi: false }];
+    return [{ kind: 'acp' as const, agent: a.id, label: a.label, hint: a.hint, short: a.short, vendor: a.vendor, ...(a.docs ? { docs: a.docs } : {}), ...(AGENT_TRAINING[a.id] ? { training: AGENT_TRAINING[a.id] } : {}), ...(AGENT_TURNED_OFF[a.id] ? { turnedOff: AGENT_TURNED_OFF[a.id] } : {}), installed, installable: installed || pins.has(a.id), ...(!installed && server && pins.has(a.id) ? { install: `sudo ${DEPLOY}/scripts/install-acp-agent.sh ${a.id}` } : {}), multi: false }];
   });
   return [...kinds, ...agents];
 }

@@ -14,6 +14,8 @@ struct CatalogEntry: Codable, Equatable, Identifiable {
     var docs: String?
     /// Whether the provider trains on the person's chats and where they turn it off (server KIND_TRAINING).
     var training: Training?
+    /// What Dreamshift turns off when it starts it (server KIND_TURNED_OFF, AGENT_TURNED_OFF), one short line.
+    var turnedOff: String?
     var installed: Bool?
     /// An agent on this machine or one Dreamshift can install; the tour lists only these.
     var installable: Bool?
@@ -757,6 +759,10 @@ struct ProviderWizardView: View {
                 }
             } else {
                 Skeleton(height: 120, radius: 12).padding(.top, 16)
+            }
+            if let off = entry.turnedOff {
+                Text(tr(off)).font(.caption).foregroundStyle(Palette.inkMuted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let training = entry.training {
                 VStack(alignment: .leading, spacing: 6) {
