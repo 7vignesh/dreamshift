@@ -234,7 +234,8 @@ read only, an agent may read it): `id` is any id the person's catalog shows (a s
 GitHub or registry entry; a registry name a setup replaces is that setup) or a pick's id from `GET /api/logins`, else
 404. `name` (optional, a connector name: lower-case letters, digits and dashes, else 400) is a connector of that service
 that is there already, for a retry after its sign-in failed (`slack-2`): the brief then finishes that connector (its
-key or its sign-in) and never adds the service again. `failed` (optional, up to 500 characters) is why the in-place
+key or its sign-in) and never adds the service again. When another service already uses the entry's plain name, the
+brief takes the kit's next free name from `add --plan` (such as `linear-2`). `failed` (optional, up to 500 characters) is why the in-place
 connect failed.
 
 ## Connecting

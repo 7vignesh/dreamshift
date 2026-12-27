@@ -50,14 +50,15 @@ export function connectPrompt(
     failed,
     name: existing,
     others = [],
-  }: { shared?: boolean; computer?: boolean; failed?: string; name?: string; others?: string[] } = {},
+    free = e.id,
+  }: { shared?: boolean; computer?: boolean; failed?: string; name?: string; others?: string[]; free?: string } = {},
 ): string {
   // `existing`: a connector of this service that is there already (a retry after its sign-in failed, slack-2): the
   // brief finishes that one and never adds the service a second time.
   // `others`: working connectors of this service the person has already (linear): this one is another account, added
   // under a name of its own (`--account`, linear-acme with its own key), never over one of them.
   const another = !existing && others.length > 0;
-  const name = existing ?? (another ? `${e.id}-<short name>` : e.id);
+  const name = existing ?? (another ? `${e.id}-<short name>` : free);
   const there = `\`${name}\` is added already (\`taskdesk list\`): never add it again`;
   // How the new connector is named: the service's own name, or a second account's `--account` (the kit names it
   // <service>-<short name> and gives its keys that suffix).

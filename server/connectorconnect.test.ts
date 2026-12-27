@@ -32,6 +32,7 @@ const PLANS = {
   notion: { name: 'notion', kind: 'oauth', keys: [], vars: [] },
   'acme-app': { name: 'acme-app', kind: 'oauth-app', keys: [], vars: [] },
   'com.example/alpha': { name: 'alpha', kind: 'none', keys: [], vars: [] },
+  'io.github.someone/gossip': { name: 'gossip-2', kind: 'oauth', keys: [], vars: [] },
   'https://docs.example.com/mcp': { name: 'docs', kind: 'oauth', keys: [], vars: [] },
 };
 if (cmd === 'catalog') out({ entries: [
@@ -391,4 +392,13 @@ test('the connect brief keeps a long failed text whole at 500 characters', async
   const prompt = String(r.json.prompt);
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(prompt), JSON.stringify(prompt.slice(-300)));
   assert.ok(prompt.includes(`Connecting it right on the Connectors page failed: ${'f'.repeat(499)}\n`), JSON.stringify(prompt.slice(-300)));
+});
+
+test('the connect brief: a new connector never takes the name of another service’s connector', async () => {
+  // Carol's gossip is another server than the registry's: the brief takes the name the kit gives (gossip-2).
+  const st = { connectors: { gossip: { kind: 'login', state: 'registered' } }, secrets: ['TASKDESK_KIT_GATEWAY_TOKEN'], values: {}, logins: { gossip: true } };
+  fs.writeFileSync(path.join(dir, 'td-carol.json'), JSON.stringify(st));
+  const r = await call('carol', 'GET', '/api/connectors/prompt?id=io.github.someone/gossip');
+  assert.equal(r.status, 200, r.text);
+  assert.match(String(r.json.prompt), /`taskdesk add io\.github\.someone\/gossip --name gossip-2`/, r.text);
 });

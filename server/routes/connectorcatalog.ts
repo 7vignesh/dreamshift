@@ -381,8 +381,18 @@ export function register(router: Router) {
       const failed = sp.get('failed') ? clip(sp.get('failed')!, 500) || undefined : undefined;
       // Connected already: the brief adds another account under a name of its own, never over one that works.
       const others = name ? [] : await workingOf(w, sp.get('id')?.trim() ?? '');
+      // Another service's connector has the plain name: the new one gets the name the kit gives it (linear-2), as with Connect.
+      const taken = !DEMO && !name && !others.length && (await inputsOf(w)).mine.some((c) => c.name === e.id);
+      let free: string | undefined;
+      if (taken) {
+        try {
+          free = planOf(await kitJson(w.kit, ['add', e.add, '--plan'], { env: kitEnv(), timeoutMs: SLOW })).name;
+        } catch (err) {
+          return json(res, err instanceof KitError && err.code === null ? 400 : 502, { error: err instanceof Error ? err.message : String(err) });
+        }
+      }
       res.setHeader('cache-control', 'no-store');
-      return json(res, 200, { prompt: connectPrompt(e, { shared: isMultiplayer(), computer: !isMultiplayer() && !isServer(), failed, name, others }) });
+      return json(res, 200, { prompt: connectPrompt(e, { shared: isMultiplayer(), computer: !isMultiplayer() && !isServer(), failed, name, others, free }) });
     }
     if (parts[2] === 'catalog') {
       if (method !== 'GET') return false;
