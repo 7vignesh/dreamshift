@@ -40,6 +40,15 @@ test('a fork puts the message into the new chat\'s reply box: text as draft, fil
   assert.deepEqual(JSON.parse(store.get('files:f')!).map((f: { image: boolean; upload: { path: string } }) => [f.upload.path, f.image]), [['/up/plan.png', true], ['/up/notes.pdf', false]]);
 });
 
+test('a queued message matches the typed text though uploads added picked elements and files after Send', () => {
+  const typed = 'Make it blue [image #1]';
+  const withFiles = `${typed}\n\n${R.ATTACHED}\n${fileLine('/up/blue.png', 1)}`;
+  assert.equal(R.sentQueuedText(withFiles, typed), true);
+  assert.equal(R.sentQueuedText(withFiles, 'Make it green [image #1]'), false);
+  const withPicks = `${typed}\n\nElements picked in the local browser (each one's screenshot is the image named):\n- [image #1]: button\n\n${R.ATTACHED}\n${fileLine('/up/blue.png', 1)}`;
+  assert.equal(R.sentQueuedText(withPicks, typed), true);
+});
+
 test('Undo of a sent message puts its text into the box and its files back as tiles', () => {
   const store = new Map<string, string>([['draft:u', 'typed since']]);
   (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) };
