@@ -49,7 +49,7 @@ test('undo of an archive puts back the reminder\'s follow-up and its card (#3662
 });
 
 // A follow-up names who set it when it is due (remindThen.by, #3784), not the task's owner. Undo keeps that from the
-// server's own record of the ended reminder (endedRemindThen), whatever name the request sends (#4866).
+// server's own record of the ended reminder (undo.remind), whatever name the request sends (#4866).
 test('undo of archive or Remove reminder keeps who set the follow-up, not who the request names', async () => {
   for (const action of ['archive', 'unremind']) {
     const until = Date.now() + 3_600_000;

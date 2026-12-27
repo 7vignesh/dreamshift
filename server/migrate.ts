@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMultiplayer, listPeople } from './people.ts';
-import { DATA_DIR, migrateTasks } from './store.ts';
+import { DATA_DIR, migrateTasks, type Task, type Undo } from './store.ts';
 import { setAside } from './setaside.ts';
 
 const STATE_FILE = () => path.join(DATA_DIR, 'migrations.json');
@@ -86,4 +86,25 @@ export async function runMigrations(): Promise<MigrationResult> {
   }
   if (result.owned || result.settings) console.error(`migrate: ${result.owned} tasks now belong to ${admin.id}${result.settings ? ', settings copied' : ''}`);
   return result;
+}
+
+type OldUndoFields = { endedJobs?: Undo['jobs'] | null; endedRemindThen?: Undo['remind'] | null; archivedSideReminder?: Undo['sideReminder'] };
+
+/** Tasks written before the Undo record: their three separate fields (`endedJobs`, `endedRemindThen`,
+ *  `archivedSideReminder`) move into `undo` once, written at once. Remove after 2027-06-30. */
+export function migrateUndoFields(): number {
+  return migrateTasks((task) => {
+    const t = task as Task & OldUndoFields;
+    if (!('endedJobs' in t) && !('endedRemindThen' in t) && !('archivedSideReminder' in t)) return false;
+    const undo: Undo = { ...t.undo };
+    if (t.endedJobs?.length) undo.jobs = t.endedJobs;
+    if (t.endedRemindThen) undo.remind = t.endedRemindThen;
+    if (t.archivedSideReminder) undo.sideReminder = t.archivedSideReminder;
+    delete t.endedJobs;
+    delete t.endedRemindThen;
+    delete t.archivedSideReminder;
+    if (Object.keys(undo).length) t.undo = undo;
+    else delete t.undo;
+    return true;
+  });
 }

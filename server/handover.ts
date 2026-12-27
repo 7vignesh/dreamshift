@@ -271,8 +271,7 @@ function moveTask(task: Task, from: string, to: string, ctx: Ctx | null): string
     // A reminder's follow-up was written by or for the old owner: it would start a turn as the new owner unseen. The
     // reminder itself stays (the task only comes back to Needs input).
     remindThen: null,
-    endedJobs: null,
-    endedRemindThen: null,
+    undo: undefined,
     ...(clearGoals ? { bot: { ...task.bot!, ...metricFields(goals.map((g) => ({ ...g, remaining: 0, paused: false }))) } } : {}),
     ...(jobs?.length ? { workflow: { jobs: jobs.map((j) => (j.paused ? j : { ...j, paused: at })) } } : {}),
     ...(archived ? { status: 'input' as const, pending: 'reply' as const, remindAt: null } : {}),
