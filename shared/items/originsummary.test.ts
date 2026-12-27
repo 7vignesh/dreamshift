@@ -28,3 +28,12 @@ test('jobNameFromPrompt and tidyJobTitle: every jobNameCase and jobTitleCase (th
   for (const c of all.jobNameCases) assert.equal(jobNameFromPrompt(c.prompt), c.name, JSON.stringify(c.prompt));
   for (const c of all.jobTitleCases) assert.equal(tidyJobTitle(c.title), c.tidy, JSON.stringify(c.title));
 });
+
+test('jobLabel: the stored title, tidied, else the prompt\'s first sentence', async () => {
+  const { jobLabel } = await import('./originsummary.ts');
+  assert.equal(jobLabel({ title: 'Rent watch for Alex (Example Street 5', prompt: 'ignored' }), 'Rent watch for Alex');
+  assert.equal(jobLabel({ title: '  ', prompt: 'Check the build. Then report.' }), 'Check the build');
+  assert.equal(jobLabel({ prompt: 'Summarize the inbox: new mail since yesterday' }), 'Summarize the inbox');
+  assert.equal(jobLabel({}), '');
+  assert.ok(jobLabel({ prompt: 'word '.repeat(30) }, 20).length <= 20);
+});

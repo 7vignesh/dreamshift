@@ -6,7 +6,8 @@ import { history, quiet, record, undoable, type UndoStep } from './undo.ts';
 import { api, type Task, type WorkflowJob } from './api.ts';
 import { I } from './icons.tsx';
 import { ago } from './md.tsx';
-import { cronText, nextRunText, schedTitle } from './Panel.tsx';
+import { cronText, nextRunText } from './Panel.tsx';
+import { jobLabel } from '../shared/items/originsummary.ts';
 import { pausedTip, runJobNow, toggleJob } from './jobs.tsx';
 import { isMine } from './team.ts';
 import { getLang, langLocale, t, useT } from './i18n.ts';
@@ -78,7 +79,7 @@ function RoutineRow({ task, j }: { task: Task; j: WorkflowJob }) {
   const [open, setOpen] = useState(false);
   if (gone) return null;
   const mine = isMine(task);
-  const title = j.title || schedTitle(j.prompt);
+  const title = jobLabel(j);
   return (
     <Card className={`work-routine ${j.paused ? 'paused' : ''} ${open ? 'open' : ''}`} data-testid="work-routine">
       <div className="work-rhead">
@@ -279,7 +280,7 @@ export function WorkPanel({ task }: { task: Task }) {
               setExpanded(true);
             }}>
               <I.clock />
-              <span className="bot-work-title">{next.title || schedTitle(next.prompt)}</span>
+              <span className="bot-work-title">{jobLabel(next)}</span>
               <span>{nextRunText(next.nextRunAt)}</span>
             </Button>
           )}

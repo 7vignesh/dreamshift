@@ -41,7 +41,8 @@ import { t, uiLocale, useT } from "./i18n.ts";
 import { I } from "./icons.tsx";
 import { toggleAllJobs, toggleJob } from "./jobs.tsx";
 import { ago } from "./md.tsx";
-import { cronText, schedTitle } from "./Panel.tsx";
+import { cronText } from "./Panel.tsx";
+import { jobLabel } from "../shared/items/originsummary.ts";
 import { allRunsPaused } from "./rowstatus.ts";
 import { amAdmin, firstChar, getMe, initial, isMine, isMultiplayer, myId, personColor, personName } from "./team.ts";
 import { Button, Chip, Dialog, IconButton, IconRow, Select, Skeleton, Switch } from "./ui.tsx";
@@ -1444,7 +1445,7 @@ function WorkView({ task, autoAdd }: { task: Task; autoAdd?: boolean }) {
           <div className="bento-list bento-list-flush">
             {jobs.map((j) => {
               const on = !j.paused;
-              const title = j.title || schedTitle(j.prompt);
+              const title = jobLabel(j);
               return (
                 <label key={j.id} className="bento-li">
                   <span className={`bento-ico ${on ? "green" : "gray"}`}>

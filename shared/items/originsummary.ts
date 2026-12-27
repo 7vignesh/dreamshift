@@ -77,3 +77,11 @@ export function tidyJobTitle(title: string): string {
   const fixed = open > 0 && !t.slice(open).includes(')') ? t.slice(0, open) : t;
   return fixed.replace(/[\s,;:–—-]+$/, '') || t;
 }
+
+/** A job's short name wherever it shows (chat row, panel, work list, Bot pages): its stored title, tidied, else the first
+ *  sentence of its prompt (jobNameFromPrompt). */
+export function jobLabel(job: { title?: string; prompt?: string }, max = 60): string {
+  const title = job.title?.trim();
+  if (title) return tidyJobTitle(title);
+  return job.prompt ? jobNameFromPrompt(job.prompt, max) : '';
+}

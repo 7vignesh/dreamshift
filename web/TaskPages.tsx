@@ -16,19 +16,11 @@ import { needsYou, needsYouShown, viewOf } from "./view.ts";
 import { useConfirm } from "./ConfirmDialog.tsx";
 import { moveScheduledSelection, resolveScheduledSelection, type ScheduledSelection } from "./scheduledselection.ts";
 import { isTyping } from "./typing.ts";
-import { tidyJobTitle } from "../shared/items/originsummary.ts";
+import { jobLabel } from "../shared/items/originsummary.ts";
 import { undoable } from "./undo.ts";
 import { Button, Dot, Empty, IconButton, StatusMark } from "./ui.tsx";
 import { TaskPageSkeleton } from "./skeletons.tsx";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "./components/ui/dropdown-menu.tsx";
-import { cutLine } from "./imagerefs.ts";
-
-/** A short name for a job: its title, else its prompt up to the first "run." or sentence end (like the panel's). */
-export function jobName(j: WorkflowJob) {
-  if (j.title?.trim()) return tidyJobTitle(j.title);
-  const t = j.prompt.trim().split(/\s+run\b|(?<=[.!?])\s/)[0] ?? j.prompt;
-  return cutLine(t, 60);
-}
 
 type Common = {
   now: number;
@@ -160,7 +152,7 @@ export function ScheduledPage({ tasks, flash, onNew, ...c }: Common & { tasks: T
   const fail = (e: unknown) => flash((e as Error).message);
   const act = (r: JobRow | undefined, a: ScheduledAct) => {
     if (!r) return;
-    const name = jobName(r.j);
+    const name = jobLabel(r.j);
     if (a === "run") void api.runJob(r.t.id, r.j.id).then(() => flash(tr("Started: {name}", { name })), fail);
     else if (a === "pause")
       void (r.j.paused ? api.resumeJob(r.t.id, r.j.id) : api.pauseJob(r.t.id, r.j.id)).then(() => flash(tr(r.j.paused ? "Resumed: {name}" : "Paused: {name}", { name })), fail);
@@ -230,7 +222,7 @@ export function ScheduledPage({ tasks, flash, onNew, ...c }: Common & { tasks: T
             const { t, j } = r;
             const k = keys[i];
             const on = selection.key === k;
-            const name = jobName(j);
+            const name = jobLabel(j);
             const taskName = t.bot?.name?.trim() || serverText(t.title);
             const who = c.owner(t);
             const about = [taskName !== name ? tr("Chat: {name}", { name: taskName }) : null, who, c.where(t)].filter(Boolean).join(" · ");
