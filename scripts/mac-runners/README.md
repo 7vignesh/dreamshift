@@ -17,7 +17,10 @@ The organization has 5 macOS runners on GitHub for all its repositories, and an 
   - `gate.sh` (root LaunchDaemon, every 2 min) runs the runner only on AC power, with at least 15% free memory and
     an iOS simulator. It never stops the runner while a job runs.
 - **The server** (`status.sh`, a systemd user timer from `setup.sh`, every 2 min) sets the label
-  `mac-runner:ready` on the merge queue's status issue (#975) while a `td-mac` runner is online and idle.
+  `mac-runner:ready` on the merge queue's status issue (#975) while a `td-mac` runner is online and idle. When it
+  cannot read the runners (the token is missing or has expired, GitHub does not answer), it takes the label off and
+  the run fails: builds go to the cloud runner until a read works again, and
+  `systemctl --user status taskdesk-mac-runners.service` shows why.
 - **ios.yml**: a short `pick` job reads that label (no secret) and runs the build on `td-mac`, else on GitHub's
   `macos-26`. The label can be up to 2 min old: a run can then wait for the Mac to finish its job. Only a
   `push`, `workflow_dispatch` or `schedule` run of master reads the label; every other run (a branch, a pull
