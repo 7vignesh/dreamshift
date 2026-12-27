@@ -4,7 +4,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { resolveUpgrade, upgradeIsForward, verifyUpgradeRecords } from './smoke-server-upgrade.mjs';
+import http from 'node:http';
+import net from 'node:net';
+import { resolveUpgrade, upgradeIsForward, verifyUpgradeRecords, waitForPort } from './smoke-server-upgrade.mjs';
 
 const fixture = {
   taskId: 'task-id', title: 'Upgrade task', cardId: 'card-id', summary: 'Upgrade card',
@@ -142,4 +144,19 @@ test('upgrade path: refuses bad tags, the same commit and a move back', () => {
   sh(deploy, 'tag', 'v0.5.0', 'v0.5.0-beta.2');
   assert.throws(() => resolveUpgrade(deploy, 'v0.5.0-beta.2', 'v0.5.0'), /same commit/);
   assert.throws(() => resolveUpgrade(origin, 'v0.5.0-beta.1', 'v0.6.0'), /would go back/);
+});
+
+test('the port check takes any HTTP answer and fails on a port that takes connections but never answers', async () => {
+  const listen = (server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`)));
+  const answering = http.createServer((_req, res) => res.writeHead(403).end());
+  // Like a systemd socket whose service never takes it over (the outage after #8306): accepted, never answered.
+  const silent = net.createServer(() => {});
+  try {
+    assert.equal(await waitForPort(await listen(answering), 5), 403);
+    await assert.rejects(waitForPort(await listen(silent), 1), /Nothing answered on .* within 1 seconds/);
+  } finally {
+    answering.close();
+    silent.close();
+    for (const s of silent.connections ?? []) s.destroy();
+  }
 });

@@ -122,6 +122,23 @@ async function api(path, body) {
   return response.json();
 }
 
+/** The service's TCP port answers (any HTTP status: a person-only call may say 403), as the app and every device reach
+ *  it. The admin socket alone is not enough: after #8306 the service bound its unix sockets, then died on the port. */
+export async function waitForPort(url = URL, seconds = 60, request = fetch) {
+  const ends = Date.now() + seconds * 1000;
+  let last = 'no response';
+  do {
+    try {
+      const response = await request(`${url}/api/version`, { headers: { 'x-taskdesk': '1' }, signal: AbortSignal.timeout(5_000) });
+      if (response.status > 0) return response.status;
+    } catch (error) {
+      last = error.cause?.code || error.message;
+    }
+    await sleep(1_000);
+  } while (Date.now() < ends);
+  throw new Error(`Nothing answered on ${url} within ${seconds} seconds (${last})`);
+}
+
 async function waitForVersion(commit) {
   const ends = Date.now() + 90_000;
   let last = 'no response';
@@ -220,6 +237,7 @@ async function main(args) {
   });
   assert.equal(readFileSync('/etc/taskdesk/deployed-commit', 'utf8').trim(), candidate, 'the updater must deploy the candidate');
   await waitForVersion(candidate);
+  console.log(`The port answers after the update (HTTP ${await waitForPort()}).`);
   await verifyUpgradeRecords(api, fixture);
   console.log(`Upgrade smoke test passed on ${candidate.slice(0, 12)}: task, card, to-do, Bot, and password.`);
 }

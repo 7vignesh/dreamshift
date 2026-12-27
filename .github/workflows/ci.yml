@@ -36,6 +36,7 @@ jobs:
       native: ${{ steps.files.outputs.native }}
       win_import: ${{ steps.files.outputs.win_import }}
       chat_e2e: ${{ steps.files.outputs.chat_e2e }}
+      server_install: ${{ steps.files.outputs.server_install }}
       check_shards: ${{ steps.files.outputs.check_shards }}
       server_shards: ${{ steps.files.outputs.server_shards }}
     steps:
@@ -55,6 +56,9 @@ jobs:
           WIN_IMPORT: '^(server/ps/|server/computerimport|server/winfile|kit/lib/(wincomputer|memstore|memory-io)\.|electron/computeragent\.cjs$|\.github/workflows/ci\.yml$)'
           # Web-UI chat e2e (scripts/chat-e2e.mjs): web, server, shared contracts or the chat test scripts.
           CHAT_E2E: '^(web/|server/|shared/|scripts/(chat-|headless)|package\.json$|pnpm-lock\.yaml$|\.nvmrc$|\.github/workflows/ci\.yml$)'
+          # A server's install and update (the units, the installer, the updater, how the service and gateways take their
+          # ports): a pull request touching them is installed on a fresh VM over its base and must answer after the update.
+          SERVER_INSTALL: '^(deploy/|scripts/(install-server|update-server|update-channel|person-gateway|smoke-server-upgrade)\.|scripts/server/|server/index\.ts$|kit/lib/(gateway|loopowner)\.mjs$|\.github/workflows/ci\.yml$)'
         run: |
           # A merge-queue fast-forward onto master already passed `CI passed` on this exact commit SHA in merge_group:
           # skip the redundant third run of the core jobs while still letting post-merge macOS jobs (`native`, `mac-cua`)
@@ -84,6 +88,7 @@ jobs:
             echo "native=true" >> "$GITHUB_OUTPUT"
             echo "win_import=true" >> "$GITHUB_OUTPUT"
             echo "chat_e2e=true" >> "$GITHUB_OUTPUT"
+            echo "server_install=true" >> "$GITHUB_OUTPUT"
             echo "check_shards=$FULL_CHECK" >> "$GITHUB_OUTPUT"
             echo "server_shards=$FULL_SERVER" >> "$GITHUB_OUTPUT"
             exit 0
@@ -110,6 +115,11 @@ jobs:
             echo "chat_e2e=true" >> "$GITHUB_OUTPUT"
           else
             echo "chat_e2e=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$file_count" -ge 300 ] || printf '%s\n' "$files" | grep -qE "$SERVER_INSTALL"; then
+            echo "server_install=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "server_install=false" >> "$GITHUB_OUTPUT"
           fi
           # Full-suite runs (merge_group, push, or PRs touching global files / >=300 files) shard across runners;
           # normal targeted PRs stay on 1 runner each so concurrent PRs never saturate the 20-runner free pool.
@@ -153,6 +163,17 @@ jobs:
         run: |
           if [ "$BASE" = 0000000000000000000000000000000000000000 ]; then BASE=""; fi
           if [ -n "$BASE" ]; then git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" || true; fi
+      - name: No unnamed undo of a recent merge
+        # A squash onto a trunk that moved on (git reset --soft origin/master after a fetch) quietly undoes what landed in
+        # between, as #8306 undid #8232. A pull request that undoes a recent trunk commit must name it (scripts/silent-revert.mjs).
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TEXT: ${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}
+        run: |
+          git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null || git fetch --no-tags origin "$HEAD_SHA"
+          node scripts/silent-revert.mjs --base "$BASE" --head "$HEAD_SHA"
       - run: pnpm licenses:check
       - name: Check platform parity and review exceptions
         env:
@@ -402,12 +423,52 @@ jobs:
           if-no-files-found: ignore
 
   # The one required check of this file: it passes when every blocking job above passed (or was skipped on purpose).
+  server-upgrade:
+    name: Server answers after an update
+    # A pull request that touches a server's install or update: its base is installed on a fresh VM (systemd, real units),
+    # then updated to the pull request by the real updater, and the service must answer on its port again. #8306 passed
+    # every other check while it left servers unable to take their port.
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.server_install == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Deploy checkout on the base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          sudo git clone --quiet --no-checkout "https://github.com/${{ github.repository }}.git" /opt/taskdesk-deploy
+          sudo git -C /opt/taskdesk-deploy fetch --quiet origin "refs/pull/$PR/merge:refs/remotes/pull/merge"
+          sudo git -C /opt/taskdesk-deploy checkout --quiet --detach "$BASE"
+          echo "candidate=$(sudo git -C /opt/taskdesk-deploy rev-parse refs/remotes/pull/merge)" >> "$GITHUB_ENV"
+      - name: Make the runner's Node available to the systemd units
+        run: |
+          if [[ ! -e /usr/bin/node ]]; then sudo ln -s "$(command -v node)" /usr/bin/node; fi
+          /usr/bin/node --version
+      - name: Install the base (single user, no automatic updates)
+        run: |
+          sudo env TASKDESK_AUTO_UPDATE=0 TASKDESK_MULTIPLAYER=0 SKIP_DOCKER=1 SKIP_MESH_ENGINE=1 WITH_DICTATION=0 \
+            /opt/taskdesk-deploy/scripts/install-server.sh
+      - name: Update to the pull request and check that it answers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: sudo node scripts/smoke-server-upgrade.mjs --disposable-vm "$BASE" "$candidate"
+      - name: Service state on failure
+        if: failure()
+        run: |
+          sudo systemctl status taskdesk taskdesk.socket --no-pager || true
+          sudo journalctl -u taskdesk -u taskdesk.socket -n 60 --no-pager -o cat || true
+
   # Post-merge macOS jobs (`native`, `mac-cua`) run on master only and stay out of `needs` so macOS runner queues never
   # hold or turn `CI passed` red. The private data scan has its own workflow (private-scan.yml).
   passed:
     name: CI passed
     if: always()
-    needs: [changes, lint-build, check, server, win-import, chat-e2e]
+    needs: [changes, lint-build, check, server, win-import, chat-e2e, server-upgrade]
     runs-on: ${{ vars.RUNNERS != 'github' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'depot-ubuntu-24.04' || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
