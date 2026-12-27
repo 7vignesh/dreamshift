@@ -144,6 +144,18 @@ test('detectPlan: a new token for the same account does not keep the old plan', 
   forgetDetected();
 });
 
+test('detectPlan: a 5xx or a 429 keeps the last plan and asks again in an hour', async () => {
+  forgetDetected();
+  const max = { organization: { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x' } };
+  const f = (status: number, body: unknown = {}) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  const day = 86_400_000;
+  assert.equal(await detectPlan('x', 'tok', f(200, max), 1), 'max_20x');
+  assert.equal(await detectPlan('x', 'tok', f(503), 1 + day), 'max_20x');
+  assert.equal(await detectPlan('x', 'tok', f(429), 1 + day + 3_600_000), 'max_20x');
+  assert.equal(await detectPlan('x', 'tok', f(401), 1 + day + 7_200_000), null, 'a refused token still drops the plan');
+  forgetDetected();
+});
+
 test('OpenAI: the monthly plans of its US pricing config, under the ids Codex reports', () => {
   const cfg = { country_code: 'US', currency_config: { free: { month: { amount: 0 } }, plus: { month: { amount: 20 }, year: { amount: 16.67 } }, prolite: { month: { amount: 100 } }, pro: { month: { amount: 200 } }, promos: { x: { amount: 1 } }, symbol_code: 'USD', amount_per_credit: 0.04 } };
   assert.deepEqual(parseOpenAIPricing(cfg), [

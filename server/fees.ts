@@ -340,8 +340,9 @@ const PROFILE_URL = 'https://api.anthropic.com/api/oauth/profile';
 const detectedCache = new Map<string, { plan: string | null; at: number; ok: boolean; h: string | null }>();
 const hashOf = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
-/** The plan of the account behind `token`, from its OAuth profile; null when the token may not read it. Cached a day
- *  per account and token (an hour after a network error): a new token reads the profile again. Never logs the token. */
+/** The plan of the account behind `token`, from its OAuth profile; null when the token may not read it (401, 403). Cached
+ *  a day per account and token; after a network error or any other failed answer (a 5xx, a 429) the last plan stays and
+ *  the profile is read again in an hour. A new token reads the profile again. Never logs the token. */
 export async function detectPlan(id: string, token: string | null, fetcher: typeof fetch = fetch, now = Date.now()): Promise<string | null> {
   const c = detectedCache.get(id);
   const h = token ? hashOf(token) : null;
@@ -350,8 +351,9 @@ export async function detectPlan(id: string, token: string | null, fetcher: type
   const kept = c && c.h === h ? c.plan : null;
   try {
     const r = await fetcher(PROFILE_URL, { headers: { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' }, signal: AbortSignal.timeout(5_000) });
-    const plan = r.ok ? planFromProfile(await r.json()) : null;
-    detectedCache.set(id, { plan, at: now, ok: r.ok || r.status === 401 || r.status === 403, h });
+    const sure = r.ok || r.status === 401 || r.status === 403;
+    const plan = r.ok ? planFromProfile(await r.json()) : sure ? null : kept;
+    detectedCache.set(id, { plan, at: now, ok: sure, h });
     return plan;
   } catch {
     detectedCache.set(id, { plan: kept, at: now, ok: false, h });
