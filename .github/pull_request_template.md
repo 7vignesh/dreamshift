@@ -9,7 +9,6 @@
 - [ ] Tried it in the app (UI changes: screenshot or short video below)
 - [ ] UI changes use the shared parts and tokens (docs/design-system.md); `pnpm design:check` passes
 - [ ] New actions have a key, a tooltip and an entry in `?` and ⌘K
-
 - [ ] Checked the same behavior on web, desktop, iPhone/iPad and Android, updated the manifests and rechecked affected entries in `design/parity-exceptions.json`
 
 ## AI use
