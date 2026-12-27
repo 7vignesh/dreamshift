@@ -3,7 +3,8 @@ import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
-import { capOutput, runCapped } from './capout.ts';
+import { capOutput, endProcess, runCapped, signalGroup } from './capout.ts';
+import { until } from './testuntil.ts';
 
 /** A child whose stdout keeps streaming until it is killed (a login profile that prints without end). */
 function endless() {
@@ -86,4 +87,50 @@ test('runCapped: at the timeout the whole group gets SIGTERM first, also a child
   assert.equal(r.timedOut, true);
   assert.equal(r.out, 'started\nterm\n');
   assert.ok(Date.now() - started < 10_000, 'the run ended at the timeout');
+});
+
+const started = (child: ReturnType<typeof spawn>) => new Promise((r) => child.stdout!.once('data', r));
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+test('endProcess: SIGTERM first; one that ignores it is killed hard after the grace time', async () => {
+  const polite = spawn(process.execPath, ['-e', "console.log('ready'); setInterval(() => {}, 1000)"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await started(polite);
+  await endProcess(polite, { graceMs: 5000 });
+  assert.equal(polite.signalCode, 'SIGTERM');
+
+  const stubborn = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 1000)"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await started(stubborn);
+  const at = Date.now();
+  await endProcess(stubborn, { graceMs: 200 });
+  assert.equal(stubborn.signalCode, 'SIGKILL');
+  assert.ok(Date.now() - at < 1000, 'killed hard right after the grace time');
+  // Already ended: nothing more to wait for.
+  const t = Date.now();
+  await endProcess(stubborn, { graceMs: 5000 });
+  assert.ok(Date.now() - t < 100);
+});
+
+test('endProcess with group: the whole process group goes, also a child of it; graceMs 0 kills at once', { skip: process.platform === 'win32' }, async () => {
+  const parent = spawn('bash', ['-c', 'sleep 30 & echo $!; wait'], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  const grandchild = Number(String(await started(parent)).trim());
+  assert.ok(alive(grandchild));
+  await endProcess(parent, { graceMs: 0, group: true });
+  assert.equal(parent.signalCode, 'SIGKILL');
+  await until('its child went with the group', () => !alive(grandchild), 1000);
+});
+
+test('signalGroup: a process without a group of its own gets the signal itself', async () => {
+  const child = spawn(process.execPath, ['-e', "console.log('ready'); setInterval(() => {}, 1000)"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await started(child);
+  const gone = new Promise((r) => child.once('exit', r));
+  signalGroup(child, 'SIGTERM');
+  await gone;
+  assert.equal(child.signalCode, 'SIGTERM');
 });

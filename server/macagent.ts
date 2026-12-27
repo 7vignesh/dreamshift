@@ -12,6 +12,7 @@
 // A command that restarts this service (scripts/install.sh, pnpm restart) would cut the channel it runs on and lose
 // its result. Run here, those scripts only leave a mark ($TASKDESK_RESTART_MARK); the restart follows once the server
 // acknowledged the result, in a one-shot launchd job of its own (scripts/restart-service.sh --detached).
+import { endProcess, signalGroup } from './capout.ts';
 import { claudeHere } from './claudethere.ts';
 import { cuaPermissions } from './macperms.ts';
 import { appleSpeechHelper } from './speech/apple.ts';
@@ -866,7 +867,7 @@ function run(bin: string, args: string[], cwd: string, timeoutMs: number, starte
     };
     p.stdout.setEncoding('utf8').on('data', add);
     p.stderr.setEncoding('utf8').on('data', add);
-    const t = setTimeout(() => killGroup(p, 'SIGTERM'), timeoutMs);
+    const t = setTimeout(() => signalGroup(p, 'SIGTERM'), timeoutMs);
     p.on('error', (e) => {
       clearTimeout(t);
       resolve({ exitCode: null, output: out.slice(-max), ms: Date.now() - started, error: e.message });
@@ -931,23 +932,8 @@ const used = (id: string) => {
   if (leases.touch(id, Date.now())) busyChanged();
 };
 
-function killGroup(p: ChildProcess, signal: NodeJS.Signals) {
-  try {
-    if (p.pid) process.kill(-p.pid, signal);
-  } catch {
-    try {
-      p.kill(signal);
-    } catch {
-      // gone
-    }
-  }
-}
-
 function endProcs() {
-  for (const p of procs.values()) {
-    killGroup(p, 'SIGTERM');
-    setTimeout(() => killGroup(p, 'SIGKILL'), 5_000).unref();
-  }
+  for (const p of procs.values()) void endProcess(p, { group: true, graceMs: 5_000 });
 }
 
 /** spawn / stdin / stdin-end / kill from the server. Exported for the tests. */
@@ -1002,7 +988,7 @@ export function onProc(id: string, m: { t?: string; kind?: unknown; argv?: unkno
     p.stdin?.write(Buffer.from(m.d, 'base64'));
   }
   else if (m.t === 'stdin-end') p.stdin?.end();
-  else if (m.t === 'kill') killGroup(p, m.signal === 'SIGKILL' || m.signal === 'SIGINT' ? m.signal : 'SIGTERM');
+  else if (m.t === 'kill') signalGroup(p, m.signal === 'SIGKILL' || m.signal === 'SIGINT' ? m.signal : 'SIGTERM');
 }
 
 export const _procs = procs;

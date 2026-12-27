@@ -18,6 +18,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { Worker } from 'node:worker_threads';
 import { clip } from '../web/imagerefs.ts';
+import { endProcess } from './capout.ts';
 import { readSafe } from './safefile.ts';
 import { retryAfterMs } from './turnfailure.ts';
 
@@ -588,15 +589,6 @@ const str = (v: unknown) => (typeof v === 'string' ? v : v === undefined || v ==
  *  background (`server &`, a daemon) may hold the pipes open for ever: the command counts as done anyway. */
 export const DRAIN_MS = 200;
 
-/** Kills a child spawned `detached` with everything in its process group (a child of it holds its pipes too). */
-export function killGroup(child: ChildProcess): void {
-  try {
-    if (child.pid) process.kill(-child.pid, 'SIGKILL');
-  } catch {
-    child.kill('SIGKILL');
-  }
-}
-
 /** Lets go of a finished command's output: a background child that still writes no longer reaches it (its writes are
  *  read and dropped: no SIGPIPE for it, no full pipe that blocks it), and nothing of it keeps this process waiting. */
 export function releasePipes(child: ChildProcess): void {
@@ -629,7 +621,8 @@ export function runCommand(cmd: string, args: string[], o: { cwd: string; env?: 
     };
     child.stdout.setEncoding('utf8').on('data', add);
     child.stderr.setEncoding('utf8').on('data', add);
-    const kill = () => killGroup(child);
+    // With everything in its process group: a child of it holds its pipes too.
+    const kill = () => void endProcess(child, { group: true, graceMs: 0 });
     const timer = setTimeout(() => ((timedOut = true), kill()), o.timeoutMs);
     o.signal?.addEventListener('abort', kill, { once: true });
     let drain: NodeJS.Timeout | null = null;

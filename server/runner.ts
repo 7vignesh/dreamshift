@@ -3,7 +3,7 @@ import { goalRun } from './botgoal.ts';
 // Runs Claude Code sessions for tasks and lets the orchestrator drive them on.
 import { resumeStackFlushes, setStackNames, setStackSender, stackWaitsIn } from './stackflow.ts';
 import { parseDecision, type Decision } from './decision.ts';
-import { SESSION_FILE_CAP, capOutput } from './capout.ts';
+import { SESSION_FILE_CAP, capOutput, endProcess } from './capout.ts';
 import { codexRewindPoint, compactCodexThread, compactRequest, forkCodexThread, lastCodexTurn, readCodexContext, revertCodexThread } from './codexcontext.ts';
 import { BRIEF_TITLE_SYSTEM, briefTitlePrompt, cleanTitle, mayRetitle, parseBriefTitle } from './firsttitle.ts';
 import { closeOpenBugOffers, notABug, offerReport, reportRepo } from './bugreport.ts';
@@ -5091,14 +5091,8 @@ async function acpTurnEnd(task: Task, run: Run, provider: Provider, flavor: AcpF
     if (sessionId) t.acp().notify('session/cancel', { sessionId });
     // A turn that does not end on cancel quickly: the process goes (the session is saved as it goes).
     // Send now uses a tighter grace so the replacement turn feels instant.
-    setTimeout(() => {
-      const child = t.child();
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-      // An agent that ignores SIGTERM (a hung one, the silence watchdog's case) goes for good: else the turn never ends.
-      setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-      }, 10_000).unref();
-    }, run.sendNow ? 1200 : 5000).unref();
+    // An agent that ignores SIGTERM (a hung one, the silence watchdog's case) goes for good: else the turn never ends.
+    setTimeout(() => void endProcess(t.child(), { graceMs: 10_000 }), run.sendNow ? 1200 : 5000).unref();
   };
   run.abort.signal.addEventListener('abort', stop, { once: true });
   try {

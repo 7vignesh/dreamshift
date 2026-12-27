@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { DATA_DIR } from './store.ts';
 import { clip } from '../web/imagerefs.ts';
 import { cleanEnv } from './env.ts';
-import { STATUS_OUT_CAP, capOutput } from './capout.ts';
+import { STATUS_OUT_CAP, capOutput, endProcess } from './capout.ts';
 import { isServer } from './mode.ts';
 import { getPerson, isMultiplayer } from './people.ts';
 import { engineRelay, runAs, type RunAsChild } from './runas.ts';
@@ -133,16 +133,8 @@ export function remember(spec: AcpAgentSpec, s: AcpSession, model: string, perso
 }
 export const learnedModels = (agent: string, person: string | null | undefined): { id: string; label: string }[] => load(person)[agent]?.models ?? [];
 
-/** Ends an agent's process: SIGTERM, then SIGKILL if it still runs after `graceMs` (an agent may ignore SIGTERM). */
-export function stopAgent(child: AcpProcess, graceMs = 3000) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  const hard = setTimeout(() => {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-  }, graceMs);
-  hard.unref?.();
-  child.once('exit', () => clearTimeout(hard));
-  child.kill('SIGTERM');
-}
+/** Ends an agent's process: SIGTERM, then SIGKILL if it still runs after 3 s (an agent may ignore SIGTERM). */
+const stopAgent = (child: AcpProcess) => void endProcess(child, { graceMs: 3000 });
 
 /** A short command of the agent's CLI as the person (its sign-in check): exit 0 and the output, and how it ended
  *  (the code, the signal, the output cap, the timeout), so a caller can tell a check that answered from one that never ran.

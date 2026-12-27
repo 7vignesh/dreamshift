@@ -5,6 +5,50 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 
+/** A child process as far as ending it goes (a ChildProcess, an ACP agent's process). */
+type Ending = { pid?: number; exitCode: number | null; signalCode: NodeJS.Signals | null; kill: (signal?: NodeJS.Signals) => boolean; once: (event: 'exit', f: () => void) => unknown; off: (event: 'exit', f: () => void) => unknown };
+
+/** Sends `signal` to the process group of a child spawned `detached` (a child of it holds its pipes too), else, where
+ *  there is none (Windows, a group already gone), to the child alone. Never throws. */
+export function signalGroup(child: Pick<Ending, 'pid' | 'kill'>, signal: NodeJS.Signals): void {
+  try {
+    if (!child.pid) throw new Error('no group');
+    process.kill(-child.pid, signal);
+  } catch {
+    try {
+      child.kill(signal);
+    } catch {
+      // gone
+    }
+  }
+}
+
+/**
+ * Ends a child process, the one way for every engine and command: SIGTERM, then SIGKILL once `graceMs` passed without
+ * its exit (`graceMs: 0`: SIGKILL at once). `group`: its whole process group (spawned `detached`). Resolves when it
+ * exited (at once for one that already ended), and `graceMs` + 1 s after the stop at the latest: a wrapper that never
+ * says it ended, or a process that never started, never holds up its caller for long.
+ */
+export function endProcess(child: Ending, opts: { graceMs: number; group?: boolean }): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  const send = (signal: NodeJS.Signals) => {
+    if (opts.group) signalGroup(child, signal);
+    else if (child.exitCode === null && child.signalCode === null) child.kill(signal);
+  };
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(hard);
+      clearTimeout(cap);
+      child.off('exit', done);
+      resolve();
+    };
+    const hard = setTimeout(() => send('SIGKILL'), opts.graceMs);
+    const cap = setTimeout(done, opts.graceMs + 1000);
+    child.once('exit', done);
+    if (opts.graceMs > 0) send('SIGTERM');
+  });
+}
+
 export type CappedOutput = {
   /** What came in, at most `cap` bytes (as text). */
   readonly text: string;
@@ -79,27 +123,16 @@ export function runCapped(cmd: string, args: string[], opts: { cwd?: string; env
       for (const t of timers) clearTimeout(t);
       resolve({ code, out: out.text, over: out.over, timedOut });
     };
-    const killGroup = (signal: NodeJS.Signals) => {
-      try {
-        process.kill(-child.pid!, signal);
-      } catch {
-        child.kill(signal);
-      }
-    };
     timers.push(
       setTimeout(() => {
         timedOut = true;
-        killGroup('SIGTERM');
+        void endProcess(child, { group: true, graceMs: 1000 });
+        // Its output may never close (a child of it holds the pipe): the run ends anyway.
         timers.push(
           setTimeout(() => {
-            killGroup('SIGKILL');
-            timers.push(
-              setTimeout(() => {
-                child.stdout?.destroy();
-                finish(null);
-              }, 1000),
-            );
-          }, 1000),
+            child.stdout?.destroy();
+            finish(null);
+          }, 2000),
         );
       }, opts.timeoutMs),
     );
