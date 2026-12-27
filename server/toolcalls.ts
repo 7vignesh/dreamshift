@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { homeData } from './datahome.ts';
 import { clip } from '../web/imagerefs.ts';
+import { scrubSecrets } from './secretmask.ts';
 
 export type ToolCall = { at: number; name: string; args: string; failed: boolean };
 
@@ -17,8 +18,6 @@ const COMPACT_AT = KEEP * 2;
 const ARGS_MAX = 160;
 const SAFE_ID = /^[\w.-]{1,128}$/;
 
-/** Keys and tokens that must never be persisted to disk or shown in transcripts. */
-const SECRET_PATTERNS = /\b(sk-ant-[\w-]+|sk-or-[\w-]+|sk-[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[\w]{20,}|xox[baprs]-[\w-]+|AIza[0-9A-Za-z_-]{30,})|(\bBearer\s+)[\w.~+/=-]{8,}/g;
 const SECRET_KEYS = /^(?:.*[_-])?(?:password|passwd|passphrase|secret|token|api[-_]?key|access[-_]?key|authorization|cookie|credential|private[-_]?key|otp|totp)$/i;
 /** The `api` tool's call that stores a key: its body is `{ name, value }`, and `value` is the key itself. */
 const SECRET_SET_PATH = /^\/api\/secrets\/set(?:[/?#]|$)/;
@@ -41,12 +40,8 @@ function fileFor(taskId: string): string | null {
   return path.join(toolCallsDir(), `${taskId}.jsonl`);
 }
 
-function scrubString(s: string): string {
-  return s.replace(SECRET_PATTERNS, (_m, _key, bearer) => (bearer ? `${bearer}[hidden]` : '[hidden]'));
-}
-
 function scrubValue(v: unknown, seen = new WeakSet<object>()): unknown {
-  if (typeof v === 'string') return scrubString(v);
+  if (typeof v === 'string') return scrubSecrets(v);
   if (Array.isArray(v)) {
     if (seen.has(v)) return '[hidden]';
     seen.add(v);
@@ -79,7 +74,7 @@ const JSON_PAIR = /"((?:[^"\\]|\\.)*)":"(?:[^"\\]|\\.)*"?/g;
 /** The same rules on an args line already written (an older file, or a line cut short so it no longer parses). */
 export function scrubArgsText(s: string): string {
   const secretSet = /"path":"\/api\/secrets\/set(?:[/?#"]|$)/.test(s);
-  return scrubString(
+  return scrubSecrets(
     s.replace(JSON_PAIR, (m, key: string) => (isSecretKey(key) || (secretSet && key === 'value') ? `"${key}":"[hidden]"` : m)),
   );
 }
@@ -92,7 +87,7 @@ export function argsLine(args: unknown): string {
   } catch {
     s = '';
   }
-  s = scrubString(s);
+  s = scrubSecrets(s);
   return s.length > ARGS_MAX ? `${clip(s, ARGS_MAX - 1)}…` : s;
 }
 

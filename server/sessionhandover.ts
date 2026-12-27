@@ -6,18 +6,13 @@ import type { StackCard } from './stack.ts';
 import type { ToolCall } from './toolcalls.ts';
 import { EDIT_TOOLS } from './gitplace.ts';
 import { clip } from '../web/imagerefs.ts';
+import { scrubSecrets } from './secretmask.ts';
 
 type UserEv = Extract<ChatEvent, { kind: 'user' }>;
 type AskEv = Extract<ChatEvent, { kind: 'ask' }>;
 type StackEv = Extract<ChatEvent, { kind: 'stack' }>;
 type DoneEv = Extract<ChatEvent, { kind: 'done' }>;
 
-/** Keys and tokens that must never appear in handover or history tool outputs. */
-const SECRET_PATTERNS = /\b(sk-ant-[\w-]+|sk-or-[\w-]+|sk-[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[\w]{20,}|xox[baprs]-[\w-]+|AIza[0-9A-Za-z_-]{30,})|(\bBearer\s+)[\w.~+/=-]{8,}/g;
-
-export function scrubSecrets(text: string): string {
-  return text.replace(SECRET_PATTERNS, (_m, _key, bearer) => (bearer ? `${bearer}[hidden]` : '[hidden]'));
-}
 
 /** Formats one card option with its label, description, reply text (when distinct), and remind info. */
 export function formatOption(o: Option): string {

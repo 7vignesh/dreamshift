@@ -6,13 +6,12 @@
  * adds it in the SDK's own format, so the person sees why and crashRetryDelay treats it like the SDK's errors.
  */
 import { clipEnd } from '../web/imagerefs.ts';
+import { scrubSecrets } from './secretmask.ts';
 
 /** At most this many characters of stderr go into the error (the SDK keeps 2048; an error card needs less). */
 export const STDERR_TAIL_CHARS = 1000;
 
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g;
-/** Keys and tokens a stderr line might echo: never into a task event. */
-const SECRETS = /\b(sk-ant-[\w-]+|sk-or-[\w-]+|sk-[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[\w]{20,})|(\bBearer\s+)[\w.~+/=-]{8,}/g;
 
 export type StderrTail = { add: (chunk: string) => void; text: () => string };
 
@@ -24,7 +23,7 @@ export function stderrTail(max = STDERR_TAIL_CHARS): StderrTail {
       tail = clipEnd(tail + chunk, 4 * max);
     },
     text() {
-      const clean = tail.replace(ANSI, '').replace(SECRETS, (_m, _key, bearer) => (bearer ? `${bearer}[hidden]` : '[hidden]')).trim();
+      const clean = scrubSecrets(tail.replace(ANSI, '')).trim();
       return clean.length > max ? `…${clipEnd(clean, max).replace(/^\S*\s/, '')}` : clean;
     },
   };
