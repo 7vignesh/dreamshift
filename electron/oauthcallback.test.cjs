@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 const { listen, resultPage, stateOf } = require('./oauthcallback.cjs');
 
 function get(port, path, host = `127.0.0.1:${port}`) {
@@ -120,4 +122,11 @@ test('custom loopback host=localhost and path=/callback accepts localhost and 12
   } finally {
     hold.close();
   }
+});
+
+test('main.cjs: every sender check of a handler calls a function that is defined there', () => {
+  const main = fs.readFileSync(path.join(__dirname, 'main.cjs'), 'utf8');
+  const guards = new Set([...main.matchAll(/if \(!(\w+)\(e\)\)/g)].map((m) => m[1]));
+  assert.ok(guards.has('fromOurPage'));
+  assert.deepEqual([...guards].filter((name) => !main.includes(`function ${name}(`)), []);
 });

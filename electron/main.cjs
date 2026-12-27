@@ -540,7 +540,7 @@ const stopLoopbackWait = () => {
   loopbackPending.clear();
 };
 ipcMain.handle('loopback-oauth:start', async (e, raw, rawPort, rawPath) => {
-  if (!fromTaskdesk(e)) throw new Error('not allowed');
+  if (!fromOurPage(e)) throw new Error('not allowed');
   const provider = String(raw || '');
   const spec = Object.hasOwn(LOOPBACK_PROVIDERS, provider) ? LOOPBACK_PROVIDERS[provider] : null;
   if (!spec) return null;
@@ -602,21 +602,21 @@ ipcMain.handle('loopback-oauth:start', async (e, raw, rawPort, rawPath) => {
   return { redirect: w.redirect };
 });
 ipcMain.handle('loopback-oauth:expect', (e, authorizeUrl) => {
-  if (!fromTaskdesk(e)) throw new Error('not allowed');
+  if (!fromOurPage(e)) throw new Error('not allowed');
   const state = oauthListen.stateOf(authorizeUrl);
   if (!loopbackWait || !state) return false;
   loopbackWait.expect(state);
   return true;
 });
 ipcMain.handle('loopback-oauth:reply', (e, reqId, result) => {
-  if (!fromTaskdesk(e)) throw new Error('not allowed');
+  if (!fromOurPage(e)) throw new Error('not allowed');
   const fn = loopbackPending.get(String(reqId || ''));
   if (!fn) return false;
   fn({ ok: result?.ok === true, error: typeof result?.error === 'string' ? result.error : '' });
   return true;
 });
 ipcMain.handle('loopback-oauth:cancel', (e) => {
-  if (!fromTaskdesk(e)) throw new Error('not allowed');
+  if (!fromOurPage(e)) throw new Error('not allowed');
   stopLoopbackWait();
 });
 // The drag helper next to System Settings (allowpanel.cjs, native/allowpanel.swift, built into the app as
