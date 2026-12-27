@@ -292,19 +292,32 @@ function match(text: string, list: Compiled[], depth: number): { def: Def; vars?
 }
 
 /** The item of a status line, an error or a message Dreamshift sent in the person's place. Never throws. */
-export function noteItem(ev: NoteLike): NoteItem {
-  const kind = ev.kind === 'error' ? 'error' : ev.kind === 'user' ? 'system' : 'status';
-  const base: NoteItem = kind === 'error' ? { icon: 'danger', tone: 'danger' } : kind === 'system' ? { icon: 'retry', tone: 'info' } : { icon: 'info', tone: 'info' };
+const kindOf = (ev: NoteLike) => (ev.kind === 'error' ? 'error' : ev.kind === 'user' ? 'system' : 'status');
+
+/** The line of the table a status line, an error or a message in the person's place matched, or null. */
+function matchOf(ev: NoteLike) {
   // A message in the person's place shows its first line only (the rest is for the agent: cards still open, …).
   const whole = typeof ev.text === 'string' ? ev.text.trim() : '';
-  const text = kind === 'system' ? whole.split('\n')[0].trim() : whole;
-  if (!text || text.length > MAX_TEXT) return base;
-  let m: ReturnType<typeof match> = null;
+  const text = kindOf(ev) === 'system' ? whole.split('\n')[0].trim() : whole;
+  if (!text || text.length > MAX_TEXT) return null;
   try {
-    m = match(text, compiled()[kind], 0);
+    return match(text, compiled()[kindOf(ev)], 0);
   } catch {
-    m = null;
+    return null;
   }
+}
+
+/** The full English line of the table a row matched (not its short label) and its vars, or null: for code that asks
+ *  which of Dreamshift's own lines a stored row is (hiddenrows.ts), in any wording a stored row may have. */
+export function noteLine(ev: NoteLike): { key: string; vars: Record<string, string> } | null {
+  const m = matchOf(ev);
+  return m ? { key: m.def[0], vars: m.vars ?? {} } : null;
+}
+
+export function noteItem(ev: NoteLike): NoteItem {
+  const kind = kindOf(ev);
+  const base: NoteItem = kind === 'error' ? { icon: 'danger', tone: 'danger' } : kind === 'system' ? { icon: 'retry', tone: 'info' } : { icon: 'info', tone: 'info' };
+  const m = matchOf(ev);
   if (!m) return base;
   const labelKey = m.def[3] ?? m.def[0];
   const labelVars = m.def[3] ? pickNoteVars(labelKey, m.vars) : m.vars;
