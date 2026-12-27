@@ -68,18 +68,11 @@ export function nextCron(expr: string, from: number, tz?: string | null): number
   const domAny = anyDay(f[2]);
   const dowAny = anyDay(f[4]);
   const zone = zoneOrNull(tz) ?? undefined;
-  // Walk the wall clock (a UTC date whose fields are the zone's), then turn the match into an instant.
-  const wall = wallOf(from, zone);
-  // Right after the clock jumped forward, the times it skipped still run (2:30 at 3:30, #2468). `jump`: how far it
-  // went forward in the last day. For that long the walk starts on the clock from before the jump; keep the earliest candidate
-  // until we reach a real match after the current wall time.
-  const jump = wall - wallOf(from - DAY, zone) - DAY;
-  // A wildcard or step in the time fields is a cadence; explicit times stay fixed.
-  const interval = (min.size > 1 && /[*\/]/.test(f[0])) || (hour.size > 1 && /[*\/]/.test(f[1]));
-  // Before a fall-back, a wall time at or before the current clock can still be ahead in real time.
-  const repeat = interval ? Math.max(0, wall + DAY - wallOf(from + DAY, zone)) : 0;
-  const d = new Date(jump > 0 ? wallOf(from - jump, zone) + jump : wall - repeat);
-  let earliest = Infinity;
+  // Walk the wall clock (a UTC date whose fields are the zone's) from now on and turn the first match into an instant.
+  // Daylight saving time needs no rule of its own: a time the clock skips runs when the clock skipped to (2:30 at 3:30)
+  // if it is still ahead, else the next day; a time the clock shows twice runs at its first one only, so neither a fixed
+  // time nor an interval job runs again in the repeated hour.
+  const d = new Date(wallOf(from, zone));
   d.setUTCSeconds(0, 0);
   d.setUTCMinutes(d.getUTCMinutes() + 1);
   for (let i = 0; i < 200_000; i++) {
@@ -102,14 +95,8 @@ export function nextCron(expr: string, from: number, tz?: string | null): number
       d.setUTCMinutes(d.getUTCMinutes() + 1, 0, 0);
       continue;
     }
-    // Fixed times use their first occurrence, even if the scheduler checks again after the clock went back.
-    const at = instantOf(d.getTime(), !interval && jump < 0 ? -Infinity : from, zone);
-    if (at !== null && at > from) {
-      earliest = Math.min(at, earliest);
-      // Even before the jump, a skipped time can land after the next real match (2:15 becomes
-      // 2:45 on Lord Howe, after 2:40). Keep looking until the clock actually shows the match.
-      if (d.getTime() > wall && wallOf(at, zone) === d.getTime()) return earliest;
-    }
+    const at = instantOf(d.getTime(), -Infinity, zone);
+    if (at !== null && at > from) return at;
     d.setUTCMinutes(d.getUTCMinutes() + 1, 0, 0);
   }
   return null;

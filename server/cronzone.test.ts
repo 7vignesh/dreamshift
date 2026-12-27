@@ -84,30 +84,26 @@ test('across daylight saving time it stays 9:00 in Los Angeles', () => {
   assert.equal(iso(nextCron('0 9 * * *', at('2027-03-27T08:00:00Z'), 'Europe/Berlin')), '2027-03-28T07:00:00.000Z');
 });
 
-test('interval jobs run through the repeated hour while fixed times run once (#2476)', () => {
-  // Los Angeles falls back from 1:59 PDT to 1:00 PST at 09:00 UTC.
-  assert.equal(iso(nextCron('*/15 * * * *', at('2027-11-07T08:45:00Z'), LA)), '2027-11-07T09:00:00.000Z');
-  assert.equal(iso(nextCron('*/15 * * * *', at('2027-11-07T09:00:00Z'), LA)), '2027-11-07T09:15:00.000Z');
-  assert.equal(iso(nextCron('0 * * * *', at('2027-11-07T08:00:00Z'), LA)), '2027-11-07T09:00:00.000Z');
+test('the repeated hour of a fall-back runs nothing twice: interval jobs go on after it, fixed times run once', () => {
+  // Los Angeles falls back from 1:59 PDT to 1:00 PST at 09:00 UTC; 2:00 PST is 10:00 UTC.
+  assert.equal(iso(nextCron('*/15 * * * *', at('2027-11-07T08:45:00Z'), LA)), '2027-11-07T10:00:00.000Z');
+  assert.equal(iso(nextCron('*/15 * * * *', at('2027-11-07T09:00:00Z'), LA)), '2027-11-07T10:00:00.000Z');
+  assert.equal(iso(nextCron('0 * * * *', at('2027-11-07T08:00:00Z'), LA)), '2027-11-07T10:00:00.000Z');
   assert.equal(iso(nextCron('30 1 * * *', at('2027-11-07T09:10:00Z'), LA)), '2027-11-08T09:30:00.000Z');
-  // Lord Howe falls back only 30 minutes, from 1:59 to 1:30.
-  assert.equal(iso(nextCron('*/15 * * * *', at('2027-04-03T14:45:00Z'), 'Australia/Lord_Howe')), '2027-04-03T15:00:00.000Z');
+  // Lord Howe falls back only 30 minutes, from 1:59 to 1:30 (+11 to +10:30).
+  assert.equal(iso(nextCron('*/15 * * * *', at('2027-04-03T14:45:00Z'), 'Australia/Lord_Howe')), '2027-04-03T15:30:00.000Z');
 });
 
-test('a time the clock skipped still runs that day when its next run is planned after the jump (#2468)', () => {
-  // 14 Mar 2027, 3:05 PDT: the clock went from 2:00 to 3:00 five minutes ago, and 2:30 runs at 3:30 (10:30 UTC).
-  assert.equal(iso(nextCron('30 2 * * *', at('2027-03-14T10:05:00Z'), LA)), '2027-03-14T10:30:00.000Z');
-  // Still the earliest run: Lord Howe's clock jumps half an hour (2:00 to 2:30), and the real 2:40 is before 2:15 (2:45).
-  assert.equal(iso(nextCron('15,40 2 * * *', at('2027-10-02T15:35:00Z'), 'Australia/Lord_Howe')), '2027-10-02T15:40:00.000Z');
-});
-
-test('before a spring jump, a real run can come before a shifted one', () => {
-  // Lord Howe skips 2:00–2:29. The real 2:40 comes first, then the skipped 2:15 at 2:45.
+test('a time the clock skipped runs at the jump when planned before it, the next day when planned after it', () => {
+  // 14 Mar 2027 in Los Angeles: 2:00 PST jumps to 3:00 PDT at 10:00 UTC.
+  assert.equal(iso(nextCron('30 2 * * *', at('2027-03-14T08:00:00Z'), LA)), '2027-03-14T10:30:00.000Z');
+  assert.equal(iso(nextCron('30 2 * * *', at('2027-03-14T10:05:00Z'), LA)), '2027-03-15T09:30:00.000Z');
+  // Lord Howe skips 2:00–2:29: planned before the jump, the skipped 2:15 runs at 2:45, and the night's 2:40 waits for the
+  // next day; planned after the jump, the real 2:40 runs.
   const zone = 'Australia/Lord_Howe';
-  const cron = '15,40 2 * * *';
-  const first = nextCron(cron, at('2027-10-02T15:29:00Z'), zone);
-  assert.equal(first, at('2027-10-02T15:40:00Z'));
-  assert.equal(nextCron(cron, first!, zone), at('2027-10-02T15:45:00Z'));
+  assert.equal(iso(nextCron('15,40 2 * * *', at('2027-10-02T15:29:00Z'), zone)), '2027-10-02T15:45:00.000Z');
+  assert.equal(iso(nextCron('15,40 2 * * *', at('2027-10-02T15:45:00Z'), zone)), '2027-10-03T15:15:00.000Z');
+  assert.equal(iso(nextCron('15,40 2 * * *', at('2027-10-02T15:35:00Z'), zone)), '2027-10-02T15:40:00.000Z');
 });
 
 test('the gap check of a cron is the same in any zone', () => {
