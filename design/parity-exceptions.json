@@ -13,7 +13,7 @@
       "refreshTasks("
     ],
     "decision": "Main interface review 2026-12-16, exc-touch / list.refresh",
-    "review": "Residential IP settings on iOS use pull-to-refresh. The web task list still updates over its live connection without a manual pull gesture. InboxView adds touch pull-to-refresh on iOS; the web still reloads over its live connection without a pull gesture. Moved the iOS Bots list .refreshable modifier into BotsBoardView. Checked 2026-12-16: .refreshable added only to iOS ChatDetails and project files; the web list still reloads over its live connection with no manual refresh. 2026-12-19 (connector catalog): the iPhone Connectors page pull-to-refresh now reloads the catalog too; the web page still reloads over its live connection without a pull gesture, Android keeps its pull refresh."
+    "review": "2026-12-19 (connector catalog): the iPhone Connectors page's pull-to-refresh now reloads the catalog too; the web still reloads over its live connection without a pull gesture, Android keeps its pull refresh."
   },
   "interface.row.swipe": {
     "on": [
@@ -45,7 +45,7 @@
       "Key.MetaLeft"
     ],
     "decision": "Main interface review 2026-12-16, exc-palette / search.palette",
-    "review": "2026-12-16: TaskListView adds a hardware-keyboard tab shortcut for Inbox; the phones still have no command palette and expose Inbox actions directly in the UI. #3809 restores keyboard focus in stacked desktop dialogs without adding commands or changing phone controls. Spanish (#4242) and French (#4050) localizations only translates existing Command Palette strings and language commands; phone reachability and absence of a mobile command palette are unchanged. 2026-12-17 (#4693): only the agents' prompt line about keyboard shortcuts changed (it also names the command palette and the section beside the chat); the keybindings API now asks before taking a key over, on the web, iPhone and Android alike. Phone command reachability is unchanged. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-19 (cards: done card in the decision look): the iPhone done card adds hardware-keyboard shortcuts (⌘↵ start the steps, ⌘I question or instructions) for buttons that are on screen on every app; the phones still have no command palette."
+    "review": "2026-12-19 (done card in the decision look): the iPhone done card adds hardware-keyboard shortcuts for buttons that are on screen on every app; the phones still have no command palette."
   },
   "interface.chat.share": {
     "on": [
@@ -61,7 +61,7 @@
       "ShareLink"
     ],
     "decision": "Main interface review 2026-12-16, exc-share-secret / chat.share",
-    "review": "2026-12-18: the only watch-word hit was the join code's ShareLink (Send it to the computer) moving with the code from the Environments list into a sheet on iPhone; no share sheet or export was added or removed on any client, so the difference still holds. 2026-12-18 (Teil 3 internal names): files that call navigator.share only renamed the desktop bridge window.taskdeskApp to window.dreamshiftApp (old name kept as an alias); the phones' share sheet and the computer's save/copy are unchanged. 2026-12-18 (Teil 3 internal names): files that call navigator.share only renamed the desktop bridge window.taskdeskApp to window.dreamshiftApp (old name kept as an alias); the phones' share sheet and the computer's save/copy are unchanged. 2026-12-19 (#5144): only the iPhone project folder and target rename (ios/Taskdesk* → ios/Dreamshift*, paths in comments, docs and scripts); no feature, control or platform support changed, so the difference still holds. 2026-12-19 (#5491): only how the phone's local browser loads pages changed (the node's loopback listeners instead of app-side loaders); the share sheet, the system share targets and what the desktop does are unchanged."
+    "review": "2026-12-19 (#5491): only how the phone's local browser loads pages changed; the share sheet, the system share targets and what the desktop does are unchanged."
   },
   "interface.approval.connector": {
     "on": [
@@ -80,7 +80,7 @@
       "Use {sites}?"
     ],
     "decision": "Main interface review 2026-12-16, exc-phone-keys / approval.connector",
-    "review": "2026-12-17 Web shows retryable failed connector approvals on the card, and phone Connectors icon columns only display sealed/unsealing status on rows. Signing an unlinked phone grant still requires the phone vault key; sealed credentials still offer shared approval. Spanish (#4242) and French (#4050) localizations only translates existing connector prompt text in electron/i18n.cjs without changing unlinked phone grants or sealed credential approval. The web now also lists and ends a running access of a sealed connector, as the phones do; who may approve has not changed. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-19 (connector catalog): the watch-word hits are files the catalog touches (Connectors page, logins routes, the kit); its Connect form sets a new connector's level with the existing sealed flow (Asks you needs a device). Who signs an unlinked grant and the shared approval of sealed credentials are unchanged. 2026-12-21 (several accounts for every connector): the watch-word hits are the Connectors page, the logins routes and the kit; they add Rename on connector rows and one rule for a second account on web, iPhone and Android alike, and touch neither unlinked grants nor the shared approval of sealed credentials. Who signs or approves is unchanged."
+    "review": "2026-12-21 (several accounts for every connector): Rename on connector rows and one rule for a second account on web, iPhone and Android alike; unlinked grants and the shared approval of sealed credentials are unchanged."
   },
   "interface.approval.sms": {
     "on": [
@@ -96,7 +96,7 @@
       "SmsRetriever"
     ],
     "decision": "Main interface review 2026-12-16, exc-phone-keys / approval.sms",
-    "review": "2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-18: the phone popups show an “Approving…” / “Sending…” / “Denying…” state between Face ID, Touch ID or the fingerprint and the outcome (an `authed` callback after the device prompt); which devices receive, sign or approve this is unchanged. 2026-12-19 (#5144): only the iPhone project folder and target rename (ios/Taskdesk* → ios/Dreamshift*, paths in comments, docs and scripts); no feature, control or platform support changed, so the difference still holds. 2026-12-19 (cards: form fields in the reply box): \"Code from the SMS\" appears only as an example label of an ask_user form field in the card docs and tests; the SMS code approval itself, and which devices get it, is unchanged. 2026-12-19 (#5612): `SmsConsent` on Android now rebinds `activeLauncher` across `MainActivity` recreation via `attach`/`detach` and listens on `applicationContext`; which devices receive, sign or approve SMS codes is unchanged."
+    "review": "2026-12-19 (#5612): SmsConsent on Android rebinds its launcher across MainActivity recreation; which devices receive, sign or approve SMS codes is unchanged."
   },
   "interface.approval.mac": {
     "on": [
@@ -111,7 +111,7 @@
       "Pending.Mac"
     ],
     "decision": "Main interface review 2026-12-16, exc-phone-keys / approval.mac",
-    "review": "Web chat and global approval cards now show Computer guard requests with Approve on computer, Open on phone, Later, and Remove. Signing a guard grant still requires the phone key or the computer unlock dialog. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-18: the phone popups show an “Approving…” / “Sending…” / “Denying…” state between Face ID, Touch ID or the fingerprint and the outcome (an `authed` callback after the device prompt); which devices receive, sign or approve this is unchanged. 2026-12-18: Settings › Your computer gains the Keep awake block on web, iPhone and Android alike (closing the former web-only This computer gap); Computer guard signing and which devices can approve a guard grant are unchanged. 2026-12-18 (#5144): the watch-word hits are only the iPhone project’s folder and target rename (ios/Taskdesk* → ios/Dreamshift*, paths in comments, docs and scripts); no code path, screen or device that offers, signs or approves this changed, so the difference still holds. 2026-12-19 (#5407): non-today approval end times name their day across web, iPhone and Android; Computer guard signing and which devices can approve a guard grant are unchanged. 2026-12-19 (#5512): the server's `onMac` for a pending guard request now finds the computer by its guard id (`macReachable`, as the push to its unlock dialog already did), so the cards offer the computer's own approval again where they should; Computer guard signing and which devices can approve a guard grant are unchanged. 2026-12-20: the watch hit is LoginsKey.publish (the phone's logins key, signed with the guard key) moved into one shared function so the Phone row under Passwords › Your devices can set this phone up itself on iPhone, iPad and Android; Computer guard signing and which devices can approve a guard grant are unchanged. 2026-12-22: a one-job approval is now bound to the job it showed (the request text names the folder and ends with a fingerprint where it cannot show the whole job, and the computer checks a one-job grant against the job it receives); the phones sign the same request text as before, so which devices offer, sign or approve a guard grant is unchanged."
+    "review": "2026-12-22: a one-job approval is bound to the job it showed (the computer checks the grant against the job it receives); the phones sign the same request text, so which devices offer, sign or approve a guard grant is unchanged."
   },
   "interface.approval.ask-phone": {
     "on": [
@@ -125,7 +125,7 @@
       "site-logins/ask-phone"
     ],
     "decision": "Main interface review 2026-12-16, exc-phone-keys / approval.ask-phone",
-    "review": "Web now supports local Later dismissal for approval prompts. Pushing a request to the phone still applies only from a computer where the phone is a separate device. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged."
+    "review": "2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only names in texts; pushing a request to the phone still applies only from a computer where the phone is a separate device."
   },
   "interface.browser.long-press": {
     "on": [
@@ -140,7 +140,7 @@
       "longClick"
     ],
     "decision": "Main interface review 2026-12-16, exc-touch / browser.long-press",
-    "review": "2026-12-17 Phone settings list icon-column tooltips use long press alongside existing handlers; browser touch gestures and desktop context clicks remain unchanged. 2026-12-19 (connector catalog): the watch-word hits are only files the catalog touches (Connectors page and logins on the phones); no browser touch gesture or desktop context click changed."
+    "review": "2026-12-19 (connector catalog): the watch-word hits are only files the catalog touches; no browser touch gesture or desktop context click changed."
   },
   "interface.todos.beside": {
     "on": [
@@ -153,7 +153,7 @@
       "todosBeside"
     ],
     "decision": "Parity closeout 2026-12-17, exc-todos-beside",
-    "review": "2026-12-20 (phones open an agent's Settings page): the watch-word hits are comments and agent texts saying an agent's Settings page opens beside the chat on a computer and now over the chat on the iPhone and Android (Task.settingsAsk); no to-do split view changed on any client. 2026-12-20 (messenger step recommends Telegram): only the setup agent's text for the Messenger apps item now offers Telegram first and recommended; it still says the page opens beside the chat; no to-do split view changed on any client. 2026-12-20 (setup texts after the phone test): the watch-word hits are agent tool and setup-card texts saying a Settings page opens \"beside the chat\" only in the desktop app and on the web; no to-do split view changed on any client. 2026-12-18 (#4738): only a CSS comment in the AI providers priority list says \"Settings beside the chat\" (the narrow row layout); no to-do split view changed on any client. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-18 (#5070): only the GitHub repository URL on the Add-phone setup instruction line changed to github.com/dreamshiftdev/dreamshift; no to-do split view changed on any client. 2026-12-19 (#5319): only an existing preview comment in TaskDetailView.swift moved into withPreviews while splitting TaskChat.body; no to-do split view changed on any client. 2026-12-19 (Android flows per screen): existing comments in MainActivity.kt about a preview page beside the chat moved with the chat into ChatRoute; no to-do split view changed on any client. 2026-12-20 (setup checklist messenger item): only the setup agent's text for the Messenger apps item says a messenger's Settings page is open beside the chat; no to-do split view changed on any client. 2026-12-20 (open-path): a file path clicked or tapped in the chat now opens in the local browser beside the chat (web, iPhone, Android alike; comments say \"beside the chat\"); no to-do split view changed on any client. 2026-12-20 (password manager guides): the agent guide text for connecting a password manager (server/pwguides.ts) tells the agent to open Settings › Passwords and keys beside the chat; text for agents only, no to-do split view changed on any client. 2026-12-20 (password manager guides in the app): the same guide now shows as Step by step in the Connect form on web, iPhone and Android; its agent rule still says to open Settings beside the chat; no to-do split view changed on any client. 2026-12-20 (password manager guide screenshots): the phone demos answer the Connect dialogs' guides from web/demo.json and CI screenshots open those dialogs (debug launch arguments in MainActivity.kt and WebLogins.swift); no to-do split view changed on any client."
+    "review": "2026-12-20 (open-path): a file path in the chat opens in the local browser beside the chat on web, iPhone and Android alike; no to-do split view changed on any client."
   },
   "settings.passwords.bind-key": {
     "on": [
@@ -167,7 +167,7 @@
       "bindKey"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-20 (onboarding night findings): watch-word match is only the tour's keyboard-binding prop bindKeys next to the import list's new canOpen in web/Onboarding.tsx and web/ImportComputer.tsx; password vault key binding is unchanged. 2026-12-18 (session import): watch-word match is only ImportSessions' keyboard-binding prop bindKeys in web/ModelsPage.tsx; password vault key binding is unchanged. 2026-12-16 Passwords icon columns (web/PasswordVaults.tsx): Bind key stays a button on the computer's device row; still bound by the signed helper with Touch ID on that computer."
+    "review": "2026-12-20 (onboarding night findings): the watch-word match is only the tour's keyboard-binding prop bindKeys; password vault key binding is unchanged."
   },
   "settings.browser.chrome-download": {
     "on": [
@@ -195,7 +195,7 @@
       "PairPhone"
     ],
     "decision": "TAS-298 Tailscale removal 2026-12-17: ⇧I Phone app QR dialog stays computer-only for the Taskdesk network phone join code; phones add another phone in Settings › Environments › Taskdesk network",
-    "review": "2026-12-17: Tailscale pairing links removed (TAS-298). GET /api/mobile/pair now only returns the Dreamshift network phone join code for the computer's ⇧I QR dialog (or 409 without a server); phones add another phone via POST /api/mesh/join in Settings › Environments › Add › Add phone. 2026-12-19 (#5144): only the iPhone project folder and target rename (ios/Taskdesk* → ios/Dreamshift*, paths in comments, docs and scripts); no feature, control or platform support changed, so the difference still holds."
+    "review": "2026-12-19 (#5144): only the iPhone project folder and target rename; GET /api/mobile/pair still only returns the network phone join code for the computer's QR dialog, and phones add another phone in Settings › Environments › Add › Add phone."
   },
   "settings.places.disconnect-web": {
     "on": [
@@ -210,7 +210,7 @@
       "Disconnect from server"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-19: iOS and Android now restore Disconnect and Remove on the current server in Settings › Environments (including while offline) and automatically disconnect when the server removes the device from the Dreamshift network; a plain browser still shows its own server origin and has nothing to forget. 2026-12-26 (sign out for real): the desktop app's account menu Sign out now leaves the current server for real (its node logs out, the saved entry goes) instead of opening Add server, and a computer removed on another device is signed out of that server; the phones' Disconnect also takes their own device off the server's network. A plain browser still shows its own server origin and has nothing to sign out of or forget."
+    "review": "2026-12-26 (sign out for real): the desktop app's Sign out leaves the current server for real and the phones' Disconnect takes their device off the server's network; a plain browser shows its own server origin and has nothing to sign out of or forget."
   },
   "settings.places.share-sheet": {
     "on": [
@@ -226,7 +226,7 @@
       "ActivityView"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-18: the only watch-word hit was the join code's ShareLink (Send it to the computer) moving with the code from the Environments list into a sheet on iPhone; no share sheet or export was added or removed on any client, so the difference still holds. 2026-12-18 (Teil 3 internal names): files that call navigator.share only renamed the desktop bridge window.taskdeskApp to window.dreamshiftApp (old name kept as an alias); the phones' share sheet and the computer's copy are unchanged. 2026-12-19 (#5144): only the iPhone project folder and target rename (ios/Taskdesk* → ios/Dreamshift*, paths in comments, docs and scripts); no feature, control or platform support changed, so the difference still holds. 2026-12-19 (#5491): only how the phone's local browser loads pages changed (the node's loopback listeners instead of app-side loaders); the share sheet, the system share targets and what the desktop does are unchanged."
+    "review": "2026-12-19 (#5491): only how the phone's local browser loads pages changed; the share sheet, the system share targets and the computer's copy are unchanged."
   },
   "settings.places.leave-demo": {
     "on": [
@@ -241,7 +241,7 @@
       "leaveDemo"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-20 (demo bar on iOS 26.1+): the iPhone shows the same Leave the demo bar as a tab bar accessory instead of a window overlay, so it no longer covers the floating tab bar; the demo is still only in the phone apps and Android is unchanged. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-18: the demo's leave text on the iPhone now names Settings › Environments › Add › Add phone instead of the removed Dreamshift network section; the demo still exists only in the phone apps. 2026-12-19: a persistent bottom demo bar with Leave the demo (list.leave-demo) now ships on web, iOS and Android across every screen; in Settings › Environments, only the phone apps pair with the built-in demo as a server entry and keep the Leave the demo row there."
+    "review": "2026-12-20 (demo bar on iOS 26.1+): the iPhone shows Leave the demo as a tab bar accessory; only the phone apps pair with the built-in demo as a server entry and keep its Leave the demo row in Settings › Environments."
   },
   "settings.care.update-computer": {
     "on": [
@@ -257,7 +257,7 @@
       "Load it now"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-17: update:now now answers only the app's own page (fromTaskdesk). Update Now is still the computer action; the phone apps still update through their store. Spanish (#4242) and French (#4050) localizations only translate existing desktop update menu and dialog labels in electron/i18n.cjs; desktop restart/reload updates and store-based phone updates are unchanged. 2026-12-17 (TAS-719): the rename Taskdesk → Dreamshift changes only the name in texts on every client (labels, prompts, notifications); which devices offer, sign or approve this, and how, is unchanged. 2026-12-18: Server Security adds its own Maintenance block on every client; desktop/web Update Now and store-based phone updates are unchanged. 2026-12-18: the desktop preload gains cuaStatus/cuaInstall/cuaGrant next to updateNow (the welcome tour's Cua Driver screen on a server); update:now and the store-based phone updates are unchanged. 2026-12-18: the watch hit is the Computer use switch's tip next to the Updates block in web/App.tsx (off until the person turns it on, also on iPhone and Android); Update Now and the store-based phone updates are unchanged. 2026-12-18 (Teil 3 internal names): the main-process check fromTaskdesk is renamed fromOurPage with the same rule; Update Now stays the computer action, the phone apps still update through their store. 2026-12-19 (#5214): the watch hit is the Windows updater's new refreshInstalledIcon next to Update Now in electron/updater.cjs (every start of an installed Windows app writes Dreamshift.ico as the Installed apps icon); Update Now stays the computer action, the phone apps still update through their store. 2026-12-19: Settings › Maintenance › Updates is one card on every client (one channel for the server and every paired computer, Update now only when there is something to install); Restart to update and Load it now stay this app's own update on the desktop app and the web page, the phone apps still update through their store. 2026-12-20 (#5762): the watch hit is server/routes/care.ts reading this computer's channel through thisComputerChannel (a desktop app's own service without a channel file follows its app's channel instead of edge); Update Now stays the computer action, the phone apps still update through their store. 2026-12-20 (#5852): the watch hit is refreshInstalledIcon in electron/updater.cjs also naming app.ico as the Uninstall key's DisplayIcon when a fresh Windows install has none (Installed apps icon); Update Now stays the computer action, the phone apps still update through their store. 2026-12-20 (Intel app only on beta and stable): the watch hit is electron/updater.cjs, where an Intel Mac app on edge now takes the newest beta because edge builds carry only the Apple silicon app; Update Now and Restart to update are unchanged on the desktop app and the web page, the phone apps still update through their store. 2026-12-23 (shared chats notice): the watch hit is only web/App.tsx's import line from serverinfo.ts, which gains sharedChatsNotice next to updateNowLabel; Update Now and Restart to update are unchanged on the desktop app and the web page, the phone apps still update through their store."
+    "review": "2026-12-23 (shared chats notice): the watch hit is only web/App.tsx's import from serverinfo.ts; Update Now and Restart to update are unchanged on the desktop app and the web page, the phone apps still update through their store."
   },
   "settings.notifications.system-sound": {
     "on": [

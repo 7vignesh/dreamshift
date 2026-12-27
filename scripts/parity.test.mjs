@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { check, controlChanges, inventory, reviewChanges } from './parity.mjs';
+import { check, controlChanges, inventory, REVIEW_MAX, reviewChanges } from './parity.mjs';
 
 const id = 'interface.share';
 const gap = { on: ['ios'], missing: ['web', 'android'], why: 'later' };
@@ -89,6 +89,10 @@ test('mechanism additions, removals and changed review conditions force a new fi
   assert.ok(review('', { watch: ['other'] }).errors.length);
   assert.ok(review('', { reviewWhen: 'Later' }).errors.length);
   assert.deepEqual(reviewChanges(register, {}, '- ShareLink()', base, entries).errors, []);
+  // A review is the latest finding, not a log: one that grows past REVIEW_MAX fails.
+  const long = 'x'.repeat(REVIEW_MAX + 1);
+  assert.match(review('', { review: long }).errors.join(), /latest finding/);
+  assert.deepEqual(review('', { review: long.slice(1) }).errors, []);
 });
 
 test('new controls and deleted controls surface on every client, ignoring comments and tests', () => {
