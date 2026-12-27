@@ -267,16 +267,14 @@ export function toSlackText(text: string, people: Member[]): string {
 /** toSlackText the other way: a reply the service gives back in Slack's form (a send that failed, was cancelled or
  *  comes back to edit), as the person typed it. A mention stays <@ID> when its name would mention someone else. */
 export function fromSlackText(text: string, people: Member[]): string {
-  return text
+  const out = text
     .replace(/<@([UW][A-Z0-9]+)>/g, (mention, id: string) => {
       const p = people.find((x) => x.id === id);
       const name = [p?.name, p?.full].find((n) => n && toSlackText(`@${n}`, people) === mention);
       return name ? `@${name}` : mention;
     })
-    .replace(/<!(here|channel|everyone)>/g, "@$1")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
+    .replace(/<!(here|channel|everyone)>/g, "@$1");
+  return unescape(out);
 }
 
 /** ⌘B, ⌘I, ⌘⇧X: the selection wrapped in Slack's marker (or the marker taken off again). Spaces at the selection's ends
