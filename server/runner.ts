@@ -3,7 +3,7 @@ import { goalRun } from './botgoal.ts';
 // Runs Claude Code sessions for tasks and lets the orchestrator drive them on.
 import { resumeStackFlushes, setStackNames, setStackSender, stackWaitsIn } from './stackflow.ts';
 import { parseDecision, type Decision } from './decision.ts';
-import { SESSION_FILE_CAP, capOutput, endProcess } from './capout.ts';
+import { SESSION_FILE_CAP, capOutput, endProcess, runCapped } from './capout.ts';
 import { codexRewindPoint, compactCodexThread, compactRequest, forkCodexThread, lastCodexTurn, readCodexContext, revertCodexThread } from './codexcontext.ts';
 import { BRIEF_TITLE_SYSTEM, briefTitlePrompt, cleanTitle, mayRetitle, parseBriefTitle } from './firsttitle.ts';
 import { closeOpenBugOffers, notABug, offerReport, reportRepo } from './bugreport.ts';
@@ -6133,29 +6133,10 @@ async function readSessionFile(task: Task, script: string, label: string): Promi
     }
     // Never a sync call here: the code snapshot before a turn and a rewind (gitsnap.ts) run git over the whole checkout,
     // seconds in a big one, and the service would stand still meanwhile (no other task streams, the app gets no answer).
-    return await new Promise<string>((resolve) => {
-      // A process group of its own, so a timeout ends the git it started too, not only bash (as `runGate` in schedgate.ts).
-      const child = spawn('bash', ['-c', script], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
-      const out = capOutput(child, [child.stdout], SESSION_FILE_CAP);
-      // Too long gives nothing, also when a command the script started still holds its output open.
-      const timer = setTimeout(() => {
-        try {
-          process.kill(-child.pid!, 'SIGKILL');
-        } catch {
-          child.kill('SIGKILL');
-        }
-        resolve('');
-      }, 15_000);
-      child.once('error', () => {
-        clearTimeout(timer);
-        resolve('');
-      });
-      // On 'close' all its output is in. A run that failed or printed past the cap gives nothing.
-      child.once('close', (code) => {
-        clearTimeout(timer);
-        resolve(code === 0 && !out.over ? out.text : '');
-      });
-    });
+    // runCapped ends the whole process group on timeout, so the git the script started goes too. A run that failed,
+    // timed out or printed past the cap gives nothing.
+    const run = await runCapped('bash', ['-c', script], { timeoutMs: 15_000, cap: SESSION_FILE_CAP });
+    return run.code === 0 && !run.over && !run.timedOut ? run.out : '';
   } catch {
     return '';
   }
