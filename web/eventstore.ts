@@ -4,7 +4,7 @@
 // to the chats it shows (`useChats`), and an event of another task draws nothing.
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { ChatEvent, StackCard, StackSnapshot } from "./api.ts";
-import { applyDelta, newerVersion } from "./chatload.ts";
+import { applyDelta, newerVersion, noteLive, noteLoaded } from "./chatload.ts";
 
 const lists = new Map<string, ChatEvent[]>();
 const subs = new Map<string, Set<() => void>>();
@@ -12,6 +12,9 @@ const subs = new Map<string, Set<() => void>>();
 // and where its loaded run starts (`from`, the `before` of the next older page).
 export type Older = { older: number; from?: string };
 const olders = new Map<string, Older>();
+// Each chat's version (server/store.ts eventsVersion), from its load, its live events and a sync's answer: a reconnect
+// asks only for what changed since (App.tsx syncChat) instead of loading every chat again.
+const versions = new Map<string, string>();
 
 function notify(taskId: string) {
   for (const fn of [...(subs.get(taskId) ?? [])]) fn();
@@ -54,9 +57,16 @@ export function updateChat(taskId: string, fn: (list: ChatEvent[] | undefined) =
   notify(taskId);
 }
 
+/** A chat's version (undefined: none yet, or a service from before versions). */
+export const versionOf = (taskId: string): string | undefined => versions.get(taskId);
+/** A load's answer came with the chat's `version`. True when a live event was newer: the answer can miss it, so the
+ *  chat asks for what changed since (chatload.ts noteLoaded). */
+export const loadedVersion = (taskId: string, version: string | undefined): boolean => noteLoaded(versions, taskId, version);
+
 /** A chat leaves memory (a deleted task). */
 export function dropChat(taskId: string) {
   olders.delete(taskId);
+  versions.delete(taskId);
   syncs.delete(taskId);
   if (!lists.delete(taskId)) return;
   notify(taskId);
@@ -101,13 +111,16 @@ export function withLiveEvent(list: ChatEvent[], ev: ChatEvent, patch?: boolean)
   return next;
 }
 
-/** A chat's live event with the chat's version after it (`rev`); `patch`: a change of an event, not a new one. */
-export function liveEvent(taskId: string, ev: ChatEvent, rev?: string, patch?: boolean) {
+/** A chat's live event with the chat's version after it (`rev`); `patch`: a change of an event, not a new one;
+ *  `loading`: the chat's load runs or waits, so its version is kept although the event waits for that load. */
+export function liveEvent(taskId: string, ev: ChatEvent, rev?: string, patch?: boolean, loading = false) {
   const list = lists.get(taskId);
-  if (!list) return;
-  const sync = syncs.get(taskId);
-  if (sync) sync.live.push({ ev, rev, patch, added: !list.some((e) => e.id === ev.id) });
-  updateChat(taskId, (list) => list && withLoadedEvent(list, ev, partStart(taskId), patch));
+  if (list) {
+    const sync = syncs.get(taskId);
+    if (sync) sync.live.push({ ev, rev, patch, added: !list.some((e) => e.id === ev.id) });
+    updateChat(taskId, (list) => list && withLoadedEvent(list, ev, partStart(taskId), patch));
+  }
+  noteLive(versions, taskId, rev, !!list, loading);
 }
 
 /** `withLiveEvent` for a chat loaded only from `start` on: a change of an older event it does not have (an old card
@@ -152,6 +165,7 @@ export function finishSync(taskId: string, sync: Sync, delta: { events: ChatEven
     const rest = end < list.length ? list.slice(0, end) : list;
     return newer.reduce((l, n) => withLoadedEvent(l, n.ev, start, n.patch), applyDelta(rest, delta, start));
   });
+  if (newerVersion(delta.version, versions.get(taskId))) versions.set(taskId, delta.version!);
   return true;
 }
 
@@ -230,4 +244,5 @@ export function resetChats() {
   lists.clear();
   olders.clear();
   syncs.clear();
+  versions.clear();
 }

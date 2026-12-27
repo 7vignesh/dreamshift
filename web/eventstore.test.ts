@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changesFold, chatOf, endSync, finishSync, hasChat, setOlder, liveEvent, loadedChats, patchStackEvent, resetChats, setChat, startSync, updateChat, withLiveEvent } from './eventstore.ts';
+import { changesFold, chatOf, endSync, finishSync, hasChat, setOlder, liveEvent, loadedChats, loadedVersion, patchStackEvent, resetChats, setChat, startSync, updateChat, versionOf, withLiveEvent } from './eventstore.ts';
 import type { ChatEvent } from './api.ts';
 
 const ev = (id: string, text = id): ChatEvent => ({ id, at: 1, kind: 'assistant', text });
@@ -113,4 +113,27 @@ test('a reopened stack loses its closed field', () => {
   const reopened = chatOf('t1')![0] as { closed?: string };
   assert.equal(reopened.closed, undefined);
   assert.equal('closed' in reopened, false, 'the field goes, not just its value');
+});
+
+test("a chat's version moves with its load, its live events and a sync's answer", () => {
+  resetChats();
+  // An event while the first load runs: kept, and the older answer asks for what it missed.
+  liveEvent('v', ev('x'), 'p.6', false, true);
+  assert.equal(versionOf('v'), 'p.6');
+  assert.equal(loadedVersion('v', 'p.5'), true);
+  assert.equal(versionOf('v'), 'p.5');
+  // A chat nobody loads keeps no version.
+  liveEvent('w', ev('x'), 'p.6');
+  assert.equal(versionOf('w'), undefined);
+  setChat('v', [ev('a')]);
+  liveEvent('v', ev('b'), 'p.7');
+  assert.equal(versionOf('v'), 'p.7');
+  // A sync's answer moves it on only when the answer is newer than what came live.
+  const sync = startSync('v', 'p.7');
+  liveEvent('v', ev('c'), 'p.9');
+  finishSync('v', sync, { events: [ev('c')], removed: [], version: 'p.8' });
+  assert.equal(versionOf('v'), 'p.9');
+  const again = startSync('v', 'p.9');
+  finishSync('v', again, { events: [ev('d')], removed: [], version: 'p.10' });
+  assert.equal(versionOf('v'), 'p.10');
 });

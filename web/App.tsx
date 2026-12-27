@@ -30,8 +30,8 @@ import {
 import { Chat, EXPLAIN, PICK_SEND, PICK_TOGGLE, type CardRef } from "./Chat.tsx";
 import { clip, keepMessage, takeBackSent } from "./imagerefs.ts";
 import { DROP_QUOTE, QUOTE_MSG, QUOTE_SELECTION } from "./quote.ts";
-import { changesFold, chatOf as storedChat, endSync, finishSync, hasChat, liveEvent, loadedChats, olderOf, setChat as storeChat, setOlder, startSync, updateChat } from "./eventstore.ts";
-import { chatLoadError, chatsToTrim, newerVersion, noteLive, noteLoaded, openChatToLoad, prependPage, reloadOnReconnect, trimChat } from "./chatload.ts";
+import { changesFold, chatOf as storedChat, endSync, finishSync, hasChat, liveEvent, loadedChats, loadedVersion, olderOf, setChat as storeChat, setOlder, startSync, updateChat, versionOf } from "./eventstore.ts";
+import { chatLoadError, chatsToTrim, newerVersion, openChatToLoad, prependPage, reloadOnReconnect, trimChat } from "./chatload.ts";
 import { CHAT_CAP, CHAT_PAGE, CHAT_TAIL } from "./chattail.ts";
 import { reportError } from "./errors.ts";
 import { OPEN_FIND } from "./find.ts";
@@ -503,9 +503,6 @@ export function App() {
   const [evErrors, setEvErrors] = useState<Record<string, string>>({});
   const evErrorsRef = useRef(evErrors);
   evErrorsRef.current = evErrors;
-  // Each loaded chat's version (server/store.ts eventsVersion), from its load and its live events: a reconnect asks only
-  // for what changed since (syncChat) instead of loading every chat again.
-  const versionsRef = useRef(new Map<string, string>());
   const syncChatRef = useRef<(id: string) => void>(() => {});
   const watchRef = useRef(watchChats);
   watchRef.current = watchChats;
@@ -555,7 +552,7 @@ export function App() {
             });
             // A change that came live while this load ran (a card answered meanwhile) can be missing from its answer:
             // ask for what changed since the answer's version.
-            if (noteLoaded(versionsRef.current, next, version)) syncChatRef.current(next);
+            if (loadedVersion(next, version)) syncChatRef.current(next);
             // The chat as the service has it now: my optimistic messages settle against it (unsent.ts).
             chatLoadedRef.current(next);
             q.tries.delete(next);
@@ -592,7 +589,7 @@ export function App() {
   // without a version (a service from before versions) or one the service no longer knows (it restarted) loads again.
   const syncChat = useCallback((id: string) => {
     const reload = () => loadEvents(id, id === selectedRef.current, true, partialRef.current.has(id));
-    const version = versionsRef.current.get(id);
+    const version = versionOf(id);
     if (!version) return reload();
     if (unfoldsNow(id)) return loadEvents(id, id === selectedRef.current, true, !watchRef.current.includes(id));
     // Live events go on meanwhile: eventstore.ts puts the answer in before the ones newer than it.
@@ -602,7 +599,6 @@ export function App() {
       .then((d) => {
         if (!("events" in d) || changesFold(id, d)) return instead();
         if (!finishSync(id, sync, d)) return;
-        if (newerVersion(d.version, versionsRef.current.get(id))) versionsRef.current.set(id, d.version!);
         chatLoadedRef.current(id);
       })
       .catch(instead);
@@ -622,7 +618,7 @@ export function App() {
     const p = api.eventsBefore(id, from, CHAT_PAGE, { folded: stepsModeRef.current === "fold" })
       .then((page) => {
         if (olderOf(id)?.from !== from) return;
-        const live = versionsRef.current.get(id);
+        const live = versionOf(id);
         // A page at or beyond the live revision already includes those changes.
         const keepChanges = !page.version || !live || newerVersion(live, page.version);
         updateChat(id, (list) => (list ? prependPage(list, from, page.events, keepChanges ? atRequest : undefined) : list));
@@ -2959,10 +2955,8 @@ export function App() {
           // Into the loaded chat (rewound or cancelled: out of it, and out of the number keys). Only what shows that chat
           // draws again (web/eventstore.ts).
           const rev = typeof msg.rev === "string" ? msg.rev : undefined;
-          liveEvent(msg.taskId, msg.event, rev, msg.patch === true);
-          // The chat's version moves with its live events (server/store.ts eventsVersion), for the next reconnect's delta
-          // and for a load that still runs.
-          noteLive(versionsRef.current, msg.taskId, rev, hasChat(msg.taskId), evLoads.current.busy.has(msg.taskId));
+          // The chat's version moves with it (eventstore.ts), for the next reconnect's delta and for a load that still runs.
+          liveEvent(msg.taskId, msg.event, rev, msg.patch === true, evLoads.current.busy.has(msg.taskId));
         } else if (msg.type === "secrets") {
           // My secrets changed (server/routes/secrets.ts): the shared needs-you count.
           loadNeedsRef.current();
