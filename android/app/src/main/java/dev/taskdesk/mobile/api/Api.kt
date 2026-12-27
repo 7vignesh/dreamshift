@@ -355,7 +355,6 @@ class Api(private val pairing: Pairing) {
     /** One track: does this app's build (versionCode) belong on the server's channel (server/track.ts)? */
     suspend fun track(build: Long, version: String? = null): TrackReport {
         // The server's Versions list (Settings › Maintenance on the web, server/devices.ts): this phone's version and model.
-        val enc = { s: String -> java.net.URLEncoder.encode(s, "UTF-8") }
         val model = listOf(android.os.Build.MANUFACTURER, android.os.Build.MODEL).filter { !it.isNullOrBlank() }.distinct().joinToString(" ").ifBlank { "Android phone" }
         val more = (if (version.isNullOrBlank()) "" else "&version=${enc(version)}") + "&device=${enc("android-" + model.lowercase())}&name=${enc(model)}"
         return json.decodeFromString(TrackReport.serializer(), send("/api/track?platform=android&build=$build$more"))

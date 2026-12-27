@@ -37,9 +37,8 @@ enum Quotes {
         re.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: t)
     }
 
-    // Elements picked in the local browser (web picker.ts PICKED_HEAD): never part of a quote. The old wording ("in the
-    // preview") stays readable: messages sent before the rename carry it.
-    private static let picked = ["Elements picked in the local browser (", "Elements picked in the preview ("]
+    // Elements picked in the local browser (web picker.ts PICKED_HEADS): never part of a quote, either wording.
+    private static let picked = [PickedBlock.head, PickedBlock.oldHead]
 
     /// The person's text without the quote it starts with and without the attached files' list.
     private static func ownText(_ text: String) -> String {

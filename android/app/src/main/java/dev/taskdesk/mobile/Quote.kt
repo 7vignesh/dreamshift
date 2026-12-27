@@ -35,9 +35,8 @@ object Quotes {
     private val SPACES = Regex("[$WS]+")
     private val LAST_WORD = Regex("[$WS]+[^$WS]*\\z")
 
-    // Elements picked in the local browser (web picker.ts PICKED_HEAD): never part of a quote. The old wording ("in the
-    // preview") stays readable: messages sent before the rename carry it.
-    private val PICKED = listOf("Elements picked in the local browser (", "Elements picked in the preview (")
+    // Elements picked in the local browser (web picker.ts PICKED_HEADS): never part of a quote, either wording.
+    private val PICKED = listOf(Picks.HEAD, Picks.OLD_HEAD)
 
     /** The person's text without the quote it starts with and without the attached files' list. */
     private fun ownText(text: String): String {
