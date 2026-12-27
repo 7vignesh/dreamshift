@@ -374,6 +374,8 @@ function writtenBy(root) {
   };
 }
 const OLD = '/tmp/.mount_TaskdeOLD123/taskdesk/resources/service';
+const BEFORE = new Date('2027-01-15T12:00:00Z');
+const AFTER = new Date('2027-04-01T00:00:01Z');
 
 function oldHome(t, root = OLD) {
   const { home, mount } = appImageHome(t);
@@ -436,14 +438,14 @@ test('repairMounts keeps a settings file that is a link (dotfiles) a link', { sk
 
 test('start from an AppImage links the service and repairs old paths before the service runs', { skip: process.platform === 'win32' }, async (t) => {
   const { home, mount, json } = oldHome(t);
-  const launch = async (root, appImage = true) => {
+  const launch = async (root, appImage = true, now = BEFORE) => {
     let seen = null;
     const spawn = () => {
       seen = { linked: fs.existsSync(L.serviceLink(home)) && fs.realpathSync(L.serviceLink(home)), command: json('.claude.json').mcpServers.local.command };
       return Object.assign(new EventEmitter(), { pid: 1, kill: () => {} });
     };
     const b = { root, node: path.join(root, 'runtime/bin/node'), bin: path.join(root, 'bin'), index: path.join(root, 'server/index.ts') };
-    L.start({ bundle: b, url: 'http://127.0.0.1:5391', version: '1.2.3', home, platform: 'linux', appImage, env: {}, deps: { spawn, execFile: () => assert.fail('starts nothing else'), log: () => {}, fetchOk: async () => false } });
+    L.start({ bundle: b, url: 'http://127.0.0.1:5391', version: '1.2.3', home, platform: 'linux', appImage, env: {}, deps: { spawn, execFile: () => assert.fail('starts nothing else'), log: () => {}, fetchOk: async () => false, now: () => now } });
     await new Promise((res) => setImmediate(res));
     return seen;
   };
@@ -457,6 +459,27 @@ test('start from an AppImage links the service and repairs old paths before the 
   assert.deepEqual(await launch(two), { linked: two, command: stable });
 });
 
+test('after REPAIR_UNTIL a start links the service but leaves old paths alone', { skip: process.platform === 'win32' }, async (t) => {
+  assert.ok(L.REPAIR_UNTIL >= '2027-03-26', 'old paths are repaired for at least three months after the package rename');
+  assert.equal(L.repairWanted(BEFORE), true);
+  assert.equal(L.repairWanted(AFTER), false);
+  const oldPkg = '/opt/Taskdesk/resources/service';
+  for (const [root, appImage, from] of [[null, true, OLD], ['/opt/Dreamshift/resources/service', false, oldPkg]]) {
+    const { home, mount, json } = oldHome(t, appImage ? undefined : oldPkg);
+    const at = root ?? mount('TaskdeCCCCCC');
+    let seen = null;
+    const spawn = () => {
+      seen = json('.claude.json').mcpServers.local.command;
+      return Object.assign(new EventEmitter(), { pid: 1, kill: () => {} });
+    };
+    const b = { root: at, node: path.join(at, 'runtime/bin/node'), bin: path.join(at, 'bin'), index: path.join(at, 'server/index.ts') };
+    L.start({ bundle: b, url: 'http://127.0.0.1:5391', version: '1.2.3', home, platform: 'linux', appImage, env: {}, deps: { spawn, execFile: () => assert.fail('starts nothing else'), log: () => {}, fetchOk: async () => false, now: () => AFTER } });
+    await new Promise((res) => setImmediate(res));
+    assert.equal(seen, `${from}/runtime/bin/node`);
+    if (appImage) assert.equal(fs.realpathSync(L.serviceLink(home)), at, 'the stable link stays');
+  }
+});
+
 test('start from the renamed .deb/.rpm moves the connectors the old package wrote', { skip: process.platform === 'win32' }, async (t) => {
   const oldPkg = '/opt/Taskdesk/resources/service';
   const newPkg = '/opt/Dreamshift/resources/service';
@@ -468,7 +491,7 @@ test('start from the renamed .deb/.rpm moves the connectors the old package wrot
       return Object.assign(new EventEmitter(), { pid: 1, kill: () => {} });
     };
     const b = { root, node: path.join(root, 'runtime/bin/node'), bin: path.join(root, 'bin'), index: path.join(root, 'server/index.ts') };
-    L.start({ bundle: b, url: 'http://127.0.0.1:5391', version: '0.6.4', home, platform: 'linux', appImage: false, env: {}, deps: { spawn, execFile: () => assert.fail('starts nothing else'), log: () => {}, fetchOk: async () => false } });
+    L.start({ bundle: b, url: 'http://127.0.0.1:5391', version: '0.6.4', home, platform: 'linux', appImage: false, env: {}, deps: { spawn, execFile: () => assert.fail('starts nothing else'), log: () => {}, fetchOk: async () => false, now: () => BEFORE } });
     await new Promise((res) => setImmediate(res));
     return seen;
   };
