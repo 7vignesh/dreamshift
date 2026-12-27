@@ -15,6 +15,7 @@ import type { Task } from './store.ts';
 import { kitText } from './kit.ts';
 import { clip } from '../web/imagerefs.ts';
 import { checkHelperHeaders } from './mcpproxy.ts';
+import { gatewayOwned } from './gatewayroute.ts';
 // Sealed connectors link their requests to a key request on the person's devices (its hooks register on import).
 import './connseal.ts';
 import { type Account, type Cred, type Grant, type Mode, accessOf, getGrant, accountLabel, accountOfConnector, allAccountsOf, activeGrant, endForTask, logCall, onGrantChange, pendingGrant, request, revokeGrant, takeRestarted, waitFor } from './vault.ts';
@@ -90,7 +91,10 @@ export function findTaskVault(task: Pick<Task, 'owner' | 'bot'> | undefined, ref
   return all.find((v) => v.name === r) ?? all.find((v) => v.connector === r) ?? all.find((v) => !!v.account.email && v.account.email === r);
 }
 
-async function gatewayKey(personId: string, connector: string): Promise<string> {
+async function gatewayKey(personId: string, connector: string, port?: number): Promise<string> {
+  // The key goes only to the person's own gateway (root's systemd socket or their Linux user), never to another user
+  // who took the port while it restarted (gatewayroute.ts gatewayOwned).
+  if (port !== undefined && !gatewayOwned(port, getPerson(personId)?.linuxUser)) throw new Error('The connector gateway does not answer.');
   const hit = keys.get(personId);
   if (hit && Date.now() - hit.at < 600_000) return hit.key;
   const person = getPerson(personId);
@@ -110,14 +114,14 @@ const CRED_MISSING = -32050;
 const MINT_NEEDED = -32051;
 
 async function handCred(personId: string, port: number, connector: string, grant: { id: string; token: string; until: number; cred: Cred }) {
-  const r = await fetch(`http://127.0.0.1:${port}/u/${encodeURIComponent(personId)}/grant`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: await gatewayKey(personId, connector) }, body: JSON.stringify({ id: grant.id, token: grant.token, name: connector, cred: grant.cred, until: grant.until }), signal: AbortSignal.timeout(15_000) });
+  const r = await fetch(`http://127.0.0.1:${port}/u/${encodeURIComponent(personId)}/grant`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: await gatewayKey(personId, connector, port) }, body: JSON.stringify({ id: grant.id, token: grant.token, name: connector, cred: grant.cred, until: grant.until }), signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`The gateway did not take the sign-in (${r.status}).`);
   handed.add(`${port}/${grant.id}`);
 }
 
 /** The gateway drops an approval's credential and the approval's own server now, not at its planned end. */
 function dropAt(person: string, port: number, account: string, grantId: string) {
-  void gatewayKey(person, account.replace(/^kit_/, ''))
+  void gatewayKey(person, account.replace(/^kit_/, ''), port)
     .then((authorization) => fetch(`http://127.0.0.1:${port}/u/${encodeURIComponent(person)}/grant`, { method: 'POST', headers: { 'content-type': 'application/json', authorization }, body: JSON.stringify({ id: grantId, drop: true }), signal: AbortSignal.timeout(10_000) }))
     .catch(() => {});
 }
@@ -172,7 +176,7 @@ async function toGateway(personId: string, connector: string, msg: Msg, grant?: 
 }
 
 async function gatewayCall(personId: string, port: number, connector: string, msg: Msg, grant?: { id: string; token: string; mode: Mode; until: number; scope?: string }): Promise<Msg & { result?: unknown; error?: unknown }> {
-  const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: await gatewayKey(personId, connector) };
+  const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: await gatewayKey(personId, connector, port) };
   if (grant) {
     headers['x-taskdesk-grant'] = grant.id;
     headers['x-taskdesk-grant-token'] = grant.token;

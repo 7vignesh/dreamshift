@@ -540,6 +540,8 @@ fi
 gw_unit_changed=0
 cmp -s "$APP/deploy/taskdesk-gateway@.service" /etc/systemd/system/taskdesk-gateway@.service || gw_unit_changed=1
 install -m 0644 "$APP/deploy/taskdesk-gateway@.service" /etc/systemd/system/taskdesk-gateway@.service
+# Each person's port, held by systemd (person-gateway.sh writes the port of each one).
+install -m 0644 "$APP/deploy/taskdesk-gateway@.socket" /etc/systemd/system/taskdesk-gateway@.socket
 # Heavy-job slots (server/heavy.ts, kit/bin/heavy-slot): one folder every person's user can lock in, made again at
 # every boot. Sticky, and root makes the slot files (people only open them to read, for flock), so no user can plant a
 # file or symlink another person's shell would write to. 32 slots at most (heavySlots).
@@ -574,7 +576,7 @@ if systemd_up; then
   fi
   # New kit code or a new unit: the running gateways load it with a restart (a few seconds without connectors).
   if [ "$kit_changes" != 0 ] || [ "$gw_unit_changed" = 1 ]; then
-    for gu in $(systemctl list-units --plain --no-legend --state=active 'taskdesk-gateway@*' | awk '{print $1}'); do
+    for gu in $(systemctl list-units --plain --no-legend --state=active 'taskdesk-gateway@*.service' | awk '{print $1}'); do
       systemctl restart "$gu" && ok "$gu restarted (new kit)"
     done
   fi
@@ -701,7 +703,13 @@ dreamshift_move() {
   if [ -f "$PEOPLE_ALLOW" ]; then
     while IFS= read -r u; do [[ $u =~ ^td-[a-z0-9-]+$ ]] && [ -d "$r/home/$u" ] && homes+=("$r/home/$u"); done <"$PEOPLE_ALLOW"
   fi
-  stop_unit() { if systemctl is-active --quiet "$1"; then systemctl stop "$1" && stopped+=("$1"); fi; }
+  # A unit's systemd socket goes too (first, and it starts again first), else a connection starts the unit again in
+  # the middle of the move.
+  stop_unit() {
+    local sock="${1%.service}.socket"
+    if systemctl is-active --quiet "$sock"; then systemctl stop "$sock" && stopped=("$sock" ${stopped[@]+"${stopped[@]}"}); fi
+    if systemctl is-active --quiet "$1"; then systemctl stop "$1" && stopped+=("$1"); fi
+  }
   "$node_bin" "$engine" pending --server --root "${r:-/}" >/dev/null 2>&1 && server=1
   for h in "${homes[@]}"; do "$node_bin" "$engine" pending --home "$h" >/dev/null 2>&1 && pend+=("$h"); done
   if [ "$server" = 1 ] || [ ${#pend[@]} -gt 0 ]; then
@@ -732,6 +740,13 @@ dreamshift_move() {
 }
 # dreamshift:move end
 install -m 0644 "$APP/deploy/taskdesk.service" "$UNIT"
+# Its port, held by systemd also while the service restarts (deploy/taskdesk.socket), at the server's own port.
+SOCKET_UNIT=/etc/systemd/system/taskdesk.socket
+sock_changed=0
+sed "s/^ListenStream=127\.0\.0\.1:5270$/ListenStream=127.0.0.1:$PORT/" "$APP/deploy/taskdesk.socket" >"$SOCKET_UNIT.new"
+cmp -s "$SOCKET_UNIT.new" "$SOCKET_UNIT" || sock_changed=1
+mv -f "$SOCKET_UNIT.new" "$SOCKET_UNIT"
+chmod 0644 "$SOCKET_UNIT"
 # The unix sockets (TASKDESK_SOCKET for the Dreamshift network node's serve, TASKDESK_ADMIN_SOCKET for scripts). Set once; a value already
 # in the env file stays. The service makes them in /run/taskdesk (RuntimeDirectory, below).
 SOCK_DIR=/run/taskdesk
@@ -868,6 +883,7 @@ if systemd_up; then
     fi
   fi
   systemctl enable taskdesk >/dev/null 2>&1
+  systemctl enable taskdesk.socket >/dev/null 2>&1
   # Restart only when what the service runs changed: server/, the web/ and kit/ files it imports
   # (scripts/service-files.mjs), native/, its packages, the unit and drop-ins. A change to the web UI only needs the new
   # build above: the open web UI reloads itself and working tasks keep running (like `pnpm watch` on a Mac). The stamp
@@ -885,6 +901,12 @@ if systemd_up; then
   [ "$shared_ok" = 1 ] || restart=1
   systemctl is-active --quiet taskdesk || restart=1
   case "${RESTART:-}" in 1) restart=1 ;; 0) restart=0 ;; esac
+  # The socket takes the port (the first time, or a new port): the service lets go of it first, then starts on it.
+  if [ "$sock_changed" = 1 ] || ! systemctl is-active --quiet taskdesk.socket; then
+    systemctl stop taskdesk taskdesk.socket
+    systemctl start taskdesk.socket && ok "taskdesk.socket holds 127.0.0.1:$PORT" || warn "taskdesk.socket could not take 127.0.0.1:$PORT: journalctl -u taskdesk.socket -n 30"
+    restart=1
+  fi
   if [ "$restart" = 1 ]; then
     systemctl restart taskdesk
     echo "$SERVER_HASH" >"$STAMP"

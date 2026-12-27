@@ -30,6 +30,7 @@ import { defOf, exportCred } from './credseal.mjs'
 import { getSecret } from './secrets.mjs'
 import { APP_TOKEN_KEY, appTokenAt } from './github.mjs'
 import tokenretry from './tokenretry.cjs'
+import { fromServiceUser, systemdFd } from './loopowner.mjs'
 
 const { retryToken, tokenFailure } = tokenretry
 
@@ -773,7 +774,7 @@ async function protectedCall(store, name, c, req, res, body, { locals, runComman
     return send(res, 400, rpcError(null, 'Parse error', -32700))
   }
   const list = Array.isArray(j) ? j : [j]
-  const grant = isLoopback(req) ? grantOf(req) : null
+  const grant = fromService(req) ? grantOf(req) : null
   const cache = readCache(store, name)
   const answer = async m => {
     if (m.id === undefined) return null
@@ -965,7 +966,7 @@ export function asksRefusal(name, body) {
  * single: { name, dir }: the one person it serves, from that folder (this user's own, one Linux user per person).
  * Options for tests: hosts, port, runCommand, fetch.
  */
-export function serve({ hosts, port = gatewayPort(), single, runCommand = () => [NODE, BIN, 'run'], f = fetch, log = console.error, idleMs = IDLE_MS } = {}) {
+export function serve({ hosts, port = gatewayPort(), fd = null, single, runCommand = () => [NODE, BIN, 'run'], f = fetch, log = console.error, idleMs = IDLE_MS } = {}) {
   if (!validPerson(single?.name) || !single.dir) throw new Error('gateway: no person to serve (gateway.json)')
   const locals = new Map()
   const streams = new Streams()
@@ -982,7 +983,7 @@ export function serve({ hosts, port = gatewayPort(), single, runCommand = () => 
     if (m[2] === 'connectors') return send(res, 200, { connectors: Object.entries(store.connectors()).filter(([, c]) => !offForAgents(c) && !asksFirst(c)).map(([n]) => n).sort() })
     // A sealed connector's credential for one approval (Dreamshift, server/vaultmcp.ts), loopback only.
     if (m[2] === 'grant') {
-      if (req.method !== 'POST' || !isLoopback(req)) return send(res, 403, { error: 'forbidden' })
+      if (req.method !== 'POST' || !fromService(req)) return send(res, 403, { error: 'forbidden' })
       const chunks = []
       for await (const ch of req) chunks.push(ch)
       try {
@@ -1009,7 +1010,7 @@ export function serve({ hosts, port = gatewayPort(), single, runCommand = () => 
     if (c.protected) return protectedCall(store, name, c, req, res, body, { locals, runCommand, streams })
     // "Asks you" (asksFirst): without an approval's headers (loopback only, from Dreamshift) only initialize, ping and
     // tools/list (the tool names, no data); with them the call runs as usual, with the key or sign-in the kit keeps.
-    const grant = asksFirst(c) && isLoopback(req) ? grantOf(req) : null
+    const grant = asksFirst(c) && fromService(req) ? grantOf(req) : null
     // Sealed: its sign-in is in the person's vault that asks, none here. A new sign-in since (Sign in again) is in the
     // clear here until Dreamshift seals it: that one is used as usual.
     const sealed = !!c.sealed && !exportCred(name, c, { dir: store.dir })
@@ -1068,17 +1069,17 @@ export function serve({ hosts, port = gatewayPort(), single, runCommand = () => 
     return passThrough(store, name, c, req, res, body, f, keep)
   }
   const list = hosts ?? ['127.0.0.1']
-  const servers = list.map(h =>
-    http
-      .createServer((req, res) =>
-        handler(req, res).catch(e => {
-          log(`gateway: ${e.message}`)
-          if (!res.headersSent) send(res, 500, rpcError(null, e.message))
-          else res.destroy()
-        }),
-      )
-      .listen(port, h),
-  )
+  const servers = list.map(h => {
+    const s = http.createServer((req, res) =>
+      handler(req, res).catch(e => {
+        log(`gateway: ${e.message}`)
+        if (!res.headersSent) send(res, 500, rpcError(null, e.message))
+        else res.destroy()
+      }),
+    )
+    // systemd's socket (taskdesk-gateway@.socket): the port stays held while this process restarts.
+    return fd !== null && list.length === 1 ? s.listen({ fd }) : s.listen(port, h)
+  })
   log(`taskdesk gateway on ${list.map(h => `${h}:${port}`).join(', ')}`)
   return {
     servers,
@@ -1090,11 +1091,15 @@ export function serve({ hosts, port = gatewayPort(), single, runCommand = () => 
   }
 }
 
+/** Approvals and sealed credentials come only from Dreamshift itself: loopback, and on a shared server a process of the
+ *  service's own user (lib/loopowner.mjs), never the person's agents or another person who has the gateway key. */
+const fromService = req => isLoopback(req) && fromServiceUser(req.socket)
+
 /** For the systemd unit: serves this person's gateway on loopback at once. */
 export async function serveWhenReady({ port = gatewayPort() } = {}) {
   const me = ownPerson()
   if (!me) throw new Error(`gateway: no person in ${GATEWAY_FILE} (export-to --user td-<person> writes it)`)
-  const g = serve({ port, single: { name: me, dir: CONFIG_DIR } })
+  const g = serve({ port, fd: systemdFd(), single: { name: me, dir: CONFIG_DIR } })
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => g.close().then(() => process.exit(0)))
 }
 
