@@ -114,7 +114,7 @@ export function nextAfter(s: StackData, skipped: string[], from: string | null):
   if (!q.length) return null;
   const order = shownCards(s).map((c) => c.id);
   const at = from ? order.indexOf(from) : -1;
-  return q.find((id) => order.indexOf(id) > at && !skipped.includes(id)) ?? q[0];
+  return q.find((id) => order.indexOf(id) > at && !skipped.includes(id) && !s.cards.some((c) => c.id === id && askingCard(c))) ?? q[0];
 }
 
 /** ←: the card before `from` in the stack's order (decided ones too), or null at the start. */

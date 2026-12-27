@@ -157,7 +157,7 @@ enum Stacks {
         guard !q.isEmpty else { return nil }
         let order = shown(cards).map(\.id)
         let at = from.flatMap { order.firstIndex(of: $0) } ?? -1
-        return q.first { (order.firstIndex(of: $0) ?? -1) > at && !skipped.contains($0) } ?? q[0]
+        return q.first { id in (order.firstIndex(of: id) ?? -1) > at && !skipped.contains(id) && !cards.contains { $0.id == id && asking($0) } } ?? q[0]
     }
 
     static func previous(_ cards: [StackCard], from: String?) -> String? {

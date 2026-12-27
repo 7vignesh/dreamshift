@@ -848,6 +848,43 @@
       "want": null
     },
     {
+      "name": "next: a card with an open question comes after every ready one, also a ready one before it",
+      "fn": "nextAfter",
+      "stack": {
+        "title": "Three",
+        "cards": [
+          {
+            "id": "a",
+            "question": "Q a",
+            "links": [],
+            "options": [{ "label": "Go" }],
+            "rev": 1,
+            "state": "open"
+          },
+          {
+            "id": "b",
+            "question": "Q b",
+            "links": [],
+            "options": [{ "label": "Go" }],
+            "rev": 1,
+            "state": "decided",
+            "decision": { "option": 0, "label": "Go", "at": 1 }
+          },
+          {
+            "id": "c",
+            "question": "Q c",
+            "links": [],
+            "options": [{ "label": "Go" }],
+            "rev": 1,
+            "state": "open",
+            "qa": [{ "id": "q-1", "q": "Why?", "at": 1 }]
+          }
+        ]
+      },
+      "from": "b",
+      "want": "a"
+    },
+    {
       "name": "pending pick overlay: asking card still gets visited instead of falsely ending the stack",
       "fn": "nextAfterPending",
       "stack": {

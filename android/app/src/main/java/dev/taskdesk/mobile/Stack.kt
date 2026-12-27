@@ -143,7 +143,7 @@ object Stacks {
         if (q.isEmpty()) return null
         val order = shown(cards).map { it.id }
         val at = if (from == null) -1 else order.indexOf(from)
-        return q.firstOrNull { order.indexOf(it) > at && it !in skipped } ?: q[0]
+        return q.firstOrNull { id -> order.indexOf(id) > at && id !in skipped && cards.none { it.id == id && asking(it) } } ?: q[0]
     }
 
     fun previous(cards: List<StackCard>, from: String?): String? {
