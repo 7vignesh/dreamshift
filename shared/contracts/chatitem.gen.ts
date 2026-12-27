@@ -119,6 +119,10 @@ export type UserMessageItem = ItemBase & {
   detail?: string;
   /** Optional short translation key for the collapsed row. */
   summaryKey?: string;
+  /**
+   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
+   * read the event's.
+   */
   text: string;
   origin?: Origin;
   /** Sent while the agent works and not read yet. */
@@ -127,6 +131,10 @@ export type UserMessageItem = ItemBase & {
 
 export type AssistantMessageItem = ItemBase & {
   type: 'assistant_message';
+  /**
+   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
+   * read the event's.
+   */
   text: string;
   phase?: Phase;
 };
@@ -234,7 +242,10 @@ export type NoticeItem = ItemBase & {
   /** Optional short translation key for the collapsed row. */
   summaryKey?: string;
   tone: Tone;
-  /** The text as Taskdesk wrote it (English); the line to show is labelKey. */
+  /**
+   * The text as Taskdesk wrote it (English); the line to show is labelKey. The phones' chat page leaves it out when
+   * it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's.
+   */
   text: string;
   /** More for the opened view (an orchestrator's reason). */
   detail?: string;
@@ -245,6 +256,10 @@ export type ErrorItem = ItemBase & {
   type: 'error';
   /** Optional short translation key for the collapsed row. */
   summaryKey?: string;
+  /**
+   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
+   * read the event's.
+   */
   text: string;
   /** What failed, as a short code (limit, auth, network, …), when known. */
   failure?: string;
@@ -257,6 +272,10 @@ export type CompactionItem = ItemBase & {
   trigger: CompactTrigger;
   before: number;
   after?: number;
+  /**
+   * The phones' chat page leaves it out when it is the same as the event's own `summary` (server/mobile.ts
+   * slimEvents); read the event's.
+   */
   summary?: string;
   sizeKey?: string;
   sizeVars?: Record<string, string>;
@@ -267,6 +286,10 @@ export type ActivityItem = ItemBase & {
   type: 'activity';
   /** Optional short translation key for the collapsed row. */
   summaryKey?: string;
+  /**
+   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
+   * read the event's.
+   */
   text: string;
   ref?: TaskRef;
   who?: string;

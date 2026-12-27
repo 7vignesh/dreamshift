@@ -101,7 +101,7 @@
         "type": { "const": "user_message" },
         "detail": { "type": "string", "description": "First line of the prompt when the displayed system note uses a shorter label." },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
-        "text": { "type": "string" },
+        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
         "origin": { "$ref": "#/$defs/Origin" },
         "queued": { "type": "boolean", "description": "Sent while the agent works and not read yet." }
       },
@@ -111,7 +111,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "assistant_message" },
-        "text": { "type": "string" },
+        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
         "phase": { "$ref": "#/$defs/Phase" }
       },
       "required": ["text"]
@@ -239,7 +239,7 @@
         "type": { "const": "notice" },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
         "tone": { "$ref": "#/$defs/Tone" },
-        "text": { "type": "string", "description": "The text as Taskdesk wrote it (English); the line to show is labelKey." },
+        "text": { "type": "string", "description": "The text as Taskdesk wrote it (English); the line to show is labelKey. The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
         "detail": { "type": "string", "description": "More for the opened view (an orchestrator's reason)." },
         "action": { "$ref": "#/$defs/Action" }
       },
@@ -250,7 +250,7 @@
       "properties": {
         "type": { "const": "error" },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
-        "text": { "type": "string" },
+        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
         "failure": { "type": "string", "description": "What failed, as a short code (limit, auth, network, …), when known." },
         "retry": { "type": "boolean", "description": "Taskdesk tries again by itself." }
       },
@@ -263,7 +263,7 @@
         "trigger": { "$ref": "#/$defs/CompactTrigger" },
         "before": { "type": "integer" },
         "after": { "type": "integer" },
-        "summary": { "type": "string" },
+        "summary": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `summary` (server/mobile.ts slimEvents); read the event's." },
         "sizeKey": { "type": "string" },
         "sizeVars": { "type": "object", "additionalProperties": { "type": "string" } }
       },
@@ -275,7 +275,7 @@
       "properties": {
         "type": { "const": "activity" },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
-        "text": { "type": "string" },
+        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
         "ref": { "$ref": "#/$defs/TaskRef" },
         "who": { "type": "string" },
         "whoKey": { "type": "string" },

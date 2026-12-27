@@ -344,6 +344,8 @@ extension ChatItem {
         var detail: String?
         /// Optional short translation key for the collapsed row.
         var summaryKey: String?
+        /// The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+        /// slimEvents); read the event's.
         var text: String = ""
         var origin: Origin?
         /// Sent while the agent works and not read yet.
@@ -398,6 +400,8 @@ extension ChatItem {
         var endedAt: Double?
         /// Stays visible when its finished turn folds (set by the server).
         var keep: Bool?
+        /// The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+        /// slimEvents); read the event's.
         var text: String = ""
         var phase: Phase?
 
@@ -1039,7 +1043,8 @@ extension ChatItem {
         /// Optional short translation key for the collapsed row.
         var summaryKey: String?
         var tone: Tone = .unknown
-        /// The text as Taskdesk wrote it (English); the line to show is labelKey.
+        /// The text as Taskdesk wrote it (English); the line to show is labelKey. The phones' chat page leaves it out
+        /// when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's.
         var text: String = ""
         /// More for the opened view (an orchestrator's reason).
         var detail: String?
@@ -1096,6 +1101,8 @@ extension ChatItem {
         var keep: Bool?
         /// Optional short translation key for the collapsed row.
         var summaryKey: String?
+        /// The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+        /// slimEvents); read the event's.
         var text: String = ""
         /// What failed, as a short code (limit, auth, network, …), when known.
         var failure: String?
@@ -1153,6 +1160,8 @@ extension ChatItem {
         var trigger: CompactTrigger = .unknown
         var before: Int = 0
         var after: Int?
+        /// The phones' chat page leaves it out when it is the same as the event's own `summary` (server/mobile.ts
+        /// slimEvents); read the event's.
         var summary: String?
         var sizeKey: String?
         var sizeVars: [String: String]?
@@ -1210,6 +1219,8 @@ extension ChatItem {
         var keep: Bool?
         /// Optional short translation key for the collapsed row.
         var summaryKey: String?
+        /// The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+        /// slimEvents); read the event's.
         var text: String = ""
         var ref: TaskRef?
         var who: String?

@@ -56,6 +56,7 @@ import { approveOnPhone, forgetOnMac } from './itemsonmac.ts';
 import { computerPlatform, macGuardShown, macHasCap, macStatus, resolveMac } from './macchannel.ts';
 import { approveMacGrant, denyMacGrant, endMacGrant, macGrantsOf, pairBegin, pairMac, unpairMac, unpairQueued } from './macguard.ts';
 import { foldEventsForWire, itemOptsOf, withItems, type WithItemsOptions } from '../shared/items/chatitem.ts';
+import type { ChatItem } from '../shared/contracts/chatitem.gen.ts';
 import { foldedPage, foldSteps } from './foldedchat.ts';
 import { tailParam } from '../web/chattail.ts';
 
@@ -324,8 +325,21 @@ export function slimEvents(list: ChatEvent[], opts: WithItemsOptions = {}) {
   const enriched = withItems(visible, { ...opts, outputMax: RESULT_MAX, thinkMax: THINK_PHONE_MAX });
   return enriched.map((e) => {
     const slim = slimEvent(e);
-    return e.item ? { ...slim, item: e.item } : slim;
+    return e.item ? { ...slim, item: sentOnce(e.item, slim) } : slim;
   });
+}
+
+/** An item's `text` and `summary` repeat the event's own fields (a Bot's wake-up prompt: 6 KB twice in every row of
+ *  its chat). The phones read both from the event, never from the item, and their generated decoders read a missing
+ *  one as '' (since the first ChatItem build), so the copy is left out when it is the same. */
+function sentOnce(item: ChatItem, slim: object): ChatItem {
+  const ev = slim as Record<string, unknown>;
+  const it = item as Record<string, unknown>;
+  const same = (['text', 'summary'] as const).filter((k) => typeof it[k] === 'string' && it[k] === ev[k]);
+  if (!same.length) return item;
+  const rest = { ...it };
+  for (const k of same) delete rest[k];
+  return rest as ChatItem;
 }
 /** What a phone gets of one event: a tool's step without its whole input and output. */
 function slimEvent(e: ChatEvent) {

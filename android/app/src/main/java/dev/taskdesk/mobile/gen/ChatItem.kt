@@ -274,6 +274,10 @@ data class UserMessageItem(
     val detail: String? = null,
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
+    /**
+     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+     * slimEvents); read the event's.
+     */
     val text: String = "",
     val origin: Origin? = null,
     /** Sent while the agent works and not read yet. */
@@ -306,6 +310,10 @@ data class AssistantMessageItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+     * slimEvents); read the event's.
+     */
     val text: String = "",
     val phase: Phase? = null,
 ) : ChatItem
@@ -701,7 +709,10 @@ data class NoticeItem(
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
     val tone: Tone = Tone.UNKNOWN,
-    /** The text as Taskdesk wrote it (English); the line to show is labelKey. */
+    /**
+     * The text as Taskdesk wrote it (English); the line to show is labelKey. The phones' chat page leaves it out when
+     * it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's.
+     */
     val text: String = "",
     /** More for the opened view (an orchestrator's reason). */
     val detail: String? = null,
@@ -736,6 +747,10 @@ data class ErrorItem(
     val keep: Boolean? = null,
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
+    /**
+     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+     * slimEvents); read the event's.
+     */
     val text: String = "",
     /** What failed, as a short code (limit, auth, network, …), when known. */
     val failure: String? = null,
@@ -772,6 +787,10 @@ data class CompactionItem(
     val trigger: CompactTrigger = CompactTrigger.UNKNOWN,
     val before: Long = 0L,
     val after: Long? = null,
+    /**
+     * The phones' chat page leaves it out when it is the same as the event's own `summary` (server/mobile.ts
+     * slimEvents); read the event's.
+     */
     val summary: String? = null,
     val sizeKey: String? = null,
     val sizeVars: Map<String, String>? = null,
@@ -806,6 +825,10 @@ data class ActivityItem(
     val keep: Boolean? = null,
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
+    /**
+     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
+     * slimEvents); read the event's.
+     */
     val text: String = "",
     val ref: TaskRef? = null,
     val who: String? = null,

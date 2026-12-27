@@ -49,6 +49,24 @@ final class ChatItemTests: XCTestCase {
         XCTAssertEqual(act.where, "browser")
     }
 
+    /// The phone chat page sends a message's text once, in the event (server/mobile.ts slimEvents): an item without
+    /// its text still reads, and the row's text is the event's.
+    func testAPageWhoseItemsLeaveTheTextOut() throws {
+        let page = #"[{"id":"u1","at":1,"icon":"retry","tone":"info","kind":"user","text":"[Dreamshift: a scheduled run of the Bot OSS Manager]\nCheck the open pull requests.","by":"system","item":{"id":"u1","type":"user_message","at":1,"status":"completed","origin":{"kind":"automation"},"keep":true}},{"id":"a1","at":2,"kind":"assistant","text":"Done.","item":{"id":"a1","type":"assistant_message","at":2,"status":"completed","keep":true}},{"id":"s1","at":3,"labelKey":"Dreamshift is choosing the folder…","icon":"folder","tone":"info","kind":"status","text":"Dreamshift is choosing the folder…","item":{"id":"s1","type":"notice","at":3,"status":"completed","labelKey":"Dreamshift is choosing the folder…","icon":"folder","tone":"info","keep":true}}]"#
+        let events = try JSONDecoder().decode([ChatEvent].self, from: Data(page.utf8))
+        XCTAssertEqual(events.map(\.id), ["u1", "a1", "s1"])
+        guard case .userMessage(let u)? = events[0].item else { return XCTFail("user_message") }
+        XCTAssertEqual(u.text, "")
+        XCTAssertNotNil(u.origin)
+        XCTAssertEqual(u.keep, true)
+        XCTAssertEqual(events[0].text, "[Dreamshift: a scheduled run of the Bot OSS Manager]\nCheck the open pull requests.")
+        guard case .assistantMessage? = events[1].item else { return XCTFail("assistant_message") }
+        XCTAssertEqual(events[1].text, "Done.")
+        guard case .notice(let n)? = events[2].item else { return XCTFail("notice") }
+        XCTAssertEqual(n.tone, .info)
+        XCTAssertEqual(events[2].text, "Dreamshift is choosing the folder…")
+    }
+
     func testABrokenItemIsUnknown() throws {
         let item = try JSONDecoder().decode(ChatItem.self, from: Data(#"{"type":"command","at":"not a number"}"#.utf8))
         // A field of the wrong shape reads as missing: the item still reads, with its defaults.
