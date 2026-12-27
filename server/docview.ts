@@ -199,10 +199,10 @@ input.tab{position:absolute;opacity:0;pointer-events:none}.sheet{display:none;fl
 .cells thead th{position:sticky;top:0;background:#f2f2f5;color:#777;font-weight:500;z-index:2}
 .cells tbody th{position:sticky;left:0;background:#f2f2f5;color:#777;font-weight:500;text-align:right;z-index:1}
 .cells td.n{text-align:right;font-variant-numeric:tabular-nums}.cells td.c{text-align:center}.cells td.r{text-align:right}.cells td.l{text-align:left}
-.cells td.w{white-space:pre-wrap}
+.cells td.w{white-space:pre-wrap}.cells td a{color:inherit}
 @media (prefers-color-scheme:dark){.fx{background:#1c1c1e;border-color:#38383c}.tabs{background:#242426;border-color:#38383c}.tabs label{color:#aaa}.cells td,.cells th{border-color:#3a3a3e}.cells thead th,.cells tbody th{background:#2a2a2d;color:#999}}`;
 
-type Cell = { v: string; num?: boolean; style?: string; cls?: string; rs?: number; cs?: number; skip?: boolean; f?: string; loc?: boolean };
+type Cell = { v: string; num?: boolean; style?: string; cls?: string; rs?: number; cs?: number; skip?: boolean; f?: string; loc?: boolean; href?: string };
 
 const MAX_ROWS = 3000;
 const MAX_COLS = 200;
@@ -260,7 +260,7 @@ function tableHtml(rows: Map<number, Map<number, Cell>>, widths: Map<number, num
       const cls = [cell.num ? 'n' : '', cell.loc ? 'loc' : '', cell.cls ?? ''].filter(Boolean).join(' ');
       const rs = cell.rs && cell.rs > 1 ? shown(hidden.rows, r, cell.rs, shownRows) : 1;
       const cs = cell.cs && cell.cs > 1 ? shown(hidden.cols, c, cell.cs, cols) : 1;
-      h += `<td${at}${cls ? ` class="${cls}"` : ''}${rs > 1 ? ` rowspan="${rs}"` : ''}${cs > 1 ? ` colspan="${cs}"` : ''}${cell.style ? ` style="${esc(cell.style)}"` : ''}${cell.f ? ` data-f="${esc(cell.f)}"` : ''}>${esc(cell.v)}</td>`;
+      h += `<td${at}${cls ? ` class="${cls}"` : ''}${rs > 1 ? ` rowspan="${rs}"` : ''}${cs > 1 ? ` colspan="${cs}"` : ''}${cell.style ? ` style="${esc(cell.style)}"` : ''}${cell.f ? ` data-f="${esc(cell.f)}"` : ''}>${cell.href ? `<a href="${esc(cell.href)}" target="_blank" rel="noopener noreferrer">${esc(cell.v)}</a>` : esc(cell.v)}</td>`;
       if (cell.cs && cell.cs > 1) shifted = true;
     }
     h += '</tr>';
@@ -273,7 +273,7 @@ function tableHtml(rows: Map<number, Map<number, Cell>>, widths: Map<number, num
 /** The sheet page's script: click a cell (or move with the arrow keys) to see its place and value or formula in the
  *  bar above the grid; numbers use the viewer's decimal comma where the browser's language has one. */
 const SHEET_JS = `<script>(function(){
-if((1.5).toLocaleString().charAt(1)===",")for(const td of document.querySelectorAll("td.loc"))td.textContent=td.textContent.replace(/[.,]/g,(c)=>c==="."?",":".");
+if((1.5).toLocaleString().charAt(1)===",")for(const td of document.querySelectorAll("td.loc:not(:has(a)),td.loc a"))td.textContent=td.textContent.replace(/[.,]/g,(c)=>c==="."?",":".");
 const ref=document.getElementById("ref"),val=document.getElementById("val"),fn=document.getElementById("fn");let sel=null;
 function col(td){if(td.dataset.c)return +td.dataset.c;let c=0;for(let x=td.previousElementSibling;x&&x.tagName==="TD";x=x.previousElementSibling){if(x.dataset.c)return +x.dataset.c+(x.colSpan||1)+c;c+=x.colSpan||1;}return c;}
 function name(c){let s="";for(let n=c+1;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+((n-1)%26))+s;return s;}
@@ -806,7 +806,7 @@ export function xlsxPage(name: string, buf: Buffer, shim: string): string {
       sheets.push({ name: sheetName, html: '<div class="empty">This sheet is too big to preview. Download the file to open it.</div>' });
       continue;
     }
-    sheets.push({ name: sheetName, html: sheetHtml(parseXml(raw.toString('utf8')), shared, styles, date1904, room) });
+    sheets.push({ name: sheetName, html: sheetHtml(parseXml(raw.toString('utf8')), rels(zip, target!), shared, styles, date1904, room) });
   }
   return tabbed(name, sheets, shim);
 }
@@ -878,12 +878,18 @@ function movedFormula(parts: (string | FormulaRef)[], down: number, right: numbe
   return out;
 }
 
-function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: boolean, room: { left: number }): string {
+function sheetHtml(t: XmlNode, targets: ReturnType<typeof rels>, shared: string[], styles: XfStyle[], date1904: boolean, room: { left: number }): string {
   const rows = new Map<number, Map<number, Cell>>();
   const hidden: Hidden = { rows: new Set(), cols: new Set() };
   let nRows = 0;
   let nCols = 0;
   const data = find(t, 'sheetData');
+  // The sheet names the cell of a link (of a merge, its first one); the address is in the sheet's rels part.
+  const links = new Map<string, string>();
+  for (const l of findAll(find(t, 'hyperlinks'), 'hyperlink')) {
+    const target = targets.get(l.attrs.id ?? '')?.target ?? '';
+    if (SAFE_LINK.test(target) && !target.startsWith('#')) links.set((l.attrs.ref ?? '').split(':')[0]!, target + (l.attrs.location ? `#${l.attrs.location}` : ''));
+  }
   // Excel writes a filled-down formula out once, as a shared formula; the other cells only name it (`si`).
   const formulas = new Map<string, { parts: (string | FormulaRef)[]; row: number; col: number }>();
   let rowIdx = -1;
@@ -934,7 +940,7 @@ function sheetHtml(t: XmlNode, shared: string[], styles: XfStyle[], date1904: bo
       const cls = style?.align === 'center' || style?.align === 'centerContinuous' ? 'c' : style?.align === 'right' ? 'r' : style?.align === 'left' ? 'l' : '';
       const fmt = style?.fmt ?? '';
       const isDate = !!style?.date || (/[dmyhs]/i.test(fmt.replace(/"[^"]*"|\[[^\][]*\]/g, '')) && !/^[#0.,%\sE+-]*$/.test(fmt));
-      m.set(colIdx, { v: text, num: num && !cls, loc: num && !isDate, f: formula, style: style?.css || undefined, cls: [cls, style?.wrap ? 'w' : ''].filter(Boolean).join(' ') || undefined });
+      m.set(colIdx, { v: text, href: links.get(c.attrs.r ?? ''), num: num && !cls, loc: num && !isDate, f: formula, style: style?.css || undefined, cls: [cls, style?.wrap ? 'w' : ''].filter(Boolean).join(' ') || undefined });
     }
     if (m.size) rows.set(rowIdx, m);
   }
@@ -999,9 +1005,11 @@ const DOCX_CSS = `body{background:#e9e9ee}#doc{transform-origin:0 0}#doc .docx-w
 #doc .docx-wrapper>section.docx{margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.18)}#err{display:none}
 @media (prefers-color-scheme:dark){body{background:#111113}}`;
 
+const SAFE_LINK = /^(https?:|mailto:|tel:|#)/i;
+
 /** Only links that leave nothing to run: http(s), mail, phone and anchors in the page. Pure. */
 export function safeLinks(html: string): string {
-  return html.replace(/\shref="([^"]*)"/gi, (m, href: string) => (/^(https?:|mailto:|tel:|#)/i.test(href.replace(/&amp;/g, '&').trim()) ? m : ''));
+  return html.replace(/\shref="([^"]*)"/gi, (m, href: string) => (SAFE_LINK.test(href.replace(/&amp;/g, '&').trim()) ? m : ''));
 }
 
 /** The bullets Word and PowerPoint take from the Symbol and Wingdings fonts, as characters other fonts have: their own

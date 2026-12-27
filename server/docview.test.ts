@@ -465,6 +465,20 @@ test('xlsx: a crossed-out cell shows crossed out', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(line), [undefined, 'line-through', undefined, 'underline line-through', 'underline']);
 });
 
+test('xlsx: a web, mail or phone link in a cell opens in a new tab, any other address stays text', () => {
+  const links = ['https://example.com/jobs?a=1&amp;b=2', 'mailto:jobs@example.com', 'tel:+15550100', 'javascript:alert(1)'];
+  const html = xlsxPage('jobs.xlsx', zip({
+    'xl/workbook.xml': `<workbook xmlns:r="${R}"><sheets><sheet name="Jobs" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    'xl/worksheets/sheet1.xml': `<worksheet xmlns:r="${R}"><sheetData>${links.map((_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>Link ${i + 1}</t></is></c></row>`).join('')}</sheetData><hyperlinks>${links.map((_, i) => `<hyperlink ref="A${i + 1}" r:id="rId${i + 1}"/>`).join('')}</hyperlinks></worksheet>`,
+    'xl/worksheets/_rels/sheet1.xml.rels': `<Relationships>${links.map((l, i) => `<Relationship Id="rId${i + 1}" Type="${R}/hyperlink" Target="${l}" TargetMode="External"/>`).join('')}</Relationships>`,
+  }), '');
+  assert.ok(html.includes('<td><a href="https://example.com/jobs?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">Link 1</a></td>'));
+  assert.ok(html.includes('<td><a href="mailto:jobs@example.com" target="_blank" rel="noopener noreferrer">Link 2</a></td>'));
+  assert.ok(html.includes('<td><a href="tel:+15550100" target="_blank" rel="noopener noreferrer">Link 3</a></td>'));
+  assert.ok(html.includes('<td>Link 4</td>'));
+});
+
 test('xlsx: explicit off values on font bold, italic and underline apply no style', () => {
   const fonts = [
     '<b val="false"/>',
