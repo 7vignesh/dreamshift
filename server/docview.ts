@@ -380,12 +380,18 @@ const MAX_FMT = 255;
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
+/** `n` read to Excel's 15 significant digits, as its mantissa ("1.23450000000000") and power of ten. */
+function digits15(n: number): [string, number] {
+  const [m, e] = n.toExponential(14).split('e');
+  return [m!, Number(e)];
+}
+
 /** `n` (0 or more) rounded to `dec` decimals as Excel shows it: the number read to 15 significant digits, a half
  *  rounded up. `toFixed` rounds the binary number instead: 1.005 is 1.00499999999999989… there, so it gave 1.00 (Excel
  *  1.01), 2.675 gave 2.67 (2.68), 0.285 as 0% gave 28% (29%). */
 function roundShown(n: number, dec: number): number {
-  const [m, e] = n.toExponential(14).split('e');
-  const shifted = Number(`${m}e${Number(e) + dec}`);
+  const [m, e] = digits15(n);
+  const shifted = Number(`${m}e${e + dec}`);
   return Math.abs(shifted) < 2 ** 53 ? Number(`${Math.round(shifted)}e${-dec}`) : n;
 }
 
@@ -394,10 +400,9 @@ function roundShown(n: number, dec: number): number {
  *  1234567.8900000000) and 1e21 and above as "1e+21" (6.02214076E+23 as #,##0 is 602,214,076,000,000,000,000,000). */
 function plainFixed(n: number, dec: number): string {
   if (!Number.isFinite(n) || n === 0) return n.toFixed(dec);
-  const [m, e] = n.toExponential(14).split('e');
-  const exp = Number(e);
+  const [m, exp] = digits15(n);
   if (exp + 1 + dec <= 15) return n.toFixed(dec);
-  const sig = m!.replace('.', '');
+  const sig = m.replace('.', '');
   const int = exp >= 14 ? sig + '0'.repeat(exp - 14) : exp >= 0 ? sig.slice(0, exp + 1) : '0';
   const frac = exp >= 14 ? '' : exp >= 0 ? sig.slice(exp + 1) : '0'.repeat(-exp - 1) + sig;
   return int + (dec ? `.${frac.padEnd(dec, '0')}` : '');
@@ -447,14 +452,14 @@ const untagged = (toks: FormatToken[]) => toks.filter((t) => t.kind !== 'tag').m
 /** The text a number format section shows before and after its number: quoted text (`"K"`, `" items"`), escaped
  *  characters, plain ones such as a space, and the currency sign where it stands, with a space beside it only if the
  *  format has one. Not what formatNumber writes itself (the minus and brackets of a negative section, %, the commas that
- *  scale), nor padding (`_x`), fill (`*x`), colours or locales. Nothing for a section without digits. The third is set
- *  when the sign is not in these texts and formatNumber adds it: before or after the number. */
-function textAround(toks: FormatToken[], cur: string | undefined): [string, string, ('before' | 'after')?] {
+ *  scale), nor padding (`_x`), fill (`*x`), colours or locales. A section without digits (or a broken one) has only the
+ *  sign, before the number; a sign that stands between the digits goes after the number, with a space. */
+function textAround(toks: FormatToken[], cur: string | undefined): [string, string] {
   const parts: { text: string; digit?: boolean }[] = [];
   // Where the currency sign stands among the parts.
   let curAt = -1;
   for (const t of toks) {
-    if (t.open) return ['', '', 'before'];
+    if (t.open) return [cur ?? '', ''];
     if (t.kind === 'quote') {
       if (curAt < 0 && t.text === cur) curAt = parts.length;
       parts.push({ text: t.text });
@@ -480,13 +485,15 @@ function textAround(toks: FormatToken[], cur: string | undefined): [string, stri
     }
   }
   const first = parts.findIndex((x) => x.digit);
-  if (first < 0) return ['', '', 'before'];
+  if (first < 0) return [cur ?? '', ''];
   const last = parts.findLastIndex((x) => x.digit);
   const join = (xs: typeof parts) => {
     const t = xs.map((x) => x.text).join('');
     return t.trim() ? t : '';
   };
-  return [join(parts.slice(0, first)), join(parts.slice(last + 1)), curAt > first && curAt < last ? 'after' : undefined];
+  const before = join(parts.slice(0, first));
+  const after = join(parts.slice(last + 1));
+  return cur && curAt > first && curAt < last && !(before + after).includes(cur) ? [before, `${after} ${cur}`] : [before, after];
 }
 
 /** The text a format section shows without its number: quoted and escaped text, plain characters, the currency of
@@ -540,6 +547,28 @@ function formatCellText(value: string, code: string | undefined): string {
   return section === undefined || /^general$/i.test(section.trim()) ? value : sectionText(tokens(section), value) ?? value;
 }
 
+/** The section of a number format a number shows in (`sec` without the text section), or null when none fits (General).
+ *  Without conditions it goes by how many sections there are, an empty one too: it shows nothing, so `0;-0;;@`
+ *  (Microsoft's way to hide zero values) hides a zero and `0;` a negative number. With conditions Excel tests them in
+ *  order, and the remaining section takes the values outside them. `negative`: the section as written when it writes a
+ *  negative number's sign itself (brackets or its own minus) or was picked by a condition only negative numbers meet
+ *  (`[<0]0` shows -5 as 5), else undefined and the number gets a minus. `matched`: picked by its own condition. */
+function pickSection(sec: string[], v: number): { section: string; negative: string | undefined; matched: boolean } | null {
+  const first = numberFormatCondition(sec[0]!, v);
+  const second = numberFormatCondition(sec[1] ?? '', v);
+  if (first === undefined && second === undefined) {
+    return { section: v < 0 && sec.length > 1 ? sec[1]! : v === 0 && sec.length > 2 ? sec[2]! : sec[0]!, negative: sec[1], matched: false };
+  }
+  const matched = !!(first || second);
+  const index = first ? 0 : second ? 1 : first === undefined ? 0 : second === undefined ? 1 : 2;
+  if (index >= sec.length) return null;
+  const section = sec[index]!;
+  // A negative number keeps its minus sign, as in Excel: -5 is -5 with `[<10]0;0`.
+  const onlyNegative = matched && !numberFormatCondition(section, 0) && !numberFormatCondition(section, -v);
+  const bare = untagged(tokens(section));
+  return { section, negative: onlyNegative || /[(-]/.test(bare) ? bare : undefined, matched };
+}
+
 /** A cell's number as Excel would show it with that format (the common cases: dates, times, decimals, thousands,
  *  percent, a currency sign; anything else falls back to the plain number). Pure. */
 export function formatNumber(v: number, code: string | undefined, date1904 = false): string {
@@ -548,34 +577,9 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const sec = splitFormatSections(code);
   if (textFormatSection(sec) !== undefined) sec.pop();
   if (!sec.length) return general();
-  // The section goes by how many there are, an empty one too: it shows nothing, so `0;-0;;@` (Microsoft's way to hide
-  // zero values) hides a zero and `0;` a negative number.
-  let pick = v < 0 && sec.length > 1 ? sec[1] : v === 0 && sec.length > 2 ? sec[2] : sec[0]!;
-  let negativeSection: string | undefined = sec[1];
-  let matched = false; // the section was picked by its own condition
-  const firstMatches = numberFormatCondition(sec[0]!, v);
-  const secondMatches = numberFormatCondition(sec[1] ?? '', v);
-  if (firstMatches !== undefined || secondMatches !== undefined) {
-    // Excel tests conditions in order. The remaining numeric section handles values outside the conditions.
-    const numericCount = sec.length;
-    let index: number;
-    if (firstMatches) {
-      index = 0;
-      matched = true;
-    } else if (secondMatches) {
-      index = 1;
-      matched = true;
-    } else if (firstMatches === undefined) index = 0;
-    else if (secondMatches === undefined) index = 1;
-    else index = 2;
-    if (index >= numericCount) return general();
-    pick = sec[index]!;
-    // A negative number keeps its minus sign, as in Excel: -5 is -5 with `[<10]0;0`. A section picked by a condition that
-    // only negative numbers meet (`[<0]0`) shows it without one.
-    const barePick = untagged(tokens(pick));
-    const onlyNegative = matched && !numberFormatCondition(pick, 0) && !numberFormatCondition(pick, -v);
-    negativeSection = onlyNegative || /[(-]/.test(barePick) ? barePick : undefined;
-  }
+  const picked = pickSection(sec, v);
+  if (!picked) return general();
+  const { section: pick, negative, matched } = picked;
   // `_x` is a gap as wide as x, `*x` fills the cell with x: that x is no percent sign, date letter or digit. An escaped
   // space is a space, as in Excel's own Time format `[$-F400]h:mm:ss\ AM/PM` (1:30:00 PM, not 1:30:00PM).
   const toks = tokens(pick);
@@ -648,12 +652,12 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     // The exponent has as many digits as the format's 0s after E (1.23E+04 for "0.00E+00"); a + shows only with "E+".
     // Several digits before the point keep the exponent a multiple of their count ("##0.0E+0": 12345 is 12.3E+3).
     const group = Math.max(1, (/^[^.E]*/i.exec(bare)?.[0].match(/[0#?]/g) ?? []).length);
-    const [m, e] = n.toExponential(14).split('e');
-    let exp = Math.floor(Number(e) / group) * group;
-    let mant = roundShown(Number(`${m}e${Number(e) - exp}`), maxDec);
+    const [m, e] = digits15(n);
+    let exp = Math.floor(e / group) * group;
+    let mant = roundShown(Number(`${m}e${e - exp}`), maxDec);
     if (mant >= 10 ** group) {
       exp += group;
-      mant = roundShown(Number(`${m}e${Number(e) - exp}`), maxDec);
+      mant = roundShown(Number(`${m}e${e - exp}`), maxDec);
     }
     const expDigits = /E[+-](0+)/i.exec(bare)?.[1]?.length ?? 1;
     s = `${digits(mant)}E${exp < 0 ? '-' : /E\+/i.test(bare) ? '+' : ''}${pad(Math.abs(exp), expDigits)}`;
@@ -672,13 +676,12 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   // Text around the number stays: `0.0,"K"` is 1.2K, `0 "items"` 3 items, `"USD "#,##0` USD 1,234.
   if (pct) s += '%';
   // In a section picked by its condition a number that rounds to zero has no minus: -30 is 0.0K with `[<999950]0.0,"K"`.
-  const zero = matched && !/[1-9]/.test(s);
-  const [before, after, sign] = textAround(toks, cur);
+  const roundsToZero = !/[1-9]/.test(s);
+  const [before, after] = textAround(toks, cur);
   s = before + s + after;
-  if (cur && sign && !(before + after).includes(cur)) s = sign === 'before' ? cur + s : `${s} ${cur}`;
-  const neg = v < 0 && !negativeSection && !zero;
-  const paren = v < 0 && negativeSection && /\(/.test(negativeSection);
-  return paren ? `(${s})` : neg || (v < 0 && negativeSection && !paren && /-/.test(negativeSection)) ? `-${s}` : s;
+  if (v >= 0) return s;
+  if (negative) return /\(/.test(negative) ? `(${s})` : /-/.test(negative) ? `-${s}` : s;
+  return matched && roundsToZero ? s : `-${s}`;
 }
 
 type XfStyle = { fmt?: string; css: string; date?: boolean; align?: string; wrap?: boolean };
