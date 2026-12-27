@@ -9,7 +9,7 @@ import path from 'node:path'
 import { search } from '../lib/catalog.mjs'
 import { addSource, listSources, removeSource, sourceEntries } from '../lib/sources.mjs'
 import { catalogEntries, teamManifests } from '../lib/manifest.mjs'
-import { accountRename, addConnector, annotate, renameConnector, applyAll, blockers, describe, loadConnectors, saveConnectors, printHeaders, removeConnector, runServer, secretsOf } from '../lib/connectors.mjs'
+import { accountRename, addConnector, annotate, asksFirst, renameConnector, applyAll, blockers, describe, loadConnectors, offForAgents, saveConnectors, printHeaders, removeConnector, runServer, secretsOf } from '../lib/connectors.mjs'
 import { exportCred, sealable } from '../lib/credseal.mjs'
 import { DEFAULT_SERVICE, checkItem, getItem, listItems, listSecrets, localValues, ownSecret, promptSecret, readValueOrThrow, removeKey, secretBackend, setItem, setLink, setSecret, setSecrets, tidyNow, vaultLink } from '../lib/secrets.mjs'
 import { LINK_NAME, callLink } from '../lib/vaultlink.mjs'
@@ -1072,7 +1072,7 @@ async function doctor() {
   const own = await annotate()
   for (const [name, c] of Object.entries(own).sort()) {
     const missing = blockers(c)
-    const state = missing.length ? `waits for: ${missing.join(', ')}` : registered[name] ? 'ok' : 'not registered (taskdesk apply)'
+    const state = offForAgents(c) ? 'off for agents' : missing.length ? `waits for: ${missing.join(', ')}` : asksFirst(c) ? 'asks you (through Dreamshift)' : registered[name] ? 'ok' : 'not registered (taskdesk apply)'
     console.log(`  ${name.padEnd(20)} ${state.padEnd(8)} ${describe(c)}${c.email ? `  (${c.email})` : ''}`)
   }
   const foreign = Object.keys(registered).filter(k => !own[k])

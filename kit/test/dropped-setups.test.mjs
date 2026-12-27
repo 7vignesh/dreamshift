@@ -51,6 +51,7 @@ test('the CLI lists them (list, list --json, doctor)', () => {
   const doctor = spawnSync(process.execPath, [bin, 'doctor'], { env, encoding: 'utf8', input: '', timeout: 60000 })
   assert.equal(doctor.status, 0, doctor.stderr)
   assert.match(doctor.stdout, /notion\s/)
+  assert.match(doctor.stdout, /stripe\s+asks you \(through Dreamshift\)/)
   assert.doesNotMatch(doctor.stdout, /tested/)
 })
 
