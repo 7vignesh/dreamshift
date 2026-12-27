@@ -892,6 +892,17 @@ test('pptx: text boxes keep their rotation', () => {
   assert.match(styles[1]!, /;transform:rotate\(-90deg\)/);
 });
 
+test('pptx: a text box shows its whole text, and on one line when its lines do not wrap', () => {
+  const html = pptxPage('d.pptx', zip({
+    'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide1.xml"/></Relationships>`,
+    'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree>${[' wrap="none"', ' wrap="square"', ''].map((wrap) => `<p:sp><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:bodyPr${wrap}/><a:p><a:pPr algn="ctr"/><a:r><a:t>Net price: 1,250 EUR</a:t></a:r></a:p></p:txBody></p:sp>`).join('')}</p:spTree></p:cSld></p:sld>`,
+  }), '');
+  assert.deepEqual([...html.matchAll(/<div class="(sh[^"]*)"[^>]*><p style="[^"]*align:center/g)].map((m) => m[1]), ['sh nowrap', 'sh', 'sh']);
+  assert.match(html, /\.sh\.nowrap p\{white-space:pre\}\.slide \.sh\.nowrap p\[style\*="align:center"\]\{align-self:center\}/);
+  assert.doesNotMatch(html, /\.slide \.sh\{[^}]*overflow/, 'text that needs more room than its box is not cut off');
+});
+
 test('pptx: a picture keeps its crop when rotated', () => {
   const clipped = '<a:srcRect l="25000" r="25000" b="50000"/>';
   const pictures = [

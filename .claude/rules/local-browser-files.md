@@ -34,6 +34,8 @@ A CSV or TSV file's encoding (`documentPage` in `server/docview.ts`, #4719, read
 
 A table on a slide (`slideHtml` in `server/docview.ts`) keeps the column widths (`a:gridCol`) and row heights (`a:tr` `h`) of the file as shares of its frame; a row still grows with its text, and a table taller than its frame shows whole. Test `server/docview.test.ts`.
 
+Text that needs more room than its box on a slide (`slideHtml` in `server/docview.ts`) runs past it, as in PowerPoint, and is not cut off: here a font is often a little wider than there. A box whose lines do not wrap (`a:bodyPr` `wrap="none"`, as in every text box made with one click and typing) keeps each on one line, which runs past the box to the side its alignment leaves free. Test `server/docview.test.ts`.
+
 CSV preview (`guessSep` and `parseDelimited` in `server/docview.ts`): a space or tab before a quoted field still belongs to that field. Commas inside it do not turn a semicolon file into a comma file, and the preview shows the text without the quotes. When exactly one separator gives the same multi-column width across the sampled rows, it wins even if other punctuation in the header and fields occurs more often. Test `server/docview.test.ts`.
 
 A theme colour in an Excel file can carry a `tint` (Excel's "Lighter 80%" is 0.8, "Darker 25%" is -0.25). The preview applies it to the colour's lightness, in fills and text (`shaded` in `server/docview.ts`): grey text, which Excel stores as a darker white, shows grey, not white on white. Test `server/docview.test.ts`.

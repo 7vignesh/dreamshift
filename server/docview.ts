@@ -1036,7 +1036,7 @@ wireZoom((s)=>{doc.style.zoom=s;},()=>Math.min(1.5,(document.documentElement.cli
 const SLIDE_CSS = `body{background:#e9e9ee}.slides{padding:14px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .sw{position:relative;width:var(--sw,100%);flex:none}.slides{overflow-x:auto}
 .slide{position:relative;width:100%;background:#fff;color:#000;box-shadow:0 1px 4px rgba(0,0,0,.18);overflow:hidden;container-type:inline-size}
-.slide .sh{position:absolute;display:flex;flex-direction:column;overflow:hidden}.slide .sh.ctr{justify-content:center}.slide .sh.b{justify-content:flex-end}.slide .sh.tbl{overflow:visible}
+.slide .sh{position:absolute;display:flex;flex-direction:column}.slide .sh.ctr{justify-content:center}.slide .sh.b{justify-content:flex-end}.slide .sh.tbl{overflow:visible}.slide .sh.nowrap p{white-space:pre}.slide .sh.nowrap p[style*="align:center"]{align-self:center}.slide .sh.nowrap p[style*="align:right"]{align-self:flex-end}
 .slide p{margin:0;line-height:1.15;white-space:pre-wrap;overflow-wrap:break-word}.slide .pic{position:absolute;background-size:100% 100%;background-repeat:no-repeat}
 .slide .sh.chart svg{width:100%;height:100%;display:block}.slide .sh.chart .empty{font-size:1.2cqw;color:#777;padding:1cqw}
 .slide table{border-collapse:collapse;width:100%;height:100%}.slide table.grid{table-layout:fixed}.slide td{border:1px solid #bbb;padding:.3cqw .6cqw;vertical-align:top}
@@ -1343,7 +1343,10 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         const fontRef = child(child(n, 'style'), 'fontRef');
         const fontColor = (fontRef ? color({ name: 'solidFill', attrs: {}, text: '', children: fontRef.children }) : undefined) ?? info.color ?? (ph ? defColor(kind) : undefined);
         if (!text.replace(/<[^>]+>|&#8203;/g, '').trim() && !fill) continue;
-        h += `<div class="sh${anchor === 'ctr' ? ' ctr' : anchor === 'b' ? ' b' : ''}" style="${esc(`${pct(map(box))}${rotationCss(box)}${fill ? `;background:${fill}` : ''}${fontColor ? `;color:${fontColor}` : ''};${family(kind === 'title' ? major : minor)};padding:${(91440 / cx) * 100}cqw ${(91440 / cx) * 100 * 1.4}cqw`)}">${text}</div>`;
+        // A text box made with one click and typing never breaks its lines: one longer than the box runs past it, on both
+        // sides when it is centred and on the left when it is aligned right.
+        const nowrap = find(body, 'bodyPr')?.attrs.wrap === 'none';
+        h += `<div class="sh${anchor === 'ctr' ? ' ctr' : anchor === 'b' ? ' b' : ''}${nowrap ? ' nowrap' : ''}" style="${esc(`${pct(map(box))}${rotationCss(box)}${fill ? `;background:${fill}` : ''}${fontColor ? `;color:${fontColor}` : ''};${family(kind === 'title' ? major : minor)};padding:${(91440 / cx) * 100}cqw ${(91440 / cx) * 100 * 1.4}cqw`)}">${text}</div>`;
       } else if (n.name === 'pic') {
         const box = xfrmOf(n);
         const id = find(child(n, 'blipFill'), 'blip')?.attrs.embed;
