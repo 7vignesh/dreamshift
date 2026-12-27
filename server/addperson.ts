@@ -28,13 +28,16 @@ import { DATA_DIR } from './store.ts';
 import { secretsDir } from './tokenstore.ts';
 import { canonicalLink } from '../web/deeplink.ts';
 import { clip } from '../web/imagerefs.ts';
+import reserved from '../shared/people/reserved-ids.json' with { type: 'json' };
 
 export const PEOPLE_STATUS = process.env.TASKDESK_PEOPLE_STATUS ?? '/var/lib/taskdesk-people/status.json';
 export const PEOPLE_DIR = path.join(DATA_DIR, 'people');
 export const REQUEST_FILE = path.join(PEOPLE_DIR, 'request.json');
 
-/** Ids nobody takes: they are words Dreamshift itself uses for something else. */
-export const RESERVED_IDS = ['company', 'agent', 'all', 'me', 'owner', 'nobody', 'system', 'taskdesk', 'admin'];
+/** Ids the app never gives a new person, from shared/people/reserved-ids.json (the root scripts read the same file):
+ *  `never` is no person's id at all, not even one root picks ('local' is the single person's folder key, channels.ts
+ *  keyOf); `app` are words Dreamshift itself uses for something else (root may still pick one, like the first person's 'owner'). */
+export const RESERVED_IDS: readonly string[] = [...reserved.never, ...reserved.app];
 const ID = /^[a-z][a-z0-9-]{0,29}$/;
 
 export type NewPerson = { name: string; admin?: boolean };

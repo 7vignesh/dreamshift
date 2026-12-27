@@ -94,6 +94,8 @@ ALLOW="$ETC/people.allow"
 SUDO_LIST="$ETC/people.sudo"
 id taskdesk >/dev/null 2>&1 || dry || die "no user taskdesk: run scripts/install-server.sh first"
 have jq || die "jq is missing: run scripts/install-server.sh first"
+# No person ever gets an id Dreamshift's code uses for something else (shared/people/reserved-ids.json `never`).
+jq -e --arg id "$ID" '.never | index($id) == null' "$ROOT/shared/people/reserved-ids.json" >/dev/null || die "id '$ID' is reserved"
 
 # Run a command as the person, with a clean login-like environment and their user manager's bus.
 as_person() {

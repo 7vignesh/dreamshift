@@ -231,7 +231,8 @@ export function store<C extends { allow: string[] }, S extends object>(id: Chann
   };
 }
 
-/** The person id of a folder name (`keyOf`): 'local' is the single person of a Mac or a one-person server. */
+/** The person id of a folder name (`keyOf`): 'local' is the single person of a Mac or a one-person server (never a
+ *  person's id: shared/people/reserved-ids.json). */
 export const personOfKey = (k: string): string | null => (k === 'local' ? null : k);
 
 // ---------- link codes ----------

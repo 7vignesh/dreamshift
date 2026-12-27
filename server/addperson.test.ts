@@ -33,6 +33,7 @@ test('freeId: numbers a taken or reserved id', () => {
   assert.equal(freeId('ana', ['ana', 'ana-2']), 'ana-3');
   assert.equal(freeId('admin', []), 'admin-2');
   assert.equal(freeId('company', []), 'company-2');
+  assert.equal(freeId('local', []), 'local-2');
 });
 
 test('checkNewPerson: the login is made from the id; without the Dreamshift network nobody is added', () => {
@@ -150,6 +151,7 @@ test('people-request.sh: refuses requests that are odd, wrong for the server or 
   };
   refused({ ...REQ, id: 'Bob; rm -rf /' }, {}, /valid person id/);
   refused({ ...REQ, id: 'admin' }, {}, /reserved/);
+  refused({ ...REQ, id: 'local', login: 'local@taskdesk.invalid' }, {}, /reserved/);
   refused({ ...REQ, name: '--sudo' }, {}, /valid name/);
   refused({ ...REQ, name: 'Bob\nBrown' }, {}, /valid name/);
   refused({ ...REQ, login: '-x@taskdesk.invalid' }, {}, /valid login|login is bob@taskdesk\.invalid/);
@@ -328,6 +330,16 @@ test('add-person.sh: --login is refused and says how people join now', { skip: n
   const r = spawnSync('bash', [ADD_SCRIPT, 'zed-test', '--login', 'zed@example.com', '--dry-run'], { encoding: 'utf8', env: { ...process.env, SKIP_SYSTEMD: '1' } });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr + r.stdout, /--login is gone.*Settings › Environments › Add/);
+});
+
+// 'local' is the folder key of the single person of a Mac or a one-person server (channels.ts keyOf): never a person id,
+// also not one root picks by hand (the first person's 'owner' stays fine there).
+test('add-person.sh: refuses the id local, takes owner', { skip: noJq }, () => {
+  const add = (id: string) => spawnSync('bash', [ADD_SCRIPT, id, '--no-gateway', '--dry-run'], { encoding: 'utf8', env: { ...process.env, SKIP_SYSTEMD: '1', TASKDESK_DROPIN_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'td-dropin-')) } });
+  const local = add('local');
+  assert.notEqual(local.status, 0);
+  assert.match(local.stderr + local.stdout, /reserved/);
+  assert.equal(add('owner').status, 0);
 });
 
 // Step 4 of add-person.sh reads people.json, then writes it back with the new person. The service writes the same file

@@ -1,0 +1,4 @@
+{
+  "never": ["local"],
+  "app": ["company", "agent", "all", "me", "owner", "nobody", "system", "taskdesk", "admin"]
+}
