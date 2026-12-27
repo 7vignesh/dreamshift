@@ -1192,12 +1192,16 @@ export function askRemint(grantId: string, ms = REMINT_MS): Promise<Minted | nul
     had.resolve = (m) => (prev(m), resolve(m));
   });
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      remints.delete(grantId);
-      resolve(null);
-    }, ms);
-    timer.unref?.();
-    remints.set(grantId, { resolve, timer });
+    const entry = {
+      resolve,
+      timer: setTimeout(() => {
+        if (remints.get(grantId) !== entry) return;
+        remints.delete(grantId);
+        entry.resolve(null);
+      }, ms),
+    };
+    entry.timer.unref?.();
+    remints.set(grantId, entry);
     tellMint(g, 'remint');
   });
 }

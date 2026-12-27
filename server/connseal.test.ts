@@ -315,6 +315,24 @@ test('a device that does not refresh later in the approval: the access ends and 
   assert.ok(orig > 0);
 });
 
+test('concurrent askRemint callers all resolve to null when the device times out', async () => {
+  const t = store.createTask({ prompt: 'p', cwd: '/tmp', model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);
+  const g = v.request({ person: 'ann', taskId: t.id, taskTitle: 'x', account: v.kitAccountsOf('ann').find((a) => a.connector === 'drive')!, reason: 'read files' });
+  const lg = sl.getLoginGrant(g.linked!)!;
+  await approveOn('ann', lg, 'phone');
+  const p1 = sl.askRemint(lg.id, 30);
+  const p2 = sl.askRemint(lg.id, 30);
+  const p3 = sl.askRemint(lg.id, 30);
+  assert.equal(sl.remintWaiting(lg.id), true);
+  const res = await Promise.race([
+    Promise.all([p1, p2, p3]),
+    new Promise<'hung'>((r) => setTimeout(() => r('hung'), 500)),
+  ]);
+  assert.deepEqual(res, [null, null, null]);
+  assert.equal(sl.remintWaiting(lg.id), false);
+  v.end('ann', g.id);
+});
+
 test('a denial on the device denies the task request; closing the task request closes the key request', async () => {
   const t = store.createTask({ prompt: 'p', cwd: '/tmp', model: 'm', owner: 'ann' } as Parameters<typeof store.createTask>[0]);
   const g = v.request({ person: 'ann', taskId: t.id, taskTitle: 'x', account: v.kitAccountsOf('ann').find((a) => a.connector === 'gmail')!, reason: 'read mail' });
