@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Zip, decodeEntities, parseXml } from './officezip.ts';
+import { Zip, parseXml } from './officezip.ts';
 
 function buildZip(entries: { name: string; data: Buffer }[], comment = Buffer.alloc(0)): Buffer {
   const locals: Buffer[] = [];
@@ -50,12 +50,6 @@ test('Zip: ignores embedded EOCD signature inside archive comment by verifying c
   const buf = buildZip([{ name: 'doc.xml', data: Buffer.from('<a/>') }], commentWithFakeEocd);
   const z = new Zip(buf);
   assert.equal(z.text('doc.xml'), '<a/>');
-});
-
-test('decodeEntities: uses Object.hasOwn so Object.prototype properties are not expanded', () => {
-  assert.equal(decodeEntities('&lt;&amp;&gt;&quot;&apos;'), '<&>"\'');
-  assert.equal(decodeEntities('&toString;&constructor;&valueOf;&__proto__;'), '&toString;&constructor;&valueOf;&__proto__;');
-  assert.equal(decodeEntities('&#0;&#xD800;&#55296;'), '&#0;&#xD800;&#55296;');
 });
 
 test('parseXml: a crafted part takes time in step with its size', () => {

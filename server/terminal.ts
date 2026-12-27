@@ -14,6 +14,7 @@ import { runAsCommand, stopRunAs, tmpKeyForTask } from './runas.ts';
 import { currentPerson } from './settings.ts';
 import { getTask, onChange, type Task } from './store.ts';
 import { clipEnd } from '../web/imagerefs.ts';
+import { stripAnsi } from '../web/ansi.ts';
 
 type Term = {
   id: string;
@@ -286,13 +287,7 @@ export const terminalOwner = (id: string): string | null => terms.get(id)?.perso
 
 /** Last lines of a terminal's output as the terminal shows them, without colour codes, for the agent. */
 export function plainTail(output: string, maxChars = 2000): string {
-  const plain = output
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: strip ANSI escapes (parameters 0-9 : ; < = > ?)
-    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: strip OSC sequences, each up to its own end (BEL or ESC \)
-    .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: strip two-character codes (`tput sgr0`'s ESC ( B, keypad ESC = / ESC >, cursor save and restore ESC 7 / ESC 8)
-    .replace(/\x1b[()][A-Za-z0-9]|\x1b[=>78]/g, '')
+  const plain = stripAnsi(output)
     // A line a program draws again after a carriage return (the progress of git clone, curl, pip) shows only its last
     // state; the \r of a line end (\r\n), or at the end of a line still being drawn, keeps the line.
     .split('\n')

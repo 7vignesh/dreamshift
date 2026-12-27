@@ -1,17 +1,15 @@
 import type { IBuffer, IBufferRange } from '@xterm/xterm';
 import { urlChar } from './urlfind.ts';
+import { stripAnsi } from './ansi.ts';
 
 // What a sign-in in the embedded terminal asks the person to do in a browser: the link to open and, for a device
 // code sign-in (Codex's `login --device-auth` on a server, which has no browser of its own), the one-time code to type
 // there. The terminal pane shows both above the output as a button and a copy line, so nobody has to select text in
 // a terminal or knows that the link is meant for another device.
 
-// eslint-disable-next-line no-control-regex
-const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]/g;
-
 /** Terminal output without colors, cursor moves and window titles. */
 export function plainText(out: string): string {
-  return out.replace(ANSI, '').replace(/\r\n?/g, '\n');
+  return stripAnsi(out).replace(/\r\n?/g, '\n');
 }
 
 // Brackets count inside a link only in pairs ("…/wiki/Mercury_(planet)"), so the ")" of "(see https://…)" stays text.

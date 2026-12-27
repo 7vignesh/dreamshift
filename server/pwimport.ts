@@ -4,6 +4,8 @@
 import zlib from 'node:zlib';
 import { csvText } from '../web/csvtext.ts';
 import { csvSeparator } from './csvsep.ts';
+import { decodeEntities } from '../web/entities.ts';
+import { findEocd } from './officezip.ts';
 
 export type ImportFormat =
   | 'onepassword-1pux' | 'onepassword-csv' | 'bitwarden-json' | 'bitwarden-csv' | 'chrome-csv' | 'firefox-csv'
@@ -92,11 +94,7 @@ export function parseCsv(text: string): string[][] {
 
 /** The files of a ZIP (stored or deflated entries, read from the central directory). Folders are left out. */
 export function readZip(data: Buffer): Map<string, Buffer> {
-  // The end of central directory record sits in the last 22 + 65535 bytes (its comment can be that long).
-  let eocd = -1;
-  for (let p = data.length - 22; p >= Math.max(0, data.length - 22 - 65535); p--) {
-    if (data.readUInt32LE(p) === 0x06054b50 && p + 22 + data.readUInt16LE(p + 20) === data.length) { eocd = p; break; }
-  }
+  const eocd = findEocd(data);
   if (eocd < 0) throw new Error('This file is not a ZIP archive.');
   const count = data.readUInt16LE(eocd + 10);
   let p = data.readUInt32LE(eocd + 16);
@@ -138,18 +136,6 @@ function isZip(data: Buffer): boolean {
 // ---------- XML (just enough for KeePass) ----------
 
 export type XNode = { name: string; attrs: Record<string, string>; kids: XNode[]; text: string };
-
-function decodeEntities(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
-    if (e[0] === '#') {
-      const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : m;
-    }
-    const named: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
-    const key = e.toLowerCase();
-    return Object.hasOwn(named, key) ? named[key] : m;
-  });
-}
 
 /** A tolerant XML reader: elements, attributes, text and CDATA; comments, declarations and DOCTYPE are skipped. */
 export function parseXml(s: string): XNode {

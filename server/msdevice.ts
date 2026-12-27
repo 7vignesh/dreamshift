@@ -4,10 +4,8 @@
 // browser to open the page https://microsoft.com/devicelogin and enter the code ABCD1234 to authenticate."). Pure;
 // tests msdevice.test.ts. Only Microsoft's own sign-in pages count as the address, so a line in the output never
 // points the person elsewhere.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: strip ANSI escapes
-const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: strip OSC sequences
-const OSC = /\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g;
+import { stripAnsi } from '../web/ansi.ts';
+
 export const MS_DEVICE_PAGE = 'https://microsoft.com/devicelogin';
 /** Microsoft's device pages (MSAL names one of them, depending on the account and the cloud). */
 const MS_HOSTS = new Set(['microsoft.com', 'www.microsoft.com', 'login.microsoftonline.com', 'login.live.com']);
@@ -37,7 +35,7 @@ function lastLine(text: string): string | undefined {
 }
 
 export function msDeviceOf(output: string, exitCode: number | null): MsDevice {
-  const text = output.replace(OSC, '').replace(ANSI, '').replace(/\r/g, '');
+  const text = stripAnsi(output).replace(/\r/g, '');
   const codes = [...text.matchAll(/enter the code\s+([A-Z0-9]{6,12})\b/g)];
   const code = codes.length ? codes[codes.length - 1][1] : null;
   const done = exitCode !== null;

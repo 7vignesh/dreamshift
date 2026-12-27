@@ -37,3 +37,5 @@ See also (notes that name the same files; read them before you change shared rul
 The local browser pane shows a centered loading shimmer over its content during navigation. It clears when the frame or desktop webview finishes, and the error or stopped-server state takes precedence.
 
 Identical GETs at the same time share one request (`call` in `web/api.ts`, `inFlightGets`). A failed shared GET rejects only for its callers (never as an unhandled rejection that `web/errors.ts` would report), and any write empties the map when it starts and ends, so a reload after a save never gets the answer of a read started before it. Tests `web/api.test.ts`.
+
+Shared text helpers: entities in HTML/XML text decode with `decodeEntities` (`web/entities.ts`; Office parts, KeePass XML, KeePassXC output, mail text), terminal control codes go with `stripAnsi` (`web/ansi.ts`; terminal tails, stderr, sign-in outputs, the terminal pane). A ZIP's end record is found by `findEocd` in `server/officezip.ts` (also used by the password import). No new copies of these.

@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { isLoginToken } from './pwmanagers.ts';
 import { resolveClaude } from './claudebin.ts';
 import { homeData } from './datahome.ts';
+import { stripAnsi } from '../web/ansi.ts';
 
 // On a computer (not server mode) the same files live under the data folder: Dreamshift's own vaults (pwstore.ts) run
 // there too, for Settings › Passwords and keys › Keys. A Mac keeps a vault's key in the Keychain instead (vaultKeychain below).
@@ -148,8 +149,6 @@ export function providerKeyNames(person: string): string[] {
 
 // ---- Reading `claude setup-token` output ----
 
-const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>]/g;
-export const stripAnsi = (s: string) => s.replace(ANSI, '').replace(/\r/g, '');
 
 /**
  * The token in setup-token's output (the last one), as a server's token helper reads it. The output comes in pieces,
@@ -157,7 +156,7 @@ export const stripAnsi = (s: string) => s.replace(ANSI, '').replace(/\r/g, '');
  * (setup-token prints a line end after it), so the first part of one is never saved (#2755).
  */
 export function extractToken(out: string): string | null {
-  const all = stripAnsi(out).match(/sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{20,}(?=[^A-Za-z0-9_-])/g);
+  const all = stripAnsi(out).replace(/\r/g, '').match(/sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{20,}(?=[^A-Za-z0-9_-])/g);
   return all ? all[all.length - 1] : null;
 }
 
@@ -174,7 +173,7 @@ export function extractLoginUrl(out: string): string | null {
  */
 function outputLines(out: string, hide = ''): string[] {
   let t = out.replace(/\x1b\[\d*[CG]/g, ' ').replace(/\x1b\[\d*(;\d*)?[ABHfJK]/g, '\n');
-  t = t.replace(ANSI, '').replace(/\r/g, '\n');
+  t = stripAnsi(t).replace(/\r/g, '\n');
   if (hide) t = t.split(hide).join('');
   return t
     .split('\n')

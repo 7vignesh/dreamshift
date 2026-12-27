@@ -16,6 +16,10 @@ import path from 'node:path';
 import type { ItemMeta, ItemSecrets } from './onepass.ts';
 import { hostOf } from './onepass.ts';
 import { type Manager, decodeToken, findBin, firstErrorLine, runCli } from './pwmanagers.ts';
+import { decodeEntities } from '../web/entities.ts';
+
+/** keepassxc-cli output: a reference to no character is dropped, not kept as text. */
+const DROP_INVALID = { invalid: '' };
 
 export type KpxCred = { file: string; password: string; keyFile?: string };
 
@@ -34,17 +38,6 @@ export function credOf(token: string): KpxCred {
 
 export type XNode = { name: string; attrs: Record<string, string>; kids: XNode[]; text: string };
 
-const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const unescape = (s: string) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
-    if (e[0] === '#') {
-      const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(n) && n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : '';
-    }
-    const key = e.toLowerCase();
-    return Object.hasOwn(ENT, key) ? ENT[key] : m;
-  });
-
 export function parseXml(xml: string): XNode {
   const root: XNode = { name: '#root', attrs: {}, kids: [], text: '' };
   const stack: XNode[] = [root];
@@ -58,11 +51,11 @@ export function parseXml(xml: string): XNode {
       else throw new Error('KeePassXC: the export is not well-formed XML.');
     } else if (m[3] !== undefined) {
       const attrs: Record<string, string> = {};
-      for (const a of (m[4] ?? '').matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = unescape(a[2] ?? a[3] ?? '');
+      for (const a of (m[4] ?? '').matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = decodeEntities(a[2] ?? a[3] ?? '', DROP_INVALID);
       const n: XNode = { name: m[3], attrs, kids: [], text: '' };
       top.kids.push(n);
       if (!m[5]) stack.push(n);
-    } else if (m[6] !== undefined) top.text += unescape(m[6]);
+    } else if (m[6] !== undefined) top.text += decodeEntities(m[6], DROP_INVALID);
   }
   if (stack.length !== 1) throw new Error('KeePassXC: the export is not well-formed XML.');
   return root;

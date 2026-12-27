@@ -7,11 +7,11 @@
  */
 import { clipEnd } from '../web/imagerefs.ts';
 import { scrubSecrets } from './secretmask.ts';
+import { stripAnsi } from '../web/ansi.ts';
 
 /** At most this many characters of stderr go into the error (the SDK keeps 2048; an error card needs less). */
 export const STDERR_TAIL_CHARS = 1000;
 
-const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g;
 
 export type StderrTail = { add: (chunk: string) => void; text: () => string };
 
@@ -23,7 +23,7 @@ export function stderrTail(max = STDERR_TAIL_CHARS): StderrTail {
       tail = clipEnd(tail + chunk, 4 * max);
     },
     text() {
-      const clean = scrubSecrets(tail.replace(ANSI, '')).trim();
+      const clean = scrubSecrets(stripAnsi(tail)).trim();
       return clean.length > max ? `…${clipEnd(clean, max).replace(/^\S*\s/, '')}` : clean;
     },
   };
