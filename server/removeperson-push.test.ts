@@ -1,5 +1,6 @@
 // A person removed from a shared server (removeperson.ts) gets no more notifications: their phones and browsers are
 // forgotten, and a push to a phone or browser of someone no longer in people.json is not sent (push.ts, webpush.ts).
+// A phone or browser saved before accounts (no person) gets nothing on a shared server until it signs in again.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
   }
   if (!u.startsWith('https://relay.example.com/')) throw new Error(`unexpected request to ${u}`);
   const b = JSON.parse(String(init.body));
-  if (u.endsWith('/register')) return Response.json({ ok: true, handle: `phone-of-${b.token[0] === 'a' ? 'ana' : 'max'}-xxxxxxxxxxx`, secret: 's'.repeat(32) });
+  if (u.endsWith('/register')) return Response.json({ ok: true, handle: `phone-of-${({ a: 'ana', b: 'max', c: 'nobody' } as Record<string, string>)[b.token[0]]}-xxxxxxxxxxx`, secret: 's'.repeat(32) });
   if (u.endsWith('/send')) got.push(`phone of ${String(b.handle).split('-')[2]}`);
   if (u.endsWith('/unregister')) unregistered.push(String(b.handle).split('-')[2]);
   return Response.json({ ok: true });
@@ -44,9 +45,9 @@ const web = await import('./webpush.ts');
 const { removePerson } = await import('./removeperson.ts');
 
 const key = randomBytes(32).toString('base64');
-async function signUp(who: string, letter: string) {
+async function signUp(who: string | null, letter: string) {
   await push.registerPhone({ token: letter.repeat(64), env: 'production', bundle: 'com.example.dreamshift', key }, who);
-  web.addWebSub({ endpoint: `https://fcm.googleapis.com/fcm/send/${who}`, keys: { p256dh: createECDH('prime256v1').generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') } }, who);
+  web.addWebSub({ endpoint: `https://fcm.googleapis.com/fcm/send/${who ?? 'nobody'}`, keys: { p256dh: createECDH('prime256v1').generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') } }, who);
 }
 /** A chat of max that ana follows, waiting for a reply. */
 const followed = () => {
@@ -84,4 +85,12 @@ test('a person no longer in people.json (removed by hand) gets no push, even wit
   reloadPeople();
   await push.notifyTask(followed());
   assert.deepEqual(got.sort(), ['browser of max', 'phone of max']);
+});
+
+test('a phone or browser saved before accounts gets none of anyone\'s pushes on a shared server', async () => {
+  await signUp(null, 'c');
+  got = [];
+  await push.notifyTask(followed());
+  await push.notifyTodo({ person: 'ana', key: '1440@2026-12-25', title: 'To-do due in 1 day', body: 'Call the bank', ref: { todo: 't1' }, fire: { before: 1440 } });
+  assert.deepEqual(got.sort(), ['browser of ana', 'browser of ana', 'browser of max', 'phone of ana', 'phone of ana', 'phone of max']);
 });
