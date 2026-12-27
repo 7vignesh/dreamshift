@@ -895,7 +895,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         reportedTimeZone = report
         timeZoneReport = viewModelScope.launch {
             val failure = runCatching { api.setTimeZone(id) }.exceptionOrNull()
-            // Older servers do not have the route. Retry only other errors.
+            // Older servers do not have the route (404). Retry only other errors. Remove after 2027-06-30 (iOS Store.swift too).
             if (failure != null && (failure as? ApiException)?.code != 404 && reportedTimeZone == report) reportedTimeZone = null
         }
     }

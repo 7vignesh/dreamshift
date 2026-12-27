@@ -182,6 +182,7 @@ export function wantsUpdateOffer(o: { installed: boolean; settings: GuardSetting
  * Put Server Security's card (proposeGuardMode) up once for a server updated from before it (wantsUpdateOffer): in the
  * first admin's (or, on a server for one person, that person's) setup chat while it is still there, else in a chat of
  * its own. Any answer, "Not now" too, ends it. Returns the chat's id, or null when there is nothing to ask.
+ * Remove after 2027-06-30 (servers from before Server Security, 2026-12-19).
  */
 export async function offerToUpdatedServer(dir = SECURITY_DIR, now = Date.now()): Promise<string | null> {
   if (fs.existsSync(offeredFile(dir))) return null;
