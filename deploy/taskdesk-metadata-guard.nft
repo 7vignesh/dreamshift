@@ -9,6 +9,9 @@ delete table inet taskdesk_metadata
 table inet taskdesk_metadata {
   chain output {
     type filter hook output priority filter; policy accept;
+    # On Google Cloud this address is also the DNS server, asked by systemd-resolved (not root): let DNS through.
+    ip daddr 169.254.169.254 udp dport 53 accept
+    ip daddr 169.254.169.254 tcp dport 53 accept
     meta skuid != 0 ip daddr 169.254.169.254 drop
     meta skuid != 0 ip6 daddr fd00:ec2::254 drop
   }
