@@ -97,9 +97,12 @@ object Md {
     /** Unified heading scale over the body size (gen/Headings.kt, from shared/contracts/headings.tokens.json). */
     fun headingScale(level: Int): Float = HeadingScale.ratio(level)
 
-    private val INLINE = Regex("""\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\(((?:https?://|/(?!/))[^)\s]+)\)|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?!\w)""")
+    // The last one: only `~~two tildes~~` cross text out, as on the web (web/strike.ts) and the iPhone, so "3~5 days,
+    // 10~20 dollars" stays as written.
+    private val INLINE = Regex("""\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\(((?:https?://|/(?!/))[^)\s]+)\)|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?!\w)|(?<!~)~~(?=[^\s~])(.*?[^\s~])~~(?!~)""")
 
-    /** Inline marks: **bold**, *italic*, `code`, [links](https://…) and [server files](/path); headings bold, "- " items as "• ". */
+    /** Inline marks: **bold**, *italic*, ~~struck~~, `code`, [links](https://…) and [server files](/path); headings bold,
+     *  "- " items as "• ". */
     fun inline(text: String, linkColor: androidx.compose.ui.graphics.Color): AnnotatedString = buildAnnotatedString {
         text.split('\n').forEachIndexed { i, raw ->
             if (i > 0) append('\n')
@@ -112,7 +115,9 @@ object Md {
             for (m in INLINE.findAll(line)) {
                 append(line.substring(at, m.range.first))
                 val (b, c, label, url, it2) = m.destructured
+                val struck = m.groupValues[6]
                 when {
+                    struck.isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(struck) }
                     b.isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(b) }
                     // A file path ("~/work/report.pdf", "web/App.tsx:120"; ChatPath): a tap opens it in the local browser
                     // (the chat's link handler, ChatScreen `openLink`).

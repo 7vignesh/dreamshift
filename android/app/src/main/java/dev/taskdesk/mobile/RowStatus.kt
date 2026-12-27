@@ -77,8 +77,8 @@ object RowStatus {
         hasRun = nextRun(t) != null,
     )
 
-    /** A Bot's row always carries the Bot's name. */
-    fun title(t: TaskItem): String = t.bot?.name?.trim()?.takeIf { it.isNotEmpty() } ?: t.title.ifBlank { tr("New chat") }
+    /** A Bot's row always carries the Bot's name; an issue key at the start or end of the title stays out (IssueKey). */
+    fun title(t: TaskItem): String = t.bot?.name?.trim()?.takeIf { it.isNotEmpty() } ?: IssueKey.split(t.title).title.ifBlank { tr("New chat") }
 
     /** The status line's text, in the app's language (the agent's own Now line stays as it wrote it). */
     fun text(t: TaskItem, v: View): String = when (word(input(t, v))) {

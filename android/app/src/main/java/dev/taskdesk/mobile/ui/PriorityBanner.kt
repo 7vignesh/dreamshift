@@ -109,7 +109,7 @@ fun PriorityBanner(
                 fill = true,
             ) {
                 Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(t.title.ifBlank { tr("New chat") }, fontWeight = FontWeight.SemiBold, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(dev.taskdesk.mobile.IssueKey.split(t.title).title.ifBlank { tr("New chat") }, fontWeight = FontWeight.SemiBold, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = cardQuestion?.takeIf { it.isNotBlank() } ?: t.preview ?: t.pendingLabel?.let { tr(it) }
                     if (line != null) Text(line, style = MaterialTheme.typography.bodySmall, color = p.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

@@ -752,5 +752,7 @@
   "Allowed": "Permitido",
   "Declined": "Rechazado",
   "Chats are shared on this server": "Los chats se comparten en este servidor",
-  "Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it.": "Tus compañeros pueden leer tus chats y escribir en ellos. Lo que envían espera tu OK: llega a tu agente solo cuando lo permites."
+  "Your teammates can read your chats and write in them. What they send waits for your OK: it reaches your agent only once you allow it.": "Tus compañeros pueden leer tus chats y escribir en ellos. Lo que envían espera tu OK: llega a tu agente solo cuando lo permites.",
+  "Not transcribed: {error}": "No transcrito: {error}",
+  "The transcription failed.": "La transcripción ha fallado."
 }

@@ -96,7 +96,8 @@ fun NewTaskScreen(
     /** Developer (Settings › Optional features, PersonalPrefs.developer): off, no Folder, Runs on or Model here; the task
      *  starts with the Automatic folder, the default place and the default model (web NewSession `developer`). */
     developer: Boolean = true,
-    onBack: () -> Unit,
+    /** Back without Start, with the text and files the box holds then (a waiting draft it took waits again with them). */
+    onBack: (text: String, files: List<android.net.Uri>) -> Unit,
     onDictate: (ByteArray, (String) -> Unit) -> Unit,
     onStart: (NewTask) -> Unit,
     /** A voice task that went out after a retry here: open it. */
@@ -119,6 +120,8 @@ fun NewTaskScreen(
     startRepeat: Boolean = false,
     /** Optional API client for `@` folder reference lookup. */
     api: dev.taskdesk.mobile.api.Api? = null,
+    /** Dictations into this box that failed: the error above the box has Try again and × (Store.dictateInto). */
+    failedDictations: dev.taskdesk.mobile.FailedDictations? = null,
 ) {
     val p = LocalPalette.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -162,6 +165,8 @@ fun NewTaskScreen(
     var incognito by rememberSaveable { mutableStateOf(false) }
     val isIncognito = incognito && incognitoOn
     LaunchedEffect(places) { if (place == null) place = (places.firstOrNull { it.default } ?: places.firstOrNull())?.id }
+    val leave = { onBack(prompt, files) }
+    androidx.activity.compose.BackHandler { leave() }
     var hire by rememberSaveable { mutableStateOf(false) }
     if (hire && hireApi != null) HireBot(hireApi, bots, prompt, { hire = false }) { hire = false; onOpenTask(it) }
     Scaffold(
@@ -170,7 +175,7 @@ fun NewTaskScreen(
         topBar = {
             TopAppBar(
                 title = { Text(if (activeProject != null && !isIncognito) tr("New chat in {project}", "project" to activeProject.name) else tr("New chat"), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
+                navigationIcon = { IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                 actions = {
                     if (hireApi != null && !incognito && files.isEmpty() && project == null) {
                         androidx.compose.material3.TextButton(enabled = !offline && !sending, onClick = { hire = true }) { Text(tr("Hire a Bot")) }
@@ -194,6 +199,11 @@ fun NewTaskScreen(
                 }
             }
             val r = rec?.recorder
+            val said: (String) -> Unit = { t -> if (t.isNotBlank()) prompt = if (prompt.isBlank()) t else prompt.trimEnd() + " " + t }
+            val box = dev.taskdesk.mobile.RecordOwner.NEW_TASK
+            failedDictations?.error(box)?.let { e ->
+                DictationFailedRow(e, onRetry = { failedDictations.retry(box).forEach { onDictate(it, said) } }, onClose = { failedDictations.clear(box) })
+            }
             if (rec != null && r != null) {
                 RecordingBar(r, rec.level, onCancel = Recordings::end,
                     onText = { wav -> toBox(wav) },

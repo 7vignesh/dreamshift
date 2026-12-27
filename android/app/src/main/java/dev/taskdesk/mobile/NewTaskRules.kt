@@ -15,6 +15,13 @@ object NewTaskRules {
         return if (i < 0) null else waiting[i] to waiting.filterIndexed { j, _ -> j != i }
     }
 
+    /** New task closed without Start after it took this waiting draft: what waits again (iPhone WaitingDraft.back,
+     *  #3123), with the text and files the box holds then, its error and project kept. A cleared box drops it. */
+    fun back(took: Store.Shared, text: String, files: List<android.net.Uri>): Store.Shared? {
+        val t = text.trim()
+        return if (t.isEmpty() && files.isEmpty()) null else took.copy(text = t, uris = files)
+    }
+
     private val IMAGE_REF = Regex("""\[image[ \u00A0]#\d+]""", RegexOption.IGNORE_CASE)
     private val SPACES = Regex("""[ \t]+""")
 

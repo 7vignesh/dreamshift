@@ -219,6 +219,18 @@ fun RecordingBar(recorder: Recorder, level: Float, onCancel: () -> Unit, onText:
     }
 }
 
+/** Above a box whose dictation could not be written down (FailedDictations): why, Try again (the same recording once
+ *  more) and × (drops the recording), like the iPhone's DictationJobStatus and the web's DictationState. */
+@Composable
+fun DictationFailedRow(error: String, onRetry: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Not transcribed: {error}", "error" to error), color = p.danger, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        TextButton(onClick = onRetry) { Text(tr("Try again")) }
+        IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr("Close"), Modifier.size(IconSize.inline), tint = p.inkFaint) }
+    }
+}
+
 /** Seconds since `started`, counting on while shown. */
 @Composable
 private fun recordSeconds(started: Long): Int {

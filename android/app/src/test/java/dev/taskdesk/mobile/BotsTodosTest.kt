@@ -86,6 +86,15 @@ class BotsTodosTest {
         assertEquals(listOf("Write the release notes" to null), rest)
     }
 
+    /** New task closed without Start puts the draft it took back (#3123, iPhone NewTaskDraftsTests): with the box's text
+     *  now, its error and project kept; a cleared box drops it. */
+    @Test fun cancelledNewTaskPutsTheDraftBack() {
+        val took = Store.Shared("Check the totals", emptyList(), "Offline", "reports")
+        assertEquals(took, NewTaskRules.back(took, "Check the totals\n", emptyList()))
+        assertEquals(Store.Shared("Check the totals twice", emptyList(), "Offline", "reports"), NewTaskRules.back(took, "Check the totals twice", emptyList()))
+        assertNull(NewTaskRules.back(took, "  ", emptyList()))
+    }
+
     /** #1106: the chat of a new task reads before its create reached the server; that 404 is no error line. */
     @Test fun newTaskNotYetThere() {
         val started = mapOf("a1b2c3d4" to 1_000L)

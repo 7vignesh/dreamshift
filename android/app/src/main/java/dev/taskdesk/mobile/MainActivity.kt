@@ -660,13 +660,14 @@ class MainActivity : ComponentActivity() {
                         // On a wide window the new task and the chat take the right column, beside the list (Tasks only).
                         newTask && (!frame || tab == Store.Tab.TASKS) -> {
                             val close = { newTask = false; newTaskRepeat = false; store.shared.value = null }
-                            BackHandler { close() }
+                            // Back without Start (New task's own Back handler): a waiting draft it took waits again.
+                            val back = { text: String, files: List<android.net.Uri> -> newTask = false; newTaskRepeat = false; store.closeNewTask(text, files) }
                             NewTaskRoute(
                                 offline, voiceOn, shared,
                                 incognitoOn = me?.incognito == true,
                                 developer = personal.developer,
-                                onBack = close,
-                                onDictate = store::dictate,
+                                onBack = back,
+                                onDictate = { wav, done -> store.dictateInto(RecordOwner.NEW_TASK, wav, done) },
                                 hireApi = if (me?.caps?.bots == true && pairing != null && !pairing!!.isDemo) dev.taskdesk.mobile.api.Api(pairing!!) else null,
                                 onStart = { n -> store.newTask(n.prompt, n.cwd, n.place, n.provider, n.modelId, n.files, n.voice, n.incognito, n.traits, n.projectId, n.repeatCron, n.tz) { newTask = false; newTaskRepeat = false } },
                                 onOpenTask = { tid -> close(); store.refresh(); store.open(tid) },
@@ -979,7 +980,7 @@ class MainActivity : ComponentActivity() {
         shared: Store.Shared?,
         incognitoOn: Boolean,
         developer: Boolean,
-        onBack: () -> Unit,
+        onBack: (String, List<android.net.Uri>) -> Unit,
         onDictate: (ByteArray, (String) -> Unit) -> Unit,
         hireApi: Api?,
         onStart: (dev.taskdesk.mobile.ui.NewTask) -> Unit,
@@ -1017,6 +1018,7 @@ class MainActivity : ComponentActivity() {
             modelsLoaded = modelsLoaded,
             startRepeat = startRepeat,
             api = api,
+            failedDictations = store.failedDictations,
         )
     }
 
@@ -1103,6 +1105,8 @@ class MainActivity : ComponentActivity() {
             ReplyActions(
                 send = { text, askId, files, voice, failed -> store.reply(text, askId, files, voice, failed) },
                 dictate = store::dictate,
+                dictateInto = store::dictateInto,
+                failedDictations = store.failedDictations,
                 retryKept = store::retryKept,
                 editKept = store::editKept,
                 putBack = putBack,
@@ -1220,7 +1224,7 @@ class MainActivity : ComponentActivity() {
             if (paired) {
                 val tasks by store.tasks.collectAsStateWithLifecycle()
                 dev.taskdesk.mobile.ui.RecordingPill(
-                    title = { box -> if (box == RecordOwner.NEW_TASK) tr("New chat") else tasks.firstOrNull { it.id == box }?.title?.ifBlank { null } ?: tr("Reply") },
+                    title = { box -> if (box == RecordOwner.NEW_TASK) tr("New chat") else tasks.firstOrNull { it.id == box }?.let { IssueKey.split(it.title).title }?.ifBlank { null } ?: tr("Reply") },
                     modifier = if (banner == null) Modifier.statusBarsPadding() else Modifier,
                     onOpen = onOpenBox,
                     send = { box, wav -> VoiceOutbox.send(this@MainActivity, box, wav, "") },

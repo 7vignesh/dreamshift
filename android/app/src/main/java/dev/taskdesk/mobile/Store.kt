@@ -1384,8 +1384,17 @@ class Store(app: Application) : AndroidViewModel(app) {
         return UploadRetry.run(name) { api.upload(bytes, name) }.path
     }
 
-    /** Dictation: the recording as text for the reply box, "" when it could not be written down. */
-    fun dictate(wav: ByteArray, done: (String) -> Unit) {
+    /** Dictation: the recording as text for a card's field, "" when it could not be written down (the error line says why). */
+    fun dictate(wav: ByteArray, done: (String) -> Unit) = transcribe(wav, null, done)
+
+    /** Dictation into a box (a task's reply box, or RecordOwner.NEW_TASK): a recording whose text could not be written
+     *  down stays in `failedDictations` with Try again (#3122). */
+    fun dictateInto(box: String, wav: ByteArray, done: (String) -> Unit) = transcribe(wav, box, done)
+
+    /** Dictations whose text could not be written down, per box: the error above the box has Try again and ×. */
+    val failedDictations = FailedDictations()
+
+    private fun transcribe(wav: ByteArray, box: String?, done: (String) -> Unit) {
         val p = pairing.value ?: return
         viewModelScope.launch {
             try {
@@ -1393,7 +1402,12 @@ class Store(app: Application) : AndroidViewModel(app) {
                 val raw = api.dictate(wav)
                 // Then Dreamshift's AI clean-up, like the iPhone's Dictation.swift; the raw text wins when it fails.
                 done(if (raw.isBlank()) raw else runCatching { api.cleanup(raw) }.getOrNull()?.ifBlank { null } ?: raw)
-            } catch (e: Exception) { error.value = e.message; done("") }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (box == null) error.value = e.message
+                else failedDictations.fail(box, e.message?.ifBlank { null } ?: tr("The transcription failed."), wav)
+                done("")
+            }
         }
     }
 
@@ -2412,7 +2426,7 @@ class Store(app: Application) : AndroidViewModel(app) {
      *  that did not start comes back into it. */
     fun loadNewTask(project: String? = null) {
         val p = pairing.value ?: return
-        if (shared.value == null) NewTaskRules.take(waitingDrafts.value, project) { it.projectId }?.let { (d, rest) -> waitingDrafts.value = rest; shared.value = d }
+        if (shared.value == null) NewTaskRules.take(waitingDrafts.value, project) { it.projectId }?.let { (d, rest) -> waitingDrafts.value = rest; shared.value = d; took = d }
         loadModels()
         newTaskLoading.value = true
         viewModelScope.launch {
@@ -2428,6 +2442,18 @@ class Store(app: Application) : AndroidViewModel(app) {
     val notStarted = MutableStateFlow<NotStarted?>(null)
     /** New tasks that did not start: each New task that opens empty takes the first back (`loadNewTask`). */
     val waitingDrafts = MutableStateFlow<List<Shared>>(emptyList())
+    /** The waiting draft the open New task took (`loadNewTask`): it waits again when New task closes without Start. */
+    private var took: Shared? = null
+
+    /** New task closed without Start (Back): the waiting draft it took waits again, first in the list, with the text and
+     *  files the box holds now (iPhone WaitingDraft.back, #3123). A cleared box drops it. The same text keeps its task id
+     *  through `keptIds` (#984). */
+    fun closeNewTask(text: String, files: List<Uri>) {
+        val t = took
+        if (t != null && shared.value === t) NewTaskRules.back(t, text, files)?.let { waitingDrafts.value = listOf(it) + waitingDrafts.value }
+        took = null
+        shared.value = null
+    }
     /** Tasks shown before Dreamshift has them (New task opens at once): they stay in the list until it answers. */
     private val starting = mutableMapOf<String, TaskItem>()
     /** When this phone started each of its new tasks (ms): a 404 for one of them is "not there yet" for a while
@@ -2556,6 +2582,8 @@ class Store(app: Application) : AndroidViewModel(app) {
         val p = pairing.value ?: return
         if ((prompt.isBlank() && voice == null && files.isEmpty()) || (cwd.isBlank() && !incognito)) return
         val project = projectId?.takeIf { !incognito }
+        // Started: a start that fails adds its own draft to `waitingDrafts`, the one New task took does not come back.
+        took = null
         if (voice != null) { newVoiceTask(prompt, files, voice, VoiceOutbox.NewTask(cwd, place, provider, model, project, incognito, traits), done); return }
         val text = prompt.trim()
         // The same text as a task that did not start keeps its id (and so its Idempotency-Key): if that one did start

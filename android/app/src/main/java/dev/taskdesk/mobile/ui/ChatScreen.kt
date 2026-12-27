@@ -202,6 +202,10 @@ class TaskActions(
 class ReplyActions(
     val send: (text: String, askId: String?, files: List<android.net.Uri>, voice: ByteArray?, failed: (String, List<android.net.Uri>) -> Unit) -> Unit,
     val dictate: (ByteArray, (String) -> Unit) -> Unit,
+    /** Dictation into the reply box (`box`, the task id): a recording whose text could not be written down stays in
+     *  `failedDictations`, and the error above the box has Try again and × (#3122). */
+    val dictateInto: ((box: String, wav: ByteArray, done: (String) -> Unit) -> Unit)? = null,
+    val failedDictations: dev.taskdesk.mobile.FailedDictations? = null,
     /** A "Not sent" text reply (TextOutbox): Retry sends it now; Edit takes it out and gives its text back. */
     val retryKept: (String) -> Unit = {},
     val editKept: (String) -> String? = { null },
@@ -366,6 +370,8 @@ fun ChatScreen(
     // Held here, read only by the reply box and in callbacks (DraftBox): typing never recomposes the chat itself.
     val draftBox = remember(taskId) { DraftBox(opened.first) }
     var draft by draftBox::text
+    // A dictated text goes at the end of the box.
+    val said: (String) -> Unit = { t -> if (t.isNotBlank()) draft = if (draft.isBlank()) t else draft.trimEnd() + " " + t }
     LaunchedEffect(draftBox) {
         if (taskId != null) snapshotFlow { draftBox.text }.drop(1).collect { Drafts.set(ctx, taskId, it) }
     }
@@ -955,9 +961,10 @@ fun ChatScreen(
                         reply.send(Quotes.withQuote("", quote).trim(), dock.ask?.id, emptyList(), wav) { _, _ -> }
                         setQuote(null)
                     },
-                    onDictate = { wav ->
-                        reply.dictate(wav) { t -> if (t.isNotBlank()) draft = if (draft.isBlank()) t else draft.trimEnd() + " " + t }
-                    },
+                    onDictate = { wav -> reply.dictateInto?.invoke(boxId, wav, said) ?: reply.dictate(wav, said) },
+                    dictationError = reply.failedDictations?.error(boxId),
+                    onRetryDictation = { reply.failedDictations?.retry(boxId)?.forEach { wav -> reply.dictateInto?.invoke(boxId, wav, said) } },
+                    onCloseDictation = { reply.failedDictations?.clear(boxId) },
                 )
             },
         ) { pad ->
@@ -1563,6 +1570,9 @@ private fun ChatBottomBar(
     onSend: () -> Unit,
     onVoice: (ByteArray) -> Unit,
     onDictate: (ByteArray) -> Unit,
+    dictationError: String?,
+    onRetryDictation: () -> Unit,
+    onCloseDictation: () -> Unit,
 ) {
     val p = LocalPalette.current
     val steps = task?.plan
@@ -1583,6 +1593,7 @@ private fun ChatBottomBar(
             slashError?.let { Text(it, color = p.danger, modifier = Modifier.padding(horizontal = 16.dp)) }
             ChatCommandMenu(ChatHistory.matches(draft.text, commands.orEmpty()), onPickCommand)
         }
+        dictationError?.let { DictationFailedRow(it, onRetryDictation, onCloseDictation, Modifier.padding(start = 16.dp, end = 4.dp)) }
         ChatReplyBox(draft) { text -> ReplyBox(
             placeholder = if (cardTarget != null) tr("Your question or instructions for the card…")
             else dock.ask?.let { a -> a.input?.placeholder ?: tr("Answer") } ?: tr("Reply"),

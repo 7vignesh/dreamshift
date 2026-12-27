@@ -49,7 +49,7 @@ class NewTaskVoiceTest {
         val started = mutableListOf<NewTask>()
         var written: (String) -> Unit = {}
         compose.setContent {
-            NewTaskScreen(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), {}, false, null, false, true, Store.Shared("Every morning:", emptyList()), onBack = {}, onDictate = { _, done -> written = done }, onStart = { started += it }, startRepeat = true)
+            NewTaskScreen(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), {}, false, null, false, true, Store.Shared("Every morning:", emptyList()), onBack = { _, _ -> }, onDictate = { _, done -> written = done }, onStart = { started += it }, startRepeat = true)
         }
         compose.runOnIdle { Recordings.start(RuntimeEnvironment.getApplication(), RecordOwner.NEW_TASK) }
         assertTrue(heard.await(5, TimeUnit.SECONDS))

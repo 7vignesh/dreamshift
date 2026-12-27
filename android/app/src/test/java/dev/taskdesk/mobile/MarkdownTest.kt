@@ -2,6 +2,7 @@ package dev.taskdesk.mobile
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.style.TextDecoration
 import dev.taskdesk.mobile.ui.Md
 import dev.taskdesk.mobile.ui.MdBlock
 import org.junit.Assert.assertEquals
@@ -28,6 +29,18 @@ class MarkdownTest {
         val text = Md.inline(source, Color.Blue)
         assertEquals(source, text.text)
         assertEquals(emptyList<Any>(), text.getLinkAnnotations(0, text.length))
+    }
+
+    /** Only ~~two tildes~~ cross text out (web/strike.test.ts, the iPhone's AttachmentsTests): a range with one ~ stays. */
+    @Test
+    fun strikethroughNeedsTwoTildes() {
+        fun struck(s: String) = Md.inline(s, Color.Blue).let { a -> a.spanStyles.filter { it.item.textDecoration == TextDecoration.LineThrough }.map { a.text.substring(it.start, it.end) } }
+        assertEquals("It takes 3~5 days and costs 10~20 dollars.", Md.inline("It takes 3~5 days and costs 10~20 dollars.", Color.Blue).text)
+        assertEquals(emptyList<String>(), struck("It takes 3~5 days and costs 10~20 dollars."))
+        assertEquals("PATH=~/bin:~/go/bin", Md.inline("PATH=~/bin:~/go/bin", Color.Blue).text)
+        assertEquals("3~5 4 days", Md.inline("~~3~5~~ 4 days", Color.Blue).text)
+        assertEquals(listOf("3~5"), struck("~~3~5~~ 4 days"))
+        assertEquals(listOf("wrong"), struck("Was ~~wrong~~ right"))
     }
 
     @Test
