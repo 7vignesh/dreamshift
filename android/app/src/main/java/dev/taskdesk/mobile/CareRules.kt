@@ -96,7 +96,7 @@ object CareRules {
         if (server && u.auto == false) return Line(tr("Automatic updates are off"), true)
         val b = u.version?.behind
         if (b != null && b.commits > 0) {
-            val gap = if (b.commits == 1) tr("{n} change behind", "n" to b.commits) else tr("{n} changes behind", "n" to b.commits)
+            val gap = plural("{n} change behind", "{n} changes behind", b.commits)
             return Line(if (server) gap else tr("{gap}; this computer updates within 5 minutes", "gap" to gap), b.stale == true)
         }
         if (server && !u.channel.isNullOrEmpty()) return Line(tr("Up to date · automatic · {channel}", "channel" to ServerInfo.channelName(u.channel).lowercase()), false)
@@ -253,7 +253,7 @@ object CareRules {
         if (wasRunning != null && s.running != null && s.running != wasRunning && (s.state == "updated" || s.state == "current")) return UpdateFeed("server", "ready", message = s.message)
         if (s.state == "waiting") {
             val parts = mutableListOf<String>()
-            s.working?.takeIf { it != 0 }?.let { parts += if (it == 1) tr("{n} chat working", "n" to it) else tr("{n} chats working", "n" to it) }
+            s.working?.takeIf { it != 0 }?.let { parts += plural("{n} chat working", "{n} chats working", it) }
             s.waitUntil?.takeIf { it != 0.0 }?.let { parts += tr("by {time} at the latest", "time" to DateFormat.getTimeInstance(DateFormat.SHORT, dev.taskdesk.mobile.I18n.locale).format(Date(it.toLong()))) }
             return UpdateFeed("server", "waiting", message = if (parts.isEmpty()) s.message else parts.joinToString(" · "))
         }

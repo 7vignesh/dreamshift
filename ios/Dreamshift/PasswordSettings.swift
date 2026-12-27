@@ -213,10 +213,10 @@ struct OwnVaultsSection: View {
         return HStack(spacing: 4) {
             IconColWho(name: v.name, sub: v.from?.error, bad: true)
             HStack(spacing: 0) {
-                NumCell(n: count("login"), symbol: "key", tip: count("login") == 1 ? tr("1 login") : tr("{n} logins", ["n": count("login")]), width: 30)
-                NumCell(n: count("card"), symbol: "creditcard", tip: count("card") == 1 ? tr("1 card") : tr("{n} cards", ["n": count("card")]), width: 28)
-                NumCell(n: count("passkey"), symbol: "person.badge.key", tip: count("passkey") == 1 ? tr("1 passkey") : tr("{n} passkeys", ["n": count("passkey")]), width: 28)
-                NumCell(n: count("note"), symbol: "note.text", tip: count("note") == 1 ? tr("1 note") : tr("{n} notes", ["n": count("note")]), width: 28)
+                NumCell(n: count("login"), symbol: "key", tip: plural("1 login", "{n} logins", count("login")), width: 30)
+                NumCell(n: count("card"), symbol: "creditcard", tip: plural("1 card", "{n} cards", count("card")), width: 28)
+                NumCell(n: count("passkey"), symbol: "person.badge.key", tip: plural("1 passkey", "{n} passkeys", count("passkey")), width: 28)
+                NumCell(n: count("note"), symbol: "note.text", tip: plural("1 note", "{n} notes", count("note")), width: 28)
                 if v.from?.sync == true {
                     let failed = v.from?.error != nil
                     IconCell(symbol: failed ? "exclamationmark.triangle" : "arrow.clockwise",
@@ -511,7 +511,7 @@ struct PwDevicesSection: View {
                 Button { Task { await share(c) } } label: {
                     if busy == "share-" + c.publicKey {
                         Text(tr("Waiting for {host}…", ["host": c.shown])).shimmer()
-                    } else { Text(c.toShare == 1 ? tr("Give phone 1 vault") : tr("Give phone {n} vaults", ["n": c.toShare])) }
+                    } else { Text(plural("Give phone 1 vault", "Give phone {n} vaults", c.toShare)) }
                 }
                 .disabled(busy != nil || !c.online)
         }), cells: {

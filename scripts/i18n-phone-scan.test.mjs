@@ -10,3 +10,9 @@ test('keysUsed: an escaped backslash before n stays a backslash and an n', () =>
   fs.writeFileSync(file, 'tr("a\\\\nb") + tr("c\\nd \\"e\\"")')
   assert.deepEqual(keysUsed('ios', [path.relative('.', file)]).map((k) => k.key), ['a\\nb', 'c\nd "e"'])
 })
+
+test('keysUsed: plural() hands both of its keys to tr()', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'td-i18n-scan-')), 'a.kt')
+  fs.writeFileSync(file, 'Text(plural("1 login", "{n} logins", count("login"), "vault" to v))')
+  assert.deepEqual(keysUsed('android', [path.relative('.', file)]).map((k) => k.key), ['1 login', '{n} logins'])
+})

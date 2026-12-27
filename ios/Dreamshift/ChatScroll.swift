@@ -36,7 +36,7 @@ enum ChatScroll {
     }
 
     static func pillText(_ n: Int) -> String {
-        n == 1 ? tr("1 new message") : tr("{n} new messages", ["n": n])
+        plural("1 new message", "{n} new messages", n)
     }
 
     /// The person reads the open card at the chat's end: its top is in the upper half of the visible chat, or already

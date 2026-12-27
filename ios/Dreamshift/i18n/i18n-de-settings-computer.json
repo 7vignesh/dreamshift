@@ -107,6 +107,7 @@
  "about {n} GB of memory (now {now} GB)": "etwa {n} GB Arbeitsspeicher (jetzt {now} GB)",
  "a bigger disk": "eine größere Festplatte",
  "In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.": "In den letzten {n} Tagen kam {machine} mit: CPU und Arbeitsspeicher waren selten am Limit.",
+ "In the last day {machine} kept up: CPU and memory were rarely at their limit.": "Am letzten Tag kam {machine} mit: CPU und Arbeitsspeicher waren selten am Limit.",
  "Next step for {machine}: {sizes}. Measure again after the upgrade.": "Nächster Schritt für {machine}: {sizes}. Nach dem Upgrade neu messen.",
  "Not enough samples yet: one comes every minute.": "Noch zu wenige Messwerte: Jede Minute kommt einer dazu.",
  "CPU busy (average)": "CPU ausgelastet (Durchschnitt)",

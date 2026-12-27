@@ -42,7 +42,7 @@ object SecurityRules {
         val act = scan.counts.act
         val watch = scan.counts.watch
         if (act == 0 && watch == 0) parts += tr("nothing needs action")
-        if (act > 0) parts += if (act == 1) tr("1 needs action") else tr("{n} need action", "n" to act)
+        if (act > 0) parts += plural("1 needs action", "{n} need action", act)
         if (watch > 0) parts += tr("{n} to watch", "n" to watch)
         if (scan.stale) parts += tr("Scan is late")
         return parts.joinToString(" · ")
@@ -85,7 +85,7 @@ object SecurityRules {
     fun waitingLine(u: ServerSecurity.Updates?): String? {
         val n = u?.waiting?.size ?: 0
         if (n == 0) return null
-        return if (n == 1) tr("1 update waits for the safety delay") else tr("{n} updates wait for the safety delay", "n" to n)
+        return plural("1 update waits for the safety delay", "{n} updates wait for the safety delay", n)
     }
 
     /** The first few waiting updates: "openssl until 18.12.26". */
@@ -97,7 +97,7 @@ object SecurityRules {
 
     fun actionState(a: ServerSecurity.Action): String = if (a.ok) tr("Done") else tr("Refused")
 
-    fun delayLabel(days: Int): String = if (days == 1) tr("1 day") else tr("{n} days", "n" to days)
+    fun delayLabel(days: Int): String = plural("1 day", "{n} days", days)
 
     fun dateTime(at: Double): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, I18n.locale).format(Date(at.toLong()))
     fun date(at: Double): String = DateFormat.getDateInstance(DateFormat.SHORT, I18n.locale).format(Date(at.toLong()))

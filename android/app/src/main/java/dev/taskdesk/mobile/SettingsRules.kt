@@ -129,8 +129,7 @@ object SettingsRules {
 
     fun tasksRunning(n: Int): String = when {
         n <= 0 -> tr("No chat running")
-        n == 1 -> tr("1 chat running")
-        else -> tr("{n} chats running", "n" to n)
+        else -> plural("1 chat running", "{n} chats running", n)
     }
 
     /** "checked 5 min ago"; null when the numbers were never read. */

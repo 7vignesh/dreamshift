@@ -108,6 +108,13 @@ func tr(_ key: String, _ vars: [String: Any] = [:]) -> String {
     return translate(lang, key, vars, dict: L10n.shared.dicts[lang] ?? [:])
 }
 
+/// A count in words: `one` for exactly 1, else `other`, both keys for tr() with {n} filled ("1 login" / "{n} logins").
+/// Every count goes through it instead of an `== 1` branch, so no text says "1 logins" (Android: plural() in I18n.kt;
+/// scripts/i18n-phone-scan.mjs reads both keys).
+func plural<N: BinaryInteger>(_ one: String, _ other: String, _ n: N, _ vars: [String: Any] = [:]) -> String {
+    tr(n == 1 ? one : other, vars.merging(["n": n]) { mine, _ in mine })
+}
+
 /// Pure: the text of `key` in `lang` (tested in DreamshiftTests).
 func translate(_ lang: Lang, _ key: String, _ vars: [String: Any] = [:], dict: [String: String]) -> String {
     var text = lang == .en ? englishOf(key) : (dict[key] ?? englishOf(key))

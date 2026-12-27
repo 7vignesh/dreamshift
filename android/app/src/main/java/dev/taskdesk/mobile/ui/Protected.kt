@@ -65,6 +65,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import dev.taskdesk.mobile.secure.Crypto
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import dev.taskdesk.mobile.secure.LoginsKey
 import dev.taskdesk.mobile.secure.Signed
@@ -225,7 +226,7 @@ fun ProtectedScreen(vm: VaultModel, isServer: Boolean = false, offline: Boolean 
         item {
             SettingsRow(
                 tr(dev.taskdesk.mobile.SettingsTree.rowKey(dev.taskdesk.mobile.SettingsTree.Passwords.KEYS)),
-                value = if (keysNeed == 1) tr("1 needs you") else if (keysNeed > 0) tr("{n} need you", "n" to keysNeed) else tr("Keys for programs and connectors"),
+                value = if (keysNeed > 0) plural("1 needs you", "{n} need you", keysNeed) else tr("Keys for programs and connectors"),
             ) { keys = true }
         }
         if (pg == null) { if (error == null) item { SkeletonRows(4, leading = SkeletonLeading.ICON, trailing = SkeletonTrailing.CHEVRON) }; return@Page }
@@ -322,7 +323,7 @@ internal fun EarlierAccessScreen(pg: VaultPage, onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth().clickable { open[g.id] = !shown }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("${pg.name(g.account)} · ${when (g.state) { "denied" -> tr("denied"); "expired" -> tr("not answered"); else -> if (g.calls.isEmpty()) tr("ended, nothing used") else tr("ended · {n} calls", "n" to g.calls.size) }}") // i18n-ignore: its parts go through tr()
+                            Text("${pg.name(g.account)} · ${when (g.state) { "denied" -> tr("denied"); "expired" -> tr("not answered"); else -> if (g.calls.isEmpty()) tr("ended, nothing used") else plural("ended · 1 call", "ended · {n} calls", g.calls.size) }}") // i18n-ignore: its parts go through tr()
                             Text("${g.taskTitle}: ${g.reason}", style = MaterialTheme.typography.bodySmall, color = p.inkFaint, maxLines = if (shown) Int.MAX_VALUE else 2)
                         }
                         Icon(if (shown) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, if (shown) tr("Fold") else tr("Unfold"), tint = p.inkFaint)

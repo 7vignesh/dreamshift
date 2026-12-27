@@ -87,6 +87,7 @@ import dev.taskdesk.mobile.api.json
 import dev.taskdesk.mobile.api.GithubAppRule
 import dev.taskdesk.mobile.api.GithubAppState
 import dev.taskdesk.mobile.api.GithubDevice
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import dev.taskdesk.mobile.vault.Note
 import kotlinx.coroutines.delay
@@ -375,7 +376,7 @@ internal fun MemoryPage(call: SettingsCall, offline: Boolean, onBack: () -> Unit
                 busy = true
                 scope.launch {
                     runCatching { call.send<MemoryImport>("/api/memory/import") }
-                        .onSuccess { r -> val k = r.imported.size + r.updated.size; note = Note(true, if (k == 0) tr("Nothing new in the models' own memories.") else if (k == 1) tr("{n} note imported from the models' own memories.", "n" to k) else tr("{n} notes imported from the models' own memories.", "n" to k)); load() }
+                        .onSuccess { r -> val k = r.imported.size + r.updated.size; note = Note(true, if (k == 0) tr("Nothing new in the models' own memories.") else plural("{n} note imported from the models' own memories.", "{n} notes imported from the models' own memories.", k)); load() }
                         .onFailure { note = failed(it) }
                     busy = false
                 }
@@ -383,7 +384,7 @@ internal fun MemoryPage(call: SettingsCall, offline: Boolean, onBack: () -> Unit
         }
         val l = s.lint
         val issues = listOfNotNull(
-            l.duplicates.size.takeIf { it > 0 }?.let { if (it == 1) tr("{n} pair that looks like duplicates", "n" to 1) else tr("{n} pairs that look like duplicates", "n" to it) },
+            l.duplicates.size.takeIf { it > 0 }?.let { plural("{n} pair that looks like duplicates", "{n} pairs that look like duplicates", it) },
             l.tooLong.size.takeIf { it > 0 }?.let { tr("{n} too long", "n" to it) },
             l.gonePaths.size.takeIf { it > 0 }?.let { tr("{n} with a path that is gone", "n" to it) },
             l.secrets?.size?.takeIf { it > 0 }?.let { tr("{n} with a secret", "n" to it) },
@@ -1045,7 +1046,7 @@ internal fun SecretsPage(call: SettingsCall, offline: Boolean, onBack: () -> Uni
         else if (failedMoves.size == 1) NoteRow(Note(false, tr("The key {name} could not move into the vaults yet. Dreamshift tries again at its next start; until then it works from where it was.", "name" to failedMoves[0].name)))
         else if (failedMoves.isNotEmpty()) NoteRow(Note(false, tr("{n} keys could not move into the vaults yet ({names}). Dreamshift tries again at its next start; until then they work from where they were.", "n" to failedMoves.size, "names" to failedMoves.joinToString(", ") { it.name })))
         // As on the iPhone: no filter over an empty list, and one key reads in the singular.
-        if (p.secrets.isNotEmpty()) Field(q, { q = it }, if (p.secrets.size == 1) tr("Filter 1 key") else tr("Filter {n} keys", "n" to p.secrets.size))
+        if (p.secrets.isNotEmpty()) Field(q, { q = it }, plural("Filter 1 key", "Filter {n} keys", p.secrets.size))
         if (p.secrets.isEmpty() && !creating) Plain(tr("No keys yet. Agents store keys here with “dreamshift secret set”, and connectors ask for theirs."))
         val s = q.trim().lowercase()
         val rows = sortSecrets(p.secrets.filter { r -> s.isEmpty() || (listOf(r.name, r.title, r.service) + r.usedBy.map { it.label }).any { it.lowercase().contains(s) } })
@@ -1282,7 +1283,7 @@ internal fun WebhooksPage(call: SettingsCall, offline: Boolean, onBack: () -> Un
             loadError != null -> LabeledRow(loadError!!) { OutlinedButton(onClick = { scope.launch { load() } }) { Text(tr("Try again")) } }
             list!!.isEmpty() -> InfoRow(tr("No incoming webhooks yet"), tr("Off"))
             else -> list.forEach { item ->
-                LabeledRow(item.name, "${item.prefix}…${item.cwd?.let { " · $it" } ?: ""} · ${if (item.useCount == 1) tr("1 use") else tr("{n} uses", "n" to item.useCount)}")
+                LabeledRow(item.name, "${item.prefix}…${item.cwd?.let { " · $it" } ?: ""} · ${plural("1 use", "{n} uses", item.useCount)}")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         working = item.id
@@ -1576,8 +1577,8 @@ internal fun AgentBrowserPage(call: SettingsCall, admin: Boolean, offline: Boole
             val hip = homeIp
             val counts = r?.sites?.values?.groupingBy { it }?.eachCount().orEmpty()
             val residential = if (hip == null || r == null) tr("Loading…") else (
-                listOf(if (!hip.set) tr("Not set up") else if (hip.always) tr("On for every site") else if (counts["careful"] == 1) tr("On for 1 site") else tr("On for {n} sites", "n" to (counts["careful"] ?: 0))) +
-                    counts.entries.filter { it.key != "careful" }.map { if (it.value == 1) tr("1 site through {exit}", "exit" to exitName(it.key, true)) else tr("{n} sites through {exit}", "n" to it.value, "exit" to exitName(it.key, true)) }
+                listOf(if (!hip.set) tr("Not set up") else if (hip.always) tr("On for every site") else plural("On for 1 site", "On for {n} sites", counts["careful"] ?: 0)) +
+                    counts.entries.filter { it.key != "careful" }.map { plural("1 site through {exit}", "{n} sites through {exit}", it.value, "exit" to exitName(it.key, true)) }
                 ).joinToString(" · ")
             SettingsRow(tr(B.RESIDENTIAL_IP), value = residential, loading = (hip == null || r == null) && error == null) { residentialOpen = true }
             NoteRow(note)

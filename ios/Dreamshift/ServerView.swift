@@ -426,7 +426,7 @@ struct ServerUpdatesSections: View {
     }
 
     private func waitLine(_ u: ServerUpdate) -> String {
-        var s = u.working.map { $0 == 1 ? tr("1 chat works") : tr("{n} chats work", ["n": $0]) } ?? tr("Waits for no chat working")
+        var s = u.working.map { plural("1 chat works", "{n} chats work", $0) } ?? tr("Waits for no chat working")
         if let w = u.waitUntil { s += tr(", by {time} at the latest", ["time": Date(timeIntervalSince1970: w / 1000).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.shared.locale))]) }
         return s
     }

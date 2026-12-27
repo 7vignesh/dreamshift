@@ -25,6 +25,7 @@ export const DE_LOAD: Record<string, string> = {
   'about {n} GB of memory (now {now} GB)': 'etwa {n} GB Arbeitsspeicher (jetzt {now} GB)',
   'a bigger disk': 'eine größere Festplatte',
   'In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.': 'In den letzten {n} Tagen kam {machine} mit: CPU und Arbeitsspeicher waren selten am Limit.',
+  'In the last day {machine} kept up: CPU and memory were rarely at their limit.': 'Am letzten Tag kam {machine} mit: CPU und Arbeitsspeicher waren selten am Limit.',
   'Next step for {machine}: {sizes}. Measure again after the upgrade.': 'Nächster Schritt für {machine}: {sizes}. Nach dem Upgrade neu messen.',
   'Minutes in which the CPU was 90 % busy or more, or twice as many processes wanted a core as there are cores.': 'Minuten, in denen die CPU zu 90 % oder mehr ausgelastet war oder doppelt so viele Prozesse auf einen Kern warteten, wie es Kerne gibt.',
   'CPU at its limit · 1 core': 'CPU am Limit · 1 Kern',

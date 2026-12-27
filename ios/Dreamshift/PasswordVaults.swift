@@ -445,7 +445,7 @@ struct PwVaultView: View {
                 if v.level == "free" && !suggestions.isEmpty {
                     Section {
                         Button(tr("Move to a protected vault…")) { splitting = true }
-                    } footer: { Text(suggestions.count == 1 ? tr("1 item looks like banking, shopping or cards.") : tr("{n} items look like banking, shopping or cards.", ["n": suggestions.count])) }
+                    } footer: { Text(plural("1 item looks like banking, shopping or cards.", "{n} items look like banking, shopping or cards.", suggestions.count)) }
                 }
                 let inArchive = v.items.filter(\.archived).count
                 if inArchive > 0 || archive {
@@ -655,7 +655,7 @@ struct PwItemEditor: View {
                         } label: { Label(tr("Move to…"), systemImage: "folder") }
                     }
                 }
-                if let n = item?.versions, n > 0 { Section { Text(n == 1 ? tr("1 earlier version kept in Dreamshift.") : tr("{n} earlier versions kept in Dreamshift.", ["n": n])).font(.caption).foregroundStyle(.secondary) } }
+                if let n = item?.versions, n > 0 { Section { Text(plural("1 earlier version kept in Dreamshift.", "{n} earlier versions kept in Dreamshift.", n)).font(.caption).foregroundStyle(.secondary) } }
             }
             .navigationTitle(item == nil ? tr("Add item") : item!.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -771,7 +771,7 @@ struct PwSplitView: View {
                         Button(all ? tr("Select none") : tr("Select all")) { picked = all ? [] : Set(suggestions.map(\.id)) }
                     }
                     .font(.caption.weight(.semibold))
-                } footer: { Text(suggestions.count == 1 ? tr("This item is in {vault} (agents fill without asking). Uncheck it to keep it there, or move it in one step.", ["vault": fromName]) : tr("These {n} items are in {vault} (agents fill without asking). Uncheck any you want to keep there, then move the rest in one step.", ["n": suggestions.count, "vault": fromName])) }
+                } footer: { Text(plural("This item is in {vault} (agents fill without asking). Uncheck it to keep it there, or move it in one step.", "These {n} items are in {vault} (agents fill without asking). Uncheck any you want to keep there, then move the rest in one step.", suggestions.count, ["vault": fromName])) }
                 Section {
                     Picker(tr("Move into"), selection: $dest) {
                         ForEach(targets) { t in Text("\(t.name) (\(PwLevel.name(t.level)))").tag(t.slug) } // i18n-ignore: names
@@ -790,7 +790,7 @@ struct PwSplitView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Not now")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { Task { await move() } } label: { Text(picked.count == 1 ? tr("Move 1 item") : tr("Move {n} items", ["n": picked.count])).shimmer(busy) }
+                    Button { Task { await move() } } label: { Text(plural("Move 1 item", "Move {n} items", picked.count)).shimmer(busy) }
                         .disabled(busy || picked.isEmpty || (dest == "__new__" && newName.trimmingCharacters(in: .whitespaces).isEmpty))
                 }
             }

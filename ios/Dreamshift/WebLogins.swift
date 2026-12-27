@@ -404,7 +404,7 @@ struct WebLoginsSections: View {
                         PwAppLogo(app: app, size: 22).tipOnHold(app.name)
                     }
                     IconColWho(name: v.name, sub: v.items == nil && page.listTokens?[v.slug] != nil ? tr("list not read yet") : nil)
-                    NumCell(n: v.items, symbol: "key", tip: v.items == 1 ? tr("1 login") : tr("{n} logins", ["n": v.items ?? 0]), width: 40)
+                    NumCell(n: v.items, symbol: "key", tip: plural("1 login", "{n} logins", v.items ?? 0), width: 40)
                     IconCell(symbol: v.tier == "free" ? LevelIcon.of("free") : LevelIcon.of("approval"),
                              tip: v.tier == "free" ? "\(tr("Fills at once")) · \(tr("Free: agents use these logins without asking you"))" : "\(tr("Needs your approval here")) · \(tr("On request: you approve on your phone or computer (fingerprint or face)"))")
                 }
@@ -718,8 +718,8 @@ struct AddVaultSheet: View {
                 let r = try await sendList(api: api, person: page.person, slug: slug, name: pick, token: t)
                 // One login says so in the singular (Android's VaultModel.addVault the same).
                 let added = r.failed == nil
-                    ? (r.items == 1 ? tr("{name} is added: 1 login.", ["name": pick]) : tr("{name} is added: {n} logins.", ["name": pick, "n": r.items]))
-                    : (r.items == 1 ? tr("{name} is added: 1 login, some not read yet.", ["name": pick]) : tr("{name} is added: {n} logins, some not read yet.", ["name": pick, "n": r.items]))
+                    ? (plural("{name} is added: 1 login.", "{name} is added: {n} logins.", r.items, ["name": pick]))
+                    : (plural("{name} is added: 1 login, some not read yet.", "{name} is added: {n} logins, some not read yet.", r.items, ["name": pick]))
                 text = added.replacingOccurrences(of: "..", with: ".")
             }
             token = ""
@@ -812,7 +812,7 @@ struct OtherManagerSheet: View {
         do {
             let r = try await api.siteLoginsAddFreeOther(manager: manager, name: val("name"), account: account, fields: sent)
             vals = [:]
-            done((true, r.items == 1 ? tr("{name} added: 1 login agents can use.", ["name": r.name]) : tr("{name} added: {n} logins agents can use.", ["name": r.name, "n": r.items])))
+            done((true, plural("{name} added: 1 login agents can use.", "{name} added: {n} logins agents can use.", r.items, ["name": r.name])))
         } catch { self.error = error.localizedDescription }
     }
 }

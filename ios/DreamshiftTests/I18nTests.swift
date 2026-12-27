@@ -33,4 +33,13 @@ final class I18nTests: XCTestCase {
         XCTAssertEqual(translate(.fr, "Settings", dict: fr), "Paramètres")
         XCTAssertEqual(translate(.fr, "Archive##verb", dict: fr), "Archiver")
     }
+
+    /// A count's text: the singular key only for exactly 1, {n} filled in either (keys no dictionary has, so any language
+    /// falls back to them).
+    func testPluralPicksTheSingularOnlyForOne() {
+        XCTAssertEqual(plural("1 zebra test", "{n} zebra tests", 1), "1 zebra test")
+        XCTAssertEqual(plural("1 zebra test", "{n} zebra tests", 2), "2 zebra tests")
+        XCTAssertEqual(plural("1 zebra test", "{n} zebra tests", 0), "0 zebra tests")
+        XCTAssertEqual(plural("Moved 1 zebra to {name}.", "Moved {n} zebras to {name}.", 3, ["name": "Bank"]), "Moved 3 zebras to Bank.")
+    }
 }

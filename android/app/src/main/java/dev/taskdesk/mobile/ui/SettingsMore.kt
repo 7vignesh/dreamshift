@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import dev.taskdesk.mobile.SettingsTree
 import dev.taskdesk.mobile.api.Api
 import dev.taskdesk.mobile.api.json
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import dev.taskdesk.mobile.vault.Note
 import dev.taskdesk.mobile.vault.VaultModel
@@ -238,7 +239,7 @@ internal fun ChromeRow(call: SettingsCall, onNote: (Note) -> Unit) {
             Text(tr(SettingsTree.Browser.YOUR_CHROME), color = p.ink, modifier = Modifier.weight(1f))
             val state = if (connected) listOfNotNull(
                 tr("Connected"),
-                tabs?.let { if (it == 1) tr("{n} tab", "n" to it) else tr("{n} tabs", "n" to it) },
+                tabs?.let { plural("{n} tab", "{n} tabs", it) },
                 claims.size.takeIf { it > 0 }?.let { tr("{n} in use", "n" to it) },
             ).joinToString(" · ") else tr("Not connected")
             Text(state, style = MaterialTheme.typography.bodySmall, color = if (connected) p.live else p.inkMuted)
@@ -395,11 +396,8 @@ internal fun DreamshiftChromeRows(call: SettingsCall, offline: Boolean) {
             OutlinedButton(onClick = {
                 act {
                     val r = json.decodeFromString<MacBrowserSent>(call("/api/macbrowser/send", "POST", mapOf("site" to site.trim())))
-                    val out = if (r.check?.signedOut == true) {
-                        if (r.cookies == 1) tr("Sent 1 cookie for {site} to the server, but the site still shows a sign-in page there.", "site" to r.site)
-                        else tr("Sent {n} cookies for {site} to the server, but the site still shows a sign-in page there.", "n" to r.cookies, "site" to r.site)
-                    } else if (r.cookies == 1) tr("Sent 1 cookie for {site} to the server.", "site" to r.site)
-                    else tr("Sent {n} cookies for {site} to the server.", "n" to r.cookies, "site" to r.site)
+                    val out = if (r.check?.signedOut == true) plural("Sent 1 cookie for {site} to the server, but the site still shows a sign-in page there.", "Sent {n} cookies for {site} to the server, but the site still shows a sign-in page there.", r.cookies, "site" to r.site)
+                    else plural("Sent 1 cookie for {site} to the server.", "Sent {n} cookies for {site} to the server.", r.cookies, "site" to r.site)
                     note = Note(true, out)
                 }
             }, enabled = !busy && !offline && site.isNotBlank() && blocked == null) { Text(tr("Send login to server")) }
@@ -878,7 +876,7 @@ private fun ComputerActions(vm: VaultModel, c: PwWeb.Computer, reload: () -> Uni
             }) {
                 if (busy == "share") {
                     Text(tr("Waiting for {host}…", "host" to c.shown), Modifier.busy(true))
-                } else Text(if (c.toShare == 1) tr("Give phone 1 vault") else tr("Give phone {n} vaults", "n" to c.toShare))
+                } else Text(plural("Give phone 1 vault", "Give phone {n} vaults", c.toShare))
             }
         }
     }
@@ -939,4 +937,4 @@ private fun SetUpComputer(vm: VaultModel, t: PwWeb.ToSetUp, reload: () -> Unit) 
 }
 
 /** "1 cookie" or "{n} cookies" (Send login to server: a site in the list, its cookie names). */
-internal fun cookiesText(n: Int): String = if (n == 1) tr("1 cookie") else tr("{n} cookies", "n" to n)
+internal fun cookiesText(n: Int): String = plural("1 cookie", "{n} cookies", n)

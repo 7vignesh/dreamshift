@@ -32,7 +32,7 @@ object ServerInfo {
     fun behindLabel(commits: Int?): String? {
         val n = commits ?: 0
         if (n <= 0) return null
-        return if (n == 1) tr("{n} change behind", "n" to n) else tr("{n} changes behind", "n" to n)
+        return plural("{n} change behind", "{n} changes behind", n)
     }
 
     /** The Updates row's badge (web/serverinfo.ts updateBadge): the update state, and when the server says it is up to

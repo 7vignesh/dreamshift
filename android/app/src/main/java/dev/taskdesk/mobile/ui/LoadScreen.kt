@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.taskdesk.mobile.api.Api
 import dev.taskdesk.mobile.api.LoadHistory
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -73,7 +74,7 @@ fun LoadScreen(api: Api, server: Boolean, onBack: () -> Unit) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 LOAD_DAYS.forEachIndexed { i, d ->
                     SegmentedButton(selected = days == d, onClick = { days = d }, shape = SegmentedButtonDefaults.itemShape(i, LOAD_DAYS.size), icon = {}) {
-                        Text(if (d == 1) tr("1 day") else tr("{n} days", "n" to d))
+                        Text(plural("1 day", "{n} days", d))
                     }
                 }
             }
@@ -118,7 +119,7 @@ fun LoadScreen(api: Api, server: Boolean, onBack: () -> Unit) {
         item { Panel { Verdict(r, machine) } }
         val s = r.stats
         item { Spacer8() }
-        item { InfoRow(if (s.cores.roundToInt() == 1) tr("CPU at its limit · 1 core") else tr("CPU at its limit · {n} cores", "n" to s.cores.roundToInt()), pct(s.cpuBusyShare)) }
+        item { InfoRow(plural("CPU at its limit · 1 core", "CPU at its limit · {n} cores", s.cores.roundToInt()), pct(s.cpuBusyShare)) }
         item { InfoRow(tr("memory nearly full · {n} GB", "n" to num(s.memGb)), pct(s.memTightShare)) }
         if (onComputer) item { InfoRow(tr("CPU at busy times"), "${s.cpuP95.roundToInt()} %") } // i18n-ignore: a number
         else item { InfoRow(tr("load at busy times"), num(s.loadP95)) }
@@ -153,7 +154,7 @@ private fun Verdict(h: LoadHistory, machine: String) {
             else -> tr("The disk is {n} % full.", "n" to (r.pct ?: 0.0).roundToInt())
         }
     }
-    if (lines.isEmpty()) Text(tr("In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.", "n" to h.days, "machine" to machine), color = p.ink)
+    if (lines.isEmpty()) Text(plural("In the last day {machine} kept up: CPU and memory were rarely at their limit.", "In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.", h.days, "machine" to machine), color = p.ink)
     else lines.forEach { Text(it, color = p.ink) }
     val sizes = listOfNotNull(
         a.suggest.cores?.let { tr("about {n} cores (now {now})", "n" to it.roundToInt(), "now" to s.cores.roundToInt()) },

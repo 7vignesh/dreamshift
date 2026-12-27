@@ -222,7 +222,7 @@ struct MemoryView: View {
 
     private func cleanUp(_ l: MemoryState.Lint) -> [String] {
         var out: [String] = []
-        if !l.duplicates.isEmpty { out.append(l.duplicates.count == 1 ? tr("{n} pair that looks like duplicates", ["n": 1]) : tr("{n} pairs that look like duplicates", ["n": l.duplicates.count])) }
+        if !l.duplicates.isEmpty { out.append(plural("{n} pair that looks like duplicates", "{n} pairs that look like duplicates", l.duplicates.count)) }
         if !l.tooLong.isEmpty { out.append(tr("{n} too long", ["n": l.tooLong.count])) }
         if !l.gonePaths.isEmpty { out.append(tr("{n} with a path that is gone", ["n": l.gonePaths.count])) }
         if let s = l.secrets, !s.isEmpty { out.append(tr("{n} with a secret", ["n": s.count])) }
@@ -257,7 +257,7 @@ struct MemoryView: View {
         defer { busy = false }
         do {
             let n = try await api.importMemory()
-            store.show(n == 0 ? tr("Nothing new in the models' own memories.") : n == 1 ? tr("{n} note imported from the models' own memories.", ["n": n]) : tr("{n} notes imported from the models' own memories.", ["n": n]), undo: nil, reopen: nil)
+            store.show(n == 0 ? tr("Nothing new in the models' own memories.") : plural("{n} note imported from the models' own memories.", "{n} notes imported from the models' own memories.", n), undo: nil, reopen: nil)
             await load()
         } catch {
             store.show(error.localizedDescription, undo: nil, reopen: nil, icon: "exclamationmark.circle")

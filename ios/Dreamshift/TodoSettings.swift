@@ -99,8 +99,8 @@ enum TodoImportWords {
     static func text(from: String, _ r: TodoImportResult) -> String {
         let into = r.groups.isEmpty ? "" : tr(" into {groups}", ["groups": r.groups.joined(separator: ", ")])
         var parts: [String] = []
-        if r.added > 0 { parts.append(tr(r.added == 1 ? "{n} new to-do" : "{n} new to-dos", ["n": r.added])) }
-        if r.updated > 0 { parts.append(tr(r.updated == 1 ? "{n} took the status from {from}" : "{n} took their status from {from}", ["n": r.updated, "from": from])) }
+        if r.added > 0 { parts.append(plural("{n} new to-do", "{n} new to-dos", r.added)) }
+        if r.updated > 0 { parts.append(plural("{n} took the status from {from}", "{n} took their status from {from}", r.updated, ["from": from])) }
         if parts.isEmpty { return tr("Nothing new from {from}: everything open there is here already.", ["from": from]) }
         return tr("Imported from {from}{into}: {what}.", ["from": from, "into": into, "what": parts.joined(separator: ", ")])
     }
@@ -108,8 +108,8 @@ enum TodoImportWords {
     /// A run in the list of last runs: what came in.
     static func runLine(_ r: TodoImportRun) -> String {
         var what: [String] = []
-        if r.added > 0 { what.append(tr(r.added == 1 ? "{n} new to-do" : "{n} new to-dos", ["n": r.added])) }
-        if r.updated > 0 { what.append(tr(r.updated == 1 ? "{n} status changed" : "{n} statuses changed", ["n": r.updated])) }
+        if r.added > 0 { what.append(plural("{n} new to-do", "{n} new to-dos", r.added)) }
+        if r.updated > 0 { what.append(plural("{n} status changed", "{n} statuses changed", r.updated)) }
         return what.isEmpty ? tr("Nothing new") : what.joined(separator: ", ")
     }
 
@@ -503,7 +503,7 @@ struct TodoImportSourceView: View {
                     }
                 }
                 Section {
-                    runButton(busy ? tr("Importing from Linear…") : tr(picked.count == 1 ? "Import from {n} team" : "Import from {n} teams", ["n": picked.count])) { await runLinear() }
+                    runButton(busy ? tr("Importing from Linear…") : plural("Import from {n} team", "Import from {n} teams", picked.count)) { await runLinear() }
                 } footer: {
                     if t.own == false { Text(tr("With this server's Linear key (it reads the whole workspace). Your own key goes into your Keys as LINEAR_API_KEY.")) }
                 }
@@ -527,7 +527,7 @@ struct TodoImportSourceView: View {
                     }
                 }
                 Section {
-                    runButton(busy ? tr("Importing from GitHub…") : tr(picked.count == 1 ? "Import from {n} repository" : "Import from {n} repositories", ["n": picked.count])) { await runGithub() }
+                    runButton(busy ? tr("Importing from GitHub…") : plural("Import from {n} repository", "Import from {n} repositories", picked.count)) { await runGithub() }
                 } footer: { Text(tr("With your own GitHub login. Each repository becomes a group; pull requests stay out.")) }
             }
         } else if error == nil {
@@ -545,7 +545,7 @@ struct TodoImportSourceView: View {
                 } label: {
                     Text(file?.name ?? tr("CSV file")).foregroundStyle(.primary)
                     if let p = preview {
-                        Text(tr(p.rows == 1 ? "{open} open of 1 row, into {groups}." : "{open} open of {rows} rows, into {groups}.", ["open": p.open, "rows": p.rows, "groups": p.groups.isEmpty ? "—" : p.groups.joined(separator: ", ")]))
+                        Text(plural("{open} open of 1 row, into {groups}.", "{open} open of {rows} rows, into {groups}.", p.rows, ["open": p.open, "rows": p.rows, "groups": p.groups.isEmpty ? "—" : p.groups.joined(separator: ", ")]))
                     } else if file != nil {
                         Text(tr("Reading the file…")).shimmer()
                     }
@@ -574,7 +574,7 @@ struct TodoImportSourceView: View {
                     } header: { Text(tr("First rows")) }
                 }
                 Section {
-                    runButton(busy ? tr("Importing…") : tr(p.open == 1 ? "Import {n} to-do" : "Import {n} to-dos", ["n": p.open]), disabled: p.open == 0) { await runCsv() }
+                    runButton(busy ? tr("Importing…") : plural("Import {n} to-do", "Import {n} to-dos", p.open), disabled: p.open == 0) { await runCsv() }
                 }
             } else {
                 Section { Text(tr("No title column found: the first row needs a header like Summary, Title, Name, Task name or Card name.")).foregroundStyle(.secondary) }

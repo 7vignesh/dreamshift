@@ -83,7 +83,7 @@ struct WebhooksView: View {
                 ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.name)
-                        Text("\(item.prefix)…" + (item.cwd.map { " · \($0)" } ?? "") + " · " + (item.useCount == 1 ? tr("1 use") : tr("{n} uses", ["n": item.useCount]))).font(.caption.monospaced()).foregroundStyle(.secondary)
+                        Text("\(item.prefix)…" + (item.cwd.map { " · \($0)" } ?? "") + " · " + (plural("1 use", "{n} uses", item.useCount))).font(.caption.monospaced()).foregroundStyle(.secondary)
                         HStack {
                             Button(item.allowReply ? tr("Replies: on") : tr("Replies: off")) { Task { await toggle(item) } }
                                 .buttonStyle(.bordered).controlSize(.small).disabled(working != nil)

@@ -107,6 +107,7 @@
   "about {n} GB of memory (now {now} GB)": "unos {n} GB de memoria (ahora {now} GB)",
   "a bigger disk": "un disco más grande",
   "In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.": "En los últimos {n} días {machine} aguantó bien: la CPU y la memoria rara vez llegaron al límite.",
+  "In the last day {machine} kept up: CPU and memory were rarely at their limit.": "En el último día {machine} aguantó bien: la CPU y la memoria rara vez llegaron al límite.",
   "Next step for {machine}: {sizes}. Measure again after the upgrade.": "Siguiente paso para {machine}: {sizes}. Vuelve a medir tras la ampliación.",
   "Not enough samples yet: one comes every minute.": "Aún no hay suficientes muestras: llega una cada minuto.",
   "CPU busy (average)": "CPU ocupada (media)",

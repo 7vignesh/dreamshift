@@ -675,7 +675,7 @@ struct MacView: View {
         defer { busy = nil }
         do {
             let r = try await api.macClosing()
-            note = (true, r.moving == 0 ? tr("No chat runs on your computer: close it whenever you like.") : r.working > 0 ? (r.moving == 1 ? tr("Moving 1 chat to the server: the working one finishes its step, pushes and goes on there (up to a minute).") : tr("Moving {n} chats to the server: working ones finish their step, push and go on there (up to a minute).", ["n": r.moving])) : (r.moving == 1 ? tr("Moving 1 chat to the server.") : tr("Moving {n} chats to the server.", ["n": r.moving])))
+            note = (true, r.moving == 0 ? tr("No chat runs on your computer: close it whenever you like.") : r.working > 0 ? (plural("Moving 1 chat to the server: the working one finishes its step, pushes and goes on there (up to a minute).", "Moving {n} chats to the server: working ones finish their step, push and go on there (up to a minute).", r.moving)) : (plural("Moving 1 chat to the server.", "Moving {n} chats to the server.", r.moving)))
         } catch {
             note = (false, error.localizedDescription)
         }

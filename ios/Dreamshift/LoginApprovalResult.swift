@@ -25,7 +25,8 @@ struct LoginApprovalResult: Decodable {
         } else if used {
             message = tr("Login approval used.")
         } else if approved {
-            message = tr("Approved for {n} hours.", ["n": minutes / 60])
+            // A grant under an hour says its minutes, never "0 hours".
+            message = minutes < 60 ? tr("Approved for {n} min.", ["n": minutes]) : plural("Approved for 1 hour.", "Approved for {n} hours.", minutes / 60)
         } else if grant.endedBy == "error" {
             message = tr("The login could not be fetched.")
         } else {

@@ -19,7 +19,7 @@ struct LoadView: View {
         List {
             Section {
                 Picker(tr("Days"), selection: $days) {
-                    ForEach(Self.dayChoices, id: \.self) { d in Text(d == 1 ? tr("1 day") : tr("{n} days", ["n": d])).tag(d) }
+                    ForEach(Self.dayChoices, id: \.self) { d in Text(plural("1 day", "{n} days", d)).tag(d) }
                 }
                 .pickerStyle(.segmented)
                 if let name = history?.computer?.name {
@@ -36,7 +36,7 @@ struct LoadView: View {
             if let h = history {
                 Section { verdict(h) }
                 Section {
-                    stat(pct(h.stats.cpuBusyShare), Int(h.stats.cores) == 1 ? tr("CPU at its limit · 1 core") : tr("CPU at its limit · {n} cores", ["n": Int(h.stats.cores)]))
+                    stat(pct(h.stats.cpuBusyShare), plural("CPU at its limit · 1 core", "CPU at its limit · {n} cores", Int(h.stats.cores)))
                     stat(pct(h.stats.memTightShare), tr("memory nearly full · {n} GB", ["n": number(h.stats.memGb)]))
                     if onComputer {
                         stat("\(Int(h.stats.cpuP95.rounded())) %", tr("CPU at busy times"))
@@ -137,7 +137,7 @@ struct LoadView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(head).font(.subheadline.weight(.semibold)).foregroundStyle(tone)
                 if lines.isEmpty {
-                    Text(tr("In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.", ["n": h.days, "machine": machine])).font(.subheadline)
+                    Text(plural("In the last day {machine} kept up: CPU and memory were rarely at their limit.", "In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.", h.days, ["machine": machine])).font(.subheadline)
                 } else {
                     ForEach(lines, id: \.self) { Text($0).font(.subheadline) }
                 }

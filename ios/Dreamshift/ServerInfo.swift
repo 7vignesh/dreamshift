@@ -98,7 +98,7 @@ enum ServerInfo {
     static func behindLabel(_ commits: Int?) -> String? {
         let n = commits ?? 0
         if n <= 0 { return nil }
-        return n == 1 ? tr("{n} change behind", ["n": n]) : tr("{n} changes behind", ["n": n])
+        return plural("{n} change behind", "{n} changes behind", n)
     }
 
     /// The Updates row's badge (web/serverinfo.ts updateBadge): the update state, and when the server says it is up to
@@ -433,7 +433,7 @@ enum ServerGuard {
         var parts = [checked(scan.at, now: now)]
         let act = scan.counts.act, watch = scan.counts.watch
         if act == 0 && watch == 0 { parts.append(tr("nothing needs action")) }
-        if act > 0 { parts.append(act == 1 ? tr("1 needs action") : tr("{n} need action", ["n": act])) }
+        if act > 0 { parts.append(plural("1 needs action", "{n} need action", act)) }
         if watch > 0 { parts.append(tr("{n} to watch", ["n": watch])) }
         if scan.stale { parts.append(tr("Scan is late")) }
         return parts.joined(separator: " · ")
@@ -479,7 +479,7 @@ enum ServerGuard {
     static func waitingLine(_ u: ServerSecurity.Updates?) -> String? {
         let n = u?.waiting.count ?? 0
         if n == 0 { return nil }
-        return n == 1 ? tr("1 update waits for the safety delay") : tr("{n} updates wait for the safety delay", ["n": n])
+        return plural("1 update waits for the safety delay", "{n} updates wait for the safety delay", n)
     }
 
     /// The first few waiting updates: "openssl until 18.12.26".
@@ -492,7 +492,7 @@ enum ServerGuard {
 
     static func actionState(_ a: ServerSecurity.Action) -> String { a.ok ? tr("Done") : tr("Refused") }
 
-    static func delayLabel(_ days: Int) -> String { days == 1 ? tr("1 day") : tr("{n} days", ["n": days]) }
+    static func delayLabel(_ days: Int) -> String { plural("1 day", "{n} days", days) }
 
     /// "5 minutes ago" in the app's language.
     static func ago(_ ms: Double) -> String {

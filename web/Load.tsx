@@ -89,7 +89,7 @@ function Verdict({ h, server, computer }: { h: LoadHistory; server: boolean; com
     <div className="lverdict">
       <Badge tone={tone}>{head}</Badge>
       <div>
-        {lines.length ? lines.map((l) => <p key={l}>{l}</p>) : <p>{tr("In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.", { n: h.days, machine })}</p>}
+        {lines.length ? lines.map((l) => <p key={l}>{l}</p>) : <p>{tr(h.days === 1 ? "In the last day {machine} kept up: CPU and memory were rarely at their limit." : "In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.", { n: h.days, machine })}</p>}
         {sizes.length > 0 && <p className="muted">{tr("Next step for {machine}: {sizes}. Measure again after the upgrade.", { machine, sizes: sizes.join(", ") })}</p>}
       </div>
     </div>

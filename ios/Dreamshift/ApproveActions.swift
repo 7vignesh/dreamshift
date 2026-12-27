@@ -229,7 +229,7 @@ enum ApproveActions {
             do {
                 let token = try LoginsKey.open(box, .keep, person: page.person, vault: slug, context: ctx)
                 let r = try await sendList(api: api, person: page.person, slug: slug, name: v.name, token: token)
-                if let f = r.failed { ok = false; lines.append("\(v.name): " + (r.items == 1 ? tr("1 login, some not read yet ({error})", ["error": String(f.prefix(80))]) : tr("{n} logins, some not read yet ({error})", ["n": r.items, "error": String(f.prefix(80))]))) } else { lines.append("\(v.name): " + (r.items == 1 ? tr("1 login") : tr("{n} logins", ["n": r.items]))) }
+                if let f = r.failed { ok = false; lines.append("\(v.name): " + (plural("1 login, some not read yet ({error})", "{n} logins, some not read yet ({error})", r.items, ["error": String(f.prefix(80))]))) } else { lines.append("\(v.name): " + (plural("1 login", "{n} logins", r.items))) }
             } catch {
                 ok = false
                 lines.append("\(v.name): \(error.localizedDescription)")

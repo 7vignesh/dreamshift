@@ -454,6 +454,7 @@
   "Memory was nearly full {share} of the time: agents and builds can fail.": "La mémoire était presque pleine {share} du temps : les agents et les builds peuvent échouer.",
   "The disk is {n} % full.": "Le disque est plein à {n} %.",
   "In the last {n} days {machine} kept up: CPU and memory were rarely at their limit.": "Au cours des {n} derniers jours, {machine} a suivi la cadence : le CPU et la mémoire ont rarement atteint leur limite.",
+  "In the last day {machine} kept up: CPU and memory were rarely at their limit.": "Au cours du dernier jour, {machine} a suivi la cadence : le CPU et la mémoire ont rarement atteint leur limite.",
   "about {n} cores (now {now})": "environ {n} cœurs (actuellement {now})",
   "about {n} GB of memory (now {now} GB)": "environ {n} Go de mémoire (actuellement {now} Go)",
   "a bigger disk": "un disque plus grand",

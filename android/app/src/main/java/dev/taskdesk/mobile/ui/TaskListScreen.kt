@@ -1,5 +1,6 @@
 package dev.taskdesk.mobile.ui
 
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.offset
@@ -1224,7 +1225,7 @@ internal fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
         return when {
             m < 60 -> tr("{n} min ago", "n" to m)
             m < 24 * 60 -> tr("{n} h ago", "n" to m / 60)
-            else -> tr("{n} days ago", "n" to m / (24 * 60))
+            else -> plural("1 day ago", "{n} days ago", m / (24 * 60))
         }
     }
     return DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString()

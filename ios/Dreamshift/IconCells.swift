@@ -220,7 +220,7 @@ struct PlaceRowLabel: View {
                 NumCell(n: nil, symbol: "memorychip", tip: "", width: 52)
             }
             if !place.isAuto, s?.ok == true, let n = place.tasks {
-                NumCell(n: n, symbol: "bubble.left", tip: n == 1 ? tr("1 chat") : tr("{n} chats", ["n": n]), width: 34, text: "\(n)")
+                NumCell(n: n, symbol: "bubble.left", tip: plural("1 chat", "{n} chats", n), width: 34, text: "\(n)")
             } else {
                 NumCell(n: nil, symbol: "bubble.left", tip: "", width: 34)
             }

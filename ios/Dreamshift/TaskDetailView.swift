@@ -3241,7 +3241,7 @@ struct EventView: View {
                     }
                     if replyCount > 0, let showReplies {
                         Button(action: showReplies) {
-                            Text(replyCount == 1 ? tr("1 reply") : tr("{n} replies", ["n": replyCount]))
+                            Text(plural("1 reply", "{n} replies", replyCount))
                                 .font(.caption)
                                 .foregroundStyle(Palette.inkFaint)
                         }
@@ -4256,7 +4256,7 @@ struct BotTiles: View {
                 tile(tr("AI use"), BotStats.money(b.aiCost ?? 0))
             } else {
                 tile(tr("Outcome"), b.bot.metric?.text ?? b.stateText)
-                tile(tr("Shipped"), b.shipped == 1 ? tr("{n} PR", ["n": b.shipped]) : tr("{n} PRs", ["n": b.shipped]))
+                tile(tr("Shipped"), plural("{n} PR", "{n} PRs", b.shipped))
                 tile(tr("Spend"), b.budget > 0 ? "\(BotStats.money(b.spent)) / \(BotStats.money(b.budget))" : BotStats.money(b.spent), warn: b.budgetState != "ok" && b.budget > 0)
                 tile(tr("Next"), b.working ? tr("now") : b.nextWake.map(BotStats.when) ?? tr("none"))
             }

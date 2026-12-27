@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import dev.taskdesk.mobile.autofill.TaskdeskCredentials
 import dev.taskdesk.mobile.SearchMatch
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import dev.taskdesk.mobile.vault.Passwords
 import dev.taskdesk.mobile.vault.PwEdit
@@ -82,10 +83,10 @@ internal fun counts(v: PwVault): String = listOfNotNull(
 ).joinToString(" · ")
 
 /** "1 login", "3 logins": a vault often holds one of a kind (the web's `countOf`, iOS `PasswordSettings`). */
-internal fun loginCount(n: Int) = if (n == 1) tr("1 login") else tr("{n} logins", "n" to n)
-internal fun cardCount(n: Int) = if (n == 1) tr("1 card") else tr("{n} cards", "n" to n)
-internal fun passkeyCount(n: Int) = if (n == 1) tr("1 passkey") else tr("{n} passkeys", "n" to n)
-internal fun noteCount(n: Int) = if (n == 1) tr("1 note") else tr("{n} notes", "n" to n)
+internal fun loginCount(n: Int) = plural("1 login", "{n} logins", n)
+internal fun cardCount(n: Int) = plural("1 card", "{n} cards", n)
+internal fun passkeyCount(n: Int) = plural("1 passkey", "{n} passkeys", n)
+internal fun noteCount(n: Int) = plural("1 note", "{n} notes", n)
 
 /**
  * Settings › Passwords and keys: the person's Dreamshift vaults (docs/passwords.md). A tap opens one (its own page),
@@ -225,7 +226,7 @@ fun PasswordVaultScreen(vm: VaultModel, slug: String, onBack: () -> Unit) {
                     }
                 }
                 if (v.level == "free" && suggestions.isNotEmpty()) {
-                    Text(if (suggestions.size == 1) tr("1 item looks like banking, shopping or cards.") else tr("{n} items look like banking, shopping or cards.", "n" to suggestions.size), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
+                    Text(plural("1 item looks like banking, shopping or cards.", "{n} items look like banking, shopping or cards.", suggestions.size), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
                     OutlinedButton(onClick = { splitting = true }, enabled = busy == null) { Text(tr("Move to a protected vault…")) }
                 }
                 if (inArchive.isNotEmpty() || archive) TextButton(onClick = { archive = !archive; query = "" }) {
@@ -424,7 +425,7 @@ private fun ItemEditor(vm: VaultModel, v: PwVault, item: PwItem?, busy: Boolean,
                 if (secrets) OutlinedTextField(notes, { notes = it }, label = { Text(tr("Notes")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
                 else Text(tr("Saved and sealed. Open the vault to see them."), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
                 OutlinedTextField(folder, { folder = it }, label = { Text(tr("Folder (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                item?.versions?.takeIf { it > 0 }?.let { n -> Text(if (n == 1) tr("1 earlier version kept in Dreamshift.") else tr("{n} earlier versions kept in Dreamshift.", "n" to n), style = MaterialTheme.typography.bodySmall, color = p.inkFaint) }
+                item?.versions?.takeIf { it > 0 }?.let { n -> Text(plural("1 earlier version kept in Dreamshift.", "{n} earlier versions kept in Dreamshift.", n), style = MaterialTheme.typography.bodySmall, color = p.inkFaint) }
             }
         },
         confirmButton = {
@@ -487,7 +488,7 @@ internal fun SplitDialog(vm: VaultModel, from: String, fromName: String, suggest
         title = { Text(tr("Protect banking, shopping and cards?")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (suggestions.size == 1) tr("This item is in {vault} (agents fill without asking). Uncheck it to keep it there, or move it in one step.", "vault" to fromName) else tr("These {n} items are in {vault} (agents fill without asking). Uncheck any you want to keep there, then move the rest in one step.", "n" to suggestions.size, "vault" to fromName), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
+                Text(plural("This item is in {vault} (agents fill without asking). Uncheck it to keep it there, or move it in one step.", "These {n} items are in {vault} (agents fill without asking). Uncheck any you want to keep there, then move the rest in one step.", suggestions.size, "vault" to fromName), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { picked = suggestions.map { it.id }.toSet() }) { Text(tr("Select all")) }
                     TextButton(onClick = { picked = emptySet() }) { Text(tr("Select none")) }
@@ -525,7 +526,7 @@ internal fun SplitDialog(vm: VaultModel, from: String, fromName: String, suggest
         confirmButton = {
             TextButton(enabled = busy == null && picked.isNotEmpty() && (dest != null || newName.isNotBlank()), onClick = {
                 vm.moveMany(from, suggestions.map { it.id }.filter { it in picked }, dest, newName, newLevel) { ok -> if (ok) onDone(true) }
-            }) { Text(if (picked.size == 1) tr("Move 1 item") else tr("Move {n} items", "n" to picked.size), modifier = Modifier.busy(busy == "pwmovemany:" + from)) }
+            }) { Text(plural("Move 1 item", "Move {n} items", picked.size), modifier = Modifier.busy(busy == "pwmovemany:" + from)) }
         },
         dismissButton = { TextButton(onClick = { onDone(false) }) { Text(tr("Not now")) } },
     )

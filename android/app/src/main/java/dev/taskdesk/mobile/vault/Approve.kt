@@ -11,6 +11,7 @@ import dev.taskdesk.mobile.secure.LoginsKey
 import dev.taskdesk.mobile.secure.SealPurpose
 import dev.taskdesk.mobile.secure.SecretStore
 import dev.taskdesk.mobile.secure.Signed
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -304,7 +305,7 @@ object Approve {
             if (g.mint?.reveal == true) {
                 return if (state == "active" || state == "ended") Note(true, tr("Handed back to the server.")) else Note(false, tr("Could not hand the sign-in back to the server."))
             }
-            if (state == "active") Note(true, if (g.kind == "card") tr("Approved for one payment.") else tr("Approved for {n} hours.", "n" to g.minutes / 60))
+            if (state == "active") Note(true, if (g.kind == "card") tr("Approved for one payment.") else (if (g.minutes < 60) tr("Approved for {n} min.", "n" to g.minutes) else plural("Approved for 1 hour.", "Approved for {n} hours.", g.minutes / 60)))
             else Note(false, if (g.kind == "card") tr("Approved, but the card could not be read.") else tr("Approved, but no login could be fetched."))
         } catch (e: Exception) {
             failed(api, path, e.message ?: tr("Failed."))
@@ -355,8 +356,8 @@ object Approve {
                 // One login says so in the singular, as on the iPhone (ApproveActions.syncLists).
                 if (failed != null) {
                     ok = false
-                    lines += if (n == 1) tr("{vault}: 1 login, some not read yet ({error})", "vault" to v.name, "error" to failed.take(80)) else tr("{vault}: {n} logins, some not read yet ({error})", "vault" to v.name, "n" to n, "error" to failed.take(80))
-                } else lines += if (n == 1) tr("{vault}: 1 login", "vault" to v.name) else tr("{vault}: {n} logins", "vault" to v.name, "n" to n)
+                    lines += plural("{vault}: 1 login, some not read yet ({error})", "{vault}: {n} logins, some not read yet ({error})", n, "vault" to v.name, "error" to failed.take(80))
+                } else lines += plural("{vault}: 1 login", "{vault}: {n} logins", n, "vault" to v.name)
             } catch (e: Exception) {
                 ok = false
                 lines += "${v.name}: ${e.message}"

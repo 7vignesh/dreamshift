@@ -2324,7 +2324,7 @@ private struct AccountFooter: View {
                 if let n = tasks {
                     if n > 0 {
                         Dot(tone: .ok, size: .sm)
-                        Text(n == 1 ? tr("{n} chat running", ["n": n]) : tr("{n} chats running", ["n": n])).foregroundStyle(Palette.inkMuted)
+                        Text(plural("{n} chat running", "{n} chats running", n)).foregroundStyle(Palette.inkMuted)
                     } else {
                         Text(tr("No chat running")).foregroundStyle(Palette.inkFaint)
                     }

@@ -165,6 +165,14 @@ export function keysUsed(app, files) {
       if (/\\\(|\$\{|\$[a-zA-Z]/.test(m[1])) { out.push({ file, key: m[1], interpolated: true }); continue; }
       out.push({ file, key: m[1].replace(/\\(["n\\])/g, (_, c) => (c === 'n' ? '\n' : c)) });
     }
+    // plural("1 login", "{n} logins", n): both keys go through tr() (I18n.swift, I18n.kt).
+    const pl = /\bplural\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"/g;
+    while ((m = pl.exec(src))) {
+      for (const k of [m[1], m[2]]) {
+        if (/\\\(|\$\{|\$[a-zA-Z]/.test(k)) { out.push({ file, key: k, interpolated: true }); continue; }
+        out.push({ file, key: k.replace(/\\(["n\\])/g, (_, c) => (c === 'n' ? '\n' : c)) });
+      }
+    }
   }
   return out;
 }

@@ -60,6 +60,7 @@
   "less than an hour ago": "il y a moins d’une heure",
   "{h} h ago": "il y a {h} h",
   "{n} days ago": "il y a {n} jours",
+  "1 day ago": "il y a 1 jour",
   "Not run yet; every night at 03:30": "Pas encore exécuté ; chaque nuit à 03:30",
   "Browser logins": "Connexions navigateur",
   "You signed in once in the browser; the server renews the login by itself. When one breaks: Sign in again.": "Vous vous êtes connecté une fois dans le navigateur ; le serveur renouvelle la session tout seul. Si l’une casse : reconnectez-vous.",

@@ -237,7 +237,7 @@ struct DevicesView: View {
             device.ssh ?? device.host
         }
         let stateTip: String? = switch device.state {
-        case .working: device.tasks == 1 ? tr("Working · 1 chat") : tr("Working · {n} chats", ["n": device.tasks])
+        case .working: plural("Working · 1 chat", "Working · {n} chats", device.tasks)
         case .online: tr("Online")
         case .offline: tr("Offline")
         case .unknown: nil
@@ -260,7 +260,7 @@ struct DevicesView: View {
                             NumCell(n: nil, symbol: "memorychip", tip: "", width: 52)
                         }
                         if chats {
-                            NumCell(n: device.tasks, symbol: "bubble.left", tip: device.tasks == 1 ? tr("1 chat") : tr("{n} chats", ["n": device.tasks]), width: 34, text: "\(device.tasks)")
+                            NumCell(n: device.tasks, symbol: "bubble.left", tip: plural("1 chat", "{n} chats", device.tasks), width: 34, text: "\(device.tasks)")
                         } else {
                             NumCell(n: nil, symbol: "bubble.left", tip: "", width: 34)
                         }

@@ -59,6 +59,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.Role
 import dev.taskdesk.mobile.api.TrackReport
 import dev.taskdesk.mobile.api.VersionInfo
+import dev.taskdesk.mobile.plural
 import dev.taskdesk.mobile.tr
 import dev.taskdesk.mobile.CareRules
 import dev.taskdesk.mobile.UpdateBefore
@@ -752,7 +753,7 @@ internal fun NetworkDialogs(b: NetworkBlocks, me: Me?, onDisconnect: () -> Unit,
 internal data class MeshJoinCode(val kind: String, val code: String, val expires: java.time.Instant?)
 
 private fun waitLine(u: ServerUpdate): String {
-    var s = u.working?.let { if (it == 1) tr("1 chat works") else tr("{n} chats work", "n" to it) } ?: tr("Waits for no chat working")
+    var s = u.working?.let { plural("1 chat works", "{n} chats work", it) } ?: tr("Waits for no chat working")
     u.waitUntil?.let { s += ", " + tr("by {time} at the latest", "time" to DateFormat.getTimeInstance(DateFormat.SHORT, dev.taskdesk.mobile.I18n.locale).format(Date(it.toLong()))) }
     return s
 }

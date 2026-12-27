@@ -91,17 +91,17 @@ struct AgentBrowserView: View {
         for x in (routes?.sites ?? [:]).values { counts[x, default: 0] += 1 }
         var parts: [String] = []
         if let homeIp {
-            parts.append(!homeIp.set ? tr("Not set up") : homeIp.always ? tr("On for every site") : counts["careful"] == 1 ? tr("On for 1 site") : tr("On for {n} sites", ["n": counts["careful"] ?? 0]))
+            parts.append(!homeIp.set ? tr("Not set up") : homeIp.always ? tr("On for every site") : plural("On for 1 site", "On for {n} sites", counts["careful"] ?? 0))
         }
         parts += counts.filter { $0.key != "careful" }.sorted { $0.key < $1.key } // i18n-ignore: id
-            .map { $0.value == 1 ? tr("1 site through {exit}", ["exit": BrowserSites.exitName($0.key, short: true)]) : tr("{n} sites through {exit}", ["n": $0.value, "exit": BrowserSites.exitName($0.key, short: true)]) }
+            .map { plural("1 site through {exit}", "{n} sites through {exit}", $0.value, ["exit": BrowserSites.exitName($0.key, short: true)]) }
         return parts.joined(separator: " · ")
     }
 
     /// One line for the sign-out row: how many sites are signed out after each task.
     private var sensitiveSummary: String {
         guard let sensitive else { return "" }
-        return sensitive.sites.isEmpty ? tr("No sites yet") : (sensitive.sites.count == 1 ? tr("{n} site", ["n": 1]) : tr("{n} sites", ["n": sensitive.sites.count]))
+        return sensitive.sites.isEmpty ? tr("No sites yet") : (plural("{n} site", "{n} sites", sensitive.sites.count))
     }
 
     var body: some View {
@@ -660,7 +660,7 @@ struct DreamshiftChromeSection: View {
     }
 
     /// "1 cookie" or "{n} cookies" (a site in the list, its cookie names).
-    static func cookiesText(_ n: Int) -> String { n == 1 ? tr("1 cookie") : tr("{n} cookies", ["n": n]) }
+    static func cookiesText(_ n: Int) -> String { plural("1 cookie", "{n} cookies", n) }
 
     private func sendLogin() async {
         guard let api = store.api else { return }
@@ -669,8 +669,8 @@ struct DreamshiftChromeSection: View {
         do {
             let r = try await api.macBrowserSend(site.trimmingCharacters(in: .whitespaces))
             let out = r.check?.signedOut == true
-                ? (r.cookies == 1 ? tr("Sent 1 cookie for {site} to the server, but the site still shows a sign-in page there.", ["site": r.site]) : tr("Sent {n} cookies for {site} to the server, but the site still shows a sign-in page there.", ["n": r.cookies, "site": r.site]))
-                : (r.cookies == 1 ? tr("Sent 1 cookie for {site} to the server.", ["site": r.site]) : tr("Sent {n} cookies for {site} to the server.", ["n": r.cookies, "site": r.site]))
+                ? (plural("Sent 1 cookie for {site} to the server, but the site still shows a sign-in page there.", "Sent {n} cookies for {site} to the server, but the site still shows a sign-in page there.", r.cookies, ["site": r.site]))
+                : (plural("Sent 1 cookie for {site} to the server.", "Sent {n} cookies for {site} to the server.", r.cookies, ["site": r.site]))
             note = (true, out)
         } catch { note = (false, error.localizedDescription) }
     }
@@ -823,7 +823,7 @@ struct YourChromeSection: View {
         guard let c = chrome else { return "–" } // i18n-ignore
         guard c.connected else { return tr("Not connected") }
         var parts = [tr("Connected")]
-        if let n = c.tabCount { parts.append(n == 1 ? tr("{n} tab", ["n": n]) : tr("{n} tabs", ["n": n])) }
+        if let n = c.tabCount { parts.append(plural("{n} tab", "{n} tabs", n)) }
         if let n = c.claims?.count, n > 0 { parts.append(tr("{n} in use", ["n": n])) }
         return parts.joined(separator: " · ")
     }

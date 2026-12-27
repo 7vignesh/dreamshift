@@ -84,3 +84,9 @@ fun translate(lang: Lang, key: String, dict: Map<String, String>, vararg vars: P
 
 /** The text of `key` in the app's language, with its {marks} filled. */
 fun tr(key: String, vararg vars: Pair<String, Any?>): String = translate(I18n.lang, key, I18n.dicts[I18n.lang].orEmpty(), *vars)
+
+/** A count in words: `one` for exactly 1, else `other`, both keys for tr() with {n} filled ("1 login" / "{n} logins").
+ *  Every count goes through it instead of an `== 1` branch, so no text says "1 logins" (iPhone: plural() in I18n.swift;
+ *  scripts/i18n-phone-scan.mjs reads both keys). */
+fun plural(one: String, other: String, n: Number, vararg vars: Pair<String, Any?>): String =
+    tr(if (n.toDouble() == 1.0) one else other, "n" to n, *vars)

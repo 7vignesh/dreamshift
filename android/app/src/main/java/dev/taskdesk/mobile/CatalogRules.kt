@@ -155,11 +155,7 @@ object CatalogRules {
         else -> category
     }
 
-    fun toolsText(n: Int?): String? = when {
-        n == null -> null
-        n == 1 -> tr("1 tool")
-        else -> tr("{n} tools", "n" to n)
-    }
+    fun toolsText(n: Int?): String? = n?.let { plural("1 tool", "{n} tools", it) }
 
     /** Who publishes it, for the sheet: "Linear, linear.app", or "Not stated". */
     fun publisherText(e: CatalogItem): String =

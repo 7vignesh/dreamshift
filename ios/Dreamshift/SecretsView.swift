@@ -211,7 +211,7 @@ struct SecretsView: View {
                     Section { Text(tr("No keys yet. Agents store keys here with “dreamshift secret set”, and connectors ask for theirs.")).foregroundStyle(.secondary) }
                 } else {
                     Section {
-                        TextField(page.secrets.count == 1 ? tr("Filter 1 key") : tr("Filter {n} keys", ["n": page.secrets.count]), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField(plural("Filter 1 key", "Filter {n} keys", page.secrets.count), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .accessibilityLabel(tr("Filter keys"))
                     }
                     let rows = SecretWords.sorted(page.secrets).filter { SecretWords.matches($0, q) }

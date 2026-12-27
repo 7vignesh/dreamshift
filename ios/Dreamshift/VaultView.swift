@@ -46,7 +46,7 @@ struct VaultView: View {
                 if !isDemo {
                     NavigationLink { SecretsView() } label: {
                         LabeledContent {
-                            if keysNeed > 0 { Badge(keysNeed == 1 ? tr("1 needs you") : tr("{n} need you", ["n": keysNeed]), tone: .bad, size: .sm) }
+                            if keysNeed > 0 { Badge(plural("1 needs you", "{n} need you", keysNeed), tone: .bad, size: .sm) }
                         } label: {
                             Text(tr(SettingsTree.entry("secrets").key))
                             Text(tr("Keys for programs and connectors"))
@@ -276,7 +276,7 @@ struct EarlierAccessView: View {
         switch g.state {
         case "denied": return tr("denied")
         case "expired": return tr("not answered")
-        default: return g.calls.isEmpty ? tr("ended, nothing used") : tr("ended · {n} calls", ["n": g.calls.count])
+        default: return g.calls.isEmpty ? tr("ended, nothing used") : plural("ended · 1 call", "ended · {n} calls", g.calls.count)
         }
     }
 }
