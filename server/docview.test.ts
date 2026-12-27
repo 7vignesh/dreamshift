@@ -1087,3 +1087,14 @@ test('pptx: bold and italic read b="true" and i="true" like b="1", and "0" or "f
   assert.match(html, /<span style="font-weight:700">one<\/span>/);
   assert.doesNotMatch(html, /<span[^>]*>off<\/span>/);
 });
+
+test('document previews use safe center so zoomed pages do not clip off the left edge', () => {
+  assert.match(pdfPage('a.pdf', '/lib/', ''), /\.pages\{[^}]*align-items:center;align-items:safe center/);
+  assert.match(docxPage('a.docx', '/lib/', ''), /#doc \.docx-wrapper\{[^}]*align-items:center;align-items:safe center/);
+  const pptx = pptxPage('a.pptx', zip({
+    'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="${R}"><p:sldSz cx="1000" cy="1000"/><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': `<Relationships><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide1.xml"/></Relationships>`,
+    'ppt/slides/slide1.xml': `<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree/></p:cSld></p:sld>`,
+  }), '');
+  assert.match(pptx, /\.slides\{[^}]*align-items:center;align-items:safe center/);
+});
