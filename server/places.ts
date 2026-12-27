@@ -504,25 +504,50 @@ export async function fetchFiles(p: Place, files: string[], taskId: string, pers
 }
 
 /**
- * Files dropped into a message for a chat on the place: each one the message names is copied to the place's
- * ~/tmp/taskdesk-uploads and the message points there, as sendUploadsToMac does for the person's computer. A file that
+ * Files dropped into a message for a chat on another machine (an SSH place, the person's computer): the session there
+ * cannot read this server's uploads folder, so each upload the message names (one the writers may pass on) and each
+ * voice recording of this task is copied to that machine's ~/tmp/taskdesk-uploads and the message points there. Only
+ * the transport differs: `copy` runs `script` there with the file on its stdin and throws when that failed. A file that
  * cannot be copied keeps its path (the agent then says it cannot read it).
  */
-export async function sendUploads(p: Place, taskId: string, message: string, writers: readonly (string | null | undefined)[]): Promise<string> {
+export async function sendUploadsTo(
+  where: string,
+  taskId: string,
+  message: string,
+  writers: readonly (string | null | undefined)[],
+  home: () => Promise<string | null | undefined>,
+  copy: (script: string, from: string) => Promise<void>,
+): Promise<string> {
   const root = path.join(DATA_DIR, 'uploads') + path.sep;
   const isFile = (f: string) => path.resolve(f).startsWith(root) && !!fs.statSync(f, { throwIfNoEntry: false })?.isFile() && uploadMayGo(f, writers);
+  const files = [...uploadPaths(message, root, isFile), ...taskVoiceFiles(message, taskId)];
+  if (!files.length) return message;
   let out = message;
-  for (const from of [...uploadPaths(message, root, isFile), ...taskVoiceFiles(message, taskId)]) {
-    try {
-      const to = path.posix.join(await remoteHome(p), 'tmp', 'taskdesk-uploads', uploadCopyName(path.resolve(from)));
-      const r = await sshRun(p, `umask 077; mkdir -p ${sq(path.posix.dirname(to))} && : > ${sq(to)} && chmod 600 ${sq(to)} && cat > ${sq(to)}`, 120_000, await fs.promises.readFile(from));
-      if (r.code !== 0) throw new Error(r.err.trim().slice(0, 200) || `exit ${r.code}`);
-      out = out.split(from).join(to);
-    } catch (e) {
-      console.error(`[${taskId}@${p.id}] could not copy an upload to ${p.name}: ${(e as Error).message}`);
+  try {
+    const dir = await home();
+    if (!dir) return message;
+    for (const from of files) {
+      const to = path.posix.join(dir, 'tmp', 'taskdesk-uploads', uploadCopyName(path.resolve(from)));
+      try {
+        // The folder made, the file empty and only the person's before anything is written into it.
+        await copy(`umask 077; mkdir -p ${sq(path.posix.dirname(to))} && : > ${sq(to)} && chmod 600 ${sq(to)} && cat > ${sq(to)}`, from);
+        out = out.split(from).join(to);
+      } catch (e) {
+        console.error(`[${taskId}@${where}] could not copy an upload: ${(e as Error).message}`);
+      }
     }
+  } catch (e) {
+    console.error(`[${taskId}@${where}] could not copy uploads: ${(e as Error).message}`);
   }
   return out;
+}
+
+/** sendUploadsTo an SSH place. */
+export function sendUploads(p: Place, taskId: string, message: string, writers: readonly (string | null | undefined)[]): Promise<string> {
+  return sendUploadsTo(p.id, taskId, message, writers, () => remoteHome(p), async (script, from) => {
+    const r = await sshRun(p, script, 120_000, await fs.promises.readFile(from));
+    if (r.code !== 0) throw new Error(r.err.trim().slice(0, 200) || `exit ${r.code}`);
+  });
 }
 
 // ---- The same setup as this Mac ----
