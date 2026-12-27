@@ -5493,11 +5493,14 @@ async function acpTurn(task: Task, run: Run, provider: Provider, message: string
           throw e;
         }
         if (res.stopReason === 'cancelled' || res.stopReason === 'refusal' || run.abort.signal.aborted || (flavor === AGY && parseAgyWarning(updates.held))) return res;
+        updates.flush();
+        // A quota the agent named on its last line ends the turn here: settleTurn takes it as a limit, and the queued
+        // messages wait with the chat instead of going to the agent that just ran out (#8143).
+        if (limitNote(updates.last, limitMarkOf(engineOf(provider), provider.agent))) return res;
         // Reuse this live ACP process for queued next-turn messages if task settings, provider, and cards are unchanged.
         const latest = canReuseProcess(task, run, provider, compact);
         if (!latest) return res;
         if (flavor === AGY && !run.parked) observeAntigravityTurn(task.owner, res?.usage?.totalTokens, task.id, activeModel);
-        updates.flush();
         const next = await prepareReuseTurn(latest, run, provider);
         currentMessage = next.text;
         // Clear old steerer before looping to the next prompt on the same session.
@@ -6275,6 +6278,23 @@ async function settleTurn(taskId: string, run: Run) {
     outcome.aborted = false;
     run.sendNow = false;
   }
+  // A limit the turn's words name, before anything below asks whether the turn hit one (the waiting messages, #8143).
+  // Other providers say "no credits / quota" as an error: the task waits like at a usage limit.
+  // Claude Code shows the API error as the last text ("API Error: 402 …") and then exits with code 1.
+  // Only the API error Claude Code gives up with counts (it retries a 429 by itself before), not text of the work.
+  const stop = outcome.aborted ? null : stopReason(getProvider(task.provider), outcome);
+  const apiError = stop?.reason === 'credits' ? stop.text : undefined;
+  if (!outcome.limit && apiError) {
+    const ms = resetsIn(apiError);
+    outcome.limit = { text: apiError.replace(/^API Error:\s*/, '').slice(0, 300), resetsAt: ms ? Date.now() + ms : null };
+  }
+  // Some agents say it only in the chat and end the turn normally ("⚠ Third-party quota reached. … Resets in 4h55m16s.").
+  const mark = limitMarkOf(engineOf(getProvider(task.provider)), getProvider(task.provider).agent);
+  const note = !outcome.aborted && !outcome.limit && !outcome.error && !outcome.ask && !outcome.done ? limitNote(outcome.lastText, mark) : null;
+  if (note) {
+    const ms = resetsIn(note);
+    outcome.limit = { text: note.replace(/^⚠\s*/, '').slice(0, 300), resetsAt: ms ? Date.now() + ms : null };
+  }
   // Messages that came after the session closed (or that it never read) start the next turn. Not after an error:
   // a session that fails before it reads anything (Claude Code missing, the run-as wrapper refusing) would start
   // again and again.
@@ -6326,22 +6346,6 @@ async function settleTurn(taskId: string, run: Run) {
   if (refused !== null && refusedName) {
     outcome.error = cannotRunText(refusedName, getProvider(task.provider));
     outcome.failure = { kind: 'request', text: outcome.error, source: 'text' };
-  }
-  // Other providers say "no credits / quota" as an error: the task waits like at a usage limit.
-  // Claude Code shows the API error as the last text ("API Error: 402 …") and then exits with code 1.
-  // Only the API error Claude Code gives up with counts (it retries a 429 by itself before), not text of the work.
-  const stop = stopReason(getProvider(task.provider), outcome);
-  const apiError = stop?.reason === 'credits' ? stop.text : undefined;
-  if (!outcome.limit && apiError) {
-    const ms = resetsIn(apiError);
-    outcome.limit = { text: apiError.replace(/^API Error:\s*/, '').slice(0, 300), resetsAt: ms ? Date.now() + ms : null };
-  }
-  // Some agents say it only in the chat and end the turn normally ("⚠ Third-party quota reached. … Resets in 4h55m16s.").
-  const mark = limitMarkOf(engineOf(getProvider(task.provider)), getProvider(task.provider).agent);
-  const note = !outcome.limit && !outcome.error && !outcome.ask && !outcome.done ? limitNote(outcome.lastText, mark) : null;
-  if (note) {
-    const ms = resetsIn(note);
-    outcome.limit = { text: note.replace(/^⚠\s*/, '').slice(0, 300), resetsAt: ms ? Date.now() + ms : null };
   }
   const onServerClaude = isServer() && getProvider(task.provider).kind === 'claude';
   // Multiplayer: the turn failed because of the account (its organization turned Claude Code off, the token is revoked,
