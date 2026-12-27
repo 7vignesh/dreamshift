@@ -802,6 +802,9 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
       const r = await runCommand(hasRg ? 'rg' : 'grep', args, { cwd: o.cwd, timeoutMs: 60_000, signal: o.signal });
       if (r.timedOut || r.code === null) return { text: commandText(r.out, r.dropped, `\n[${r.timedOut ? 'timed out' : r.signal ?? 'cancelled'}]`), isError: true };
       if (r.code === 1 && !r.out.trim()) return { text: 'No matches.' };
+      // A folder on the way that cannot be read (a database's data folder) also ends in an exit code, but the rest was searched: its result counts.
+      const unread = r.out.split('\n').filter((l) => /^\S.*: Permission denied(?: \(os error 13\))?$/.test(l) && l.includes(path.join(where, '/')) && !/:\d+:/.test(l));
+      if (r.code && unread.length) return { text: (unread.length === r.out.trim().split('\n').length ? 'No matches.\n' : '') + commandText(r.out, r.dropped) };
       return { text: commandText(r.out, r.dropped) || 'No matches.', isError: r.code > 1 };
     }
   }
