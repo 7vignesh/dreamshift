@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { until } from './testuntil.ts';
-import { SiteProxy, isLocalHost, proxyPort, splitHostPort } from './browserproxy.ts';
+import { SiteProxy, proxyPort, splitHostPort } from './browserproxy.ts';
 import { browserNetworkArgs, proxyConfig } from './browsernet.ts';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'td-browserproxy-test-'));
@@ -171,8 +171,6 @@ test('host names, CONNECT targets and local hosts', () => {
   assert.equal(splitHostPort('example.com'), null);
   assert.equal(splitHostPort('a b:1'), null);
   assert.equal(splitHostPort('x.com:70000'), null);
-  for (const h of ['localhost', '127.0.0.1', '10.1.2.3', '192.168.1.1', '100.64.0.11', '172.16.0.0', '172.17.0.2', '172.31.255.255', 'printer.local', '[::1]']) assert.equal(isLocalHost(h), true, h);
-  for (const h of ['example.com', '8.8.8.8', '100.63.1.1', '172.15.255.255', '172.32.0.0', '10.example.com']) assert.equal(isLocalHost(h), false, h); // private-scan: allow range boundary
 });
 
 test('the exit per host: default, env routes, the routes file (subdomains too), local hosts direct', () => {

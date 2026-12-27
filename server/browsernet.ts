@@ -22,6 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { siteHost } from './browserproxy.ts';
+import { localPacFunction } from './localhosts.ts';
 import { homeData } from './datahome.ts';
 
 // A proxy may carry a login (`user:pass@`): the residential IP set up in the app (homeip.ts). Only the local proxy
@@ -301,9 +302,10 @@ function pacTarget(proxy: string): string {
 export function routedPac(fallback: string | null, routes: ProxyRoute[]): string {
   const table = routes.map((r) => ({ t: pacTarget(r.proxy), s: r.sites }));
   return [
+    localPacFunction(),
     'function FindProxyForURL(url, host) {',
     '  host = host.toLowerCase();',
-    '  if (host === "localhost" || dnsDomainIs(host, ".localhost") || dnsDomainIs(host, ".local") || /^(127(?:\\.\\d{1,3}){3}|10(?:\\.\\d{1,3}){3}|172\\.(?:1[6-9]|2\\d|3[01])(?:\\.\\d{1,3}){2}|192\\.168(?:\\.\\d{1,3}){2}|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])(?:\\.\\d{1,3}){2})$/.test(host) || host === "[::1]") return "DIRECT";',
+    '  if (isLocal(host)) return "DIRECT";',
     `  var routes = ${JSON.stringify(table)};`,
     '  for (var r = 0; r < routes.length; r++) {',
     '    for (var i = 0; i < routes[r].s.length; i++) {',

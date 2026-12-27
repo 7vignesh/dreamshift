@@ -844,7 +844,7 @@ if systemd_up; then
   systemctl daemon-reload
   systemctl enable taskdesk-browser >/dev/null 2>&1
   BSTAMP="$ETC/running-browserhost.sha256"
-  BHASH="$(cd "$APP" && sha256sum server/browserhost.ts server/browserproxy.ts deploy/taskdesk-browser.service | sha256sum | cut -d' ' -f1)"
+  BHASH="$(cd "$APP" && sha256sum server/browserhost.ts server/browserproxy.ts server/localhosts.ts deploy/taskdesk-browser.service | sha256sum | cut -d' ' -f1)"
   if ! systemctl is-active --quiet taskdesk-browser; then
     systemctl restart taskdesk-browser && echo "$BHASH" >"$BSTAMP" && ok "taskdesk-browser started"
   elif [ "$BHASH" != "$(cat "$BSTAMP" 2>/dev/null)" ]; then

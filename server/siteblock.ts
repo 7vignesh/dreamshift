@@ -11,7 +11,7 @@
 // agent's): only the site's name, the kind of block and which exit it came through leave (sitereport.ts). The reports
 // of many servers lead to new sites on the list (hardsites.json) after a maintainer's approval.
 import { browserExits, carefulSites, loadHomeIp, loadSiteRoutes, saveHomeIp, saveSiteRoute } from './browsernet.ts';
-import { isLocalHost, siteHost } from './browserproxy.ts';
+import { siteHost } from './browserproxy.ts';
 import { HARD_HELPERS, hardSiteOf } from './hardsites.ts';
 import { nearHost } from './providers.ts';
 import { siteOf } from './sitefilter.ts';
@@ -55,7 +55,7 @@ export function blockOfTitle(title: string): BlockHow | null {
 
 /** The person's own page: on this machine, its local network, the Dreamshift network, or a name for tests. Its 403 is no block, and no
  *  exit helps there. */
-export const ownHost = (host: string): boolean => !siteHost(host) || isLocalHost(host) || nearHost(host) || host.endsWith('.test');
+export const ownHost = (host: string): boolean => !siteHost(host) || nearHost(host) || host.endsWith('.test');
 
 /** Which exit a site goes through right now. */
 export function exitOf(site: string, env: NodeJS.ProcessEnv = process.env): BlockExit {
