@@ -50,7 +50,7 @@ test('browserNetNote: with a proxy setting the note names the exit and who sets 
   const env = { TASKDESK_BROWSER_PROXY: 'http://127.0.0.1:8080', TASKDESK_DATA: data };
   const note = browserNetNote('Ann', env);
   assert.match(note, /The server browser goes out through a VPN exit;/);
-  assert.match(note, /a missing country is set up by Ann or an admin/);
+  assert.match(note, /Ann or an admin moves it there or sets up a missing country/);
   assert.doesNotMatch(note, /exits now/, 'no named exits: no list');
   assert.doesNotMatch(note, /Careful mode/, 'no careful exit: no careful paragraph');
   const named = browserNetNote('Ann', { ...env, TASKDESK_BROWSER_PROXY_NAME: ' the VPN exit in Germany ' });
@@ -63,7 +63,7 @@ test('browserNetNote: named exits are listed without the careful one', () => {
     TASKDESK_BROWSER_EXITS: 'careful=http://127.0.0.1:25346;us=socks5://127.0.0.1:25344',
     TASKDESK_DATA: data,
   };
-  assert.match(browserNetNote('Ann', env), /\(exits now: us; `api` POST \/api\/browser\/routes \{site, exit\}\)/);
+  assert.match(browserNetNote('Ann', env), /\(exits now: us\): Ann or an admin moves it there/);
 });
 
 test('browserNetNote: careful mode lists its sites, or none', () => {
