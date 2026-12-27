@@ -141,7 +141,7 @@ export function holdRequest(ctx: Ctx, task: Task, action: string, body: Record<s
     proposal: { kind: 'teammate', from, to: owner, request },
   });
   // A chat that leaves Working or Later for Needs you gets its push from push.ts; one that waited already gets one here.
-  if (before !== 'working' && before !== 'reminders') void notifyPersonTask(owner, task.id, `${who} wrote in “${task.title || 'your chat'}”`, 'Their message waits for your OK: open the chat to allow or decline it.').catch(() => {});
+  if (before !== 'working' && before !== 'reminders') void notifyPersonTask(owner, task.id, `${who} wrote in “${task.title || 'your chat'}”`, 'Their message waits for your OK: open the chat to allow or decline it.', 'question').catch(() => {});
   return { ok: true, held: true, card: ev.id, text: `Sent to ${nameOf(owner)}: it reaches the agent once they allow it.` };
 }
 

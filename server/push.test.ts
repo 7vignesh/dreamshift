@@ -348,3 +348,15 @@ test('notifyPersonTask: a handover offer follows the account switch, not questio
   await notifyPersonTask('bob', 't1', 'Take over Deploy bot?', 'Ann hands this Bot over to you.');
   assert.deepEqual(pushed, ['https://fcm.googleapis.com/fcm/send/question-off']);
 });
+
+test('notifyPersonTask: with kind question, follows the question switch instead of account (#8163)', async (ctx) => {
+  const { addWebSub } = await import('./webpush.ts');
+  const ecdh = createECDH('prime256v1'); ecdh.generateKeys();
+  const keys = { p256dh: ecdh.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') };
+  addWebSub({ endpoint: 'https://fcm.googleapis.com/fcm/send/account-off-q', keys, off: ['account'] }, 'ann');
+  addWebSub({ endpoint: 'https://fcm.googleapis.com/fcm/send/question-off-q', keys, off: ['question'] }, 'ann');
+  const pushed: string[] = [];
+  ctx.mock.method(globalThis, 'fetch', async (url: string) => (pushed.push(url), new Response(null, { status: 201 })));
+  await notifyPersonTask('ann', 't2', 'Bob wrote in your chat', 'Their message waits for your OK.', 'question');
+  assert.deepEqual(pushed, ['https://fcm.googleapis.com/fcm/send/account-off-q']);
+});
