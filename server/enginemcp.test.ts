@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { CALLER, setDreamshiftHandler, dropEngineServers, engineSafeAnswer, engineSafeSchema, engineServerNames, handleEngineMcp, re2SafePattern, registerEngineServers, splitMcpTool, type SdkServer } from './enginemcp.ts';
+import { CALLER, setDreamshiftHandler, dropEngineServers, engineSafeAnswer, engineSafeSchema, engineServerNames, handleEngineMcp, registerEngineServers, splitMcpTool, type SdkServer } from './enginemcp.ts';
 
 /** A fake SDK server like proxyServer's: answers tools/list and tools/call, out of order. */
 function fake(name: string): SdkServer & { calls: string[] } {
@@ -230,61 +230,35 @@ test('engineSafeAnswer: only a tools/list answer changes, and null or empty inpu
   assert.equal(engineSafeAnswer({ method: 'tools/list' }, err), err);
 });
 
-test('re2SafePattern and engineSafeSchema drop Perl-only regexes (Canva lookahead) while keeping RE2 patterns and character classes', () => {
+test('engineSafeSchema leaves out every regex (Canva\'s lookahead broke agy\'s whole toolbox) and keeps the rest', () => {
   // Canva import-design-from-url: agy's Go draft-07 validator failed toolbox construction on `(?!`.
   const canva = '^https:\\/\\/(?!.*canva\\.com\\/design\\/)(?!.*files\\.oaiusercontent\\.com).*';
-  assert.equal(re2SafePattern(canva), false);
-  assert.equal(re2SafePattern('(?=foo)bar'), false);
-  assert.equal(re2SafePattern('(?<=foo)bar'), false);
-  assert.equal(re2SafePattern('(?<!foo)bar'), false);
-  assert.equal(re2SafePattern('(?>foo)'), false);
-  assert.equal(re2SafePattern('(foo)\\1'), false);
-  assert.equal(re2SafePattern('a++'), false);
-  assert.equal(re2SafePattern('a*+'), false);
-  // Other Perl/ECMA forms Go's RE2 parser rejects must also drop the pattern from tool schemas.
-  for (const bad of ['(?P=name)', '(?#comment)a', '(?|a|b)', '\\Z', '\\G', '\\k<name>', '\\K', '\\C', '\\R', '\\X', '[a', 'a\\', '\\u0041', '\\u{1F600}', '\\e', '\\cA', '\\g', '\\o{17}']) assert.equal(re2SafePattern(bad), false, bad);
-  assert.equal(re2SafePattern('(?P<word>[a-z]+)'), true);
-  assert.equal(re2SafePattern('(?i:abc)'), true);
-  assert.equal(re2SafePattern('^\\p{L}+$'), true, 'a quantifier after a braced Unicode class is not possessive');
-  assert.equal(re2SafePattern('\\p{L}++'), false);
-  assert.equal(re2SafePattern('\\x{ZZ}+'), false);
-  // Resend's RFC-style email pattern has `+` and `?` inside `[...]`: valid RE2 and must stay.
-  const resendEmail = "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$";
-  assert.equal(re2SafePattern(resendEmail), true);
-  assert.equal(re2SafePattern('^[a-z0-9_-]+$'), true);
-  assert.equal(re2SafePattern('^\\(?!not-a-lookahead\\)$'), true);
-  assert.equal(re2SafePattern('[(?!)]+'), true);
-
   const schema = {
     type: 'object',
     properties: {
       url: { type: 'string', pattern: canva, description: 'Public HTTPS URL' },
-      email: { type: 'string', pattern: resendEmail },
+      email: { type: 'string', pattern: '^[^@]+@[^@]+$', format: 'email' },
       // A property literally named "pattern" is a schema, not a regex keyword.
       pattern: { type: 'string', pattern: '^[a-z]+$' },
       nullItems: { type: 'array', items: null },
+      tags: { type: 'object', patternProperties: { '^(?!bad_).*': { type: 'string' } }, additionalProperties: { type: 'string' } },
     },
-    patternProperties: {
-      '^(?!bad_).*': { type: 'string' },
-      '^ok_': { type: 'array' },
+    patternProperties: { '^ok_': { type: 'array' } },
+    required: ['url'],
+  };
+  assert.deepEqual(engineSafeSchema(schema), {
+    type: 'object',
+    properties: {
+      url: { type: 'string', description: 'Public HTTPS URL' },
+      email: { type: 'string', format: 'email' },
+      pattern: { type: 'string' },
+      nullItems: { type: 'array', items: {} },
+      tags: { type: 'object', additionalProperties: { type: 'string' } },
     },
-  };
-  const safe = engineSafeSchema(schema) as {
-    properties: Record<string, Record<string, unknown>>;
-    patternProperties: Record<string, Record<string, unknown>>;
-  };
-  assert.deepEqual(safe.properties.url, { type: 'string', description: 'Public HTTPS URL' });
-  assert.deepEqual(safe.properties.email, { type: 'string', pattern: resendEmail });
-  assert.deepEqual(safe.properties.pattern, { type: 'string', pattern: '^[a-z]+$' });
-  assert.deepEqual(safe.properties.nullItems, { type: 'array', items: {} });
-  assert.deepEqual(safe.patternProperties, { '^ok_': { type: 'array', items: {} } });
-});
-
-test('re2SafePattern drops what JavaScript takes and Go refuses: more than 1000 copies, other Unicode classes, odd character classes', () => {
-  const zodEmoji = '^(\\p{Extended_Pictographic}|\\p{Emoji_Component})+$'; // z.emoji() of zod 4.0 to 4.4
-  for (const bad of ['^.{1,2000}$', '^[\\s\\S]{1,2048}$', '.{1001,}', '^([a-z0-9]{1,63}\\.){1,20}[a-z]{2,63}$', '((a{100})*b){11}', zodEmoji, '[\\p{Emoji}]', '\\p{Letter}', '[\\b]', '[\\1]', '^[0-9+-\\s()]+$', '^[^[:]+:[^:]+$', '([^])[a]']) assert.equal(re2SafePattern(bad), false, bad);
-  // The same limits from the other side: up to 1000 copies, braces that are plain characters, a `-` that makes no range.
-  for (const good of ['^.{1,1000}$', '^(a{100}){10}$', '(a{600}){0,}', '(a{600})b{2}', '(a{600})\\){2}', '\\{2000\\}', '[{2000}]', 'a{2000', 'x{,2000}', '[\\p{L}\\p{Nd}_-]+', '\\P{Lu}\\pN', '\\p{Any}', '[^^]', '[\\w-\\.]+', '[a-z-\\d]', '[\\d-]']) assert.equal(re2SafePattern(good), true, good);
+    required: ['url'],
+  });
+  // An enum value or a default that happens to be called "pattern" is data, not a keyword.
+  assert.deepEqual(engineSafeSchema({ type: 'string', enum: ['pattern'], default: 'pattern' }), { type: 'string', enum: ['pattern'], default: 'pattern' });
 });
 
 test('a connector hears once that its turn ended, also when a newer turn replaced it', async () => {
