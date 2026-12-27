@@ -5,9 +5,10 @@
 // already approved or in the merge queue is never closed: it is kept first, before the oldest.
 // Team and bots never count: the repository's owners, members and collaborators, bot accounts, and EXEMPT.
 //
-//   pr-limit.mjs --pr <n>      the workflow (.github/workflows/pr-limit.yml): close PR n if it is over the limit
 //   pr-limit.mjs               every open PR: list what is over the limit (dry run)
-//   pr-limit.mjs --close       every open PR: close what is over the limit
+//   pr-limit.mjs --close       every open PR: close what is over the limit (the workflow
+//                              .github/workflows/pr-limit.yml, every 10 minutes)
+//   pr-limit.mjs --pr <n>      only PR n: close it if it is over the limit
 //
 // No packages: Node 22 and the gh CLI (GH_TOKEN: pull requests write). Tests: scripts/pr-limit.test.mjs.
 import { execFileSync } from 'node:child_process';
