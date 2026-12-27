@@ -70,6 +70,7 @@ data class VaultGrant(
     val mode: String? = null,
     val state: String = "",
     val until: Double? = null,
+    val linked: String? = null,
     val calls: List<VaultCall> = emptyList(),
 )
 

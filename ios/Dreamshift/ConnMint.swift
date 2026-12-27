@@ -409,6 +409,13 @@ actor MintHolder {
         entries.removeValue(forKey: id)
     }
 
+    /// Login grant IDs whose held sign-in must stay across `/api/vault` polls, including active linked connector grants.
+    static func activeIds(logins: [LoginGrantItem], grants: [VaultGrant]) -> Set<String> {
+        var ids = Set(logins.filter { $0.state == "active" || $0.state == "approving" || $0.remint == true }.map(\.id))
+        for g in grants where g.state == "active" { if let id = g.linked { ids.insert(id) } }
+        return ids
+    }
+
     func prune(activeIds: Set<String>) {
         pruneExpired()
         for id in entries.keys where !activeIds.contains(id) {

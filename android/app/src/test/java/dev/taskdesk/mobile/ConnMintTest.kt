@@ -8,8 +8,10 @@ import dev.taskdesk.mobile.vault.LoginMint
 import dev.taskdesk.mobile.vault.LoginMintMoveTo
 import dev.taskdesk.mobile.vault.MintAnswer
 import dev.taskdesk.mobile.vault.MintFetch
+import dev.taskdesk.mobile.vault.MintHolder
 import dev.taskdesk.mobile.vault.TokenRetry
 import dev.taskdesk.mobile.vault.PwKeys
+import dev.taskdesk.mobile.vault.VaultPage
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -301,5 +303,14 @@ class ConnMintTest {
             assertTrue(e.message!!.contains("sign the connector in again"))
         }
         assertEquals(1, calls)
+    }
+
+    @Test
+    fun activeIdsKeepsLinkedActiveConnectorGrant() {
+        val page = json.decodeFromString(
+            VaultPage.serializer(),
+            """{"grants":[{"id":"g1","state":"active","linked":"login_1"},{"id":"g2","state":"ended","linked":"login_2"}],"logins":{"grants":[{"id":"login_1","state":"ended"},{"id":"login_2","state":"ended"},{"id":"login_3","state":"approving"}]}}""",
+        )
+        assertEquals(setOf("login_1", "login_3"), MintHolder.activeIds(page.logins!!.grants, page.grants))
     }
 }

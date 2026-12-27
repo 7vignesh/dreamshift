@@ -363,6 +363,12 @@ object MintHolder {
         synchronized(lock) { entries.remove(id) }
     }
 
+    /** Login grant IDs whose held sign-in must stay across `/api/vault` polls, including active linked connector grants. */
+    fun activeIds(logins: List<LoginGrant>, grants: List<VaultGrant>): Set<String> = buildSet {
+        for (g in logins) if (g.state == "active" || g.state == "approving" || g.remint == true) add(g.id)
+        for (g in grants) if (g.state == "active") g.linked?.let(::add)
+    }
+
     fun prune(activeIds: Set<String>) {
         val now = System.currentTimeMillis()
         synchronized(lock) {

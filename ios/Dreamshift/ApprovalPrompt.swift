@@ -128,10 +128,10 @@ final class ApprovalCenter: ObservableObject {
         if let logins {
             ItemVaults.learn(logins)
             // Sealed connector approvals held on this phone: answer any remint ask and drop ended ones.
-            let activeIds = Set(logins.grants.filter { $0.state == "active" || $0.state == "approving" }.map(\.id))
+            let activeIds = page.map { MintHolder.activeIds(logins: logins.grants, grants: $0.grants) }
             let remintIds = logins.grants.filter { $0.remint == true }.map(\.id)
             Task {
-                await MintHolder.shared.prune(activeIds: activeIds)
+                if let activeIds { await MintHolder.shared.prune(activeIds: activeIds) }
                 for id in remintIds { await MintHolder.shared.remint(id: id, api: API(pairing: pairing)) }
             }
         }

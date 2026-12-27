@@ -248,4 +248,27 @@ final class ConnMintTests: XCTestCase {
         }
         XCTAssertEqual(gone.n, 1)
     }
+
+    func testActiveIdsKeepsLinkedActiveConnectorGrant() throws {
+        let data = Data("""
+        {
+          "providers": [], "accounts": [],
+          "grants": [
+            {"id":"g1","taskId":"","taskTitle":"","account":"","reason":"","minutes":120,"state":"active","linked":"login_1","calls":[]},
+            {"id":"g2","taskId":"","taskTitle":"","account":"","reason":"","minutes":120,"state":"ended","linked":"login_2","calls":[]}
+          ],
+          "logins": {
+            "person": "p", "minutes": 120, "vaults": [],
+            "grants": [
+              {"id":"login_1","taskTitle":"","reason":"","sites":[],"items":[],"vaults":[],"minutes":120,"state":"ended","fills":[]},
+              {"id":"login_2","taskTitle":"","reason":"","sites":[],"items":[],"vaults":[],"minutes":120,"state":"ended","fills":[]},
+              {"id":"login_3","taskTitle":"","reason":"","sites":[],"items":[],"vaults":[],"minutes":120,"state":"approving","fills":[]}
+            ]
+          }
+        }
+        """.utf8)
+        let page = try JSONDecoder().decode(VaultPage.self, from: data)
+        let logins = try XCTUnwrap(try JSONDecoder().decode(LoginsEnvelope.self, from: data).logins)
+        XCTAssertEqual(MintHolder.activeIds(logins: logins.grants, grants: page.grants), ["login_1", "login_3"])
+    }
 }
