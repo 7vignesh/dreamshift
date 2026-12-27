@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-previews-'));
 fs.mkdirSync(path.join(dir, 'data', 'events'), { recursive: true });
@@ -66,6 +67,17 @@ test('a file preview keeps its absolute path for the phone apps (#1413)', async 
   // The same page again by its URL keeps the path; a web page has none.
   assert.equal(store.addLocalBrowserPage([p], p.url, '', 5)[0].path, p.path);
   assert.equal(store.addLocalBrowserPage(undefined, 'https://a.example.com/', '', 1)[0].path, undefined);
+});
+
+test('ui open_local_browser with a file:// link opens a file with a space or an umlaut in its name', async () => {
+  const t = store.createTask({ prompt: 'x', cwd: dir, model: 'opus' });
+  const file = path.join(dir, 'My Übersicht.html');
+  fs.writeFileSync(file, '<p>hi</p>');
+  const ui = dreamshiftTools(t.id, () => ({ ask: null, done: null }) as never).find((x) => x.name === 'ui')!;
+  const out = await ui.handler({ action: 'open_local_browser', url: pathToFileURL(file).href });
+  assert.match(JSON.stringify(out), /Opened in the local browser/);
+  const [p] = store.getTask(t.id)!.localBrowserPages!;
+  assert.deepEqual([p.path, p.label], [file, 'My Übersicht.html']);
 });
 
 test('sourcePath: file:// off and decoded, relative from the task folder', async () => {

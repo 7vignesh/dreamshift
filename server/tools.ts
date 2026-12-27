@@ -1048,7 +1048,7 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
           } catch (e) {
             return text((e as Error).message, true);
           }
-          if (!args.label) args.label = path.basename(file.replace(/\/$/, ''));
+          if (!args.label) args.label = path.basename(sourcePath(file).replace(/\/$/, ''));
         }
         // Reject unsafe schemes (javascript:, data:, vbscript:, …) before storing or broadcasting.
         if ((action === 'open_local_browser' || action === 'open_browser') && args.url) {
@@ -1999,7 +1999,7 @@ export async function fileLocalBrowserUrl(taskId: string, file: string): Promise
   const t = getTask(taskId);
   if (!t) throw new Error('No such chat.');
   const place = getPlace(t.sessionPlace ?? t.place, t.owner ?? null);
-  let local = file.replace(/^file:\/\//, '');
+  let local = sourcePath(file);
   if (isRemote(place) || isMacPlace(place)) {
     if (!path.isAbsolute(local)) throw new Error('This chat runs on another computer: give the absolute path of one file (HTML, PDF, image, Markdown); folders cannot be shown from there.');
     // Before the copy: its name starts with a stamp, which hides a name like `.npmrc`.
