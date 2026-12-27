@@ -32,7 +32,7 @@ Push stream (TAS-267): `GET /api/stream` on the phone listener (`server/mobilest
 
 See also (notes that name the same files; read them before you change shared rules): `setup-without-ssh`.
 
-An approval push (a login, a payment, a 1Password change, an SMS code, again from the computer: `tools.ts`, `routes/sitelogins.ts`) gets its body from `approvalBody` in `server/push.ts`: the task's title and the reason, at most 220 characters with `clip`, never half an emoji (the notification extension could not open the sealed payload and the push would show no request). Test in `server/push.test.ts`.
+An approval push (a login, a payment, a 1Password change, an SMS code, again from the computer: `tools.ts`, `routes/sitelogins.ts`) gets its body from `approvalBody` in `server/push.ts`: the task's title and the reason, at most 220 characters with `clip`: a push does not go through `wireReplacer`, and half an emoji would leave the notification extension unable to open the sealed payload. Test in `server/push.test.ts`.
 
 The badge (`badgeFor` in `server/push.ts`, also in the badge-only push of `retractTask`) counts only what the lists show: a hidden task (`isHiddenTask` in `server/store.ts`: the assistant's chat between its answers, the Inbox's conversation sessions) counts only as a fixed Bot with a row (`fixedBotShown` in `server/fixedbots.ts`, as `server/mobile.ts` lists it), so the badge never says more than Needs you lists (#4713). Test in `server/push.test.ts`.
 

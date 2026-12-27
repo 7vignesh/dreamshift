@@ -18,7 +18,7 @@ Decision stack (docs/cards.md "Decision stack"): the `decisions` tool (`server/t
 
 See also: `cards-web`, `cards-iphone`, `questions-plain-answers`.
 
-A card's texts, the stack's title and its closing reason are cut at their limits with `clip` of `web/imagerefs.ts` (`clean` in `server/stack.ts`): never half an emoji, which Node writes as a lone `\ud83d` and the iPhone's JSON decoder refuses for the whole chat. The page row's label, a visual's title and the "Closed" row of a card (`server/tools.ts`) do the same. Test in `server/stack.test.ts`.
+A card's texts, the stack's title and its closing reason are cut at their limits with `clip` of `web/imagerefs.ts` (`clean` in `server/stack.ts`; the emoji rule in CLAUDE.md). The page row's label, a visual's title and the "Closed" row of a card (`server/tools.ts`) do the same. Test in `server/stack.test.ts`.
 
 Closing a stack (× on the card) is optimistic on web, iOS and Android: web patches the stack event as closed through `useOptimisticEvents().patch` (optimistic.ts), iOS through `ChatModel.closedStacks` (`Stacks.applyingClosed`), and Android through `Store.closedStacks` (`Stacks.applyingClosed`), so the card leaves at once and the next open card (a proposal, the done card) shows; `stack-close` runs behind, and a refusal takes the patch back (the stack returns) with "Not closed: …" as a toast. Undo reopens it (`reopen: true`). Before, the web card waited for the call and the event's update (a round trip and more over the network), and the phone apps had no close for a stack.
 
