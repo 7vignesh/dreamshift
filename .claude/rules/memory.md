@@ -22,8 +22,6 @@ See also (notes that name the same files; read them before you change shared rul
 
 The Settings › Memory list shows a note's `updated` day (YYYY-MM-DD) as that calendar day in the person's own time zone (`parseDay` in `web/calendar.ts`), never as midnight UTC, which showed the day before west of UTC (tested in `web/calendar.test.ts`). The day is written the same way: a save or an import of a Claude Code note without one writes the day where the person is (their Settings `timeZone`, passed by `memoryOp`; else this computer's own day), never the UTC day, which was tomorrow every evening west of UTC (tested in `server/memory.test.ts`).
 
-Android keeps the note being added or edited when the phone turns (`NoteEditor` in `ui/SettingsSections.kt`): saved under the note's own name, as the list loads again and the text of one note must not land in another.
-
 An import that updates a note (`importClaude` or `importOthers`) also updates its index line in `MEMORY.md`, keeping the line's title and taking the note's new description (leaving hand-written lines without `[title](file.md)` as they are, like `Store.save`).
 
 A Codex group's folder (`applies_to: cwd=…`, `codexItems`) goes up to the `;` (or the next `key=`, or the line's end), so a name with spaces stays whole.

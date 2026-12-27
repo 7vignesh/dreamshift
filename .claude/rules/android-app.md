@@ -55,6 +55,8 @@ Typing the code by hand (docs/phone-setup.md "Type the code"): "Type the code in
 
 Notification taps go through `MainActivity` and `Store.openNotification` once, after any confirmation and server switch. The active list excludes archived tasks, so a missing row needs the single-task route before opening its chat.
 
+Memory on Android keeps the note being added or edited when the phone turns (`NoteEditor` in `ui/SettingsSections.kt`): saved under the note's own name, as the list loads again and the text of one note must not land in another.
+
 See also (notes that name the same files; read them before you change shared rules): `http-server-routes`, `cards-iphone`, `cards-web`, `connectors-asks-you`, `password-manager`, `todos-issues`, `view-lists`.
 
 Main navigation (like the web's phone layout and the iPhone): bottom tabs Chats · Bots · To-dos · Settings (`MainActivity.kt`, `Store` tabs; while the 80 dp bottom `NavigationBar` is shown on a narrow window, `ToastBar` and `KeyHintPill` add its height via `Wide.toastBottomDp`/`Wide.keyHintBottomDp` so they stay above the inner `Scaffold`'s `New chat` and `New to-do` FABs, `#5672`, `WideTest`). Chats is the active list (Needs you + Working; with the Working chip on, a Needs you · Working switch) with one row of three tiles under it, Later · Scheduled · Archived (`ViewTiles` in `ui/TaskListScreen.kt`), each opening that list on a page with a back arrow. Bots (`ui/BotsScreen.kt`) is the folder tree of the active Bots by project (`bot.company`) and subfolders (`bot.unit`, up to 3 levels; `tree`/`flat`/`rows` in `Bots.kt`, `BotTreeTest`), folds kept in SharedPreferences, Ended Bots at the bottom.
