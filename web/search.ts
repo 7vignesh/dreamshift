@@ -35,15 +35,21 @@ export function isSpace(u: number): boolean {
 /** Quote marks that make a phrase: the plain one and the ones a phone keyboard types (“ ” „). */
 const isQuote = (c: string) => c === '"' || c === "“" || c === "”" || c === "„";
 
-/** One character (a code point) folded: accents off, special letters spelled out, lower case. */
+/** One character (a code point, or a half-width katakana with its voicing mark) folded: compatibility forms as their
+ *  plain letter (full-width ＡＢＣ１２３ as abc123, half-width ｶﾀｶﾅ as カタカナ, ﬁ as fi, ① as 1: NFKD/NFKC), accents
+ *  off, special letters spelled out, lower case. */
 function foldChar(ch: string): string {
   const sp = SPECIAL[ch];
   if (sp !== undefined) return sp;
-  if (isSpace(ch.codePointAt(0)!)) return " ";
-  const d = ch.normalize("NFD");
+  const u = ch.codePointAt(0)!;
+  if (isSpace(u)) return " ";
+  // Hangul compatibility jamo (ㄱ ㅏ, what a Korean keyboard types alone) stay: NFKC would make them conjoining jamo.
+  if (u >= 0x3131 && u <= 0x318e) return ch;
+  const d = ch.normalize("NFKD");
   let bare = "";
   for (const c of d) if (!isAccent(c.codePointAt(0)!)) bare += c;
-  const base = bare.length === d.length ? ch : bare;
+  // Without an accent, the composed form: a kana keeps its voicing mark, a Hangul syllable its jamo.
+  const base = bare.length === d.length ? ch.normalize("NFKC") : bare;
   let out = "";
   for (const c of base) out += SPECIAL[c] ?? c.toLowerCase();
   return out;
@@ -73,7 +79,14 @@ export function foldMap(original: string, collapseSpaces = false): FoldMap {
       cp += trailing - 0x11a7;
       end++;
     }
-    const out = foldChar(String.fromCodePoint(cp));
+    // A half-width katakana and its half-width voicing mark (ｶﾞ, ﾊﾟ) are one letter (ガ, パ).
+    const mark = s.charCodeAt(end);
+    let piece = String.fromCodePoint(cp);
+    if (cp >= 0xff66 && cp <= 0xff9d && (mark === 0xff9e || mark === 0xff9f)) {
+      piece += s[end];
+      end++;
+    }
+    const out = foldChar(piece);
     if (!out) {
       // A lone accent: it belongs to the letter before it.
       const last = from.length - 1;
@@ -89,11 +102,12 @@ export function foldMap(original: string, collapseSpaces = false): FoldMap {
   return { text, from, to };
 }
 
-/** Case- and accent-insensitive form: NFD without accents, ß→ss, æ→ae, œ→oe, ø→o, ł→l, đ/ð→d, þ→th, ı/İ→i, ’/ʼ→',
+/** Case- and accent-insensitive form: NFKD without accents (full-width and half-width forms as their plain letter), ß→ss, æ→ae, œ→oe, ø→o, ł→l, đ/ð→d, þ→th, ı/İ→i, ’/ʼ→',
  *  lower case, every whitespace a plain space. Compare only folded text with folded text. */
-export const fold = (s: string): string => HANGUL_JAMO.test(s) ? foldMap(s).text : toneFirst(s).replace(SLOW, foldChar).toLowerCase();
-/** A modern vowel or trailing jamo can compose with the preceding character; use the same grouping as foldMap. */
-const HANGUL_JAMO = /[\u1161-\u1175\u11a8-\u11c2]/u;
+export const fold = (s: string): string => GROUPED.test(s) ? foldMap(s).text : toneFirst(s).replace(SLOW, foldChar).toLowerCase();
+/** A modern vowel or trailing jamo can compose with the preceding character, a half-width voicing mark with the
+ *  katakana before it; use the same grouping as foldMap. */
+const GROUPED = /[\u1161-\u1175\u11a8-\u11c2\uff9e\uff9f]/u;
 /** What `fold` changes beyond ASCII lower case: every character past ASCII, and the ASCII whitespace that is not a space. */
 const SLOW = /[^\x00-\x7f]|[\t-\r]/gu;
 

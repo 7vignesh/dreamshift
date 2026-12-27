@@ -47,14 +47,19 @@ enum SearchMatch {
         return String(v)
     }
 
-    /// One character (a code point) folded: accents off, special letters spelled out, lower case.
-    private static func foldScalar(_ s: Unicode.Scalar) -> String {
-        if let sp = special[s.value] { return sp }
+    /// One character (a code point, or a half-width katakana with its voicing mark) folded (web/search.ts foldChar):
+    /// compatibility forms as their plain letter (NFKD/NFKC), accents off, special letters spelled out, lower case.
+    private static func foldPiece(_ piece: [Unicode.Scalar]) -> String {
+        let s = piece[0]
+        if piece.count == 1, let sp = special[s.value] { return sp }
         if isSpace(s.value) { return " " }
-        let one = string([s])
-        let d = Array(one.decomposedStringWithCanonicalMapping.unicodeScalars)
+        let one = string(piece)
+        // Hangul compatibility jamo (what a Korean keyboard types alone) stay: NFKC would make them conjoining jamo.
+        if (0x3131...0x318E).contains(s.value) { return one }
+        let d = Array(one.decomposedStringWithCompatibilityMapping.unicodeScalars)
         let bare = d.filter { !isAccent($0.value) }
-        let base = bare.count == d.count ? [s] : bare
+        // Without an accent, the composed form: a kana keeps its voicing mark, a Hangul syllable its jamo.
+        let base = bare.count == d.count ? Array(one.precomposedStringWithCompatibilityMapping.unicodeScalars) : bare
         var out = ""
         for c in base {
             if let sp = special[c.value] { out += sp } else { out += string([c]).lowercased() }
@@ -84,7 +89,14 @@ enum SearchMatch {
                 end += t.utf16.count
                 next = scalars.next()
             }
-            let out = foldScalar(Unicode.Scalar(cp)!)
+            // A half-width katakana and its half-width voicing mark (ｶﾞ, ﾊﾟ) are one letter (ガ, パ).
+            var piece = [Unicode.Scalar(cp)!]
+            if (0xFF66...0xFF9D).contains(cp), let mark = next, mark.value == 0xFF9E || mark.value == 0xFF9F {
+                piece.append(mark)
+                end += mark.utf16.count
+                next = scalars.next()
+            }
+            let out = foldPiece(piece)
             if out.isEmpty {
                 // A lone accent: it belongs to the letter before it.
                 if let last = m.from.last {

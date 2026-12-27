@@ -37,11 +37,15 @@ object SearchMatch {
     private fun isQuote(c: Char) = c == '"' || c == '“' || c == '”' || c == '„'
 
     /** One character (a code point) folded: accents off, special letters spelled out, lower case. */
-    private fun foldCodePoint(cp: Int): String {
-        SPECIAL[cp]?.let { return it }
+    /** One character (a code point, or a half-width katakana with its voicing mark) folded (web/search.ts foldChar):
+     *  compatibility forms as their plain letter (NFKD/NFKC), accents off, special letters spelled out, lower case. */
+    private fun foldPiece(one: String): String {
+        val cp = one.codePointAt(0)
+        if (Character.charCount(cp) == one.length) SPECIAL[cp]?.let { return it }
         if (isSpace(cp)) return " "
-        val one = String(Character.toChars(cp))
-        val d = Normalizer.normalize(one, Normalizer.Form.NFD)
+        // Hangul compatibility jamo (what a Korean keyboard types alone) stay: NFKC would make them conjoining jamo.
+        if (cp in 0x3131..0x318E) return one
+        val d = Normalizer.normalize(one, Normalizer.Form.NFKD)
         val bare = StringBuilder()
         var removed = false
         var k = 0
@@ -50,7 +54,8 @@ object SearchMatch {
             if (isAccent(c)) removed = true else bare.appendCodePoint(c)
             k += Character.charCount(c)
         }
-        val base = if (removed) bare.toString() else one
+        // Without an accent, the composed form: a kana keeps its voicing mark, a Hangul syllable its jamo.
+        val base = if (removed) bare.toString() else Normalizer.normalize(one, Normalizer.Form.NFKC)
         val out = StringBuilder()
         k = 0
         while (k < base.length) {
@@ -82,7 +87,14 @@ object SearchMatch {
                 cp += trailing - 0x11A7
                 end++
             }
-            val out = foldCodePoint(cp)
+            // A half-width katakana and its half-width voicing mark (ｶﾞ, ﾊﾟ) are one letter (ガ, パ).
+            var piece = String(Character.toChars(cp))
+            val mark = s.getOrNull(end)?.code
+            if (cp in 0xFF66..0xFF9D && (mark == 0xFF9E || mark == 0xFF9F)) {
+                piece += s[end]
+                end++
+            }
+            val out = foldPiece(piece)
             if (out.isEmpty()) {
                 // A lone accent: it belongs to the letter before it.
                 if (from.isNotEmpty()) {
