@@ -14,6 +14,7 @@ import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
 import { DATA_DIR } from './store.ts';
+import { addressCheck } from './netaddr.ts';
 import { DIST } from './routes/router.ts';
 
 export const ICON_PREFIX = '/connector-icons/';
@@ -67,78 +68,23 @@ export function resetIcons() {
 
 // --- Which addresses may be reached ------------------------------------------------------------------------------
 
-const blocked = new net.BlockList();
-for (const [a, p] of [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.0.0.0', 24],
-  ['192.0.2.0', 24],
-  ['192.168.0.0', 16],
-  ['198.18.0.0', 15],
-  ['198.51.100.0', 24],
-  ['203.0.113.0', 24],
-  ['224.0.0.0', 4],
-  ['240.0.0.0', 4],
-] as const)
-  blocked.addSubnet(a, p, 'ipv4');
-for (const [a, p] of [
-  // ::/96, as netaddr.ts: the unspecified address, ::1, and the deprecated IPv4-compatible ::a.b.c.d (::127.0.0.1
-  // reaches this machine on Linux).
-  ['::', 96],
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['fec0::', 10],
-  ['ff00::', 8],
-  ['2001:db8::', 32],
-  ['100::', 64],
-] as const)
-  blocked.addSubnet(a, p, 'ipv6');
-
-/** The IPv4 address inside an IPv6 one that carries one (::ffff:a.b.c.d, NAT64 64:ff9b::/96, 6to4 2002::/16). */
-function embeddedV4(ip: string): string | null {
-  const m = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (m) return m[1];
-  const words = expand6(ip);
-  if (!words) return null;
-  const v4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-  // ::ffff:0a00:0001 written in hex
-  if (words.slice(0, 5).every((w) => w === 0) && words[5] === 0xffff) return v4(words[6], words[7]);
-  if (words[0] === 0x64 && words[1] === 0xff9b && words.slice(2, 6).every((w) => w === 0)) return v4(words[6], words[7]);
-  if (words[0] === 0x2002) return v4(words[1], words[2]);
-  return null;
-}
-
-function expand6(ip: string): number[] | null {
-  let s = ip.toLowerCase();
-  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(s);
-  if (dotted) {
-    const o = dotted[1].split('.').map(Number);
-    s = s.slice(0, -dotted[1].length) + `${((o[0] << 8) | o[1]).toString(16)}:${((o[2] << 8) | o[3]).toString(16)}`;
-  }
-  const [head, tail, ...rest] = s.split('::');
-  if (rest.length) return null;
-  const h = head ? head.split(':') : [];
-  const t = tail !== undefined && tail ? tail.split(':') : [];
-  const fill = tail === undefined ? 0 : 8 - h.length - t.length;
-  if (fill < 0) return null;
-  const words = [...h, ...Array(fill).fill('0'), ...t].map((w) => parseInt(w, 16));
-  return words.length === 8 && words.every((w) => Number.isInteger(w) && w >= 0 && w <= 0xffff) ? words : null;
-}
+// The internal ranges of netaddr.ts (with their IPv4-in-IPv6 forms) plus the documentation and discard ranges: no
+// real icon is ever there.
+const blocked = addressCheck({
+  v4: [
+    ['192.0.2.0', 24],
+    ['198.51.100.0', 24],
+    ['203.0.113.0', 24],
+  ],
+  v6: [
+    ['2001:db8::', 32],
+    ['100::', 64],
+  ],
+});
 
 /** Whether an address is one the service must never fetch from: private, loopback, link-local, CGNAT, multicast,
  *  documentation or unspecified, also when it hides in an IPv6 form. Anything that is not an IP address counts. */
-export function privateAddress(ip: string): boolean {
-  const family = net.isIP(ip);
-  if (family === 4) return blocked.check(ip, 'ipv4');
-  if (family !== 6) return true;
-  const v4 = embeddedV4(ip);
-  if (v4) return privateAddress(v4);
-  return blocked.check(ip, 'ipv6');
-}
+export const privateAddress = (ip: string): boolean => !net.isIP(ip) || blocked(ip);
 
 // --- Fetching ----------------------------------------------------------------------------------------------------
 
