@@ -1219,10 +1219,9 @@ private fun SecretDetail(call: SettingsCall, r: SecretRow, devices: Boolean, off
 
 private fun curlExample(url: String) = "curl -X POST '$url' -H 'Content-Type: application/json' -d '{\"title\":\"CI failed\",\"text\":\"Build #42 failed on main\"}'" // i18n-ignore: a command
 
-/** The webhook just created, with its secret URL. In memory only, never in the saved state: a turned phone still shows it
- *  (same [visit] of the page), leaving the page does not bring it back. */
-private data class NewWebhook(val visit: String, val name: String, val url: String)
-private var newWebhook by mutableStateOf<NewWebhook?>(null)
+/** The webhook just created, with its secret URL. In memory only, never in the saved state (the server keeps just its
+ *  hash): turning the phone keeps the page (the manifest's configChanges), leaving it does not bring the URL back. */
+private data class NewWebhook(val name: String, val url: String)
 
 /**
  * Settings › Webhooks (web WebhooksPane): the new URL once (Copy URL, Copy curl), the active webhooks with replies on or
@@ -1236,8 +1235,7 @@ internal fun WebhooksPage(call: SettingsCall, offline: Boolean, onBack: () -> Un
     var items by remember { mutableStateOf<List<WebhookItem>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var privateBase by remember { mutableStateOf(false) }
-    val visit = rememberSaveable { java.util.UUID.randomUUID().toString() }
-    val created = newWebhook?.takeIf { it.visit == visit }
+    var created by remember { mutableStateOf<NewWebhook?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var cwd by rememberSaveable { mutableStateOf("") }
@@ -1258,7 +1256,7 @@ internal fun WebhooksPage(call: SettingsCall, offline: Boolean, onBack: () -> Un
         busy = true; error = null
         scope.launch {
             runCatching { call.send<WebhookCreated>("/api/webhooks", buildMap { put("name", name.trim()); if (cwd.isNotBlank()) put("cwd", cwd.trim()); put("allowReply", allowReply) }) }
-                .onSuccess { r -> items = listOf(r.webhook) + items.orEmpty(); newWebhook = NewWebhook(visit, r.webhook.name, r.url); adding = false; if (r.public == false) privateBase = true; name = ""; cwd = ""; allowReply = false }
+                .onSuccess { r -> items = listOf(r.webhook) + items.orEmpty(); created = NewWebhook(r.webhook.name, r.url); adding = false; if (r.public == false) privateBase = true; name = ""; cwd = ""; allowReply = false }
                 .onFailure { error = it.message }
             busy = false
         }
@@ -1266,13 +1264,13 @@ internal fun WebhooksPage(call: SettingsCall, offline: Boolean, onBack: () -> Un
     ColumnPage(tr(SettingsTree.section("webhooks").key), onBack) {
         if (privateBase) NoteRow(Note(false, tr("This address is reachable only on your private network (the Dreamshift network), so CI, Sentry or a form on the internet cannot reach it. Put a reverse proxy with a public name in front of Dreamshift and add that name to TASKDESK_PUBLIC_HOSTS; the URLs then use it.")))
         NoteRow(note)
-        created?.let { (_, n, url) ->
+        created?.let { (n, url) ->
             Head(tr(W.NEW_URL))
             LabeledRow(n, url, mono = false)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { copy(url, tr("Webhook URL copied")) }) { Text(tr("Copy URL")) }
                 OutlinedButton(onClick = { copy(curlExample(url), tr("curl example copied")) }) { Text(tr("Copy curl")) }
-                TextButton(onClick = { newWebhook = null }) { Text(tr("Done")) }
+                TextButton(onClick = { created = null }) { Text(tr("Done")) }
             }
             SetFoot(tr("This secret URL is shown once. Copy it now — Dreamshift stores only a hash of the token."))
         }

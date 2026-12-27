@@ -51,7 +51,11 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:windowSoftInputMode="adjustResize">
+            <!-- Turning the phone, unfolding it or resizing its window keeps the activity: Compose lays the screen out
+                 again from LocalConfiguration, so what the person typed, attached or opened stays everywhere. A hardware
+                 keyboard (PhoneKeys.connected), the theme and the language still restart it. -->
             <!-- Each link below also under the new name, dreamshift:// (DeepLink.kt makes it taskdesk:// for the handlers). The
                  data elements of one filter combine as every scheme with every host, so with one host per filter the second
                  scheme adds exactly dreamshift://<that host> and nothing else. -->

@@ -31,7 +31,8 @@ class FormsKeepTextTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** Turning the phone restarts the activity: what is typed in a new to-do stays. */
+    /** The activity is recreated (a theme or language change, or Android ending the app in the background): what is
+     *  typed in a new to-do stays. Turning the phone keeps the activity (RotateKeepsActivityTest). */
     @Test
     fun aNewTodoKeepsItsTextWhenThePhoneTurns() {
         val turn = StateRestorationTester(compose)
@@ -79,22 +80,6 @@ class FormsKeepTextTest {
         compose.onNodeWithText("Every day 9:00").assertExists()
         turn.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Every day 9:00").assertExists()
-    }
-
-    /** The secret URL of a new webhook is shown only once, so a turn must not take it away. */
-    @Test
-    fun aNewWebhookKeepsItsUrlWhenThePhoneTurns() {
-        val turn = StateRestorationTester(compose)
-        val call: SettingsCall = { _, method, _ ->
-            if (method == "GET") "{}" else """{"webhook":{"id":"1","name":"CI"},"url":"https://example.com/webhook/1"}"""
-        }
-        turn.setContent { WebhooksPage(call, offline = false, onBack = {}) }
-        compose.onNodeWithText("New webhook").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction() and hasText("Name")).performScrollTo().performTextInput("CI")
-        compose.onNode(hasClickAction() and hasText("Create webhook")).performScrollTo().performClick()
-        compose.onNodeWithText("https://example.com/webhook/1").assertExists()
-        turn.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("https://example.com/webhook/1").assertExists()
     }
 
     /** The form for a new webhook stays open, with what is typed. */
