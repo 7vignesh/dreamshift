@@ -17,7 +17,6 @@ import fs from 'node:fs';
 import readline from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 import { can, capsOf, foreignSession, unsupported, type Engine } from './engines.ts';
 import { query, tool, createSdkMcpServer, forkSession, getSessionMessages, type McpServerConfig, type Options, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
@@ -33,7 +32,7 @@ import { jobNameFromPrompt } from '../shared/items/originsummary.ts';
 import { isOwnFlagNotice } from '../shared/items/hiddenrows.ts';
 import type { ItemStatus, Origin } from '../shared/contracts/chatitem.gen.ts';
 import { runningThought, thinkingEvent } from './thinking.ts';
-import { codexJudgeTiming, codexOneShotText, type CodexJudgeTiming } from './codexjudge.ts';
+import { codexOneShotText } from './codexjudge.ts';
 import { AppServerMapper, AppServerUnavailable, appServerThread, codexTransport, serverRequestAnswer, type CodexTurnEvent } from './codexturn.ts';
 import { stepSubOf } from '../web/stepsub.ts';
 import { codexChangeStats, diffStats, toolStats } from './editstats.ts';
@@ -6917,7 +6916,7 @@ function nudgedLast(taskId: string): boolean {
 }
 
 /** One question to the task's provider, no session kept: the orchestrator and the one-line summary use it. */
-async function oneShot(task: Task, o: { system: string; prompt: string; readFiles?: boolean; small?: boolean; maxTurns: number; abort?: AbortController; model?: string; judge?: CodexJudgeTiming }): Promise<string> {
+async function oneShot(task: Task, o: { system: string; prompt: string; readFiles?: boolean; small?: boolean; maxTurns: number; abort?: AbortController; model?: string; judge?: boolean }): Promise<string> {
   const p = providerOf(task);
   const fastModel = async () => (o.small && !o.model ? (await tierModelsFor(p, task.owner ?? null).catch(() => ({ fast: '' }))).fast || undefined : undefined);
   if (engineOf(p) === 'antigravity') return acpOneShot(task, `${o.system}\n\n${o.prompt}`, AGY, o.abort?.signal, { model: o.model ?? (await fastModel()), small: o.small, readFiles: o.readFiles });
@@ -6947,15 +6946,13 @@ async function oneShot(task: Task, o: { system: string; prompt: string; readFile
         sandbox: 'read-only',
       });
       try {
-        o.judge?.starting('app-server');
         const { events } = await as.runStreamed(`${o.system}\n\n${o.prompt}`, { signal: o.abort?.signal });
-        const text = await codexOneShotText(events, 'app-server', o.judge);
+        const text = await codexOneShotText(events, 'app-server');
         void countCodexOneShot(task, p, selected, as.threadId, { small: o.small });
         return text;
       } catch (e) {
         // An app-server that cannot run it: exec below with a fresh unit, on a copy kept young (codexfresh.ts).
         if (!(e instanceof AppServerUnavailable) || as.started) throw e;
-        o.judge?.starting();
         execUnit = `td-judge-${randomUUID().replace(/-/g, '').slice(0, 16)}`;
         if (selected.sharedFrom) await freshBeforeCopy(p, selected.sharedFrom);
       }
@@ -6964,9 +6961,8 @@ async function oneShot(task: Task, o: { system: string; prompt: string; readFile
     const { client, metered } = codexClient(task, p, config, execUnit, false, selected);
     const thread = client.startThread({ model, workingDirectory: task.incognito ? INCOGNITO_HOME : task.cwd, skipGitRepoCheck: true, sandboxMode: 'read-only', approvalPolicy: 'never' });
     if (o.judge) {
-      o.judge.starting('sdk');
       const { events } = await thread.runStreamed(`${o.system}\n\n${o.prompt}`, { signal: o.abort?.signal });
-      const text = await codexOneShotText(events, 'sdk', o.judge);
+      const text = await codexOneShotText(events, 'sdk');
       void countCodexOneShot(task, p, selected, thread.id, { small: o.small, metered });
       return text;
     }
@@ -7227,21 +7223,17 @@ async function judge(task: Task, kind: 'ask' | 'done' | 'stop'): Promise<Decisio
   });
   const stopped = new Promise<never>((_, reject) => abort.signal.addEventListener('abort', () => reject(abort.signal.reason), { once: true }));
   stopped.catch(() => {});
-  let timing: CodexJudgeTiming | undefined;
   // Model selection must also run inside the race. A late lookup must not launch a stopped judge.
   const decide = async () => {
     const p = providerOf(task);
-    if (engineOf(p) === 'codex') timing = codexJudgeTiming();
     const fast = p.kind === 'claude' ? '' : (await tierModelsFor(p, task.owner ?? null).catch(() => ({ fast: '' }))).fast;
     abort.signal.throwIfAborted();
-    timing?.modelReady();
-    return oneShot(task, { system: orchestratorSystem(n), prompt, judge: timing, readFiles: true, maxTurns: 10, abort, model: judgeModel(p.kind, task.model, fast) });
+    return oneShot(task, { system: orchestratorSystem(n), prompt, judge: true, readFiles: true, maxTurns: 10, abort, model: judgeModel(p.kind, task.model, fast) });
   };
   try {
     text = await Promise.race([decide(), timedOut, stopped]);
   } catch (err) {
     if (err instanceof JudgeTimeout) {
-      if (timing) console.warn(`[${task.id}] Codex judge timed out ${JSON.stringify({ kind, ...timing.snapshot() })}`);
       return { action: 'escalate', message: '', reason: `The orchestrator did not decide within ${Math.round(JUDGE_TIMEOUT_MS / 1000)} s, so the chat waits for you.` };
     }
     if (abort.signal.aborted) return { action: 'escalate', message: '', reason: 'Stopped while the orchestrator was deciding.' };
@@ -9121,10 +9113,9 @@ export async function gated(t: Task, job: WorkflowJob, check = runGate, launch =
   const result = await check(job.gate!, t.cwd, owner, t.id, undefined, job.id);
   const now = getTask(t.id);
   const current = now?.workflow?.jobs.find((j) => j.id === job.id);
-  // A pause, deletion or schedule edit can land while the old gate is still running.
-  if (!now || !current || current.paused || current.cron !== job.cron || current.tz !== job.tz ||
-    current.gate !== job.gate || current.prompt !== job.prompt || current.fresh !== job.fresh ||
-    current.model !== job.model || !isDeepStrictEqual(current.connectors, job.connectors)) return;
+  // A pause, deletion or a new gate can land while the old gate is still running: its answer no longer counts. Any other
+  // edit is fine: the run starts with the job as it is now (`current`).
+  if (!now || !current || current.paused || current.gate !== job.gate) return;
   // Its place could not be reached (the computer is offline, SSH failed): no run this time and no check counted. A run
   // could not start there either, and a gate that could not look must not start a paid run.
   if (result.unreachable) {

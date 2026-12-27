@@ -150,22 +150,16 @@ test('an empty Codex retry cannot continue the task from an interrupted judge re
   assert.equal(store.getTask(task.id)!.autoTurns, 0);
 });
 
-test('a Codex judge timeout after turn.completed logs the stage and timings without content', async (t) => {
+test('a Codex judge whose CLI never exits after turn.completed times out: the chat waits for the person', async (t) => {
   const hold = path.join(log, 'hold-exit');
   fs.writeFileSync(hold, '');
   t.after(() => fs.rmSync(hold, { force: true }));
-  const warnings = t.mock.method(console, 'warn', () => {});
-  const task = store.createTask({ prompt: 'private-prompt', cwd: work, model: '', provider: 'codex', owner: 'sam' });
+  const task = store.createTask({ prompt: 'p', cwd: work, model: '', provider: 'codex', owner: 'sam' });
   store.updateTask(task.id, { lastMode: 'continue' });
   assert.equal(await orchestrate(task.id, 'done'), null);
-  const prefix = `[${task.id}] Codex judge timed out `;
-  const lines = warnings.mock.calls.map((c) => String(c.arguments[0])).filter((s) => s.startsWith(prefix));
-  assert.equal(lines.length, 1);
-  assert.doesNotMatch(lines[0], /private-/);
-  const d = JSON.parse(lines[0].slice(prefix.length));
-  assert.equal(d.stage, 'after_turn');
-  assert.equal(d.lastEvent, 'turn.completed');
-  assert.ok(d.firstMessageMs <= d.turnCompletedMs && d.turnCompletedMs <= d.elapsedMs);
+  const note = store.getEvents(task.id).find((e) => e.kind === 'orchestrator');
+  assert.equal(note?.action, 'escalate');
+  assert.match(String(note?.reason), /did not decide within/);
 });
 
 for (const call of ['orchestrator', 'small call'] as const) test(`AI cost counts each model call of a Codex one-shot (${call})`, async (t) => {

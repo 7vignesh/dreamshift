@@ -321,7 +321,7 @@ test('runGate: a timed-out pipeline ends as a whole and does not keep the caller
   assert.ok(Date.now() - t0 < 5_000);
 });
 
-test('a pending gate cannot start a paused, deleted or reconfigured routine', async () => {
+test('a pending gate cannot start a paused or deleted routine, or one with a new gate; other edits start it as it is now', async () => {
   const { gated } = await import('./runner.ts');
   const job = { id: 'one', cron: '0 9 * * *', prompt: 'check', gate: 'true', nextRunAt: 1 };
   for (const edit of [null, { paused: 1 }, { prompt: 'changed' }, { gate: 'false' }, { cron: '0 10 * * *' }, { title: 'renamed' }, {}]) {
@@ -334,9 +334,9 @@ test('a pending gate cannot start a paused, deleted or reconfigured routine', as
     store.updateTask(task.id, { workflow: { jobs: edit ? [{ ...job, ...edit }] : [] } });
     finish(r(0));
     await checking;
-    const shouldLaunch = edit !== null && Object.keys(edit).every((key) => key === 'title');
+    const shouldLaunch = edit !== null && !('paused' in edit) && !('gate' in edit);
     assert.equal(launches.length, shouldLaunch ? 1 : 0, JSON.stringify(edit));
-    if (shouldLaunch) assert.equal(launches[0].title, edit?.title);
+    if (shouldLaunch) assert.deepEqual(launches[0], { ...job, ...edit }, 'it starts as the job is now');
     store.deleteTask(task.id);
   }
 });
