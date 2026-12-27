@@ -81,7 +81,7 @@ import { QUICK_EMOJI, reactionChips, toggleReaction, type Reaction } from "./rea
 import { getLang, serverText, uiLocale, translate, useT, useTN, whenAt } from "./i18n.ts";
 import { citedEvent, repliesTo, splitCite } from "./cite.ts";
 import { SLASH_RUN, SlashMenu, type SlashRunDetail } from "./SlashMenu.tsx";
-import { isAgentCommand, matchSlash, slashAction, slashList, slashQuery, type Slash } from "./slash.ts";
+import { commandText, isAgentCommand, matchSlash, slashAction, slashList, slashQuery, type Slash } from "./slash.ts";
 import { cardTarget, clearCardTarget, registerDraft, useCardTarget } from "./cardtarget.ts";
 import { DROP_QUOTE, QUOTE_MSG, QUOTE_SELECTION, excerptOf, isQuotable, sourceOf, splitQuote, whoOf, withQuote, type Quote } from "./quote.ts";
 
@@ -2605,7 +2605,8 @@ export const Chat = memo(function Chat(props: {
     // A command for the agent's Claude Code runs only between turns and answers no card.
     const command = isAgentCommand(draft.trim(), task.commands);
     if (command && task.busy) return flashNote(tr("The agent is working: send the command when it is done"));
-    const typed = withQuote(draft.trim(), quote);
+    // A command typed with a Chinese or Japanese keyboard ("／ｃｏｍｐａｃｔ") goes with its name in ASCII, as Claude Code reads it.
+    const typed = withQuote(command ? commandText(draft.trim()) : draft.trim(), quote);
     // Sending keeps the reply box open and focused, so the next message can follow at once; esc leaves it. A reply that
     // decides a waiting task closes it instead (App's `decided`), so → (Next task) and the other keys work at once.
     keepComposing();

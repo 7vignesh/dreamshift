@@ -37,6 +37,7 @@ import { getSettings, type Language } from './settings.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 import { urlChar } from '../web/urlfind.ts';
+import { plainInput } from '../web/textin.ts';
 
 export type ChannelId = 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'email' | 'imessage';
 export const CHANNEL_IDS: ChannelId[] = ['whatsapp', 'telegram', 'slack', 'discord', 'email', 'imessage'];
@@ -263,7 +264,7 @@ export function botTaken<C>(st: { people(): string[]; read(p: string | null): C 
 
 /** The person a code in this text links on this messenger (and forgets the code), else null. */
 export function claimCode(id: ChannelId, owner: string | null, text: string, now = Date.now()): boolean {
-  const code = /\bTD-[0-9A-F]{8}\b/i.exec(text)?.[0]?.toUpperCase();
+  const code = /\bTD-[0-9A-F]{8}\b/i.exec(plainInput(text))?.[0]?.toUpperCase();
   const c = code ? codes.get(code) : undefined;
   if (!c || c.channel !== id || c.until < now || c.person !== owner) return false;
   codes.delete(code!);
@@ -448,10 +449,9 @@ type DoneEv = Extract<ChatEvent, { kind: 'done' }>;
 /** Numbers the person typed as a pick: "2", "1, 3", "1 und 3", "1 y 3", "1 et 3" → [1, 3] (1-based), within 1..n; else null.
  *  The word between them is "and" in each of the app's languages. */
 export function picks(text: string, n: number): number[] | null {
-  // A full-width digit or comma, as a Japanese or Chinese keyboard types it ("２", "1，3"), is the same number (NFKC).
-  // Their list comma and full stop ("1、3。") stay as they are in NFKC, so the pattern names them.
-  const t = text.normalize('NFKC').trim();
-  if (!/^\d{1,2}(\s*(,|、|\+|&|and|und|y|et|\s)\s*\d{1,2})*[.。]?$/i.test(t)) return null;
+  // As a Japanese or Chinese keyboard types it ("２", "1，3", "1、3。") it is the same pick (web/textin.ts).
+  const t = plainInput(text).trim();
+  if (!/^\d{1,2}(\s*(,|\+|&|and|und|y|et|\s)\s*\d{1,2})*\.?$/i.test(t)) return null;
   const nums = [...new Set((t.match(/\d+/g) ?? []).map(Number))];
   return nums.length && nums.every((x) => x >= 1 && x <= n) ? nums : null;
 }
@@ -793,8 +793,8 @@ export async function deliver(person: string | null, text: string, voice?: strin
   const st = chatState(person);
   const live = (t: Task | undefined): t is Task => !!t && (person === null || t.owner === person);
   const task = st.taskId ? getTask(st.taskId) : undefined;
-  // The whole message is the command ("/new", Telegram's "/new@my_bot"); "/new idea: …" is a message.
-  const cmd = !voice ? COMMANDS[own.trim().toLowerCase().replace(/@\w+$/, '')] : undefined;
+  // The whole message is the command ("/new", Telegram's "/new@my_bot", "／ｓｔｏｐ" from a CJK keyboard); "/new idea: …" is a message.
+  const cmd = !voice ? COMMANDS[plainInput(own).trim().toLowerCase().replace(/@\w+$/, '')] : undefined;
   if (cmd === 'help') return say(person, `${ownWords(person, 'Write or speak to me like in any chat. Numbers answer my questions and pick next steps.')}\n${ownWords(person, channel(ch)?.commands ?? '/new: start a fresh chat\n/stop: stop what I am doing')}`);
   if (cmd === 'new') {
     newChat(person);

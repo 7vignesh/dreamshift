@@ -224,6 +224,8 @@ targets:
         buildPhase: resources
       - path: ../web/csvtext.cases.json  # the to-do import's file text (CsvText.swift), the same cases as web/csvtext.test.ts
         buildPhase: resources
+      - path: ../web/textin.cases.json  # typed text as the app reads it (TextIn.swift), the same cases as web/textin.test.ts
+        buildPhase: resources
       - path: ../web/demo.json  # DemoTests: the demo shows exactly these sample tasks
         buildPhase: resources
       - path: ../web/connection.cases.json  # the request rule, the same cases as Android's ConnectionRulesTest

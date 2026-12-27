@@ -1,4 +1,5 @@
 import { instantOf, wallOf } from './wallclock.ts';
+import { plainInput } from './textin.ts';
 
 const DAY = 86_400_000;
 
@@ -193,7 +194,8 @@ function hourAfterPart(clock: NonNullable<ReturnType<typeof readClock>>, partHou
 
 /** Recognize the words without consulting today's date, the system clock or a time zone. */
 export function readReminder(text: string): Reminder | null {
-  let s = text.trim();
+  // "＋２ｈ", "９：３０", "１７．３０" from a Chinese or Japanese keyboard read like their ASCII form (textin.ts).
+  let s = plainInput(text).trim();
   if (!s) return null;
   if (s.startsWith('+')) {
     const plus = s.match(/^\+\s*(\d+(?:\.\d+)?)\s*(m|min|h|d|w)$/i);

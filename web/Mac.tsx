@@ -23,6 +23,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./component
 import { Label } from "./components/ui/label.tsx";
 import { SetGroup, SetRow, SetSwitch } from "./Settings.tsx";
 import { LiveAccesses } from "./LiveAccess.tsx";
+import { plainInput } from "./textin.ts";
 
 /** A paired computer's platform as an icon before its name, its word in the tooltip (translated at render). */
 const PLATFORM_ICON: Record<"mac" | "windows" | "linux", ReactNode> = { mac: <I.apple />, windows: <I.windows />, linux: <I.monitor /> };
@@ -1249,7 +1250,7 @@ function UseMacRow({ cw }: { cw: string }) {
                   inputMode="numeric"
                   aria-label={tr("Chats on my {cw} at once", { cw: tr(cw) })}
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value.replace(/\D+/g, "").slice(0, 3))}
+                  onChange={(e) => setDraft(plainInput(e.target.value).replace(/\D+/g, "").slice(0, 3))}
                   onBlur={commitDraft}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();

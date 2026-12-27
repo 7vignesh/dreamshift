@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isAgentCommand, matchSlash, parseSlash, shownCommands, slashAction, slashList, slashQuery } from "./slash.ts";
+import { commandText, isAgentCommand, matchSlash, parseSlash, shownCommands, slashAction, slashList, slashQuery } from "./slash.ts";
 
 const session = shownCommands(
   [
@@ -48,6 +48,11 @@ test("sending: a mapped command runs in Dreamshift; /compact with instructions a
   const list = slashList(session);
   assert.deepEqual(parseSlash("/review 123"), { name: "review", args: "123" });
   assert.equal(parseSlash("no command"), null);
+  // A Chinese or Japanese keyboard's full-width name is the same command; its arguments stay as typed.
+  assert.deepEqual(parseSlash("／ｒｅｖｉｅｗ １２３"), { name: "review", args: "１２３" });
+  assert.equal(commandText("／ｃｏｍｐａｃｔ 要点，保留"), "/compact 要点，保留");
+  assert.equal(commandText("不是命令／ｘ"), "不是命令／ｘ");
+  assert.equal(slashAction("／ｍｏｄｅｌ", list)?.slash.name, "model");
   assert.equal(slashAction("/model", list)?.slash.name, "model");
   assert.equal(slashAction("/Model", list)?.slash.name, "model");
   assert.equal(slashAction("/cost", list)?.slash.name, "usage");

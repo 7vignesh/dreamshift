@@ -24,6 +24,7 @@ import { personZone } from './cronzone.ts';
 import { wallOf } from '../web/wallclock.ts';
 import { clip } from '../web/imagerefs.ts';
 import { csvSeparator } from './csvsep.ts';
+import { plainInput } from '../web/textin.ts';
 
 export type ImportResult = { added: number; updated: number; skipped: number; groups: string[] };
 
@@ -409,7 +410,8 @@ export function csvColumns(header: string[]): Partial<Record<CsvField, number[]>
 }
 
 /** A status or priority cell as the tables below write it: lower case, straight apostrophe, `_` and `-` as spaces. */
-const cellKey = (s: string) => s.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/[\s_-]+/g, ' ');
+// Full-width letters and digits from a Chinese or Japanese spreadsheet read as ASCII (web/textin.ts).
+const cellKey = (s: string) => plainInput(s).trim().toLowerCase().replace(/[’‘]/g, "'").replace(/[\s_-]+/g, ' ');
 
 /** The standard statuses Jira, Linear, Asana, ClickUp, Trello, Notion and GitHub Projects export → ours. A team's own
  *  status names are not guessed: anything else is To do. */
@@ -459,7 +461,7 @@ const NUMERIC_DATE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{2,4})/;
 export function dayFirstDates(cells: string[]): boolean {
   let dayFirst = false;
   for (const cell of cells) {
-    const match = NUMERIC_DATE.exec(cell.trim());
+    const match = NUMERIC_DATE.exec(plainInput(cell).trim());
     if (!match) continue;
     const [first, second, year] = [match[1], match[3], match[4]].map(Number);
     // Only a real date can decide the order. A valid US date still wins in a mixed column.
@@ -504,7 +506,8 @@ function writtenDay(v: string, dayFirst: boolean): string | null {
  *  "Dec 16, 2026 11:30 PM EST") and a Unix time in ms or s (ClickUp's Due Date and Date Created) give the day that
  *  instant is in `tz` (the person's zone, personZone; the service's own without one). Null for anything else. */
 export function csvDate(s: string, dayFirst = false, tz?: string | null): string | null {
-  const v = s.trim();
+  // "２０２６－１２－１６" from a Chinese or Japanese spreadsheet reads like its ASCII form (web/textin.ts).
+  const v = plainInput(s).trim();
   if (/^\d{10}(?:\d{3})?$/.test(v)) {
     // ClickUp keeps a day without a time at 4:00 where the person set it: in UTC that is still the day before for
     // anyone more than 4 hours east, so a server reads the day in the person's zone (#4696).

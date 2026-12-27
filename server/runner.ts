@@ -47,7 +47,7 @@ import { streamedLine, type Streamed } from './streamed.ts';
 import { afterRun, doneBackToWorkflows, FAIL_PAUSE, gateDecision, gateFailure, gateResult, isFailedEnd, isQuietEnd, jobConnectors, quietLineToHide, limitServers, quietNote, runGate, statePath, legacyStatePath, workflowEnd } from './schedgate.ts';
 import { jobLast } from './worklist.ts';
 import { downloadProfile, uploadCopyName, uploadPaths } from './uploadpaths.ts';
-import { isAgentCommand, shownCommands, type SessionCommand } from '../web/slash.ts';
+import { commandText, isAgentCommand, shownCommands, type SessionCommand } from '../web/slash.ts';
 import { movesOn } from '../web/dock.ts';
 import { type AskEv, answerNote, cardBeforeAnswer, cardWithoutText, closedNote, asksQuestion, leftNote, stateBefore } from './asks.ts';
 import { isPagedAnswer } from '../web/multiask.ts';
@@ -1960,7 +1960,8 @@ function agentWords(task: Task, agentText: string, by: UserBy, from: string | nu
   const isCommand = !incog && !teammate && by === 'person' && explain === undefined && isAgentCommand(agentText, task.commands);
   const command = isCommand && runsNow;
   if (isCommand && !command) agentText = `[Dreamshift: ${from ? personName(from) : ownerName(task)} sent this slash command while you worked. It runs only as a message of its own between turns, so it did not run; they can send it again when you are done.]\n${agentText}`;
-  if (incog || command) return { text: agentText, command };
+  if (command) return { text: commandText(agentText), command };
+  if (incog) return { text: agentText, command };
   const words = teammate ? `[${personName(from)} wrote this, not ${ownerName(task)}: ${personName(from)} works with ${ownerName(task)} on this Dreamshift.]\n${agentText}` : agentText;
   return { text: words + (explain ?? ''), command };
 }

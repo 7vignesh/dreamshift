@@ -50,6 +50,7 @@ import { record, undoable } from "./undo.ts";
 import { safeHref } from "./links.ts";
 import { STATUS_LABEL, type WorkStatus } from "./worklist.ts";
 import { WORK_EVENT, type WorkEvent } from "./WorkList.tsx";
+import { parseNumber } from "./textin.ts";
 
 type BotDetailsProps = {
   task: Task;
@@ -1168,8 +1169,9 @@ function AiLimitView({
   const subPct = stats?.aiSubPct ?? 0;
   const paidUsd = stats?.aiPaid ?? 0;
 
-  const parsedPct = Math.round(Number(pctVal));
-  const parsedUsd = Math.round(Number(usdVal) * 100) / 100;
+  // Full-width digits from a Chinese or Japanese keyboard count too (textin.ts).
+  const parsedPct = Math.round(parseNumber(pctVal) ?? NaN);
+  const parsedUsd = Math.round((parseNumber(usdVal) ?? NaN) * 100) / 100;
   const validPct = Number.isFinite(parsedPct) && parsedPct >= 1 && parsedPct <= 100;
   const validUsd = Number.isFinite(parsedUsd) && parsedUsd > 0 && parsedUsd <= 100_000;
 

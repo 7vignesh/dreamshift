@@ -1,0 +1,38 @@
+{
+  "_": "Typed text as the app reads it (web/textin.ts). Run by web/textin.test.ts, iOS TextInTests and Android TextInTest; change them together.",
+  "plain": [
+    { "in": "１２３", "out": "123", "why": "full-width digits" },
+    { "in": "ＡＢＣｄｅｆ", "out": "ABCdef", "why": "full-width letters" },
+    { "in": "１，３", "out": "1,3", "why": "full-width comma" },
+    { "in": "1、3。", "out": "1,3.", "why": "list comma and full stop" },
+    { "in": "／ｓｔｏｐ", "out": "/stop", "why": "full-width slash and letters" },
+    { "in": "＠；：！？", "out": "@;:!?", "why": "full-width signs" },
+    { "in": "＋２ｈ", "out": "+2h", "why": "a reminder" },
+    { "in": "９：３０", "out": "9:30", "why": "full-width colon" },
+    { "in": "１７．３０", "out": "17.30", "why": "full-width full stop" },
+    { "in": "明日　9:30", "out": "明日 9:30", "why": "the ideographic space" },
+    { "in": "ABCDーEFGHーJKMN", "out": "ABCD-EFGH-JKMN", "why": "long vowel mark between ASCII signs" },
+    { "in": "ＡＢＣＤーＥＦＧＨ", "out": "ABCD-EFGH", "why": "and between full-width ones" },
+    { "in": "ラーメン", "out": "ラーメン", "why": "the long vowel mark in a word stays" },
+    { "in": "ｶﾀｶﾅ", "out": "カタカナ", "why": "half-width katakana" },
+    { "in": "ｰ", "out": "ー", "why": "a lone half-width long vowel mark is the long vowel mark" },
+    { "in": "｡､", "out": ".,", "why": "half-width full stop and list comma" },
+    { "in": "①", "out": "1", "why": "a circled number reads as its number" },
+    { "in": "你好，世界", "out": "你好,世界", "why": "Chinese text keeps its letters" },
+    { "in": "안녕하세요", "out": "안녕하세요", "why": "Hangul syllables stay" },
+    { "in": "plain text", "out": "plain text", "why": "ASCII stays" }
+  ],
+  "number": [
+    { "in": "80", "out": 80 },
+    { "in": "８０", "out": 80 },
+    { "in": " 12.5 ", "out": 12.5 },
+    { "in": "１２．５", "out": 12.5 },
+    { "in": "-3", "out": -3 },
+    { "in": ".5", "out": 0.5 },
+    { "in": "1,5", "out": null },
+    { "in": "1e3", "out": null },
+    { "in": "", "out": null },
+    { "in": "abc", "out": null },
+    { "in": "8 0", "out": null }
+  ]
+}

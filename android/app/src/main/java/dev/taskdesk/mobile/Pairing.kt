@@ -172,9 +172,10 @@ object PairCode {
 
     data class Address(val host: String, val port: Int)
 
-    /** With or without dashes and spaces, any case, O for 0 and I or L for 1: the 12 signs, or null. */
+    /** With or without dashes and spaces, any case, O for 0 and I or L for 1, full-width or with the Japanese long vowel
+     *  mark as a dash (TextIn): the 12 signs, or null. */
     fun normalize(text: String): String? {
-        val s = text.uppercase().replace(Regex("[\\s\\-_.·–—]"), "").replace('O', '0').replace('I', '1').replace('L', '1')
+        val s = TextIn.plain(text).uppercase().replace(Regex("[\\s\\-_.·–—]"), "").replace('O', '0').replace('I', '1').replace('L', '1')
         return if (s.length == LENGTH && s.all { it in ALPHABET }) s else null
     }
 

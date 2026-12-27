@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { endProcess } from './capout.ts';
 import { type CodexAuth, isTokenRefresh, loginParams, tokenRefreshAnswer } from './codexauth.ts';
+import { commandText } from '../web/slash.ts';
 
 export type ContextUsage = { used: number; capacity: number };
 
@@ -17,7 +18,7 @@ export function codexUsage(params: Record<string, unknown> | undefined, threadId
 /** A manual compaction the person asked for: `/compact`, alone or with instructions after it (what to keep). null: a
  *  plain message ("/compacting is slow" is not a command). */
 export function compactRequest(message: string): { instructions: string } | null {
-  const m = message.trim().match(/^\/compact(?:\s+([\s\S]*))?$/i);
+  const m = commandText(message).trim().match(/^\/compact(?:\s+([\s\S]*))?$/i);
   return m ? { instructions: (m[1] ?? '').trim() } : null;
 }
 

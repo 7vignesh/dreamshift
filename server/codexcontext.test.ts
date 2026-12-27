@@ -76,6 +76,7 @@ test('rewinds only when Codex confirms the native history replacement', async ()
 test('/compact with or without instructions is a compaction; other text stays a message', () => {
   assert.deepEqual(compactRequest('/compact'), { instructions: '' });
   assert.deepEqual(compactRequest('/COMPACT'), { instructions: '' });
+  assert.deepEqual(compactRequest('／ｃｏｍｐａｃｔ 保留决定'), { instructions: '保留决定' });
   assert.deepEqual(compactRequest('  /compact  '), { instructions: '' });
   assert.deepEqual(compactRequest('/compact keep the API decisions'), { instructions: 'keep the API decisions' });
   assert.deepEqual(compactRequest('/COMPACT keep the API decisions'), { instructions: 'keep the API decisions' });

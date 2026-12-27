@@ -252,6 +252,8 @@ test('Dreamshift’s own replies in the chat follow the person’s language: a c
   saveSettings({ language: 'de' }, null);
   try {
     await ch.inbound(null, 'email', { text: '/help' });
+    // As a Chinese or Japanese keyboard types it: the same command (web/textin.ts).
+    await ch.inbound(null, 'email', { text: '／ｈｅｌｐ' });
     await ch.inbound(null, 'email', { text: '1', pick: true, card: closed.id });
     await ch.notifyChat(null, chatText([{ kind: 'connector', id: 'connector:files', name: 'files', reason: 'Not signed in' }]));
   } finally {
@@ -260,6 +262,7 @@ test('Dreamshift’s own replies in the chat follow the person’s language: a c
   assert.deepEqual(
     sent.map((m) => m.parts.join('\n')),
     [
+      'Schreib oder sprich mit mir wie in jedem Chat. Mit Zahlen beantwortest du meine Fragen und wählst nächste Schritte.\n/new: einen neuen Chat starten\n/stop: stoppen, was ich gerade tue',
       'Schreib oder sprich mit mir wie in jedem Chat. Mit Zahlen beantwortest du meine Fragen und wählst nächste Schritte.\n/new: einen neuen Chat starten\n/stop: stoppen, was ich gerade tue',
       'Diese Frage ist schon geschlossen.',
       '🔑 files: Nicht angemeldet. Melde dich unter Einstellungen › Konnektoren erneut an.',

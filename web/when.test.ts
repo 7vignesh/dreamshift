@@ -25,6 +25,14 @@ test('relative times, also written out (like Superhuman)', () => {
   assert.equal(suggestWhen('in a few days', NOW)[0]?.at, NOW + 72 * H);
 });
 
+test('as a Chinese or Japanese keyboard types it: full-width digits, signs and the ideographic space (textin.ts)', () => {
+  assert.equal(parseWhen('＋２ｈ', NOW), NOW + 2 * H);
+  assert.equal(parseWhen('３ｈ', NOW), NOW + 3 * H);
+  assert.equal(parseWhen('2 days　9am', NOW), d(2026, 11, 22, 9));
+  assert.equal(parseWhen('2 days ９：００', NOW), parseWhen('2 days 9:00', NOW));
+  assert.equal(parseWhen('2 days １７．３０', NOW), parseWhen('2 days 17.30', NOW));
+});
+
 test('hours and minutes together, and half hours', () => {
   for (const s of ['1h 30m', 'in 1h30m', '1 hour 30 minutes', '1 hour and 30 minutes', '1 std 30 min', 'an hour and a half', 'in an hour and a half'])
     assert.equal(parseWhen(s, NOW), NOW + 1.5 * H, s);

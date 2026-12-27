@@ -4,6 +4,7 @@
 // for the invite link behind the code (server/paircodes.ts) and pairs with it as if it had scanned it.
 // The rules here are shared: the server and the web make and show the code, the Android app (PairCode in Pairing.kt)
 // reads what the person typed; both run web/paircode.cases.json (web/paircode.test.ts, PairCodeTest).
+import { plainInput } from "./textin.ts";
 
 /** Crockford's base32: no I, L, O or U, so nothing reads as another sign. 12 signs are 60 random bits. */
 export const PAIR_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -19,7 +20,8 @@ export function makeCode(random: (n: number) => Uint8Array): string {
 /** What the person typed as the code: with or without dashes and spaces, any case, O for 0 and I or L for 1. The
  *  12 signs, or null. */
 export function normalizeCode(text: string): string | null {
-  const s = text
+  // Full-width signs and the Japanese long vowel mark as a dash, as a Japanese or Chinese keyboard types them (textin.ts).
+  const s = plainInput(text)
     .toUpperCase()
     .replace(/[\s\-_.·–—]/g, '')
     .replace(/O/g, '0')
