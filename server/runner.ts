@@ -2949,14 +2949,22 @@ function firstUnread(run: Run, started: boolean): Pushed[] {
   return first;
 }
 
-/** Takes every message a stopped turn's engine did not read, to wait for the next turn. Claude Code's (and the other
- *  engines') own first message is the turn's, not a queued one: it is not sent again, only the messages it carried
- *  (`Run.waited`). The own loop's whole message waits, as after an error (firstUnread). */
+/** Takes every message a stopped turn's engine did not read, to wait for the next turn. Once the engine started,
+ *  Claude Code's (and the other engines') own first message is the turn's, not a queued one: it is not sent again,
+ *  only the messages it carried (`Run.waited`). Before the engine started (`!run.engineAt`), no session has it, so it
+ *  waits too (without Dreamshift's own notes). The own loop's whole message waits, as after an error (firstUnread). */
 function takeLeft(run: Run): Pushed[] {
   // Claude Code's first message is in the inbox until it is read, or until a drain moves it whole to the task's queue.
   const unreadFirst = run.firstUuid ? run.inbox.unread.has(run.firstUuid) : !run.outcome.read;
-  const first = run.loopMessage ? firstUnread(run, true) : unreadFirst ? (run.waited ?? []) : [];
+  const first = run.loopMessage
+    ? firstUnread(run, true)
+    : !run.engineAt && run.first
+      ? (run.first.keep ?? [run.first]).filter((p) => !p.note)
+      : unreadFirst
+        ? (run.waited ?? [])
+        : [];
   const left = [...first, ...run.inbox.left(run.firstUuid ?? undefined)];
+  if (!run.engineAt) run.first = undefined; // a second Stop or drain must not take it again
   run.waited = undefined; // a second Stop must not take them again
   run.inbox.unread.clear();
   run.inbox.late.length = 0;
@@ -8112,6 +8120,7 @@ async function park(taskId: string, run: Run): Promise<void> {
   run.parked = true;
   const t = getTask(taskId);
   const first = !run.engineAt && run.first ? (run.first.keep ?? [run.first]) : [];
+  if (first.length) run.first = run.waited = undefined;
   const pending = [...first, ...run.inbox.left()];
   if (t) updateTask(taskId, { busy: true, queue: [...t.queue, ...pending.map((p) => ({ text: p.text, mode: run.mode, evIds: p.evIds }))] });
   run.inbox.settle();

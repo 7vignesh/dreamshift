@@ -150,7 +150,10 @@ n=0
 while [ $# -gt 0 ] && [ "$1" != -- ]; do [ "$1" = --secrets ] && n=$2; shift; done
 for ((i = 0; i < n; i++)); do IFS= read -r line; done
 # A script as the person (the code snapshot before a turn, gitsnap.ts): plain bash.
-if [ "$mode" = pty ]; then [ "$1" = -- ] && shift; exec bash "$@"; fi
+if [ "$mode" = pty ]; then
+  if [ -e "$L/hold-pty" ]; then touch "$L/pty-started"; while [ -e "$L/hold-pty" ]; do sleep 0.05; done; fi
+  [ "$1" = -- ] && shift; exec bash "$@"
+fi
 if [ "$mode" = codex ]; then
   k=$(ls "$L" | grep -c "^$unit\\.codex\\.[0-9]*\\.start$")
   touch "$L/$unit.codex.$k.start"
@@ -584,4 +587,30 @@ describe('Stop while Dreamshift looks for another subscription', () => {
         fs.writeFileSync(path.join(data, 'providers.json'), prevProviders);
       }
     });
+});
+
+// #8168: Stop while Dreamshift still prepares the turn (before the engine starts) keeps the turn's message queued.
+test('codex: Stop before the engine starts keeps the message queued for the next turn', async () => {
+  const t = store.createTask({ prompt: 'p', cwd: work, model: '', provider: 'codex-test', owner: 'sam', createdBy: { kind: 'person', person: 'sam' } });
+  store.updateTask(t.id, { sessionId: 'th-existing', sessionProvider: 'codex-test' });
+  const unit = unitForTask(t.id);
+  const hold = path.join(log, 'hold-pty'), started = path.join(log, 'pty-started');
+  fs.rmSync(started, { force: true });
+  fs.writeFileSync(hold, '');
+  try {
+    void send(t.id, 'do X first', 'continue', 'person', undefined, SAM);
+    await until('the snapshot before the turn started', () => fs.existsSync(started));
+    stop(t.id);
+    fs.rmSync(hold, { force: true });
+    await until('the stopped turn settled', () => !isRunning(t.id) && stoppedRows(t.id) === 1);
+    assert.equal(sessions('codex', unit), 0, 'the engine never started');
+    assert.equal(userEv(t.id, 'do X first')?.queued, true, 'the stopped message stays Queued');
+    void send(t.id, 'go on', 'continue', 'person', undefined, SAM);
+    await until('Codex read the next turn', () => reads('codex', unit, 0).length > 0);
+    assert.equal(reads('codex', unit, 0)[0], 'do X first\n\ngo on');
+  } finally {
+    fs.rmSync(hold, { force: true });
+    stop(t.id);
+    await until('no turn runs', () => !isRunning(t.id));
+  }
 });
