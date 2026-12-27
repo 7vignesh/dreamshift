@@ -708,4 +708,8 @@ export const FR_SERVER: Record<string, string> = {
   "{who}'s message waits for {owner}'s OK": "Le message de {who} attend l'accord de {owner}",
   "{owner} allowed {who}'s message": "{owner} a autorisé le message de {who}",
   "{owner} declined {who}'s message": "{owner} a refusé le message de {who}",
+  "Claude trains on your chats only if you allowed it. Check “Model Improvement” in your Claude privacy settings.": "Claude n’entraîne ses modèles sur tes chats que si tu l’as autorisé. Vérifie « Model Improvement » dans tes paramètres de confidentialité Claude.",
+  "Personal ChatGPT plans train on your chats unless you turn off “Improve the model for everyone” in ChatGPT › Settings › Data controls. An OpenAI API key is never used for training.": "Les forfaits ChatGPT personnels entraînent leurs modèles sur tes chats tant que tu ne désactives pas « Improve the model for everyone » dans ChatGPT › Settings › Data controls. Une clé d’API OpenAI n’est jamais utilisée pour l’entraînement.",
+  "Turn off data collection in the Settings panel of Antigravity.": "Désactive la collecte de données dans les paramètres d’Antigravity.",
+  "Dreamshift’s own agent loop only uses providers that do not collect your data. For Claude Code on OpenRouter, turn off training in your OpenRouter privacy settings.": "La boucle d’agent de Dreamshift n’utilise que des fournisseurs qui ne collectent pas tes données. Pour Claude Code sur OpenRouter, désactive l’entraînement dans tes paramètres de confidentialité OpenRouter.",
 };

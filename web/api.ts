@@ -372,7 +372,7 @@ export type ProviderStub = { id: string; kind: ProviderKind; name: string; agent
  *  (device), a command the person runs in the app terminal (terminal), or an API key typed into a field (key). */
 export type LoginMethod = { id: string; label: string; kind: 'terminal' | 'key' | 'browser' | 'device'; command?: string; keyName?: string; hint?: string; link?: string; /** The link came from the agent itself (ACP authMethods). */ linkFromAgent?: boolean };
 /** One entry of the add-provider wizard's list (server/providers.ts providerCatalog). */
-export type CatalogEntry = { kind: ProviderKind; agent?: string; label: string; hint: string; short?: string; installable?: boolean; vendor?: string; docs?: string; installed?: boolean; install?: string; multi: boolean; account?: boolean };
+export type CatalogEntry = { kind: ProviderKind; agent?: string; label: string; hint: string; short?: string; installable?: boolean; vendor?: string; docs?: string; /** Whether the provider trains on chats and where to turn it off. */ training?: { note: string; url: string }; installed?: boolean; install?: string; multi: boolean; account?: boolean };
 /** `existing`: the providers already added, without their live status. */
 export type ProviderCatalog = { entries: CatalogEntry[]; existing: ProviderStub[]; admin: boolean; canEdit: boolean; server: boolean; shared: boolean };
 /** The provider signs in with an account of its own (Codex: ChatGPT, Antigravity: Google). */

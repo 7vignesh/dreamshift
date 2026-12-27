@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -72,6 +73,7 @@ fun AddAccountScreen(api: Api, shared: Boolean, adds: Boolean = shared, connecto
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val clip = LocalClipboardManager.current
+    val uri = LocalUriHandler.current
     var catalog by remember { mutableStateOf<ProviderCatalog?>(null) }
     var existing by remember { mutableStateOf<List<ProviderStub>>(emptyList()) }
     fun finish(message: String) {
@@ -340,6 +342,10 @@ fun AddAccountScreen(api: Api, shared: Boolean, adds: Boolean = shared, connecto
                             }
                             Button(onClick = { onChanged(); onBack() }) { Text(tr("Done")) }
                         }
+                    }
+                    e.training?.let { t ->
+                        Text(tr(t.note), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)
+                        TextButton(onClick = { runCatching { uri.openUri(t.url) } }) { Text(tr("Privacy settings")) }
                     }
                 }
             }

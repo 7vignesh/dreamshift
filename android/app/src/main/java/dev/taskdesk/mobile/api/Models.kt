@@ -671,6 +671,8 @@ data class ChatEvent(
     val short: String? = null,
     val vendor: String? = null,
     val docs: String? = null,
+    /** Whether the provider trains on the person's chats and where they turn it off (server KIND_TRAINING). */
+    val training: Training? = null,
     val installed: Boolean? = null,
     /** An agent on this machine or one Dreamshift can install; the tour lists only these. */
     val installable: Boolean? = null,
@@ -679,6 +681,8 @@ data class ChatEvent(
     val account: Boolean? = null,
 ) {
     val entryId: String get() = if (kind == "acp") "acp:${agent.orEmpty()}" else kind
+
+    @Serializable data class Training(val note: String = "", val url: String = "")
 }
 
 @Serializable data class ProviderStub(

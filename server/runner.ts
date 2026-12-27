@@ -4469,14 +4469,19 @@ function loopEnv(task: Task): Record<string, string> {
   return { ...env, TASKDESK_SESSION: '1', TASKDESK_TASK: task.id, TASKDESK_TASK_KEY: mcpTokenFor(task.id), ...botLevelEnv(task) };
 }
 
+/** What the loop adds to every OpenRouter request (loopTarget). */
+export const OPENROUTER_LOOP_BODY = Object.freeze({ usage: { include: true }, provider: { data_collection: 'deny' } });
+
 /** Where the loop calls the provider (address, key, headers, model). Throws a message for the person when it cannot. */
 function loopTarget(task: Task, provider: Provider, model = task.model || provider.models[0] || '') {
   const ep = loopEndpoint(provider, readKeyFor(provider.key, isMultiplayer() ? task.owner ?? null : null));
   if (!ep.baseUrl) throw new Error(`${provider.name} has no address. Set it in Settings › AI providers.`);
   if (provider.key && !ep.apiKey && needsKey(provider)) throw new Error(`${provider.name}: the key ${provider.key} is missing. Add it in Settings › AI providers.`);
   if (!model) throw new Error(`${provider.name} has no model for this chat. Pick one: ⌘⇧M (⌘K → Model…).`);
-  // OpenRouter: the cost of each call in its usage. Only there: other servers may refuse a field they do not know.
-  return { ...ep, model, ...(provider.kind === 'openrouter' ? { extraBody: { usage: { include: true } } } : {}) };
+  // OpenRouter: the cost of each call in its usage, and only providers that do not store or train on the person's data
+  // (provider.data_collection "deny"; OpenRouter's default is "allow": https://openrouter.ai/docs/guides/routing/provider-selection).
+  // Only there: other servers may refuse a field they do not know.
+  return { ...ep, model, ...(provider.kind === 'openrouter' ? { extraBody: OPENROUTER_LOOP_BODY } : {}) };
 }
 
 /** The window of a loop turn: the model's (loopWindow), or the smaller one the person picked for the chat. */

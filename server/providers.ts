@@ -1816,6 +1816,29 @@ export async function allModels(person?: string | null): Promise<Model[]> {
   return lists.flat();
 }
 
+/** Training on the person's chats: an account setting at the provider that Dreamshift cannot switch (except OpenRouter in
+ *  Dreamshift's own agent loop, loopTarget in runner.ts). Each text and page is from the provider's own documentation
+ *  (checked 2026-12-26); the wizard shows it on the sign-in step of every app. Local servers keep everything on the computer. */
+export type Training = { note: string; url: string };
+export const KIND_TRAINING: Partial<Record<Kind, Training>> = {
+  claude: {
+    note: 'Claude trains on your chats only if you allowed it. Check “Model Improvement” in your Claude privacy settings.',
+    url: 'https://claude.ai/settings/data-privacy-controls',
+  },
+  codex: {
+    note: 'Personal ChatGPT plans train on your chats unless you turn off “Improve the model for everyone” in ChatGPT › Settings › Data controls. An OpenAI API key is never used for training.',
+    url: 'https://help.openai.com/en/articles/7730893-data-controls-faq',
+  },
+  antigravity: {
+    note: 'Turn off data collection in the Settings panel of Antigravity.',
+    url: 'https://antigravity.google/docs/faq',
+  },
+  openrouter: {
+    note: 'Dreamshift’s own agent loop only uses providers that do not collect your data. For Claude Code on OpenRouter, turn off training in your OpenRouter privacy settings.',
+    url: 'https://openrouter.ai/settings/privacy',
+  },
+};
+
 /** The docs of each kind (the wizard's "Open docs"); an ACP agent has its own (acpagents.ts `docs`). */
 const KIND_DOCS: Partial<Record<Kind, string>> = {
   claude: 'https://code.claude.com/docs/en/setup',
@@ -2205,6 +2228,8 @@ export type CatalogEntry = {
   short?: string;
   vendor?: string;
   docs?: string;
+  /** Whether the provider trains on the person's chats and where they turn it off (KIND_TRAINING). */
+  training?: Training;
   /** An agent that is on this machine or that Dreamshift can install (a pinned version with its release day); the
    *  welcome tour lists only these. */
   installable?: boolean;
@@ -2259,6 +2284,7 @@ export function providerCatalog(): CatalogEntry[] {
       hint: info.hint,
       short: kind === 'ollama' || kind === 'lmstudio' ? localShort(server) : KIND_SHORT[kind],
       ...(KIND_DOCS[kind] ? { docs: KIND_DOCS[kind] } : {}),
+      ...(KIND_TRAINING[kind] ? { training: KIND_TRAINING[kind] } : {}),
       ...(installed !== undefined ? { installed } : {}),
       ...(installed === false && server && script ? { install: `sudo ${DEPLOY}/scripts/${script}` } : {}),
       // Both Codex (CODEX_HOME) and Antigravity (per-account HOME/GEMINI_HOME + forced file token storage) support multiple accounts everywhere.

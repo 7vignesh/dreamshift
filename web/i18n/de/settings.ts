@@ -1090,4 +1090,6 @@ export const DE_SETTINGS: Record<string, string> = {
   "Pause for 7 days": "7 Tage pausieren",
   "While paused: no reboots and no actions; the scan still runs": "Während der Pause: keine Neustarts und keine Aktionen; der Scan läuft weiter",
   "Open the Server Security bot": "Bot der Server-Sicherheit öffnen",
+  "Privacy settings": "Datenschutzeinstellungen",
+  "Open the privacy settings · P": "Datenschutzeinstellungen öffnen · P",
 };

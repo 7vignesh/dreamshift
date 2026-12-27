@@ -781,5 +781,6 @@
   "This server and all your computers": "Dieser Server und alle deine Computer",
   "Channel: {channel}. The server and all your computers follow it from the next check (never back to an older version)": "Kanal: {channel}. Der Server und alle deine Computer folgen ab der nächsten Prüfung (nie zurück auf eine ältere Version)",
   "Set by {names} for this server and all computers": "Von {names} für diesen Server und alle Computer festgelegt",
-  "An admin of this server sets it for this server and all computers": "Ein Admin dieses Servers legt ihn für den Server und alle Computer fest"
+  "An admin of this server sets it for this server and all computers": "Ein Admin dieses Servers legt ihn für den Server und alle Computer fest",
+  "Privacy settings": "Datenschutzeinstellungen"
 }

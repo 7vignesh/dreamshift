@@ -504,7 +504,8 @@ async function classifyBatch(items: { id: string; title: string; folder: string;
     const res = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'x-title': 'Dreamshift' },
-      body: JSON.stringify({ model: CLASSIFIER_MODEL, reasoning: { effort: 'low' }, max_tokens: 4000, messages: [{ role: 'user', content: classifyPrompt(items) }] }),
+      // data_collection deny: only providers that neither store nor train on the titles (OpenRouter's default is allow).
+      body: JSON.stringify({ model: CLASSIFIER_MODEL, reasoning: { effort: 'low' }, max_tokens: 4000, messages: [{ role: 'user', content: classifyPrompt(items) }], provider: { data_collection: 'deny' } }),
       signal: AbortSignal.timeout(90_000),
     });
     if (!res.ok) throw new Error(`OpenRouter ${res.status}`);

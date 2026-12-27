@@ -12,6 +12,8 @@ struct CatalogEntry: Codable, Equatable, Identifiable {
     var short: String?
     var vendor: String?
     var docs: String?
+    /// Whether the provider trains on the person's chats and where they turn it off (server KIND_TRAINING).
+    var training: Training?
     var installed: Bool?
     /// An agent on this machine or one Dreamshift can install; the tour lists only these.
     var installable: Bool?
@@ -20,6 +22,11 @@ struct CatalogEntry: Codable, Equatable, Identifiable {
     var account: Bool?
 
     var id: String { kind == "acp" ? "acp:\(agent ?? "")" : kind } // i18n-ignore: an id
+
+    struct Training: Codable, Equatable {
+        var note: String
+        var url: String
+    }
 }
 
 struct ProviderStub: Codable, Equatable, Identifiable {
@@ -510,6 +517,7 @@ enum ProviderModels {
 struct ProviderWizardView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     var onChange: () -> Void = {}
     /// The entry to open on (`CatalogEntry.id`, "acp:<agent>" for an agent): the welcome tour's picks.
     var initialKey: String? = nil
@@ -749,6 +757,15 @@ struct ProviderWizardView: View {
                 }
             } else {
                 Skeleton(height: 120, radius: 12).padding(.top, 16)
+            }
+            if let training = entry.training {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(tr(training.note)).font(.caption).foregroundStyle(Palette.inkMuted).fixedSize(horizontal: false, vertical: true)
+                    if let u = URL(string: training.url) {
+                        Button(tr("Privacy settings")) { openURL(u) }.font(.caption.weight(.semibold)).buttonStyle(.borderless)
+                    }
+                }
+                .padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

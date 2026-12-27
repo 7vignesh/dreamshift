@@ -548,6 +548,7 @@ function SignInStep({
       } else if (inField) return;
       else if (/^[1-9]$/.test(e.key) && methods[Number(e.key) - 1]) pick(methods[Number(e.key) - 1].id);
       else if ((e.key === 'd' || e.key === 'D') && docs) window.open(docs, '_blank', 'noopener');
+      else if ((e.key === 'p' || e.key === 'P') && entry.training) window.open(entry.training.url, '_blank', 'noopener');
       else if (e.key === 'r' || e.key === 'R') check(true);
       else if ((e.key === 't' || e.key === 'T') && login) setShowTerm((s) => !s);
       else return;
@@ -658,6 +659,12 @@ function SignInStep({
           </>
         )}
         {note && <Notice tone="neutral" inline>{serverText(note)}</Notice>}
+        {entry.training && (
+          <p className="tm-note wiz-training">
+            {serverText(entry.training.note)}{' '}
+            <a className="wiz-link" href={entry.training.url} target="_blank" rel="noreferrer" data-tip={tr('Open the privacy settings · P')} aria-keyshortcuts={ariaKeys('P')}>{tr('Privacy settings')} <Kbd hint>P</Kbd></a>
+          </p>
+        )}
       </div>
       <div className="dialog-bar">
         <Button variant="ghost" kbd="esc" onClick={onBack}>{tr('Back')}</Button>
