@@ -17,7 +17,7 @@ paths:
   - "web/css/secrets-page.css"
 ---
 
-Secrets (Settings › Passwords and keys › Keys, docs/secrets.md): keys for programs and agents are vault items of kind `secret` in the person's vaults "Keys", "Keys (asks you)", "Keys (never for agents)" (`server/pwstore.ts`; levels as for passwords).
+Secrets (Settings › Passwords and keys › Keys, docs/secrets.md): keys for programs and agents are vault items of kind `secret` in the person's vaults "Keys", "Keys (asks you)", "Keys (never for agents)" (`server/pwstore.ts`; levels as for passwords). `secretsVault` never picks a vault that no device of now opens (`vaultOpens` in `server/pwstore.ts`; a replaced phone): a key moved there would be lost, so it makes "Keys (asks you) 2"; `putSecret` puts a new value for a key in such a vault there too.
 
 - One reader per side: the service `serverSecret(person, name)` (Fills at once only; providers, voice, messengers), the kit `readValue` (vaults over loopback `/kitapi/secret/*` with the person's kit key, `server/kitlink.ts`; "Asks you" per task through `TASKDESK_TASK` plus the session's `TASKDESK_TASK_KEY` (`mcpTokenFor`; on a shared server the unit's secret `TASKDESK_MCP_TOKEN`, `runas.ts` `splitEnv`) and a login grant of kind `secret`, `requestSecret` in `server/sitelogins.ts`). Never read a key file, the Keychain or `TASKDESK_SECRET_*` directly in new code: older stores are read only through `oldSecret` until `OLD_STORES_UNTIL` (2027-06-30), then removed.
 - An "Asks you" read waits for the decision (`readSecretFor` with `wait`): a decision while it waits is that read's result and the agent gets no message (`loginWaited`, set by `waitForLogin`); a later one tells it to run the command again, never to call `login_fill` (`server/secretwait.test.ts`).

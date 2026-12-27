@@ -164,6 +164,19 @@ const keepPhoneOf = (person: string, v: StoredVault): Sealed | undefined => {
   const p = phoneKeyOf(person);
   return p && v.keep && isSealed(v.keep, p.publicKey) ? v.keep : undefined;
 };
+/** Whether a device the person has now opens the vault, with its keep or its release copy (a new phone does not open
+ *  what only the old one held). A free vault opens on the server. */
+export function vaultOpens(person: string, v: StoredVault): boolean {
+  if (v.level === 'free') return true;
+  const phone = phoneKeyOf(person);
+  const release = v.level === 'approval' ? loginVaultsOf(person).find((x) => x.slug === v.slug && x.manager === 'taskdesk') : undefined;
+  if (keepPhoneOf(person, v) || (phone && isSealed(release?.sealed, phone.publicKey))) return true;
+  return computersOf(person).some((m) => keepMacOf(person, v, m) || boxFor(release?.sealedComputers, m.publicKey));
+}
+/** Before a value goes into a vault: nobody could read it there again, and a move deletes the original. */
+function mustOpen(person: string, v: StoredVault) {
+  if (!vaultOpens(person, v)) throw new Error(`None of your devices opens ${v.name} any more (the phone or computer it was made with was replaced). Pick another vault or make a new one.`);
+}
 
 /** For linking, on the phone's side: the phone's keep copies of the vaults the computer has none of (the phone opens
  *  them with Face ID and seals them to the computer key itself, then sends them with `setKeepMac`). */
@@ -427,6 +440,7 @@ export function trimHistory<T extends { agent?: true }>(all: T[], max = 10): T[]
 function applyItem(person: string, v: StoredVault, input: ItemInput & { id?: unknown }, source: string | undefined, now: number, newIdGiven?: string, own = false): StoredItem {
   const had = typeof input.id === 'string' ? v.items.find((i) => i.id === input.id) : source ? v.items.find((i) => i.source === source) : undefined;
   if (typeof input.id === 'string' && !had) throw new Error('No such item.');
+  if (!had || SECRET_FIELDS.some((f) => input[f] !== undefined && input[f] !== null)) mustOpen(person, v);
   if (!had && v.items.length >= MAX_ITEMS) throw new Error(`A vault holds at most ${MAX_ITEMS} items.`);
   const kind: Kind = KINDS.includes(input.kind as Kind) ? (input.kind as Kind) : had ? had.kind : 'login';
   const it: StoredItem = had ?? { id: newIdGiven ?? newId(), kind, title: '', urls: [], hosts: [], createdAt: now, updatedAt: now, fields: {} };
@@ -519,6 +533,8 @@ export function putSealedItem(person: string, slug: unknown, input: { id?: unkno
   // The item's id is in every field's AAD: a new item's id comes from the phone, which sealed with it.
   if (typeof input.id === 'string' && !ID.test(input.id)) throw new Error('Bad item id.');
   const known = typeof input.id === 'string' && v.items.some((i) => i.id === input.id);
+  // A new value for an item already there: its fields reach `applyItem` sealed, so it checks only a new item.
+  if (known && Object.values(fields).some((s) => s !== null)) mustOpen(person, v);
   const it = applyItem(person, v, { kind: input.kind, title: input.title, urls: input.urls, folder: input.folder, ...(known ? { id: input.id } : {}) }, undefined, now, typeof input.id === 'string' && !known ? input.id : undefined);
   const changes = Object.keys(fields).length > 0;
   if (known && changes && Object.keys(it.fields).length) {
@@ -983,6 +999,7 @@ function keepableCard(it: ImportedItem): ImportedItem {
 /** `addOnly` (an agent's import): items already in the vault stay as they are (counted as skipped), only new ones go in. */
 export function importItems(person: string, slug: unknown, items: ImportedItem[], origin: string, addOnly = false, syncKey?: string): { added: number; updated: number; failed: number; kept?: number } {
   const v = mustRead(person, slug);
+  mustOpen(person, v);
   let added = 0;
   let updated = 0;
   let failed = 0;

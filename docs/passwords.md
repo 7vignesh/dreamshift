@@ -162,6 +162,8 @@ that key and keeps the old ones in the history), so no secret passes the server 
 A new item's id comes from the phone (it is part of every field's AAD). Up a level works from anywhere; down needs the
 vault's key, so the phone hands the token it opened over for that one change. A new phone key reseals the free vaults'
 keep copies (`resealForPhone`); the other vaults stay readable only on the phone that had them.
+A vault that none of the person's devices opens any more takes nothing new (add, move, import, a changed value: refused
+with the reason, `vaultOpens`), so a move never deletes the only readable copy.
 
 A vault's page on the phone (iPhone and Android alike) has what the web's has: Rename and Delete vault (the web's own
 `POST /api/passwords/rename|delete-vault`, which the phone listener allows for the person's own vaults), and the

@@ -16,7 +16,7 @@
 import { getTask } from './store.ts';
 import { isMultiplayer } from './people.ts';
 import { caps } from './mode.ts';
-import { type Level, type StoredItem, type StoredVault, CRED_SERVICE, DEFAULT_SERVICE, KIT_OWN, LEVELS, OWN_SERVICES, SECRET_NAME, SECRET_SERVICE, archivedSecretOf, reservedSecret, createVault, deleteItem, hasDevice, moveItem, noteSecret, openSecretValue, putItem, secretItemsOf, storedVaults } from './pwstore.ts';
+import { type Level, type StoredItem, type StoredVault, CRED_SERVICE, DEFAULT_SERVICE, KIT_OWN, LEVELS, OWN_SERVICES, SECRET_NAME, SECRET_SERVICE, archivedSecretOf, reservedSecret, createVault, deleteItem, hasDevice, moveItem, noteSecret, openSecretValue, putItem, secretItemsOf, storedVaults, vaultOpens } from './pwstore.ts';
 import { activeSecretValue, requestSecret, waitForLogin, getLoginGrant } from './sitelogins.ts';
 import { readProviderKey } from './tokenstore.ts';
 import { keychainRead, setLocalOnly } from '../kit/lib/secrets.mjs';
@@ -63,15 +63,23 @@ export function findSecret(person: string, name: string, service = DEFAULT_SERVI
 export const allSecrets = (person: string): Found[] => secretItemsOf(person).filter(({ item }) => item.secret!.service !== CRED_SERVICE);
 
 /** The vault new secrets of this level go into: one that holds secrets already, else the one named for it, else a
- *  new one (an "Asks you" or "Never" vault needs one of the person's devices, like every protected vault). */
+ *  new one (an "Asks you" or "Never" vault needs one of the person's devices, like every protected vault). Never a
+ *  vault that no device of now opens (its phone was replaced): the key would be lost there. */
 export function secretsVault(person: string, level: Level = 'free'): StoredVault {
-  const vaults = storedVaults(person).filter((v) => v.level === level);
+  const vaults = storedVaults(person).filter((v) => v.level === level && vaultOpens(person, v));
   const holding = vaults.find((v) => v.items.some((i) => i.kind === 'secret' && !i.archivedAt));
   if (holding) return holding;
   const named = vaults.find((v) => v.name === VAULT_NAMES[level]);
   if (named) return named;
   let name = VAULT_NAMES[level];
-  for (let i = 2; storedVaults(person).some((v) => v.name.toLowerCase() === name.toLowerCase()); i++) name = `${VAULT_NAMES[level]} ${i}`;
+  const all = storedVaults(person);
+  const locked = all.some((v) => v.name === name && !vaultOpens(person, v));
+  for (let i = 2; all.some((v) => v.name.toLowerCase() === name.toLowerCase()); i++) {
+    name = `${VAULT_NAMES[level]} ${i}`;
+    // The one made here before, in place of the locked one.
+    const next = locked && vaults.find((v) => v.name === name);
+    if (next) return next;
+  }
   return createVault(person, { name, level });
 }
 
@@ -82,7 +90,7 @@ export function putSecret(person: string, input: { name: unknown; service?: unkn
   if (typeof input.value !== 'string' || !input.value.trim()) throw new Error('The value is empty.');
   if (input.value.length > (input.own ? 256 : 64) * 1024 || input.value.includes('\0')) throw new Error('That is not a key.');
   const had = findSecret(person, name, service);
-  if (had) {
+  if (had && vaultOpens(person, had.vault)) {
     putItem(person, had.vault.slug, { id: had.item.id, value: input.value, ...(typeof input.title === 'string' && input.title.trim() ? { title: input.title } : {}) });
     // A new value: an old copy on the kit's computer is stale from now on, and a conflict of the move is settled.
     noteSecret(person, had.vault.slug, had.item.id, { replaced: Date.now(), conflict: null });
@@ -90,9 +98,15 @@ export function putSecret(person: string, input: { name: unknown; service?: unkn
     const item = findSecret(person, name, service)!.item;
     return { vault: had.vault, item, created: false };
   }
-  const vault = secretsVault(person, input.level ?? 'free');
-  const item = putItem(person, vault.slug, { kind: 'secret', title: typeof input.title === 'string' && input.title.trim() ? input.title : name, value: input.value, secret: { name, service, ...(input.from ? { from: input.from } : {}) } });
-  return { vault, item, created: true };
+  // `had` here: its vault opens on no device any more, so the new value goes into one of the same level that does.
+  const vault = secretsVault(person, had?.vault.level ?? input.level ?? 'free');
+  const item = putItem(person, vault.slug, { kind: 'secret', title: typeof input.title === 'string' && input.title.trim() ? input.title : (had?.item.title ?? name), value: input.value, secret: { name, service, ...(input.from ? { from: input.from } : {}) } });
+  if (had) {
+    deleteItem(person, had.vault.slug, had.item.id, true);
+    noteSecret(person, vault.slug, item.id, { replaced: Date.now() });
+    oldCopyChanged(person, service, name, 'replaced');
+  }
+  return { vault, item, created: !had };
 }
 
 /** Deletes a secret into its vault's archive (restorable in Settings › Passwords and keys › Keys). */

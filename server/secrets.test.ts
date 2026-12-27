@@ -129,6 +129,45 @@ test('levels: a higher level needs a device; Never is refused to every program; 
   assert.ok(!JSON.stringify(used.item.secret).includes('cf-example-value'));
 });
 
+test('levels: after a new phone, a key goes into a vault that phone opens, never into the old phone\'s', () => {
+  const device = () => {
+    const k = createECDH('prime256v1');
+    k.generateKeys();
+    return { priv: k.getPrivateKey(), pub: k.getPublicKey().toString('base64') };
+  };
+  const before = device();
+  const now = device();
+  sl.setPhoneKey('eve', before.pub, undefined);
+  for (const level of ['approval', 'never'] as const) {
+    s.putSecret('eve', { name: `OLD_${level}`, value: 'old' });
+    s.setSecretLevel('eve', `OLD_${level}`, 'taskdesk', level);
+  }
+  sl.setPhoneKey('eve', now.pub, undefined, true);
+  pw.resealForPhone('eve');
+  for (const level of ['approval', 'never'] as const) {
+    s.putSecret('eve', { name: `KEY_${level}`, value: `only-copy-${level}` });
+    const { vault, item } = s.setSecretLevel('eve', `KEY_${level}`, 'taskdesk', level);
+    const token = sealed.open(now.priv, now.pub, pw.storedVaults('eve').find((v) => v.slug === vault.slug)!.keep!, sealed.aadFor('keep', 'eve', vault.slug));
+    assert.equal(pw.openSecretValue('eve', vault.slug, item.id, token), `only-copy-${level}`);
+    // The new vault is used again, also once it is empty.
+    s.removeSecret('eve', `KEY_${level}`);
+    assert.equal(s.secretsVault('eve', level).slug, vault.slug);
+    // A new value for a key in the old phone's vault goes there too, at the same level.
+    const again = s.putSecret('eve', { name: `OLD_${level}`, value: 'new' });
+    assert.equal(again.created, false);
+    assert.equal(again.vault.slug, vault.slug);
+    assert.equal(pw.openSecretValue('eve', vault.slug, s.findSecret('eve', `OLD_${level}`)!.item.id, token), 'new');
+  }
+});
+
+test('levels: keys never go into a vault of the person\'s own with a number in its name', () => {
+  sl.setPhoneKey('fay', phonePub, undefined);
+  pw.createVault('fay', { name: 'Keys 2', level: 'free' });
+  pw.createVault('fay', { name: 'Keys (asks you) 2', level: 'approval' });
+  assert.equal(s.putSecret('fay', { name: 'A_KEY', value: 'v' }).vault.name, 'Keys');
+  assert.equal(s.setSecretLevel('fay', 'A_KEY', 'taskdesk', 'approval').vault.name, 'Keys (asks you)');
+});
+
 /** A request to /kitapi on loopback. */
 async function kit(server: http.Server, key: string, p: string, body?: unknown) {
   const { port } = server.address() as { port: number };
