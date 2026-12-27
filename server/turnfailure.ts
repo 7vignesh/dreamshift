@@ -53,9 +53,14 @@ export const CRASH_RETRIES = Number(process.env.TASKDESK_CRASH_RETRIES ?? 3);
  *  folder), or Codex's thread was archived in Codex or its rollout file is gone. Codex says it only in words: its
  *  -32600 is also the code of any bad request. */
 export const SESSION_LOST = /No conversation found with session ID|\bsession \S+ is archived\b|no rollout found for thread id/i;
+/** Claude's API was busy: a rate limit that is not the account's own ("… not your usage limit"). */
+export const NOT_YOUR_LIMIT = /\bnot your usage limit\b/i;
 /** Errors of the API or the network that pass by themselves. */
-export const TRANSIENT_ERROR =
-  /\b(overloaded(_error)?|API Error: (5\d\d|529)|Internal server error|Bad Gateway|Service Unavailable|Gateway Time-?out|ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|socket hang up|fetch failed|Connection error|Request timed out|stream disconnected|not your usage limit)\b|\b(?:INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN)\s*\(code\s+(?:5\d\d|529)\)|\bNOT_FOUND\s*\(code\s+404\)\s*:\s*Requested entity was not found\b/i;
+export const TRANSIENT_ERROR = new RegExp(
+  String.raw`\b(overloaded(_error)?|API Error: (5\d\d|529)|Internal server error|Bad Gateway|Service Unavailable|Gateway Time-?out|ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|socket hang up|fetch failed|Connection error|Request timed out|stream disconnected)\b|${NOT_YOUR_LIMIT.source}|` +
+    String.raw`\b(?:INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN)\s*\(code\s+(?:5\d\d|529)\)|\bNOT_FOUND\s*\(code\s+404\)\s*:\s*Requested entity was not found\b`,
+  'i',
+);
 /** systemd-run's refusal when a unit of that name still exists. */
 export const UNIT_BUSY = /already loaded or has a fragment file/i;
 /** Claude Code's own words for a usage limit. */

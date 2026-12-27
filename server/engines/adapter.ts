@@ -6,6 +6,7 @@ import type { ChatItem, ItemStatus, ReasoningItem } from '../../shared/contracts
 import { capThought } from '../../shared/items/thinking.ts';
 import { THINKING_TOOL, toolItem } from '../../shared/items/toolitem.ts';
 import { clip } from '../../web/imagerefs.ts';
+import { lineCount } from '../agentloop.ts';
 
 /** What an engine's native event stream provides directly without Dreamshift guessing. */
 export type EngineAdapterCaps = {
@@ -71,7 +72,6 @@ export interface EngineAdapter<TEvent = unknown> {
 
 // ---- Shared pure helpers for engine adapters ----
 
-const lineCount = (t: unknown): number => (typeof t === 'string' && t ? t.replace(/\n$/, '').split('\n').length : 0);
 
 /** Short one-line summary of a tool's input (matches runner.ts summarizeInput). */
 export function summarizeToolInput(name: string, input: Record<string, unknown>): string {

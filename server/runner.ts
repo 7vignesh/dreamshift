@@ -104,7 +104,7 @@ import { summarize as summarizeLogins, withSeal, withVaultLevels } from './login
 import { accountsOf } from './vault.ts';
 import { CALLER, dropEngineServers, engineSafeAnswer, handleEngineMcp, registerEngineServers, setDreamshiftHandler, type SdkServer } from './enginemcp.ts';
 import { WATCH_EVERY_MS, stalledFor, stalledText, turnClock } from './turnwatch.ts';
-import { CRASH_RETRIES, ENGINE_MISSING, LIMIT_ERROR, LIMIT_TEXT, SESSION_LOST, TRANSIENT_ERROR, UNIT_BUSY, acpFailure, claudeAssistantFailure, claudeResultFailure, codexFailure, crashRetryDelay, failureFromText, failurePolicy, httpFailure, localFailure, retryDelay, type TurnFailure } from './turnfailure.ts';
+import { CRASH_RETRIES, ENGINE_MISSING, LIMIT_ERROR, LIMIT_TEXT, NOT_YOUR_LIMIT, SESSION_LOST, TRANSIENT_ERROR, UNIT_BUSY, acpFailure, claudeAssistantFailure, claudeResultFailure, codexFailure, crashRetryDelay, failureFromText, failurePolicy, httpFailure, localFailure, retryDelay, type TurnFailure } from './turnfailure.ts';
 import { LoopHttpError, apiMessage, askOnce, lineCount, runLoop, takeBackMessage, type ExternalTool, type LoopOptions, type LoopUsage } from './agentloop.ts';
 import { recordRawEvent } from './engines/rawrecord.ts';
 import { claudeCodeContextProblem } from './ollamacontext.ts';
@@ -6018,7 +6018,7 @@ export function handleMessage(taskId: string, m: SDKMessage, run: Run, toolEvent
     // Claude Code marks its own limit with an error; a spend limit does not always say rate_limit, so its words count
     // too. Without an error the same words are the answer ("Stripe says usage limit reached …").
     const limitText = m.message.content.flatMap((b) => (b.type === 'text' && LIMIT_TEXT.test(b.text) && b.text.length < 300 ? [{ text: b.text }] : []))[0];
-    const busy = m.message.content.some((b) => b.type === 'text' && /not your usage limit/i.test(b.text));
+    const busy = m.message.content.some((b) => b.type === 'text' && NOT_YOUR_LIMIT.test(b.text));
     // A rate limit is the account's only with its limit words or a refused rate_limit_event in this turn; else the API
     // was busy for a moment and the turn ends with an error that passes (turnfailure.ts).
     const rejected = !!(outcome.limit || outcome.modelLimit);
@@ -6207,8 +6207,10 @@ async function afterTurn(taskId: string, run: Run) {
   if (chat?.channel === 'inbox' && !chat.busy && chat.status !== 'working' && chat.pending !== 'limit') {
     const t = threadOfTask(chat.owner ?? null, taskId);
     if (t) markResearching(chat.owner ?? null, t.id, false);
-    // The Inbox manager's round ends with its turn too. While it is on, the next sync closes a round that failed.
-    if (isManagerTask(chat) && !autoOf(chat.owner ?? null).on) managerTurnEnded(chat.owner ?? null);
+    // The Inbox manager's round ends with its turn too: its conversations count as looked at. While it is on, the next
+    // sync closes a round that failed or was stopped.
+    const clean = !run.outcome.error && !run.outcome.limit && !run.outcome.aborted;
+    if (isManagerTask(chat) && (clean || !autoOf(chat.owner ?? null).on)) managerTurnEnded(chat.owner ?? null);
   }
   // A fresh run that ended (quiet, with a card, done, an error): the task's next turn is its own session again.
   const fr = getTask(taskId)?.freshRun;
@@ -6705,8 +6707,6 @@ async function settleTurn(taskId: string, run: Run) {
   // One conversation's session in the Inbox (inbox.ts): its result is in the thread (a draft, or what it waits for)
   // and its reasoning in its chat; no cards, no orchestrator, nothing in Needs you.
   if (task.channel === 'inbox') {
-    // The Inbox manager's round ended (inboxmanager.ts): its conversations count as looked at.
-    if (isManagerTask(task)) managerTurnEnded(task.owner ?? null);
     updateTask(taskId, { status: 'input', pending: null });
     return;
   }
@@ -8120,7 +8120,7 @@ async function park(taskId: string, run: Run): Promise<void> {
   if (run.parked) return;
   run.parked = true;
   const t = getTask(taskId);
-  const first = !run.engineAt && run.first ? (run.first.keep ?? [run.first]) : [];
+  const first = run.engineAt ? [] : firstUnread(run, false);
   if (first.length) run.first = run.waited = undefined;
   const pending = [...first, ...run.inbox.left()];
   if (t) updateTask(taskId, { busy: true, queue: [...t.queue, ...pending.map((p) => ({ text: p.text, mode: run.mode, evIds: p.evIds }))] });
@@ -9107,7 +9107,8 @@ function quietNight(t: Task, job: WorkflowJob, lastRun: number | undefined, now:
  *  is being placed or waits for room (placeWait) or for their computer (macWait), or a scheduled run or repair that
  *  is just starting (runJobs), is not busy yet, but it holds the task: another scheduled run started then would take
  *  its place or share its turn. */
-const freeForRun = (t: Task) => !running.has(t.id) && !t.busy && !t.remindAt && !isPlacing(t.id) && !runJobs.has(t.id) && !t.macWait && (t.pending === null || t.pending === 'reply' || t.pending === 'done' || t.pending === 'ask');
+const heldNow = (t: Task) => running.has(t.id) || t.busy || !!t.remindAt || isPlacing(t.id) || runJobs.has(t.id) || !!t.macWait;
+const freeForRun = (t: Task) => !heldNow(t) && (t.pending === null || t.pending === 'reply' || t.pending === 'done' || t.pending === 'ask');
 
 export async function gated(t: Task, job: WorkflowJob, check = runGate, launch = startRun) {
   const owner = isMultiplayer() && t.owner ? (getPerson(t.owner) ?? null) : null;
@@ -9254,7 +9255,7 @@ export function startRepairs(now = Date.now(), dispatch = send) {
         setRepair(person, f.id, 'dropped', 'the chat was not free in time');
         continue;
       }
-      if (running.has(t.id) || t.busy || gating.has(t.id) || runJobs.has(t.id) || t.pending === 'limit' || t.remindAt || isPlacing(t.id) || t.macWait) continue;
+      if (heldNow(t) || gating.has(t.id) || t.pending === 'limit') continue;
       const job = t.workflow?.jobs.find((j) => j.id === f.job);
       if (job?.paused && (job.failures ?? 0) < FAIL_PAUSE) {
         setRepair(person, f.id, 'dropped', 'the job was paused by hand');
