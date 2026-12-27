@@ -181,7 +181,7 @@ import { BrowserNotify, WebPushKinds, WebPushRow, LinkWhere, NameField, ProfileP
 import { closePageForTerm, reopenPageForTerm } from "./termsettings.ts";
 import { appendStream, clearStream, replaceStreams } from "./streamstore.ts";
 import { watchDictationEdits } from "./dictlearn.ts";
-import { chatWentOn, history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
+import { chatWentOn, history as undoHistory, isMuted, quiet, quote, record, recordCant, undoLast } from "./undo.ts";
 import { drawerShown, readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, SIDEBAR_GROUP_ROWS, type SideRow } from "./sidehide.ts";
 import { canResume, canStop, KeptUnsent, patches, renameTitle, TaskActions, useOptimisticEvents, useOptimisticTasks } from "./optimistic.ts";
 import { setTasks, useSharedList, useTaskList } from "./taskstore.ts";
@@ -2175,9 +2175,10 @@ export function App() {
       let made: Promise<unknown> = Promise.resolve();
       record(tr("Forked {title}", { title: quote(from.title) }), async () => {
         await made.catch(() => {});
-        const cur = storedChat(id);
-        if (cur !== copied && chatWentOn(cur)) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
-        await api.action(id, "delete");
+        if (!tasksRef.current.some((x) => x.id === id)) throw new Error(tr("The chat is gone already."));
+        // Ask the service: with Fold finished turns the stored page folds the "Forked from" line away (as web/Issues.tsx).
+        if (chatWentOn(await api.events(id))) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
+        await quiet(() => api.action(id, "delete"));
         setTasks((l) => l.filter((x) => x.id !== id));
         setSelected((s) => (s === id ? from.id : s));
       });
