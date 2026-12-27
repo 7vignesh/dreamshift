@@ -63,9 +63,11 @@ The Inbox keeps at most 800 conversations (`keptThreads` in `web/inbox-rules.ts`
 
 Who a reply goes to is fixed at Send, in the page (`sendIt` in `web/InboxPage.tsx`): the body (mail: `mailReplyFields`) and the Undo snapshot hold the id of the message To (mail, `answeredMessage`) or the named thread (Slack, `slackDmTarget`) came from. Without an id the send takes the newest message from someone else at the time it goes out. Never choose it on the server: it can have a newer mail the page has not shown yet. Tests in `web/inbox-rules.test.ts` and `server/inboxslack.test.ts`.
 
+The titles a snippet's `{first_name}` skips before a name (`TITLES`, `ARABIC_TITLES`, `DIPLOMA`, `ACADEMIC` and the degrees after it, `SUFFIX`, in `web/snippets.ts`) are frozen: a new title or a new language is a feature, not a bug fix; open an issue first and change the lists as one planned step, never one title per pull request.
+
 Calendar (`web/inboxcalendar.ts`): when two accounts contain the same provider event and occurrence, the agenda prefers a copy the person has not declined. The row opens that copy in its own account, and a Join link either copy has is kept. Test `web/inboxcalendar.test.ts`.
 
-Sign-offs are one list, `SIGNOFF` and `SIGNOFF_WORD` (the name on the same line) in `web/mailview.ts`, in the app's languages: a plain-text mail folds its tail after one (`trimText`), and the Email channel reads the same list through `isSignoff` (`commandOf` in `server/email.ts`), so a new word goes only there, with a case in `web/mailview.test.ts`.
+Sign-offs are one list, `SIGNOFF` and `SIGNOFF_WORD` (the name on the same line) in `web/mailview.ts`, in the app's languages: a plain-text mail folds its tail after one (`trimText`), and the Email channel reads the same list through `isSignoff` (`commandOf` in `server/email.ts`), so a new word goes only there, with a case in `web/mailview.test.ts`. The lists are frozen: a new sign-off, a new spelling of one or a new language is a feature, not a bug fix; open an issue first and add the words as one planned step, never one sign-off per pull request (eight PRs grew `SIGNOFF` and `SIGNOFF_WORD` a word at a time).
 
 Plain-text mail links (`linkify` in `web/mailview.ts`): Outlook's `@mention` labels link only their own `mailto:` and never swallow an earlier or later link, and a bare mail address takes accented Latin letters (`MAIL_CHAR`), never other scripts. Test in `web/mailview.test.ts`.
 
