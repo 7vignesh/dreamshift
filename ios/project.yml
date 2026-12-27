@@ -236,6 +236,8 @@ targets:
         buildPhase: resources
       - path: ../web/pins.cases.json  # pinned tasks, the same cases as web/pins.test.ts
         buildPhase: resources
+      - path: ../web/readmark.cases.json  # the read mark (TaskPatch.seen), the same cases as Android's ReadMarkTest
+        buildPhase: resources
       - path: ../web/picker.cases.json  # elements picked in the preview, the same cases as web/picker.test.ts
         buildPhase: resources
       - path: ../shared/feed/workline.cases.json  # the working line and the step list, the same cases as shared/feed/workline.test.ts

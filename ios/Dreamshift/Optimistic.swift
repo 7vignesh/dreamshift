@@ -16,8 +16,9 @@ struct TaskPatch {
     var setPriority = false, priority: TaskItem.Priority? = nil
     /// Pin or unpin (Store.setPin): the task's pins after the change, and whose pin it is.
     var setPins = false, pins: [String: Double]? = nil, pinWho = ""
-    /// Read or unread (Store.markSeen): the task's `seen` after the change, and the news time marked read.
-    var setSeen = false, seen: [String: Double]? = nil, seenWho = "", seenNews: Double? = nil
+    /// Read or unread (Store.markSeen): -1 for unread, else the news time (`viewAt ?? updatedAt`) marked read, and whose
+    /// mark it is. The same rule as Android's ReadMark (cases in web/readmark.cases.json).
+    var seen: Double? = nil, seenWho = ""
 
     static let archive = TaskPatch(status: "archived", setPending: true, pending: nil, setRemind: true, remindAt: nil)
     /// Archive on a Bot's chat is Back to Bots: idle, not archived (server bots.ts backToBots). Only End Bot ends it.
@@ -36,11 +37,8 @@ struct TaskPatch {
             ? TaskPatch(status: "input", setPending: true, pending: "reply", setRemind: true, remindAt: nil)
             : TaskPatch(status: "working", setPending: true, pending: nil, setRemind: true, remindAt: nil)
     }
-    static func seen(for t: TaskItem, who: String, unread: Bool, now: Double = Date().timeIntervalSince1970 * 1000) -> TaskPatch {
-        var map = t.seen ?? [:]
-        let news = t.viewAt ?? t.updatedAt
-        map[who] = unread ? -1 : max(now, news)
-        return TaskPatch(setSeen: true, seen: map, seenWho: who, seenNews: unread ? nil : news)
+    static func seen(for t: TaskItem, who: String, unread: Bool) -> TaskPatch {
+        TaskPatch(seen: unread ? -1 : t.viewAt ?? t.updatedAt, seenWho: who)
     }
 
     /// The local change of a task action, nil when it has none to show.
@@ -81,13 +79,9 @@ struct TaskPatch {
         if endWorkflow { t.workflow = nil }
         if setPriority { t.priority = priority }
         if setPins { t.pins = pins; t.pinned = nil }
-        if setSeen {
-            var next = t.seen ?? seen ?? [:]
-            if let v = seen?[seenWho] {
-                next[seenWho] = v == -1 ? -1 : max(v, t.viewAt ?? t.updatedAt)
-            }
-            t.seen = next
-        }
+        // Read covers the task's news as it shows now (a time from the server or from this phone's clock); other
+        // people's marks stay.
+        if let seen { t.seen = (t.seen ?? [:]).merging([seenWho: seen == -1 ? -1 : max(seen, t.viewAt ?? t.updatedAt)]) { $1 } }
     }
 
     /// The Mac shows the change. busy is not compared: the Mac sets it when the turn starts.
@@ -102,18 +96,12 @@ struct TaskPatch {
         // On: the server has a priority (its own times win); off: it has none.
         if setPriority, (priority == nil) != (t.priority == nil) { return false }
         if setPins, ((pins?[pinWho] ?? 0) > 0) != (Pins.at(t, pinWho) > 0) { return false }
-        if setSeen {
-            let want = seen?[seenWho] ?? 0
-            let got = t.seen?[seenWho]
-            if want == -1 {
-                if got != -1 { return false }
-            } else {
-                // Marking read: keep the patch until the server shows the task read, or records a seen time covering
-                // the news marked read (so newer news arriving after the read call is not hidden by this patch).
-                let covered: Bool
-                if let g = got, g != -1, let n = seenNews { covered = g >= n } else { covered = false }
-                if !covered && Unread.isUnread(t, seenWho) { return false }
-            }
+        // Unread: the server has -1. Read: the server shows the task read, or has a read time at or after the news
+        // marked read (both server times), so news that came after the server took the read is not hidden.
+        if let seen {
+            let got = t.seen?[seenWho] ?? 0
+            let read = (got != -1 && got >= seen) || !Unread.isUnread(t, seenWho)
+            if seen == -1 ? got != -1 : !read { return false }
         }
         return true
     }
@@ -131,7 +119,7 @@ struct TaskPatch {
         if p.setPriority { o.setPriority = true; o.priority = p.priority }
         // A pin or a read mark on top of an earlier change (archive, then pin) must not drop either one.
         if p.setPins { o.setPins = true; o.pins = p.pins; o.pinWho = p.pinWho }
-        if p.setSeen { o.setSeen = true; o.seen = p.seen; o.seenWho = p.seenWho; o.seenNews = p.seenNews }
+        if let s = p.seen { o.seen = s; o.seenWho = p.seenWho }
         return o
     }
 }

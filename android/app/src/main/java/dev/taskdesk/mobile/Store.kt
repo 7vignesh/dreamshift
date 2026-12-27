@@ -781,7 +781,7 @@ class Store(app: Application) : AndroidViewModel(app) {
 
     /** A project page or notification loaded this task separately. Keep it across list loads like an archive page. */
     private fun includeTask(t: TaskItem) {
-        tasks.value = TaskListMerge.some(tasks.value, listOf(t))
+        tasks.value = TaskListMerge.some(tasks.value, listOf(readMarks[t.id]?.applyTo(t) ?: t))
         if (t.status == "archived") archiveStarted = true
     }
 
@@ -1065,16 +1065,20 @@ class Store(app: Application) : AndroidViewModel(app) {
                 got.forEach { starting.remove(it.id) }
                 // Archived tasks stay only when this run loaded them in pages (an old saved list may have stale ones).
                 val list = TaskListMerge.loaded(if (archiveStarted) tasks.value.filter { it.id !in starting } else emptyList(), got)
-                tasks.value = withStarting(list)
+                tasks.value = ReadMark.onTop(withStarting(list), readMarks, answeredAt)
                 val hu = Priority.headsUp(list, headsUpKeys, headsUp.value, openTask.value, headsUpLater, System.currentTimeMillis().toDouble())
                 headsUpKeys = hu.keys
                 headsUp.value = hu.show
                 // The ETag goes with the saved list only when that list is exactly the server's (no archive pages in it).
                 saveTasksOffMain(p, list, etag.takeIf { !archiveStarted && !p.isDemo })
-            } else if (!p.isDemo && System.currentTimeMillis() - touchedAt > 30_000) {
-                // A 304: the saved list is still current. Marked at most every 30 s (each mark touches the file).
-                cache.touchList()
-                touchedAt = System.currentTimeMillis()
+            } else {
+                // A 304 brings no list, but a read mark that ran out leaves the list on screen all the same.
+                unmark(readMarks.filterValues { answeredAt - it.at >= ReadMark.KEEP_MS }.keys)
+                // The saved list is still current. Marked at most every 30 s (each mark touches the file).
+                if (!p.isDemo && System.currentTimeMillis() - touchedAt > 30_000) {
+                    cache.touchList()
+                    touchedAt = System.currentTimeMillis()
+                }
             }
             listAt.value = System.currentTimeMillis()
             loaded.value = true
@@ -2521,7 +2525,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         system.value = null; systemAt = 0
         systemHiddenDay.value = prefs.getString(sysHideKey(pairing.value), "") ?: ""
         chatLoadGen++; chatLoaded.value = false; chatLoadError.value = null; chatLoggedError = null
-        starting.clear(); startedAt.clear(); keptIds.clear()
+        starting.clear(); startedAt.clear(); keptIds.clear(); readMarks.clear()
         listEtag = null
         listed = null
         archiveCursor = null
@@ -2659,8 +2663,16 @@ class Store(app: Application) : AndroidViewModel(app) {
         act(t.id, "pin", mapOf("on" to on)) { ok -> if (ok) toast.value = Toast(if (on) tr("Pinned") else tr("Unpinned")) else refresh() }
     }
 
-    /** The news time each task was last marked read for (markSeen). */
-    private val seenSent = java.util.concurrent.ConcurrentHashMap<String, Double>()
+    /** Read marks on top of the server's list until it shows them, or for 15 s (ReadMark, markSeen). */
+    private val readMarks = java.util.concurrent.ConcurrentHashMap<String, ReadMark>()
+
+    /** Marks that went: their tasks show the server's copy again (from the list the Store last got). */
+    private fun unmark(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        readMarks.keys.removeAll(ids)
+        val server = listed?.associateBy { it.id } ?: return
+        tasks.value = tasks.value.map { t -> if (t.id in ids) server[t.id] ?: t else t }
+    }
 
     /** Mark a task read (looked at) or unread for me (POST /api/tasks/<id>/seen {unread}); the title turns bold or plain at once. */
     /** A card's tickbox (Report to Dreamshift on a blocked-site card): the person's own tap, sent at once. */
@@ -2671,14 +2683,15 @@ class Store(app: Application) : AndroidViewModel(app) {
     fun markSeen(t: TaskItem, unread: Boolean) {
         val who = viewer.person ?: ""
         if (Unread.isUnread(t, who) == unread) return
-        // The open chat is marked read with every list load: once per news time, so a server that does not keep the mark
-        // (an older one, the demo before) cannot start a loop of list load, mark read, list load.
-        val news = (t.viewAt ?: t.updatedAt)
-        if (!unread && seenSent[t.id] == news) return
-        if (unread) seenSent.remove(t.id) else seenSent[t.id] = news
-        val seen = (t.seen ?: emptyMap()) + (who to if (unread) -1.0 else System.currentTimeMillis().toDouble())
-        tasks.value = tasks.value.map { if (it.id == t.id) it.copy(seen = seen) else it }
-        act(t.id, "seen", mapOf("unread" to unread)) { ok -> if (!ok) { seenSent.remove(t.id); refresh() } }
+        // The mark stays on the row until the server's list shows it (ReadMark): a list load in between does not turn the
+        // row bold again, and the open chat (marked read with every list load) is not marked again while it holds, so a
+        // server that does not keep the mark (an older one) gets it at most once per hold, not in a loop.
+        val mark = ReadMark.of(t, who, unread, System.currentTimeMillis())
+        readMarks[t.id] = mark
+        tasks.value = tasks.value.map { if (it.id == t.id) mark.applyTo(it) else it }
+        // A failed call takes the mark back to the server's copy (no list load here: the open chat would be marked again
+        // at once; the next poll does that).
+        act(t.id, "seen", mapOf("unread" to unread)) { ok -> if (!ok && readMarks[t.id] == mark) unmark(setOf(t.id)) }
     }
 
     /** One call of the chat (compact, place, send-now, cancel-queued, unremind, …); `done` says whether it went through. */
