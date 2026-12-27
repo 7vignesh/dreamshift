@@ -187,7 +187,10 @@ jobs:
       - name: Check the app's ids
         # The ids an installed app is known by must never change (an update would be a new app, or lose its data):
         # the bundle ids, URL schemes, Keychain and App Group names. Every build checks them before it uploads.
-        run: scripts/ios-archive-check.sh "$RUNNER_TEMP/Dreamshift.xcarchive" "$BUNDLE_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+        # pipefail: the step would otherwise end with tee's status, and a failed check would not stop the upload.
+        run: |
+          set -o pipefail
+          scripts/ios-archive-check.sh "$RUNNER_TEMP/Dreamshift.xcarchive" "$BUNDLE_ID" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload to TestFlight
         if: ${{ !inputs.dry_run }}
         env:
