@@ -10,7 +10,7 @@ import { serverText, useT, whenAt } from "./i18n.ts";
 import { ago } from "./md.tsx";
 import { PickPopover, RepeatPicker } from "./Repeat.tsx";
 import { cronText } from "./cron.ts";
-import { fromCron, toCron, type Tr } from "./repeat.ts";
+import { changedCron, fromCron, type Tr } from "./repeat.ts";
 import { rowMark, rowMarkText } from "./rowstatus.ts";
 import { needsYou, needsYouShown, viewOf } from "./view.ts";
 import { useConfirm } from "./ConfirmDialog.tsx";
@@ -310,8 +310,8 @@ export function ScheduledPage({ tasks, flash, onNew, ...c }: Common & { tasks: T
                       onClose={() => setEditing(null)}
                       onDone={(rp) => {
                         setEditing(null);
-                        const cron = toCron(rp);
-                        if (cron && cron !== j.cron) void undoable(tr("Changed the schedule of {name}", { name }), () => api.cronJob(t.id, j.id, cron), () => api.cronJob(t.id, j.id, j.cron, j.tz ?? null)).then(() => flash(tr("{name}: {when}", { name, when: cronText(cron) })), fail);
+                        const cron = changedCron(rp, j.cron);
+                        if (cron) void undoable(tr("Changed the schedule of {name}", { name }), () => api.cronJob(t.id, j.id, cron), () => api.cronJob(t.id, j.id, j.cron, j.tz ?? null)).then(() => flash(tr("{name}: {when}", { name, when: cronText(cron) })), fail);
                       }}
                     />
                   </PickPopover>

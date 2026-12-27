@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { REPEAT_OFF, cronProblem, cronWords, fromCron, repeatWords, toCron, type Repeat } from "./repeat.ts";
+import { REPEAT_OFF, changedCron, cronProblem, cronWords, fromCron, repeatWords, toCron, type Repeat } from "./repeat.ts";
 
 const r = (x: Partial<Repeat>): Repeat => ({ ...REPEAT_OFF, ...x });
 
@@ -33,6 +33,19 @@ test("every simple choice survives a round trip through its cron", () => {
   assert.equal(fromCron("*/30 * * * *").kind, "cron");
   assert.equal(fromCron("0 9 * 1 *").kind, "cron");
   assert.equal(fromCron("0 9 31 * *").kind, "cron");
+});
+
+test("confirming an unchanged schedule does not supply a new cron", () => {
+  for (const [original, edited] of [
+    ["00 09 * * *", "0 10 * * *"],
+    ["0 9 * * 7", "0 10 * * 0"],
+    ["0 9 * * *", "0 10 * * *"],
+  ]) {
+    const initial = fromCron(original);
+    assert.equal(changedCron(initial, original), null, original);
+    assert.equal(changedCron({ ...initial, kind: "cron" }, original), null, original);
+    assert.equal(changedCron({ ...initial, time: "10:00" }, original), edited);
+  }
 });
 
 test("plain words", () => {

@@ -796,8 +796,8 @@ fun TaskListScreen(
             initial = dev.taskdesk.mobile.RepeatSchedule.fromCron(currentCron),
             edit = true,
             onSave = { picked ->
-                val cron = picked.toCron()
-                if (cron != null && cron != currentCron) {
+                val cron = picked.changedCron(currentCron)
+                if (cron != null) {
                     onScheduleAction?.invoke(taskId, "schedule-time", mapOf("jobId" to jobId, "cron" to cron, "tz" to java.util.TimeZone.getDefault().id))
                 }
             },

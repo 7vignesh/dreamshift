@@ -70,6 +70,11 @@ export function fromCron(cron: string): Repeat {
   return base;
 }
 
+export function changedCron(picked: Repeat, original: string): string | null {
+  const cron = toCron(picked);
+  return cron === original || cron === toCron(fromCron(original)) ? null : cron;
+}
+
 /** "9:00", "14:30": the time as people say it (24 h, no leading zero). */
 const timeWords = (time: string) => {
   const t = hm(time);

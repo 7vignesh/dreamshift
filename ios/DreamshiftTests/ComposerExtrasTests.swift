@@ -33,6 +33,23 @@ final class ComposerExtrasTests: XCTestCase {
         XCTAssertFalse(RepeatSchedule.off.needsWords)
     }
 
+    func testConfirmingUnchangedScheduleDoesNotSupplyANewCron() {
+        for (original, edited) in [
+            ("00 09 * * *", "0 10 * * *"),
+            ("0 9 * * 7", "0 10 * * 0"),
+            ("0 9 * * *", "0 10 * * *")
+        ] {
+            let initial = RepeatSchedule.fromCron(original)
+            XCTAssertNil(initial.changedCron(from: original), original)
+            var custom = initial
+            custom.kind = .cron
+            XCTAssertNil(custom.changedCron(from: original), original)
+            var changed = initial
+            changed.hour = 10
+            XCTAssertEqual(changed.changedCron(from: original), edited)
+        }
+    }
+
     func testCronValidation() {
         XCTAssertNil(RepeatSchedule.cronProblem("0 9 * * 1-5"))
         XCTAssertNotNil(RepeatSchedule.cronProblem("0 9 * *"))

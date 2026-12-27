@@ -49,6 +49,11 @@ struct RepeatSchedule: Equatable {
     /// (web/NewSession.tsx; the server refuses it too, routes/tasks.ts).
     var needsWords: Bool { toCron() != nil }
 
+    func changedCron(from original: String) -> String? {
+        guard let cron = toCron(), cron != original, cron != Self.fromCron(original).toCron() else { return nil }
+        return cron
+    }
+
     static func fromCron(_ raw: String) -> RepeatSchedule {
         let c = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -508,7 +513,7 @@ struct ScheduledSheets: ViewModifier {
         content
             .sheet(item: $editSchedule) { item in
                 RepeatPickerSheet(initial: RepeatSchedule.fromCron(item.cron), edit: true) { picked in
-                    if let cron = picked.toCron(), cron != item.cron {
+                    if let cron = picked.changedCron(from: item.cron) {
                         Task { await store.run(item.taskId, "schedule-time", body: ["jobId": item.jobId, "cron": cron, "tz": TimeZone.current.identifier]) }
                     }
                 }

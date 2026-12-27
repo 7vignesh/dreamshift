@@ -33,6 +33,20 @@ class ComposerExtrasTest {
     }
 
     @Test
+    fun confirmingUnchangedScheduleDoesNotSupplyANewCron() {
+        for ((original, edited) in listOf(
+            "00 09 * * *" to "0 10 * * *",
+            "0 9 * * 7" to "0 10 * * 0",
+            "0 9 * * *" to "0 10 * * *",
+        )) {
+            val initial = RepeatSchedule.fromCron(original)
+            assertNull(original, initial.changedCron(original))
+            assertNull(original, initial.copy(kind = RepeatSchedule.Kind.CRON).changedCron(original))
+            assertEquals(edited, initial.copy(hour = 10).changedCron(original))
+        }
+    }
+
+    @Test
     fun cronProblemValidatesFieldsAndFrequency() {
         assertNull(RepeatSchedule.cronProblem("0 9 * * 1-5"))
         assertTrue(RepeatSchedule.cronProblem("0 9 * *") != null)

@@ -78,7 +78,7 @@ struct ChatDetails: View {
                 set: { if $0 == nil { editingJob = nil } }
             )) { item in
                 RepeatPickerSheet(initial: RepeatSchedule.fromCron(item.cron), edit: true) { picked in
-                    if let cron = picked.toCron(), cron != item.cron {
+                    if let cron = picked.changedCron(from: item.cron) {
                         change("schedule-time", ["jobId": item.id, "cron": cron, "tz": TimeZone.current.identifier])
                     }
                 }
