@@ -78,7 +78,7 @@ function readFile(file = placesFile()): Place[] {
     return v.filter((p): p is Place => !!p && typeof p.id === 'string' && typeof p.ssh === 'string' && p.id !== 'mac');
   } catch (e) {
     // Only a missing file is empty; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(file, e);
+    setAside(file, e);
     return [];
   }
 }

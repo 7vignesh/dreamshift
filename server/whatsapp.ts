@@ -151,7 +151,7 @@ export function readConfig(person: string | null): WaConfig {
     return { allow: Array.isArray(c.allow) ? c.allow.map(normalizeNumber).filter((x): x is string => !!x) : [], taskId: c.taskId ?? null, replyTo: c.replyTo ?? null, avatar: c.avatar ?? null, guests: c.guests ?? {}, invites: c.invites ?? {}, line: c.line ?? null, notes: typeof c.notes === 'string' ? c.notes : null };
   } catch (e) {
     // Only a missing file is a first start; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(file, e);
+    setAside(file, e);
     return { allow: [] };
   }
 }

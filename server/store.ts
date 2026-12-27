@@ -515,7 +515,7 @@ function load(): Task[] {
     if (!Array.isArray(list)) throw new Error('not a list');
   } catch (e) {
     // Only a missing file starts empty; a file that does not read is kept aside, never saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(TASKS_FILE, e);
+    setAside(TASKS_FILE, e);
     return [];
   }
   let commands: Record<string, unknown[]> = {};
@@ -523,7 +523,7 @@ function load(): Task[] {
     commands = JSON.parse(fs.readFileSync(COMMANDS_FILE, 'utf8')) as Record<string, unknown[]>;
     if (!commands || typeof commands !== 'object' || Array.isArray(commands)) throw new Error('not an object');
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(COMMANDS_FILE, e);
+    setAside(COMMANDS_FILE, e);
     commands = {};
   }
   commandsKey = listsKey(commands);

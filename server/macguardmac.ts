@@ -48,10 +48,7 @@ function load(): Saved {
     if (typeof v?.mac === 'string' && v.mac.length >= 16) return v;
     throw new Error('no Mac id in it');
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-      setAside(FILE, e);
-      broken = true;
-    }
+    broken = setAside(FILE, e) !== null;
   }
   const v: Saved = { mac: randomBytes(12).toString('hex'), ...(broken ? { on: true } : {}) };
   save(v);

@@ -86,7 +86,7 @@ function loadRecords(): WebhookRecord[] {
     if (!Array.isArray(parsed)) throw new Error('not a list');
   } catch (e) {
     // Only a missing file starts empty; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(storePath(), e);
+    setAside(storePath(), e);
     return [];
   }
   return parsed

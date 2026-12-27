@@ -67,7 +67,7 @@ export function webSubscriptions(): WebSub[] {
     return list.filter((s) => s && typeof s.endpoint === 'string' && endpointAllowed(s.endpoint));
   } catch (e) {
     // Only a missing file is no browsers; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(SUBS_FILE, e);
+    setAside(SUBS_FILE, e);
     return [];
   }
 }

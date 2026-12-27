@@ -188,7 +188,7 @@ function loadSaved(): Provider[] {
     if (!Array.isArray(list)) throw new Error('not a list');
     return list.filter((p) => p.id !== 'claude' && p.kind in KINDS && (p.kind !== 'acp' || !!agentSpec(p.agent)));
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(FILE, e);
+    setAside(FILE, e);
     return [];
   }
 }

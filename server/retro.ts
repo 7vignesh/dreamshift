@@ -49,7 +49,7 @@ function load(): Record<string, Entry> {
     return v as Record<string, Entry>;
   } catch (e) {
     // Only a missing file starts empty; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(FILE, e);
+    setAside(FILE, e);
     return {};
   }
 }

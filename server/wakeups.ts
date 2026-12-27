@@ -162,7 +162,6 @@ export function stateFile<T>(file: string, empty: () => T): { read: () => T; wri
       try {
         text = fs.readFileSync(file, 'utf8');
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return empty();
         try {
           setAside(file, e);
         } catch {}

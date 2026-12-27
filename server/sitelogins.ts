@@ -309,7 +309,7 @@ function load(): Saved {
     saved = { people: v.people ?? {}, grants: Array.isArray(v.grants) ? v.grants : [], ...(Array.isArray(v.fills) ? { fills: v.fills } : {}) };
   } catch (e) {
     // Only a missing file is a first start; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(FILE, e);
+    setAside(FILE, e);
     saved = { people: {}, grants: [] };
   }
   // "Add this Mac" waited for the iPhone until 28.11.2026; the pairing does it now, so a waiting key is gone.

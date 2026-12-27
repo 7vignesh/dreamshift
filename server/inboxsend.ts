@@ -55,7 +55,7 @@ export function readOut(person: string | null): OutData {
     const raw = JSON.parse(fs.readFileSync(fileOf(person), 'utf8')) as Partial<OutData>;
     data = { ...(raw.undoSeconds !== undefined ? { undoSeconds: undoSecondsOf(raw.undoSeconds) } : {}), items: Array.isArray(raw.items) ? raw.items : [], followups: Array.isArray(raw.followups) ? raw.followups : [] };
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(fileOf(person), e);
+    setAside(fileOf(person), e);
   }
   cache.set(k, data);
   return data;

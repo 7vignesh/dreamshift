@@ -18,7 +18,7 @@ function readState(): State {
     return v as State;
   } catch (e) {
     // Only a missing file starts empty; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(STATE_FILE(), e);
+    setAside(STATE_FILE(), e);
     return {};
   }
 }

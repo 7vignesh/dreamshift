@@ -250,7 +250,7 @@ export function saveSettings(patch: Partial<Settings>, person: string | null = c
     raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
   } catch (e) {
     // Only a missing file is a first save; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(file, e);
+    setAside(file, e);
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // Sidebar folders became projects (web/sidesort.ts `sidebarOf` reads the old shape the same way every time). The first

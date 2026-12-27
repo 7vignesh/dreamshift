@@ -95,7 +95,7 @@ function load(): MeshShare[] {
     );
   } catch (e) {
     // Only a missing file is a first start; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(FILE(), e);
+    setAside(FILE(), e);
     cache = [];
   }
   return cache;

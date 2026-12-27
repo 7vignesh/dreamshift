@@ -87,7 +87,7 @@ export function loadSensitive(env: NodeJS.ProcessEnv = process.env): SensitiveCo
   } catch (e) {
     // Only a missing file is the default list; one that does not read is kept aside (setaside.ts), so the next save
     // does not write the defaults over the person's own sites.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(sensitiveFile(env), e);
+    setAside(sensitiveFile(env), e);
     return { sites: [...DEFAULT_SENSITIVE] };
   }
 }

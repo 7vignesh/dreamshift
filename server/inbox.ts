@@ -53,7 +53,7 @@ export function readInbox(person: string | null): InboxData {
       data.v = 2;
     }
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(fileOf(person), e);
+    setAside(fileOf(person), e);
   }
   cache.set(k, data);
   return data;

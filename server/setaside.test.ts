@@ -50,3 +50,16 @@ test('a missing file is a first start, nothing is kept aside', () => {
   providers.removeProvider('openrouter');
   assert.equal(fs.readdirSync(data).filter((f) => f.startsWith('providers.json.broken-')).length, 1);
 });
+
+test('setAside leaves a file that is not there alone', async () => {
+  const { setAside } = await import('./setaside.ts');
+  const gone = path.join(data, 'never-written.json');
+  let err: unknown;
+  try {
+    fs.readFileSync(gone, 'utf8');
+  } catch (e) {
+    err = e;
+  }
+  assert.equal(setAside(gone, err), null);
+  assert.equal(fs.readdirSync(data).filter((f) => f.startsWith('never-written.json')).length, 0);
+});

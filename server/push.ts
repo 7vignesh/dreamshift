@@ -121,7 +121,7 @@ function loadDevices(): Device[] {
     return list.filter(validToken);
   } catch (e) {
     // Only a missing file is no phones; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(DEVICES_FILE, e);
+    setAside(DEVICES_FILE, e);
     return [];
   }
 }

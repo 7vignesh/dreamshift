@@ -255,7 +255,7 @@ function load(): Saved {
     const asks = v.asks && typeof v.asks === 'object' ? v.asks : undefined;
     saved = { accounts: v.accounts ?? {}, grants: Array.isArray(v.grants) ? v.grants : [], ...(clients ? { clients } : {}), ...(asks ? { asks } : {}) };
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(FILE, e);
+    setAside(FILE, e);
     saved = { accounts: {}, grants: [] };
   }
   for (const g of saved.grants) {

@@ -663,7 +663,7 @@ export function loadRegistry(): Registry {
     return cleanRegistry(JSON.parse(fs.readFileSync(registryFile(), 'utf8')));
   } catch (e) {
     // Only a missing file starts empty; a file that does not read is kept aside, not saved over.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(registryFile(), e);
+    setAside(registryFile(), e);
     return { accounts: [] };
   }
 }
@@ -700,7 +700,7 @@ export function writePersonOrder(person: string, order: string[]) {
     s = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
   } catch (e) {
     // Only a missing file is the first setting of this person; a file that does not read is kept aside.
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(file, e);
+    setAside(file, e);
   }
   s.accountOrder = order;
   fs.mkdirSync(path.dirname(file), { recursive: true });

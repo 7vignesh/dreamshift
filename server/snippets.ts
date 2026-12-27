@@ -17,7 +17,7 @@ export function listSnippets(person: string | null): Snippet[] {
     const raw = JSON.parse(fs.readFileSync(fileOf(person), 'utf8')) as { snippets?: unknown };
     return Array.isArray(raw.snippets) ? (raw.snippets as Snippet[]).filter((s) => s && typeof s.id === 'string' && typeof s.name === 'string') : [];
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(fileOf(person), e);
+    setAside(fileOf(person), e);
     return [];
   }
 }

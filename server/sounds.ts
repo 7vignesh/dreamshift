@@ -42,7 +42,7 @@ export function listSounds(data?: string): Sound[] {
     list = JSON.parse(fs.readFileSync(indexFile(data), 'utf8'));
     if (!Array.isArray(list)) throw new SyntaxError('not a list');
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(indexFile(data), e);
+    setAside(indexFile(data), e);
     return [];
   }
   return list.filter((s) => s && ID.test(s.id));
