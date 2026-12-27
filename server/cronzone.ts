@@ -143,6 +143,16 @@ export function jobZone(task: { owner?: string | null }, job: { tz?: string | nu
   return zoneOrNull(job.tz) ?? personZone(task.owner);
 }
 
+/** The zone of a job that is made or gets a new time, one rule for every way in (addJob, Edit schedule; #1170, #2386,
+ *  #3964, #7992): a zone the app sends wins; `null` follows the person (nothing is kept with the job, so its time moves
+ *  with them); none keeps the job's own, and a new job gets the person's current one. `tz` is what the job keeps
+ *  (undefined: none), `run` the zone its next run is reckoned in. */
+export function zoneForEdit(owner: string | null | undefined, job: { tz?: string | null } | undefined, requested: unknown): { tz: string | undefined; run: string | null } {
+  if (requested === null) return { tz: undefined, run: personZone(owner) };
+  const own = zoneOrNull(requested) ?? (job ? zoneOrNull(job.tz) : personZone(owner));
+  return { tz: own ?? undefined, run: own ?? personZone(owner) };
+}
+
 /** A clock time for an activity row or a message to the agent: "09:00", in `tz`, else the server's zone. */
 export function clockLabel(at: number, tz?: unknown): string {
   const zone = zoneOrNull(tz);

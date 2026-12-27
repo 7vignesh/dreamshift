@@ -14,7 +14,7 @@ process.env.HOME = dir;
 process.env.TASKDESK_MOBILE = '0';
 process.env.TASKDESK_CLAUDE = path.join(dir, 'no-claude');
 
-const { nextCron, jobZone, personZone, sessionZoneEnv, zoneOrNull, replanJobs } = await import('./cronzone.ts');
+const { nextCron, jobZone, personZone, sessionZoneEnv, zoneForEdit, zoneOrNull, replanJobs } = await import('./cronzone.ts');
 const { addJob, checkCron } = await import('./addjob.ts');
 const store = await import('./store.ts');
 const { callApi } = await import('./tools.ts');
@@ -293,4 +293,22 @@ test('timeLabel: a day in another year names its year (a yearly job), in the zon
   // 31 Dec 23:30 UTC is already 1 Jan in Berlin: the year is the one where the person is.
   assert.match(timeLabel(Date.UTC(2026, 11, 31, 23, 30), 'Europe/Berlin', now), /^Fri,? 1 Jan 2027, 00:30$/);
   assert.equal(timeLabel(Date.UTC(2026, 11, 31, 23, 30), 'UTC', now), 'Thu 31 Dec, 23:30');
+});
+
+test('zoneForEdit: one rule for a new job and a new time; the app\'s zone wins, null follows the person, none keeps the job\'s own', async () => {
+  const BER = 'Europe/Berlin';
+  const NY = 'America/New_York';
+  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings', { timeZone: NY })).status, 200);
+  assert.equal(personZone(null), NY);
+  // The app's zone wins, for a new job and for one with its own zone.
+  assert.deepEqual(zoneForEdit(null, undefined, BER), { tz: BER, run: BER });
+  assert.deepEqual(zoneForEdit(null, { tz: 'Asia/Tokyo' }, BER), { tz: BER, run: BER });
+  // null follows the person: the job keeps no zone of its own.
+  assert.deepEqual(zoneForEdit(null, { tz: BER }, null), { tz: undefined, run: NY });
+  // Nothing (or a zone that does not exist) keeps the job's own; a job from before zones keeps none and follows the person.
+  assert.deepEqual(zoneForEdit(null, { tz: BER }, undefined), { tz: BER, run: BER });
+  assert.deepEqual(zoneForEdit(null, { tz: BER }, 'Mars/Base'), { tz: BER, run: BER });
+  assert.deepEqual(zoneForEdit(null, {}, undefined), { tz: undefined, run: NY });
+  // A new job without a zone from the app gets the person's current one.
+  assert.deepEqual(zoneForEdit(null, undefined, undefined), { tz: NY, run: NY });
 });

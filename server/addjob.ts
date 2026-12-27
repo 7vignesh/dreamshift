@@ -5,7 +5,7 @@ import { isOneDateCron } from '../web/repeat.ts';
 import { clip } from '../web/imagerefs.ts';
 import { type By, activity } from './activity.ts';
 import { nameJobs } from './runner.ts';
-import { nextCron, personZone, timeLabel, zoneOrNull } from './cronzone.ts';
+import { nextCron, timeLabel, zoneForEdit, zoneOrNull } from './cronzone.ts';
 import { GATE_MIN_GAP, minGap } from './schedgate.ts';
 import { getTask, updateTask } from './store.ts';
 import { metrics } from './goaltypes.ts';
@@ -57,8 +57,8 @@ export function addJob(taskId: string, args: JobArgs) {
   const goalIds = new Set(metrics(t?.bot).map((g) => g.id));
   const old = current.find((j) => !goalIds.has(j.id) && normalizeCron(j.cron) === cron);
   // "Every day 9:00" is 9:00 where the person is (#1170): the app's zone, else the existing job's own zone (the same cron keeps it), else the person's current one.
-  const own = zoneOrNull(args.tz) ?? (old ? zoneOrNull(old.tz) : personZone(t?.owner));
-  const tz = own ?? personZone(t?.owner);
+  // A missing or unknown zone in the request is no wish here (only Edit schedule can ask to follow the person).
+  const { tz: own, run: tz } = zoneForEdit(t?.owner, old, zoneOrNull(args.tz) ?? undefined);
   const jobs = current.filter((j) => goalIds.has(j.id) || normalizeCron(j.cron) !== cron);
   const next = nextCron(cron, Date.now(), tz)!;
   const gate = args.gate?.trim() || undefined;

@@ -25,7 +25,7 @@ import { listAccounts } from '../accounts.ts';
 import { folders, gitInfoAs } from './system.ts';
 import { OpenPathError, openPath } from '../openpath.ts';
 import { FileError, allFiles, changesOf, grepFiles, readPath, writePath } from '../taskfiles.ts';
-import { jobZone, personZone, timeLabel, zoneOrNull } from '../cronzone.ts';
+import { jobZone, personZone, timeLabel, zoneForEdit, zoneOrNull } from '../cronzone.ts';
 import { askSmall, nextCron, cancelQueued, runJobNow, sendNow, setTaskRouteMode, forkAt, laterTitle, renameForLater, rewind, rewindPreview, retryVoiceMessage, cancelVoiceMessage, goOnAfterMove, send, startHeld, stop, takeUnread, isRunning, summarize, transcript, unseenConversation, HANDOVER_CHARS, backOf } from '../runner.ts';
 import { callApi, ownerName } from '../tools.ts';
 import { baseIdOf, elsewhereProblem, engineOf, getProvider, runsElsewhere, inferProvider, listProviders, providerModels, providerStatus, label as modelLabel } from '../providers.ts';
@@ -2231,18 +2231,16 @@ export function register(router: Router) {
             // Check the resulting schedule. Clearing a gate sets patch.gate to undefined, unlike omitting the field.
             const cron = body.cron === undefined ? job.cron : body.cron;
             const gate = body.gate === undefined ? job.gate : patch.gate;
-            const followPerson = body.cron !== undefined && body.tz === null;
-            const explicitTz = body.cron !== undefined ? zoneOrNull(body.tz) : null;
-            const tz = followPerson ? personZone(task.owner) : explicitTz ?? jobZone(task, job);
-            const c = checkCron(typeof cron === 'string' ? cron : '', gate, tz);
+            // Only a new time takes a zone from the app: `null` follows the person (Undo of an edit made elsewhere).
+            const zone = zoneForEdit(task.owner, job, body.cron !== undefined ? body.tz : undefined);
+            const c = checkCron(typeof cron === 'string' ? cron : '', gate, zone.run);
             if (!c.ok && c.why === 'often') return json(res, 400, { error: 'This cron runs more than once an hour: give the job a gate first.' });
             if (!c.ok) return json(res, 400, { error: c.why === 'one-date' ? 'This cron fires on one date only: a job repeats.' : 'Invalid cron. Use 5 fields: minute hour day-of-month month day-of-week.' });
             if (body.cron !== undefined) {
               if (jobs.some((j) => j.id !== job.id && normalizeCron(j.cron) === c.cron)) return json(res, 409, { error: `This chat already has a schedule at ${c.cron}.` });
               patch.cron = c.cron;
               patch.nextRunAt = c.next;
-              if (followPerson) patch.tz = undefined;
-              else if (explicitTz) patch.tz = explicitTz;
+              patch.tz = zone.tz;
             }
           }
           updateTask(task.id, { workflow: { jobs: jobs.map((j) => (j.id === job.id ? { ...j, ...patch } : j)) } });

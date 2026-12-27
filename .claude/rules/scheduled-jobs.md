@@ -35,7 +35,7 @@ Repeat and the server share the one-date check in `web/repeat.ts`. A fixed day a
 
 Jobs due together run one at a time (`tick` in `server/runner.ts`): the others wait up to 2 h while their task's gate, repair or scheduled run goes on, counted from the wake or service start for jobs due before it (`wokeAt`), so routines a sleeping computer missed get their turn; busy for another reason, due jobs are skipped (tests `server/schedgate.test.ts`, `server/carerepair.test.ts`).
 
-Editing a cron or gate (`name-job`) checks the resulting pair with `checkCron`. A job that runs more than once an hour still needs a gate. Omitting the gate keeps it, an empty string removes it, and a gate-only edit keeps the time zone and next run. Tests in `server/addjob.test.ts`.
+Editing a cron or gate (`name-job`) checks the resulting pair with `checkCron`. A job that runs more than once an hour still needs a gate. Omitting the gate keeps it, an empty string removes it, and a gate-only edit keeps the time zone and next run. Which zone a job gets is one rule for a new job (`addJob`) and a new time (`name-job`): `zoneForEdit` in `server/cronzone.ts` (the app's zone wins, `null` follows the person and keeps none, nothing keeps the job's own, a new job gets the person's current one; only Edit schedule can send `null`). Tests in `server/addjob.test.ts`, `server/cronzone.test.ts`.
 
 Scheduled keeps the selected task and job IDs when its rows reorder (`web/scheduledselection.ts`). Keyboard navigation moves from that job's position in the new order. If the job disappears, the nearest remaining row at its last displayed position takes over. A removed job's editor no longer captures shortcuts. Tests in `web/scheduledselection.test.ts`.
 
