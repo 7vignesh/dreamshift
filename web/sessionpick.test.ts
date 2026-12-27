@@ -30,9 +30,11 @@ test('"Bring in all" sends every pick, in requests of at most the server\'s limi
 });
 
 test('words', () => {
-  assert.equal(ago(now - 30_000, now), 'just now');
+  assert.equal(ago(now - 20_000, now), 'just now');
   assert.equal(ago(now - 3 * 3600_000, now), '3 h ago');
-  assert.equal(ago(now - 864e5, now), 'yesterday');
+  // The same words as everywhere else (agoText): hours up to two days, then days, from two weeks on the date.
+  assert.equal(ago(now - 864e5, now), '24 h ago');
+  assert.equal(ago(now - 3 * 864e5, now), '3 days ago');
   assert.equal(folderName('/Users/a/web/'), 'web');
   assert.equal(folderName(null), '');
   assert.equal(enginesFound(rowsOf(sources)), 'Claude Code, Codex and Antigravity');
@@ -50,7 +52,6 @@ test('day groups', () => {
   const noon = new Date(2026, 11, 12, 12).getTime();
   assert.equal(dayGroup(noon - 3600_000, noon), 'Today');
   const early = new Date(2026, 11, 12, 2).getTime();
-  assert.equal(ago(early - 29 * 3600_000, early), '2 days ago');
   assert.equal(dayGroup(early - 29 * 3600_000, early), 'This week');
   assert.equal(dayGroup(noon - 864e5, noon), 'Yesterday');
   assert.equal(dayGroup(noon - 4 * 864e5, noon), 'This week');
@@ -64,24 +65,20 @@ test('rounding 23 h 45 min to a day does not make a session from today read yest
   const start = new Date(2026, 11, 13, 0, 5).getTime();
   const late = new Date(2026, 11, 13, 23, 50).getTime();
   assert.equal(dayGroup(start, late), 'Today');
-  assert.equal(ago(start, late), '23 h ago');
 });
 
-test('day groups and row ages agree across 23-hour and 25-hour Sundays', () => {
+test('day groups across 23-hour and 25-hour Sundays', () => {
   const saved = process.env.TZ;
   process.env.TZ = 'Europe/Zurich';
   try {
     const saturday = Date.parse('2026-03-28T23:30:00+01:00');
     const springMonday = Date.parse('2026-03-30T12:00:00+02:00');
     assert.equal(dayGroup(saturday, springMonday), 'This week');
-    assert.equal(ago(saturday, springMonday), '2 days ago');
     assert.equal(dayGroup(saturday, Date.parse('2026-04-04T12:00:00+02:00')), 'This month');
 
     const sunday = Date.parse('2026-10-25T00:30:00+02:00');
     const autumnMonday = Date.parse('2026-10-26T12:00:00+01:00');
     assert.equal(dayGroup(sunday, autumnMonday), 'Yesterday');
-    assert.equal(ago(sunday, autumnMonday), 'yesterday');
-    assert.equal(ago(sunday, Date.parse('2026-10-25T23:45:00+01:00')), '24 h ago');
     assert.equal(dayGroup(sunday, Date.parse('2026-11-23T12:00:00+01:00')), 'This month');
   } finally {
     if (saved === undefined) delete process.env.TZ;
@@ -91,14 +88,13 @@ test('day groups and row ages agree across 23-hour and 25-hour Sundays', () => {
 
 test('rows and the engine list follow the UI language', async () => {
   const { setLang } = await import('./i18n.ts');
-  const early = new Date(2026, 11, 12, 2).getTime();
   setLang('de');
   try {
-    assert.equal(ago(now - 30_000, now), 'gerade eben');
+    assert.equal(ago(now - 20_000, now), 'gerade eben');
     assert.equal(ago(now - 5 * 60_000, now), 'vor 5 Min.');
     assert.equal(ago(now - 3 * 3600_000, now), 'vor 3 h');
-    assert.equal(ago(now - 864e5, now), 'gestern');
-    assert.equal(ago(early - 29 * 3600_000, early), 'vor 2 Tagen');
+    assert.equal(ago(now - 864e5, now), 'vor 24 h');
+    assert.equal(ago(now - 3 * 864e5, now), 'vor 3 Tagen');
     assert.equal(ago(now - 20 * 864e5, now), new Date(now - 20 * 864e5).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }));
     assert.equal(enginesFound(rowsOf(sources)), 'Claude Code, Codex und Antigravity');
   } finally {

@@ -1,6 +1,7 @@
 // A cron line in plain words for the schedule pill, the Details panel and the work list (see cronText), and when a
 // job runs next (nextRunText).
 import { t, uiLocale } from './i18n.ts';
+import { dateText } from './dayyear.ts';
 
 /** A cron line in plain words: "Every day at 8:00", "Every weekday at 9:00", "Every 20 min", "Monthly on the 1st at 9:00".
  *  `brief`: no minute offset for runs more often than daily ("Every hour", not "Hourly at :20"): only a day time shows its time.
@@ -100,6 +101,5 @@ export function nextRunText(at: number, now = Date.now()) {
   // The time alone only for today's run: at 23:00, tomorrow's 09:00 would read as today's (already past).
   if (d.toDateString() === new Date(now).toDateString()) return t('at {time}', { time });
   // A run in another year names it: a yearly job's next run reads "Fri, 17 Dec 2027", never "Fri, 17 Dec" (a past day).
-  const year = d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' as const } : {};
-  return `${d.toLocaleDateString(uiLocale() ?? [], { weekday: 'short', day: 'numeric', month: 'short', ...year })} ${time}`;
+  return `${dateText(at, now, { weekday: 'short', day: 'numeric', month: 'short' }, uiLocale() ?? [])} ${time}`;
 }

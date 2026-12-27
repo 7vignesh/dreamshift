@@ -1,7 +1,8 @@
 // The rules of "Bring in sessions" (ImportSessions.tsx): the rows to pick from, what "Recent" ticks, the words.
 // Pure, tested in sessionpick.test.ts.
 import type { OutsideSession, SessionEngine, SessionPick, SessionSource } from './api.ts';
-import { t, uiLocale } from './i18n.ts';
+import { t } from './i18n.ts';
+import { agoText } from './ago.ts';
 
 export const ENGINE_LABEL: Record<SessionEngine, string> = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
 
@@ -40,20 +41,8 @@ function daysAgo(at: number, now: number): number {
   return Math.round((midnight(now) - midnight(at)) / 864e5);
 }
 
-/** "5 min ago", "3 h ago", "2 days ago", else the date. In the UI language (web/i18n.ts). */
-export function ago(at: number, now = Date.now()): string {
-  const m = Math.max(0, Math.round((now - at) / 60_000));
-  if (m < 60) return m <= 1 ? t('just now') : t('{n} min ago', { n: m });
-  const h = Math.round(m / 60);
-  if (h < 24) return t('{n} h ago', { n: h });
-  const d = daysAgo(at, now);
-  // Rounded hours can reach 24 before midnight. Show only completed hours while it is still today.
-  if (d === 0) return t('{n} h ago', { n: Math.floor((now - at) / 3600_000) });
-  if (d < 14) return d === 1 ? t('yesterday') : t('{n} days ago', { n: d });
-  // Another year's date names its year, as agoText does: "5 Jan" seen in a later year would read as a recent session.
-  const year = new Date(at).getFullYear() !== new Date(now).getFullYear();
-  return new Date(at).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
-}
+/** "5 min ago", "3 h ago", "2 days ago", from two weeks on the date (agoText of web/ago.ts). */
+export const ago = (at: number, now = Date.now()): string => agoText(at, now, { dayAfter: 14 });
 
 /** The folder's last part, for the row (the whole path is its tooltip). */
 export const folderName = (cwd: string | null) => (cwd ? cwd.replace(/\/+$/, '').split('/').pop() || cwd : '');

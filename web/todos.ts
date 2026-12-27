@@ -7,6 +7,7 @@
 // `remind`: minutes before the due time; the reminder at the due time itself always fires (0 need not be listed).
 
 import { clip } from './imagerefs.ts';
+import { otherYear } from './dayyear.ts';
 
 export const DAY_TIME = '09:00';
 const MIN = 60_000;
@@ -131,7 +132,7 @@ export function dueLabel(due: string, now = Date.now(), tr: Tr = plain): { text:
   if (sameDay(d, today)) return { text: tr('Today{time}', { time }), tone: 'today' };
   if (days === 1) return { text: tr('Tomorrow{time}', { time }), tone: 'soon' };
   if (days < 7) return { text: `${tr(WD[d.getDay()])}${time}`, tone: days <= 3 ? 'soon' : 'later' };
-  const year = d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : '';
+  const year = otherYear(at, now) ? ` ${d.getFullYear()}` : '';
   return { text: `${tr('{day} {month}', { day: d.getDate(), month: tr(MO[d.getMonth()]) })}${year}${time}`, tone: 'later' };
 }
 

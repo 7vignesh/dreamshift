@@ -606,10 +606,13 @@ export const DE_CHAT: Record<string, string> = {
   "Piecing it together": "Setzt es zusammen",
   "Crunching": "Rechnet",
   "Weighing options": "Wägt ab",
-  // md.tsx ago(): short ages
+  // agoShort (web/ago.ts): short ages
   "{n}m": "{n} Min.",
   "{n}h": "{n} Std.",
   "{n}d": "{n} Tg.",
+  "{n}w": "{n} Wo.",
+  "{n}mo": "{n} Mon.",
+  "{n}y": "{n} J.",
   // A message that did not reach the service (optimistic.ts, unsent.ts)
   "It did not reach the server (the connection dropped or Dreamshift restarted). Retry sends it again.": "Sie hat den Server nicht erreicht (die Verbindung brach ab oder Dreamshift startete neu). „Nochmal“ sendet sie erneut.",
   "Send it again": "Erneut senden",

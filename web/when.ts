@@ -1,4 +1,5 @@
 import { NUMBERS, REL_UNITS, readReminder, resolveReminder, type ReminderContext } from './reminder-phrase.ts';
+import { dateText } from './dayyear.ts';
 
 // Free-text times for Remind (H), like Superhuman: "2 days", "in 3 hours", "tomorrow morning", "fri 3pm",
 // "next week", "weekend", "dec 24", "24.12. 9". Pure, tested in when.test.ts.
@@ -35,8 +36,7 @@ export const whenText = (ms: number, nowMs = Date.now(), tr: Tr = plain, locale?
   if (sameDay(d, addDays(now, 1))) return tr('tomorrow {time}', { time: timeStr });
   if (ms >= nowMs && ms - nowMs < 6 * DAY) return `${new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(d)} ${timeStr}`;
   // Another year's day names its year: "Fri, Dec 17, 2027", never "Fri, Dec 17" (a day just behind).
-  const year = d.getFullYear() !== now.getFullYear() ? { year: 'numeric' as const } : {};
-  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', ...year, hour: 'numeric', minute: '2-digit' }).format(d);
+  return dateText(ms, nowMs, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }, locale);
 };
 
 // ── Autocomplete (like Superhuman): "2d" → "In 2 days"; "2" → in 2 hours, 2 days, 2 weeks, … and 2 PM / 2 AM;

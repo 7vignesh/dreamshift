@@ -222,7 +222,6 @@ export const ES_MESSENGERS: Record<string, string> = {
   "{n} min ago": "hace {n} min",
   "{n} h ago": "hace {n} h",
   "{n} days ago": "hace {n} días",
-  "{n} d ago": "hace {n} d",
   "Custom endpoint": "Endpoint personalizado",
   "Any model on OpenRouter, also open-source models (Qwen, Kimi, GLM, DeepSeek). Pay per token with an API key.": "Cualquier modelo en OpenRouter, también modelos de código abierto (Qwen, Kimi, GLM, DeepSeek). Pago por token con una clave de API.",
   "The Codex agent: sign in with your ChatGPT plan, or use an OpenAI API key.": "El agente Codex: inicia sesión con tu plan de ChatGPT o usa una clave de API de OpenAI.",
