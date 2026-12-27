@@ -34,14 +34,14 @@ your fork as a second remote (CONTRIBUTING.md).
 git clone https://github.com/dreamshiftdev/dreamshift && cd dreamshift
 nvm install        # the Node version in .nvmrc
 node -v            # must be 22.18 or newer
-corepack enable    # pnpm, in the version package.json names
+corepack enable pnpm   # pnpm, in the version package.json names
 pnpm install
 pnpm build         # the web UI into dist/
 ```
 
 If corepack asks to download pnpm, answer `Y`.
 
-If you have pnpm installed another way (e.g. `npm i -g pnpm`) instead of through corepack, run `npm i -g node-gyp` first, or `pnpm install` will fail with `node-gyp: command not found`.
+If `corepack` is missing or `pnpm install` stops (for example with `node-gyp: command not found`), the fixes are under "First run" in [CONTRIBUTING.md](../CONTRIBUTING.md#first-run-linux-or-macos-about-5-minutes); they apply to WSL too.
 
 To edit from Windows, run `code .` in the folder: VS Code opens it through its WSL extension.
 

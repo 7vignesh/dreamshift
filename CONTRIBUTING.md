@@ -41,7 +41,7 @@ On Linux, `pnpm install` builds `node-pty` from source (it ships no Linux build)
 
 Open http://127.0.0.1:5271. The UI, settings and most pages work at once; agents need a model account (a Claude Code login, or another provider in Settings). `/tmp/td-dev` holds all data of this instance: delete it to start fresh. `TASKDESK_REPORT_URL=off` keeps its bug reports on this computer, so a dev instance never sends one to the Dreamshift team (without a GitHub login, the nightly check-up sends failure reports there by itself: [docs/care.md](docs/care.md#4-report-upstream)). `pnpm typecheck` and `pnpm test` (about a minute) need no Mac and no model login. Some tests call `jq`, `openssl`, `sqlite3`, `cmp`, `ps` and `unzip`, which a minimal install or a container may lack: `sudo apt install jq openssl sqlite3 diffutils procps unzip` or `sudo dnf install jq openssl sqlite diffutils procps-ng unzip`. Run the tests as a normal user, not root: a few check file ownership and fail as root.
 
-Looking for something to start with? Issues labelled [good first issue](https://github.com/dreamshiftdev/dreamshift/labels/good%20first%20issue) are small and name the files to look at. Comment on one so nobody else picks it, and ask in the issue when you are stuck.
+Looking for something to start with? Issues labelled [good first issue](https://github.com/dreamshiftdev/dreamshift/labels/good%20first%20issue) are small and name the files to look at. Claim one as described under [Pull requests](#pull-requests), and ask in the issue when you are stuck.
 
 ## Develop
 
