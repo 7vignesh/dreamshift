@@ -617,6 +617,29 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
     const fraction = fracDigits ? `.${pad(d.getUTCMilliseconds(), 3).slice(0, fracDigits)}` : '';
     const period = amPm ? amPm[1] + (hour < 12 ? 'AM' : 'PM') : '';
     const time = hours + minutes + seconds + fraction + period;
+    // A month or day by name, or a date without all its parts ("Jan-27", a calendar's "10"), shows as the format writes
+    // it: the whole date would name a day the sheet does not. All in numbers it stays year-month-day, the same everywhere.
+    const dateOnly = bare.replace(/AM\/PM/gi, '').replace(/(h[^a-z]*)m+/gi, '$1').replace(/m+(?=[^a-z]*s)/gi, '');
+    const whole = /y/i.test(dateOnly) && /m/i.test(dateOnly) && /d/i.test(dateOnly);
+    if (/[ymd]/i.test(dateOnly) && (!whole || /mmm|ddd/i.test(dateOnly)) && !/[a-z]/i.test(dateOnly.replace(/[dhmsy]/gi, ''))) {
+      const named = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
+      let last = '';
+      return pick.replace(/"([^"]*)"|\\(.)|\[[^\][]*\]|[_*].|AM\/PM|y+|m+|d+|h+|s+(?:\.0+)?/gi, (part: string, quoted: string | undefined, escaped: string | undefined, at: number) => {
+        if (quoted !== undefined || escaped !== undefined) return quoted ?? escaped!;
+        if (/^[[_*]/.test(part)) return '';
+        const n = part.length;
+        const before = last;
+        last = part[0]!.toLowerCase();
+        if (last === 'a') return hour < 12 ? 'AM' : 'PM';
+        if (last === 'y') return String(d.getUTCFullYear()).slice(n > 2 ? 0 : -2);
+        if (last === 'h') return pad(amPm ? hour % 12 || 12 : hour, n);
+        if (last === 's') return pad(d.getUTCSeconds(), 2) + fraction;
+        if (last === 'd') return n > 2 ? named({ weekday: n > 3 ? 'long' : 'short' }) : pad(d.getUTCDate(), n);
+        // After the hour or before the seconds, `m` is the minutes.
+        if (before === 'h' || /^[^a-z]*s/i.test(pick.slice(at + n))) return pad(d.getUTCMinutes(), n);
+        return n > 2 ? named({ month: n === 3 ? 'short' : n === 5 ? 'narrow' : 'long' }) : pad(d.getUTCMonth() + 1, n);
+      }).trim();
+    }
     return hasDate && hasTime ? `${date} ${time}` : hasTime ? time : date;
   }
   // A section without digits shows only its own text, and so does zero where every digit is optional (`?`):

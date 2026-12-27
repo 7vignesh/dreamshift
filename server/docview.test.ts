@@ -580,6 +580,14 @@ test('xlsx: custom number format conditions choose the displayed scale', () => {
   assert.deepEqual(shown, ['12', '999', '1.0K', '1.2K', '1.0M', '2.5M']);
 });
 
+test('number formats: a date with a named month or day, or without all its parts, shows as the format writes it', () => {
+  const day = 46027.6045; // Monday 5 January 2026, 14:30
+  const shown = ['mmm-yy', 'd', 'mmmm', 'dddd', '[$-409]mmm\\ d\\,\\ yyyy;@', 'dd mmm yyyy hh:mm', 'ddd d/m h:mm AM/PM', 'yyyy"年"m"月"'].map((f) => formatNumber(day, f));
+  assert.deepEqual(shown, ['Jan-26', '5', 'January', 'Monday', 'Jan 5, 2026', '05 Jan 2026 14:30', 'Mon 5/1 2:30 PM', '2026年1月']);
+  // All in numbers it stays year-month-day, the same in every country; so does an era, which is not read here.
+  assert.deepEqual(['m/d/yy', 'dd.mm.yyyy hh:mm', 'ggge"年"m"月"d"日"'].map((f) => formatNumber(day, f)), ['2026-01-05', '2026-01-05 14:30', '2026-01-05']);
+});
+
 test('number formats: a gap or a fill is no percent sign, date letter or digit (1,234, not 123,400%)', () => {
   assert.equal(formatNumber(1234, '#,##0_%_);\\(#,##0\\)_%'), '1,234');
   assert.equal(formatNumber(-1234, '#,##0_%_);\\(#,##0\\)_%'), '(1,234)');
