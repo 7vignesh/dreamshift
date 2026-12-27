@@ -634,9 +634,46 @@ class Store(app: Application) : AndroidViewModel(app) {
         removeServer(id, tellServer = tellServer)
     }
 
+    /** The server this phone is signing out of right now (signOut): its own "removed" answers are no surprise. */
+    @Volatile private var signingOut: MeshLink? = null
+
+    /**
+     * Disconnect (Settings › Environments): signed out for real. While the phone still reaches the server over its
+     * Dreamshift network, it stops the pushes and then its own device leaves that network (DELETE
+     * /api/mesh/devices/<self>, the row marked `self`), so the server lists no phone that can never come back and its
+     * other devices see it gone at once. Then the server is forgotten here (unpair). Waits a few seconds at most;
+     * offline, without the network or for the demo it only forgets.
+     */
+    fun signOut(done: () -> Unit = {}) {
+        val p = pairing.value
+        val m = p?.mesh
+        val id = currentServer.value
+        if (p == null || m == null || p.isDemo || offline.value || id == null || MeshNode.secretFor(m) == null) {
+            unpair(); done(); return
+        }
+        signingOut = m
+        viewModelScope.launch {
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                    runCatching { Push.stop(ctx, p) }
+                    val api = Api(p)
+                    val me = runCatching { api.mesh().devices.firstOrNull { it.self == true } }.getOrNull()
+                    if (me != null) runCatching { api.meshRemove(me.id) }
+                }
+                // Another server became current meanwhile: that one stays.
+                if (currentServer.value == id) removeServer(id, tellServer = false)
+            } finally {
+                signingOut = null
+                done()
+            }
+        }
+    }
+
     /** The server's Dreamshift network says this phone was removed: disconnect right away (without waiting on
      *  Push.unregister over the dead node) and tell the person why they are back on the connect screen. */
     private fun handleDeviceRemoved(link: MeshLink) {
+        // This phone is signing out of it (signOut): it left the network on purpose, signOut forgets it.
+        if (signingOut == link) return
         val list = servers.value
         val idx = list.indexOfFirst { it.mesh == link }.takeIf { it >= 0 }
             ?: currentServer.value?.takeIf { pairing.value?.mesh == link }?.let { cur -> list.indexOfFirst { it.id == cur } }

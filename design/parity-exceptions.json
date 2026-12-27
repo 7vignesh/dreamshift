@@ -210,7 +210,7 @@
       "Disconnect from server"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-19: iOS and Android now restore Disconnect and Remove on the current server in Settings › Environments (including while offline) and automatically disconnect when the server removes the device from the Dreamshift network; a plain browser still shows its own server origin and has nothing to forget."
+    "review": "2026-12-19: iOS and Android now restore Disconnect and Remove on the current server in Settings › Environments (including while offline) and automatically disconnect when the server removes the device from the Dreamshift network; a plain browser still shows its own server origin and has nothing to forget. 2026-12-26 (sign out for real): the desktop app's account menu Sign out now leaves the current server for real (its node logs out, the saved entry goes) instead of opening Add server, and a computer removed on another device is signed out of that server; the phones' Disconnect also takes their own device off the server's network. A plain browser still shows its own server origin and has nothing to sign out of or forget."
   },
   "settings.places.share-sheet": {
     "on": [

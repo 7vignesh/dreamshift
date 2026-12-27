@@ -68,7 +68,7 @@ test('every platform gets the same calls, except the named ones', () => {
 test('the shared settings are there everywhere', () => {
   for (const platform of PLATFORMS) {
     const has = exposed(platform);
-    for (const name of ['dictate', 'bringToFront', 'capture', 'openApproval', 'updateNow', 'updateProgress', 'onUpdateProgress', 'appUpdate', 'onAppUpdate', 'updateChannel', 'setUpdateChannel', 'servers', 'switchServer', 'removeServer', 'addServer', 'nameServer', 'onServersChanged', 'joinServer', 'setupServer', 'serverSetupStart', 'serverSetupState', 'onServerSetup', 'serverSetupJoin', 'serverSetupForget', 'setLanguage', 'setBrand', 'openCreateServer', 'leaveSetup', 'createServerStart', 'createServerState', 'onCreateServer', 'createServerAct', 'createServerToken', 'createServerOpenUrl', 'cloudAvailable', 'openCloud', 'oauthCallbackStart', 'oauthCallbackExpect', 'oauthCallbackCancel', 'onOAuthCallbackDone', 'meshSsh']) {
+    for (const name of ['dictate', 'bringToFront', 'capture', 'openApproval', 'updateNow', 'updateProgress', 'onUpdateProgress', 'appUpdate', 'onAppUpdate', 'updateChannel', 'setUpdateChannel', 'servers', 'switchServer', 'removeServer', 'signOut', 'deviceRemoved', 'addServer', 'nameServer', 'onServersChanged', 'joinServer', 'setupServer', 'serverSetupStart', 'serverSetupState', 'onServerSetup', 'serverSetupJoin', 'serverSetupForget', 'setLanguage', 'setBrand', 'openCreateServer', 'leaveSetup', 'createServerStart', 'createServerState', 'onCreateServer', 'createServerAct', 'createServerToken', 'createServerOpenUrl', 'cloudAvailable', 'openCloud', 'oauthCallbackStart', 'oauthCallbackExpect', 'oauthCallbackCancel', 'onOAuthCallbackDone', 'meshSsh']) {
       assert.ok(has.includes(name), `${name} on ${platform}`);
     }
   }

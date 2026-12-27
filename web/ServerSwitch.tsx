@@ -10,11 +10,14 @@ import { useT } from "./i18n.ts";
 import { useConfirm } from "./ConfirmDialog.tsx";
 import { STORE_KEY, browserView, forget, mergeStores, normalizeAddress, readStore, serverSwitchIndex, switchHref, takeHandover, handoverTrust, withHere, type ServerItem, type ServerList, type StoredServer } from "./serverswitch.ts";
 import { serverKey } from "./servers.ts";
+import { REMOVED_EVENT } from "./connection.ts";
 
 type DesktopServers = {
   servers?: () => Promise<ServerList>;
   switchServer?: (id: string) => Promise<boolean>;
   removeServer?: (id: string) => Promise<boolean>;
+  signOut?: () => Promise<boolean>;
+  deviceRemoved?: () => Promise<boolean>;
   addServer?: () => Promise<boolean>;
   nameServer?: (name: string) => Promise<boolean>;
   onServersChanged?: (cb: () => void) => () => void;
@@ -37,6 +40,10 @@ export type Servers = ServerList & {
   switchTo: (id: string) => void;
   remove: (id: string) => void;
   canRemove: (id: string) => boolean;
+  /** The account menu's Sign out (desktop app only): this computer leaves the current server for real (the app asks
+   *  first; its network node logs out, its saved entry goes), unlike `add`, which keeps the sign-in to come back.
+   *  Null where there is nothing to sign out of (the browser, this computer's own service). */
+  signOut: (() => void) | null;
   add: () => void;
   /** The browser's "Add server…" dialog is open. */
   adding: boolean;
@@ -166,6 +173,12 @@ export function useServers(name: string): Servers {
     },
     [app, local, here, origin, reload],
   );
+  const current = view.current;
+  const signOut = useMemo(() => {
+    if (!app || !current || current === "local") return null;
+    // An app from before Sign out of its own: Remove of the current server does the same, under its own question.
+    return () => void (app.signOut ? app.signOut() : app.removeServer?.(current))?.then(reload, () => {});
+  }, [app, current, reload]);
   const add = useCallback(() => {
     if (app?.addServer) return void app.addServer();
     if (!inert) setAdding(true);
@@ -206,7 +219,19 @@ export function useServers(name: string): Servers {
   }, [app, switchTo]);
 
   const closeAdd = useCallback(() => setAdding(false), []);
-  return useMemo(() => ({ ...view, desktop: !!app, available: !inert, switchTo, remove, canRemove, add, adding, closeAdd, addAddress, confirmUi }), [view, app, inert, switchTo, remove, canRemove, add, adding, closeAdd, addAddress, confirmUi]);
+  // The Dreamshift network's proxy said this computer was removed from the server (api.ts REMOVED_EVENT): the desktop
+  // app checks that itself and signs out of it, instead of a page that only stops loading.
+  useEffect(() => {
+    if (!app?.deviceRemoved) return;
+    const on = () => void app.deviceRemoved?.().catch(() => {});
+    window.addEventListener(REMOVED_EVENT, on);
+    return () => window.removeEventListener(REMOVED_EVENT, on);
+  }, [app]);
+
+  return useMemo(
+    () => ({ ...view, desktop: !!app, available: !inert, switchTo, remove, canRemove, signOut, add, adding, closeAdd, addAddress, confirmUi }),
+    [view, app, inert, switchTo, remove, canRemove, signOut, add, adding, closeAdd, addAddress, confirmUi],
+  );
 }
 
 /** The browser's "Add server…": the address of another Dreamshift server; the page then goes there. */

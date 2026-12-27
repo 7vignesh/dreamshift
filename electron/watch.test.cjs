@@ -107,6 +107,31 @@ test('createWatcher: reads with the headers, sends the ETag, reports counts and 
   assert.equal(calls.at(-1)[1]['if-none-match'], 'v2');
 });
 
+test('createWatcher: the network says this computer was removed from that server: it stops and says so once', async () => {
+  let removedNow = false;
+  const gone = { ok: false, status: 502, headers: new Headers({ 'x-taskdesk-net-error': 'removed' }) };
+  const fetchImpl = async (u) => {
+    if (u.endsWith('/api/me')) return { ok: true, status: 200, json: async () => ({ person: null, multiplayer: false }) };
+    if (removedNow) return gone;
+    return { ok: true, status: 200, json: async () => [], headers: new Headers({ etag: 'v1' }) };
+  };
+  const timers = [];
+  let removed = 0;
+  const w = W.createWatcher({ base: 'http://127.0.0.1:1', fetchImpl, onRead: () => {}, onRemoved: () => removed++, setTimer: (fn) => (timers.push(fn), timers.length), clearTimer: () => {} });
+  w.start();
+  await timers.shift()();
+  assert.equal(removed, 0);
+  removedNow = true;
+  await timers.shift()();
+  assert.equal(removed, 1);
+  assert.equal(timers.length, 0, 'no next read');
+  // A 502 of another kind (the server restarting, a broken path) is an ordinary failure.
+  assert.equal(W.removedAnswer({ status: 502, headers: new Headers({ 'x-taskdesk-net-error': 'unreachable' }) }), false);
+  assert.equal(W.removedAnswer({ status: 502, headers: new Headers() }), false);
+  assert.equal(W.removedAnswer(null), false);
+  assert.equal(W.removedAnswer(gone), true);
+});
+
 test('createWatcher: poke() during an in-flight read does not spawn duplicate poll loops', async () => {
   let nextTimerId = 1;
   const activeTimers = new Map();

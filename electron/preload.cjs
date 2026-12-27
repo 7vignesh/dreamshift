@@ -107,6 +107,10 @@ const calls = {
   servers: () => ipcRenderer.invoke('servers:list'),
   switchServer: (id) => ipcRenderer.invoke('servers:switch', String(id)),
   removeServer: (id) => ipcRenderer.invoke('servers:remove', String(id)),
+  // The account menu's Sign out: this computer leaves the current server for real (the app asks first), unlike addServer.
+  signOut: () => ipcRenderer.invoke('servers:signout'),
+  // The network's proxy answered "removed" to the page: the app checks it itself and signs out of that server.
+  deviceRemoved: () => ipcRenderer.invoke('mesh:removed'),
   addServer: () => ipcRenderer.invoke('server:change'),
   nameServer: (name) => ipcRenderer.invoke('servers:name', String(name)),
   onServersChanged: (cb) => {

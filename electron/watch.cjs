@@ -73,7 +73,10 @@ function notifyText(server, fresh, L = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) 
  * that worked. start/stop; nothing runs after stop. `person` comes from GET /api/me once. `seen` (the last watcher's for this
  * server) carries what it saw, so a watcher made again notifies what began to wait in between.
  */
-function createWatcher({ base, headers = {}, seen: seenBefore = null, fetchImpl, onRead, log = () => {}, delay = nextDelay, setTimer = setTimeout, clearTimer = clearTimeout }) {
+/** The Dreamshift network's proxy says this computer was removed from that server (meshclient's ErrorHeader). */
+const removedAnswer = (r) => r?.status === 502 && r.headers?.get?.('x-taskdesk-net-error') === 'removed';
+
+function createWatcher({ base, headers = {}, seen: seenBefore = null, fetchImpl, onRead, onRemoved = () => {}, log = () => {}, delay = nextDelay, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let timer = null;
   let stopped = false;
   let inFlight = false;
@@ -84,10 +87,18 @@ function createWatcher({ base, headers = {}, seen: seenBefore = null, fetchImpl,
   let person;
   let seen = seenBefore;
   const get = (p, extra = {}) => fetchImpl(`${base}${p}`, { headers: { 'x-taskdesk': '1', ...headers, ...extra }, cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+  // Removed from that server on another device: no read gets through again, the app signs out there (main.cjs).
+  function removed() {
+    stopped = true;
+    if (timer) clearTimer(timer);
+    timer = null;
+    onRemoved();
+  }
   async function read() {
     if (person === undefined) {
       const r = await get('/api/me');
       if (stopped) return;
+      if (removedAnswer(r)) return removed();
       if (!r.ok) throw new Error(`me ${r.status}`);
       const me = await r.json();
       if (stopped) return;
@@ -95,6 +106,7 @@ function createWatcher({ base, headers = {}, seen: seenBefore = null, fetchImpl,
     }
     const r = await get('/api/tasks?archived=none', etag ? { 'if-none-match': etag } : {});
     if (stopped) return;
+    if (removedAnswer(r)) return removed();
     if (r.status !== 304) {
       if (!r.ok) throw new Error(`tasks ${r.status}`);
       const list = await r.json();
@@ -173,4 +185,4 @@ function withTask(address, task) {
   return `${address}${address.includes('?') ? '&' : address.endsWith('/') ? '?' : '/?'}task=${encodeURIComponent(task)}`;
 }
 
-module.exports = { needsYou, viewOf, quietAway, needsPerson, needing, freshOf, nextDelay, notifyText, createWatcher, watchPlan, pendingOpen, withTask };
+module.exports = { needsYou, viewOf, quietAway, needsPerson, needing, freshOf, nextDelay, notifyText, removedAnswer, createWatcher, watchPlan, pendingOpen, withTask };

@@ -52,8 +52,11 @@ struct NetworkSections: View {
             .confirmationDialog(Host.isServer ? tr("Disconnect from the server?") : tr("Disconnect from Dreamshift?"), isPresented: $confirmDisconnect, titleVisibility: .visible) {
                 Button(tr("Disconnect"), role: .destructive) {
                     let wasLast = store.servers.count <= 1
-                    store.unpair(tellServer: !store.offline)
-                    if wasLast { dismiss() }
+                    // Signed out for real: this phone also leaves the server's network (Store.signOut).
+                    Task {
+                        await store.signOut()
+                        if wasLast { dismiss() }
+                    }
                 }
             } message: {
                 Text(Host.isServer

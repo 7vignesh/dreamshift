@@ -791,6 +791,18 @@ ipcMain.handle('servers:remove', (e, id) => {
   if (!fromOurPage(e)) throw new Error('not allowed');
   return removeSavedServer(String(id || ''));
 });
+// The account menu's Sign out: this computer leaves the current server for real (its node logs out of the server's
+// network, its folder and saved entry go), unlike Add Server…, which keeps the sign-in to come back.
+ipcMain.handle('servers:signout', (e) => {
+  if (!fromOurPage(e)) throw new Error('not allowed');
+  const cur = server.savedServers(SERVER_FILE, serversOpts()).list.find((s) => s.current);
+  return cur ? removeSavedServer(cur.id, { signOut: true }) : false;
+});
+// The page saw the network's proxy answer "removed" (web/connection.ts): the app checks it itself and signs out.
+ipcMain.handle('mesh:removed', (e) => {
+  if (!fromOurPage(e)) throw new Error('not allowed');
+  return checkRemoved();
+});
 ipcMain.handle('servers:name', (e, name) => {
   if (!fromOurPage(e)) throw new Error('not allowed');
   try {
@@ -1675,7 +1687,9 @@ async function load() {
     void checkServiceVersion();
   } catch (err) {
     if (removed || err?.removed) {
-      if (win) showOffline(connect.pageState({ url: URL, reason: { kind: 'removed' }, mac: MAC, mesh: MESH }));
+      // Removed on another device: signed out of that server for real (its node and saved entry go), not an error
+      // page that waits; without a saved entry to forget, the page that asks for a new invite link.
+      if (win && !(await signedOutByServer())) showOffline(connect.pageState({ url: URL, reason: { kind: 'removed' }, mac: MAC, mesh: MESH }));
       return;
     }
     // The service answered the app but the window's own load failed: after a service swap (#1422) Chromium kept a dead
@@ -2744,33 +2758,88 @@ function switchServer(id) {
 }
 
 /**
+ * The page saw the Dreamshift network's proxy answer "removed" (web/connection.ts, the person removed this computer on
+ * another device): the app asks the proxy itself (a page cannot sign the app out on its word alone) and, when it says
+ * so, signs out of that server. One check at a time.
+ */
+let removedCheck = null;
+function checkRemoved() {
+  removedCheck ??= (async () => {
+    try {
+      if (!MESH || !win || joining || loading) return false;
+      const res = await fetch(`${URL}/`, { method: 'GET', headers: meshHeaders(), cache: 'no-store', signal: AbortSignal.timeout(PROBE_MS) }).catch(() => null);
+      if (!watch.removedAnswer(res)) return false;
+      return await signedOutByServer();
+    } finally {
+      removedCheck = null;
+    }
+  })();
+  return removedCheck;
+}
+
+/**
+ * This computer was removed from a saved server on another device (its Remove in the list of computers; the server
+ * deleted its node): it says so once and signs out there, like Sign out (removeSavedServer) but without a question and
+ * without a logout the server would refuse. The current server (no `id`): the app starts again on the next saved one,
+ * or on the start page that asks for an invite link. Returns whether a saved server was forgotten.
+ */
+let signingOut = false;
+async function signedOutByServer(id = null) {
+  if (signingOut || joining) return false;
+  const saved = server.savedServers(SERVER_FILE, serversOpts());
+  const s = id ? saved.list.find((x) => x.id === id) : saved.list.find((x) => x.current);
+  if (!s || s.id === 'local') return false;
+  signingOut = true;
+  try {
+    console.log(`[servers] removed from ${s.host || s.id} on another device: signed out there`);
+    if (win) {
+      await msgBox(win, {
+        type: 'info',
+        message: L('This computer was removed from {name}', { name: s.name }),
+        detail: L('It was removed on another device, so Dreamshift signed it out of this server. To come back, use a new invite link.'),
+        buttons: [L('OK')],
+        noLink: true,
+      });
+    }
+    return await removeSavedServer(s.id, { removed: true });
+  } finally {
+    signingOut = false;
+  }
+}
+
+/**
  * Forget a saved server after the person's yes (servers.ts removeServer rule: the current one hands over to the next,
  * the last one leaves the start page). A server on the Dreamshift network: this computer's node leaves that network and
  * its folder goes (best effort). This computer's own entry stays (the app carries that service).
  */
-async function removeSavedServer(id) {
+async function removeSavedServer(id, { signOut = false, removed = false } = {}) {
   const saved = server.savedServers(SERVER_FILE, serversOpts());
   const s = saved.list.find((x) => x.id === id);
   if (!s || id === 'local' || joining) return false;
-  const { response } = await msgBox(win, {
-    type: 'warning',
-    message: L('Remove {name} from this app?', { name: s.name }),
-    detail: s.current
-      ? L('Dreamshift forgets this server and opens the next one. Nothing on the server is deleted; you can add it again with a new invite link or its address.')
-      : L('Dreamshift forgets this server. Nothing on the server is deleted; you can add it again with a new invite link or its address.'),
-    buttons: [L('Remove'), L('Cancel')],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
-  });
-  if (response !== 0) return false;
+  // A computer the server removed is out already: nothing to ask, nothing to log out (its node no longer exists).
+  if (!removed) {
+    const { response } = await msgBox(win, {
+      type: 'warning',
+      message: signOut ? L('Sign out of {name}?', { name: s.name }) : L('Remove {name} from this app?', { name: s.name }),
+      detail: signOut
+        ? L('This computer leaves the server and forgets its sign-in. Your chats keep running on the server. To come back, use a new invite link.')
+        : s.current
+          ? L('Dreamshift forgets this server and opens the next one. Nothing on the server is deleted; you can add it again with a new invite link or its address.')
+          : L('Dreamshift forgets this server. Nothing on the server is deleted; you can add it again with a new invite link or its address.'),
+      buttons: [signOut ? L('Sign out') : L('Remove'), L('Cancel')],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response !== 0) return false;
+  }
   await stopWatcher(id);
   if (s.current && MESH) await stopMeshAndWait();
   const r = server.removeSaved(SERVER_FILE, id, serversOpts());
   const control = r.entry?.mesh?.control;
   if (control) {
     const state = mesh.stateDir(app.getPath('userData'), control);
-    if (mesh.hasNode(state)) {
+    if (!removed && mesh.hasNode(state)) {
       const out = await mesh.logout({ bin: mesh.helperPath(__dirname), control, state });
       console.log(`[servers] node of ${new globalThis.URL(control).host} ${out.ok ? 'logged out' : `not logged out: ${out.why}`}`);
     }
@@ -2861,6 +2930,8 @@ async function startWatcher(e) {
       });
     } catch (err) {
       console.log(`[watch ${e.id}] no node: ${err?.message || err}`);
+      // Removed from that server on another device: signed out there, like the current one (signedOutByServer).
+      if (err?.removed && !slot.stopped) return void signedOutByServer(e.id);
       // Tried again at the next sync (every few minutes).
       setTimeout(() => watchers.get(e.id) === slot && watchers.delete(e.id), 10 * 60_000).unref?.();
       return;
@@ -2872,6 +2943,7 @@ async function startWatcher(e) {
     seen: seenBy.get(e.id) ?? null,
     fetchImpl: (u, o) => net.fetch(u, o),
     log: (l) => console.log('[watch]', l),
+    onRemoved: () => void signedOutByServer(e.id),
     onRead: ({ count, fresh, seen }) => {
       seenBy.set(e.id, seen);
       if ((needsCount.get(e.id) || 0) !== count) {

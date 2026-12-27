@@ -71,7 +71,7 @@ export function setHeadscaleForTest(fn: Headscale | null) {
 }
 
 type HsUser = { id: number | string; name: string };
-type HsNode = { id: number | string; name?: string; given_name?: string; givenName?: string; user?: { name?: string }; ip_addresses?: string[]; ipAddresses?: string[]; last_seen?: unknown; lastSeen?: unknown; online?: boolean; tags?: string[]; pre_auth_key?: { id?: number | string } | null; preAuthKey?: { id?: number | string } | null };
+type HsNode = { id: number | string; name?: string; given_name?: string; givenName?: string; user?: { name?: string }; ip_addresses?: string[]; ipAddresses?: string[]; last_seen?: unknown; lastSeen?: unknown; online?: boolean; expiry?: unknown; tags?: string[]; pre_auth_key?: { id?: number | string } | null; preAuthKey?: { id?: number | string } | null };
 
 /** An agent (or another task's agent through `api`) asks: never for joining or removing devices. Single-user: the
  *  person's own clicks act as 'system' (LOCAL_CTX), an agent as 'agent' or with `via`. */
@@ -262,6 +262,18 @@ export async function allMeshNodes(): Promise<{ id: string; name: string; person
   return out;
 }
 
+/**
+ * A node that signed out (the desktop app's Sign out or a new join logs its old node out, `taskdesk-net --logout`) or
+ * was expired: Headscale keeps it with an expiry in the past, and it can never come back without a new invite link.
+ * Nodes never expire by themselves here (`node.expiry: 0`, scripts/server/mesh.sh), so only a sign-out sets one.
+ */
+export function signedOut(n: { expiry?: unknown }, now = Date.now()): boolean {
+  const e = n.expiry as { seconds?: number | string } | string | null | undefined;
+  const at = typeof e === 'string' ? Date.parse(e) : e && e.seconds != null ? Number(e.seconds) * 1000 : NaN;
+  // Go's zero time (0001-01-01) and a missing expiry: none.
+  return Number.isFinite(at) && at > 0 && at <= now;
+}
+
 export async function meshDevices(ctx: Ctx): Promise<MeshDevice[]> {
   const user = userFor(ctx);
   if (!user || !meshConfig()) return [];
@@ -271,7 +283,8 @@ export async function meshDevices(ctx: Ctx): Promise<MeshDevice[]> {
   const paired = await import('./macchannel.ts').then((m) => ({ list: m.macStatus(ctx.person ?? null).macs, same: m.sameComputer })).catch(() => null);
   const shown = (name: string, kind: DeviceKind) => (kind === 'phone' ? name : (paired?.list.find((m) => paired.same(m, { name }))?.label ?? prettyHost(name)));
   return nodes
-    .filter((n) => n.user?.name === user && !(n.tags ?? []).length)
+    // A signed-out node is no device of the person's any more: it does not show as one that is offline.
+    .filter((n) => n.user?.name === user && !(n.tags ?? []).length && !signedOut(n))
     .map((n) => {
       const seen = (n.last_seen ?? n.lastSeen) as { seconds?: number | string } | string | undefined;
       const lastSeen = typeof seen === 'string' ? seen : seen?.seconds ? new Date(Number(seen.seconds) * 1000).toISOString() : null;

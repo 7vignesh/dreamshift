@@ -605,6 +605,7 @@ export const ES_APP: Record<string, string> = {
   "Dreamshift is restarting…": "Dreamshift se está reiniciando…",
   "It is back in a moment; nothing is lost.": "Vuelve en un momento; no se pierde nada.",
   "The server is restarting or not answering (HTTP {status}). Try again in a moment.": "El servidor se está reiniciando o no responde (HTTP {status}). Vuelve a intentarlo en un momento.",
+  "This device was removed from the server.": "Este dispositivo se eliminó del servidor.",
   "trying again in {n} s": "reintentando en {n} s",
   "connecting…": "conectando…",
   "Try to connect now": "Intentar conectar ahora",

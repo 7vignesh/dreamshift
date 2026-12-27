@@ -54,6 +54,19 @@ export function failureOfError(e: unknown, online = true): Failure | null {
   return null;
 }
 
+/** The Dreamshift network's proxy answered "removed": this device was removed from the server on another device. The
+ *  page says so once (`noteRemoved`); the desktop app checks it and signs out of that server (ServerSwitch.tsx). */
+export const REMOVED_EVENT = 'dreamshift:device-removed';
+/** Whether an answer is the network proxy's "removed" (meshclient's ErrorHeader). */
+export const removedAnswer = (status: number, netError: string | null) => status === 502 && netError === 'removed';
+/** Tell the page once per a few seconds that the network said "removed" (many reads at once see it together). */
+let removedSaid = 0;
+export function noteRemoved(now = Date.now()) {
+  if (typeof window === 'undefined' || now - removedSaid < 5000) return;
+  removedSaid = now;
+  window.dispatchEvent(new Event(REMOVED_EVENT));
+}
+
 /** What kind of failure an answer is, or null: a real answer of the service (any status). `netError`: the answer's
  *  `X-Taskdesk-Net-Error` (the Dreamshift network's own proxy). `serviceError`: the body carries the service's own error
  *  text (`{error}`): the service answered, so it is its answer, not a proxy's. */

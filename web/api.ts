@@ -23,7 +23,7 @@ import type { UpdateFeed } from './updateprogress.ts';
 import type { SessionCommand } from './slash.ts';
 import { asList } from './lists.ts';
 import type { SeenDevice } from './devices.ts';
-import { budget, failureOfAnswer, failureOfError, LostError, plan, SEND_TRY_MS, type Failure } from './connection.ts';
+import { budget, failureOfAnswer, failureOfError, LostError, noteRemoved, plan, removedAnswer, SEND_TRY_MS, type Failure } from './connection.ts';
 import type { Priority } from './priority.ts';
 import type { JobLast, WorkItem, WorkStatus } from './worklist.ts';
 import type { AutoDraft, InboxSource, InboxThread } from './inbox-rules.ts';
@@ -569,6 +569,11 @@ async function call<T>(method: string, url: string, body?: unknown, timeoutMs?: 
       }
       if (!res.ok) {
         const payload = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+        // Removed from the Dreamshift network on another device: no wait for a restart, the app signs out (noteRemoved).
+        if (removedAnswer(res.status, res.headers.get('x-taskdesk-net-error'))) {
+          noteRemoved();
+          throw new ApiError(res.status, tr('This device was removed from the server.'), payload);
+        }
         if (gatewayDown(res.status, payload)) {
           // The proxy answers for the service while it restarts (an update): a read waits for it a while, its
           // loading state still on, instead of failing with "HTTP 502" (restartnotice.ts).
@@ -629,6 +634,16 @@ function reachableAgain(): Promise<void> {
     const t = setTimeout(done, 30_000);
     window.addEventListener(CONNECTED_EVENT, done);
   });
+}
+/** The live connection dropped: one quick read tells whether the Dreamshift network's proxy says this device was
+ *  removed (the WebSocket never shows the answer's headers), so the app signs out instead of reconnecting forever. */
+export async function probeRemoved(): Promise<void> {
+  try {
+    const res = await fetch('/api/version', { headers: { 'x-taskdesk': '1' }, cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (removedAnswer(res.status, res.headers.get('x-taskdesk-net-error'))) noteRemoved();
+  } catch {
+    // no answer: an ordinary lost connection
+  }
 }
 /** One signal for several (AbortSignal.any where the browser has it). */
 function anySignal(signals: AbortSignal[]): AbortSignal {
@@ -701,8 +716,11 @@ async function changeTries(method: string, url: string, body: unknown, timeoutMs
       });
       const payload = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
       const f = failureOfAnswer(res.status, res.headers.get('x-taskdesk-net-error'), typeof payload.error === 'string');
-      // This device left the Dreamshift network: no try gets through again (the desktop app shows its own page).
-      if (f === 'removed') throw new ApiError(res.status, tr('The server is restarting or not answering (HTTP {status}). Try again in a moment.', { status: res.status }), payload);
+      // This device was removed from the Dreamshift network: no try gets through again (the desktop app signs out).
+      if (f === 'removed') {
+        noteRemoved();
+        throw new ApiError(res.status, tr('This device was removed from the server.'), payload);
+      }
       if (!f) {
         if (!res.ok) throw new ApiError(res.status, typeof payload.error === 'string' ? payload.error : `HTTP ${res.status}`, payload);
         return data;

@@ -80,7 +80,7 @@ import { routeLink, shareLink } from "./netlinks.ts";
 import { Dividers, resetWidths } from "./Dividers.tsx";
 import { SLASH_RUN, type SlashRunDetail } from "./SlashMenu.tsx";
 import type { BotStats, ChatSummary, Link, MacPage, Place, RemindFrom, SecretsNeeds, Sidebar, SystemStatus, WhatsAppSummary } from "./api.ts";
-import { abortStaleReads, NO_ANSWER_EVENT, nowLine, setViewOnly } from "./api.ts";
+import { abortStaleReads, NO_ANSWER_EVENT, nowLine, probeRemoved, setViewOnly } from "./api.ts";
 import { check as checkProbe, CHECK_MS as PROBE_CHECK_MS, fresh as freshProbe, pinged, received as receivedProbe } from "./liveprobe.ts";
 import { remindAtOf, whenText } from "./when.ts";
 import { archiveKey, botAway, fixedBotListed, needsYou, needsYouShown, quietAway, scheduledTasks, viewFor, viewOf, type View } from "./view.ts";
@@ -2815,6 +2815,8 @@ export function App() {
       if (closed) return;
       since ??= Date.now();
       const wait = Math.round(Math.min(15_000, 1000 * 2 ** attempt) * (0.8 + 0.4 * Math.random()));
+      // Removed from the server on another device? One quick read asks the network (the first tries, then every 4th).
+      if (attempt < 2 || attempt % 4 === 0) void probeRemoved();
       attempt += 1;
       setReconnect({ since, nextAt: Date.now() + wait, attempt });
       if (retry) clearTimeout(retry);
@@ -8764,7 +8766,7 @@ export function App() {
     shortcuts: () => openSettingsFull("keybindings"),
     tour: () => setTour(true),
     report: () => void openReport({ task: task?.id ?? null }),
-    signOut: () => servers.add(),
+    signOut: () => servers.signOut?.(),
     setupOpen: openSetupTask,
     pair: () => setPairOpen(true),
     install: installMacApp,
@@ -9420,7 +9422,7 @@ export function App() {
             onShortcuts={chromeOn.shortcuts}
             onTour={chromeOn.tour}
             onReport={chromeOn.report}
-            onSignOut={servers.desktop ? chromeOn.signOut : undefined}
+            onSignOut={servers.signOut ? chromeOn.signOut : undefined}
           />
         </div>
         </div>

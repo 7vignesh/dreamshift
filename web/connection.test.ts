@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { backoff, budget, failureOfAnswer, failureOfError, plan, type Failure } from './connection.ts';
+import { backoff, budget, failureOfAnswer, failureOfError, plan, removedAnswer, type Failure } from './connection.ts';
 
 const cases = JSON.parse(fs.readFileSync(new URL('./connection.cases.json', import.meta.url), 'utf8')) as {
   budget: { read: number; send: number };
@@ -43,4 +43,11 @@ test("a proxy's 502/503/504 is a failure, the service's own error answer is not"
   assert.equal(failureOfAnswer(500, null, false), null);
   assert.equal(failureOfAnswer(409, null, true), null);
   assert.equal(failureOfAnswer(200, null, false), null);
+});
+
+test('removedAnswer: only the network proxy\'s 502 "removed" says this device was removed from the server', () => {
+  assert.equal(removedAnswer(502, 'removed'), true);
+  assert.equal(removedAnswer(502, 'unreachable'), false);
+  assert.equal(removedAnswer(502, null), false);
+  assert.equal(removedAnswer(401, 'removed'), false);
 });

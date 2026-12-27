@@ -9,7 +9,7 @@ import path from 'node:path';
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'td-mesh-'));
 after(() => fs.rmSync(data, { recursive: true, force: true }));
 process.env.TASKDESK_DATA = data;
-const { joinCode, joinedWithOwnCode, meshConfig, meshDevices, removeDevice, removePersonDevices, personOfMeshLogin, setHeadscaleForTest, meshLogin, notAPersonText, deviceKind, selfDeviceId, deviceOnline, PHONE_ONLINE_MS } = await import('./mesh.ts');
+const { joinCode, joinedWithOwnCode, meshConfig, meshDevices, signedOut, removeDevice, removePersonDevices, personOfMeshLogin, setHeadscaleForTest, meshLogin, notAPersonText, deviceKind, selfDeviceId, deviceOnline, PHONE_ONLINE_MS } = await import('./mesh.ts');
 const { reloadPeople, personByLogin } = await import('./people.ts');
 
 const person = (id: string, port: number) => ({
@@ -137,6 +137,27 @@ test('devices: only my own untagged nodes; I can remove only those', async () =>
   assert.ok(!hs.calls.some((c) => c[1] === 'delete'));
   assert.equal(await removeDevice(alice, '2'), true);
   assert.deepEqual(hs.calls.at(-1), ['nodes', 'delete', '--identifier', '2']);
+});
+
+test('devices: a node that signed out (an expiry in the past) is no device any more; no expiry or a later one is', async () => {
+  const now = Date.now();
+  assert.equal(signedOut({ expiry: { seconds: Math.floor(now / 1000) - 60 } }, now), true);
+  assert.equal(signedOut({ expiry: new Date(now - 1000).toISOString() }, now), true);
+  assert.equal(signedOut({ expiry: { seconds: Math.floor(now / 1000) + 3600 } }, now), false);
+  assert.equal(signedOut({ expiry: { seconds: -62135596800 } }, now), false); // Go's zero time: never expires
+  assert.equal(signedOut({ expiry: '0001-01-01T00:00:00Z' }, now), false);
+  assert.equal(signedOut({}, now), false);
+  assert.equal(signedOut({ expiry: null }, now), false);
+  setHeadscaleForTest(async (args) => {
+    if (args[0] === 'nodes' && args[1] === 'list')
+      return [
+        { id: 7, given_name: 'alice-laptop', user: { name: 'alice@taskdesk.invalid' }, ip_addresses: ['100.64.0.7'], online: false, expiry: { seconds: Math.floor(now / 1000) - 600 } },
+        { id: 8, given_name: 'alice-desk', user: { name: 'alice@taskdesk.invalid' }, ip_addresses: ['100.64.0.8'], online: true },
+      ];
+    return [];
+  });
+  assert.deepEqual((await meshDevices(alice)).map((d) => d.id), ['8']);
+  assert.equal(await removeDevice(alice, '7'), false); // gone already: nothing to remove
 });
 
 test('deviceKind: the join code says it, else the phone apps\' names; everything else is a computer', () => {
