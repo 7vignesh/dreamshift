@@ -80,7 +80,7 @@
     "watch": "vite build --watch",
     "restart": "./scripts/restart.sh",
     "dev": "vite",
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && node scripts/js-names.mjs",
     "app": "electron electron/main.cjs",
     "prepare": "./scripts/git-hooks.sh",
     "postinstall": "chmod +x node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/*/spawn-helper || true",
