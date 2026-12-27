@@ -30,7 +30,7 @@ import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group.tsx";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/ui/popover.tsx";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, menuItem } from "./components/ui/dropdown-menu.tsx";
 import { needsYou } from "./view.ts";
-import { LANES, STATUS_NAMES, whoShown, todoStyleOf, dueSections, othersShown, type TodoStyle, PRIORITY_NAMES, NO_LABEL, ORDER_FIELDS, PROPS, DEFAULT_GROUP, FIXED_KEYS, addBodyFor, byDone, cleanGroupBy, cleanHidden, cleanOrderDir, cleanOrderField, cleanWho, displayChanged, doneLast, dropFields, duplicateLabel, existingGroup, groupingsFor, groupIssues, hasDirection, nextGroupBy, orderSorter, recentEnough, uniqueOrder, DONE_WINDOWS, DEFAULT_DONE_WINDOW, doneWindowMs, doneWindowOf, type DoneWindow, type GroupBy, type Layout, type OrderDir, type OrderField, type Prop, dropInto, issueBack, issueChangeText, laneOf, boardLaneIds, peopleLaneName, matches, nextWho, quickAddHow, shownFor, mineGroupIds, type AddTarget, type LaneId, type Who } from "./issues.ts";
+import { ISSUE_STATUSES, LANES, STATUS_NAMES, whoShown, todoStyleOf, dueSections, othersShown, type TodoStyle, PRIORITY_NAMES, NO_LABEL, ORDER_FIELDS, PROPS, DEFAULT_GROUP, FIXED_KEYS, addBodyFor, byDone, cleanGroupBy, cleanHidden, cleanOrderDir, cleanOrderField, cleanWho, displayChanged, doneLast, dropFields, duplicateLabel, existingGroup, groupingsFor, groupIssues, hasDirection, nextGroupBy, orderSorter, recentEnough, uniqueOrder, DONE_WINDOWS, DEFAULT_DONE_WINDOW, doneWindowMs, doneWindowOf, type DoneWindow, type GroupBy, type Layout, type OrderDir, type OrderField, type Prop, dropInto, issueBack, issueChangeText, laneOf, boardLaneIds, peopleLaneName, matches, nextWho, quickAddHow, shownFor, mineGroupIds, type AddTarget, type LaneId, type Who } from "./issues.ts";
 import { GROUP_COLORS, REMIND_STEPS, dueLabel, hasTime, remindLabel } from "./todos.ts";
 import { NEW_TODO, TODOS_EVENT } from "./Todos.tsx";
 import { chatWentOn, quiet, record, undoable } from "./undo.ts";
@@ -66,7 +66,6 @@ import { PriorityIcon } from "./PriorityIcon.tsx";
 import { TODOS_WHO, TODOS_ORDER, TODOS_GROUP, TODOS_DISPLAY, TODO_KEYS, keysReach, blockState, byIdOf, nextStatus, waitsFor, type Blocking } from "./issues.ts";
 import { BlockedBy, WaitChip } from "./IssueBlockers.tsx";
 
-const STATUS_ORDER: IssueStatus[] = ["backlog", "todo", "progress", "review", "done", "canceled"];
 const DAY = 86_400_000;
 /** The service says the person's settings changed (web/App.tsx sends it). */
 const SETTINGS_EVENT = "taskdesk:settings";
@@ -1041,7 +1040,7 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
               </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
-              {STATUS_ORDER.map((s) => (
+              {ISSUE_STATUSES.map((s) => (
                 <DropdownMenuItem key={s} onSelect={() => { if (i.status !== s) void edit(i, { status: s }); }}>
                   <StatusIcon s={s} /> {tr(STATUS_NAMES[s])}
                   {i.status === s && <I.check />}
@@ -1745,7 +1744,7 @@ function Detail({
           {!simple && <Prop label={tr("Status")}>
             <span className="is-pick">
             <StatusIcon s={i.status} />
-            <Select value={i.status} onChange={(v) => void onEdit({ status: v as IssueStatus })} ariaLabel={tr("Status")} options={STATUS_ORDER.map((s) => ({ value: s, label: tr(STATUS_NAMES[s]), icon: <StatusIcon s={s} /> }))} />
+            <Select value={i.status} onChange={(v) => void onEdit({ status: v as IssueStatus })} ariaLabel={tr("Status")} options={ISSUE_STATUSES.map((s) => ({ value: s, label: tr(STATUS_NAMES[s]), icon: <StatusIcon s={s} /> }))} />
             </span>
           </Prop>}
           {(team || (i.assignee && i.assignee !== data.me)) && <Prop label={tr("Who")}>

@@ -1,5 +1,0 @@
-/* logins-guide: guided Protected Google OAuth client setup on web/Logins.tsx. */
-.logins-guide { margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-sm); color: var(--ink-muted); }
-.logins-guide ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.logins-guide code { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink); }
-.logins-guide .mrow-form { margin: 2px 0 0; }

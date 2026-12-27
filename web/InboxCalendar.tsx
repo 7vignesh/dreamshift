@@ -31,30 +31,29 @@ export function CalendarPane({ day, setDay, now, full, onClose, onChannels }: { 
   const tr = useT();
   const tz = localZone();
   const key = `${tz}|${day}`;
-  const dayRef = useRef(day);
-  dayRef.current = day;
   const [data, setData] = useState<Agenda | null>(() => kept.get(key)?.v ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The newest request owns the data, the cache and the spinner: a slow first read must not overwrite a Refresh
-  // (the same day too, which the day check alone did not tell apart).
+  // The newest request owns the data, the cache and the spinner: a slow first read must not overwrite a Refresh of
+  // the same day, and an answer for a day left behind is dropped (another day or zone counts as a newer request).
   const seq = useRef(0);
   const load = (fresh = false) => {
-    const reqDay = day;
     const id = ++seq.current;
     const newest = () => id === seq.current;
     setBusy(true);
     setError(null);
-    api.inboxCalendar(reqDay, tz, fresh).then(
+    api.inboxCalendar(day, tz, fresh).then(
       (v) => {
         if (!newest()) return;
         kept.set(`${v.tz}|${v.day}`, { at: Date.now(), v });
-        if (v.day === dayRef.current) setData(v);
+        setData(v);
       },
-      (e) => { if (newest() && reqDay === dayRef.current) setError((e as Error).message); },
-    ).finally(() => { if (newest() && reqDay === dayRef.current) setBusy(false); });
+      (e) => { if (newest()) setError((e as Error).message); },
+    ).finally(() => { if (newest()) setBusy(false); });
   };
   useEffect(() => {
+    // Whatever is still on its way belongs to the day before.
+    seq.current++;
     const k = kept.get(key);
     setData(k?.v ?? null);
     // A cached day shows only its own state.
