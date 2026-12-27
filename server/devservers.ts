@@ -254,20 +254,26 @@ export async function portAnswers(port: number, timeout = 1000): Promise<boolean
   return (await at('127.0.0.1')) || (await at('::1'));
 }
 
-/** Whether another running dev server was given this port: while it boots, nothing answers there yet. */
-async function portGiven(port: number, unit: string): Promise<boolean> {
-  for (const e of load()) if (e.port === port && e.unit !== unit && (await running(e))) return true;
-  return false;
+// Which ports belong to a dev server already: one still being started (claimed here until put(entry) or its failure;
+// a shared server waits for taskdesk-as in between) and running ones saved with their port (while one boots, nothing
+// answers there yet).
+const claimedPorts = new Set<number>();
+
+/** Claims `port` for `unit` unless it belongs to another dev server already (saved ones count only with `saved`, i.e.
+ *  autoPort: a fixed port is checked by what answers there). The in-memory check and the claim run without yielding in
+ *  between, so two starts never both get the port. */
+async function claimPort(port: number, unit: string, saved: boolean): Promise<boolean> {
+  if (saved) for (const e of load()) if (e.port === port && e.unit !== unit && (await running(e))) return false;
+  if (claimedPorts.has(port)) return false;
+  claimedPorts.add(port);
+  return true;
 }
 
-// A shared server waits for taskdesk-as before put(entry). Claim the port without yielding after the last check.
-const reservedPorts = new Set<number>();
+const releasePort = (port: number) => claimedPorts.delete(port);
+
+/** Claims a port nothing answers on and no other dev server holds. */
 async function reservePort(port: number, unit: string, autoPort: boolean, timeout?: number): Promise<boolean> {
-  if (await portAnswers(port, timeout)) return false;
-  if (autoPort && (await portGiven(port, unit))) return false;
-  if (reservedPorts.has(port)) return false;
-  reservedPorts.add(port);
-  return true;
+  return !(await portAnswers(port, timeout)) && claimPort(port, unit, autoPort);
 }
 
 async function reserveNextPort(from: number, unit: string): Promise<number | null> {
@@ -451,7 +457,7 @@ export async function startDevServer(task: Task, name: string, waitMs = 45_000):
       }
       put(entry);
     } finally {
-      if (port) reservedPorts.delete(port);
+      if (port) releasePort(port);
     }
     const { url } = entry;
     if (!port) return { ok: true, name, url, port: null };
