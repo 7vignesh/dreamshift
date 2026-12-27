@@ -1,14 +1,12 @@
 // A Bot's folder (docs/bots.md): one rule for the server (bots.ts botFrom) and the web (Hire a Bot's first message
 // names it), so the agent knows where its folder is from its first turn, not only from a later wake-up note.
-import { spellLetters } from '../kit/lib/letters.mjs';
+import { asciiFold } from '../kit/lib/letters.mjs';
 
 /** Lowercase letters, digits and dashes. Accents are dropped ("Müller Bot" → "muller-bot") and letters NFKD does not
- *  split (ß, ø, ł, ı, ə, …) are spelled in ASCII via spellLetters, as in the folder slug (server/folderpick.ts). */
+ *  split (ß, ø, ł, ı, ə, …) are spelled in ASCII (asciiFold), as in the folder slug (server/folderpick.ts). */
 export const slugOf = (name: string) =>
-  spellLetters(name)
+  asciiFold(name)
     .toLowerCase()
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40) || 'bot';

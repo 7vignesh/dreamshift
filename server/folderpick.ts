@@ -2,7 +2,7 @@
 // The pure parts (the facts for the model, reading its answer, the name of a new folder) are tested in folderpick.test.ts.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spellLetters } from '../kit/lib/letters.mjs';
+import { asciiFold } from '../kit/lib/letters.mjs';
 import { readTextSafe } from './safefile.ts';
 import { clip } from '../web/imagerefs.ts';
 import { firstJsonObject } from './modeljson.ts';
@@ -66,9 +66,7 @@ const ABOUT_MAX = 1_000_000;
 
 /** A short folder name from what the model said: lowercase letters, digits and dashes. */
 export function slug(name: string): string {
-  return spellLetters(name)
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+  return asciiFold(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')

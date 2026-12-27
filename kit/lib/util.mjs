@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spellLetters } from './letters.mjs'
+import { asciiFold } from './letters.mjs'
 import dreamshiftPaths from './dreamshift-paths.cjs'
 
 export const HOME = os.homedir()
@@ -93,11 +93,8 @@ export function has(cmd) {
 }
 
 export const slug = s =>
-  spellLetters(s)
+  asciiFold(s)
     .toLowerCase()
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .replace(/ß/g, 'ss')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 

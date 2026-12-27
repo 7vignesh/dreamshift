@@ -43,7 +43,7 @@ import { setKitAsk } from '../vault.ts';
 import { hasDevice } from '../pwstore.ts';
 import { NO_DEVICE, sealConnector } from '../connseal.ts';
 import { kitCommandLine } from '../kitcmd.ts';
-import { spellLetters } from '../../kit/lib/letters.mjs';
+import { accountName as foldAccount } from '../../kit/lib/letters.mjs';
 import { clip } from '../../web/imagerefs.ts';
 
 /** Where the server's own team manifests are (admins write them; every person's kit reads them, so on a server not in
@@ -176,14 +176,9 @@ export function clientSecretKey(connector: string): string {
   return `${/^[A-Z]/.test(base) ? '' : 'MCP_'}${base}_CLIENT_SECRET`.slice(0, 100);
 }
 
-/** A typed account name as the kit takes it: accents off ("Büro" → buro), letters like đ and ł spelled out, lower case,
- *  other characters as dashes (empty stays empty, refused below). */
-export const accountName = (s: string) =>
-  spellLetters(s.trim().normalize('NFKD').replace(/\p{M}/gu, ''))
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40) || s;
+/** A typed account name as the kit takes it (kit/lib/letters.mjs accountName, the web form's rule too); a name with
+ *  nothing left stays as typed and is refused below. */
+export const accountName = (s: string) => foldAccount(s) || s;
 /** The kit's suffix of a second account's own keys (kit/lib/connectors.mjs: `--account acme` → LINEAR_API_KEY_ACME). */
 const accountSuffix = (account: string) => `_${account.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
 /** A key name the form sent (the service's, LINEAR_API_KEY) as the connector's own: the account's when only that is in the plan. */

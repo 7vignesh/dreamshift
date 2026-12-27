@@ -21,7 +21,7 @@
 // which the service writes (people.ts setAdmin).
 import fs from 'node:fs';
 import path from 'node:path';
-import { spellLetters } from '../kit/lib/letters.mjs';
+import { asciiFold } from '../kit/lib/letters.mjs';
 import { meshLogin, SOLO_USER } from './mesh.ts';
 import { cleanName, nameFree, type PersonId } from './people.ts';
 import { DATA_DIR } from './store.ts';
@@ -63,9 +63,7 @@ export function checkRemove(me: string, id: string, people: Member[]): string | 
 
 /** A display name as an id: ASCII letters and digits, dashes between words, starting with a letter. '' when nothing is left. Pure. */
 export function idFromName(name: string): string {
-  const base = spellLetters(name)
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+  const base = asciiFold(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')

@@ -2,7 +2,7 @@
 // GET /api/connectors/catalog answers, how the page names sources and sign-in kinds, how it groups results, and what
 // the connect form asks for. Everything here reads the entry's manifest data (source, auth, vars, accounts);
 // nothing names a service. The page is web/ConnectorCatalog.tsx; the iPhone and Android apps follow the same rules.
-import { spellLetters } from "../kit/lib/letters.mjs";
+import { accountName } from "../kit/lib/letters.mjs";
 
 /** One entry of the catalog, as the server answers it (server/connectorcatalog.ts `CatalogEntry`). */
 export type CatalogItem = {
@@ -170,14 +170,8 @@ export const accountRequired = (e: Pick<CatalogItem, "accounts" | "connected">) 
 export function formOf(e: CatalogItem): FormSpec {
   return { keys: e.auth.keys, vars: e.vars, account: accountRequired(e), email: e.auth.kind === "account", clientApp: e.auth.kind === "oauth-app" };
 }
-/** The account name as Connect takes it (the server does the same): accents off ("Büro" → buro), letters like đ and ł
- *  spelled out, lower case, spaces and the like as dashes. */
-export const accountName = (s: string) =>
-  spellLetters(s.trim().normalize("NFKD").replace(/\p{M}/gu, ""))
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
+/** The account name as Connect takes it: one rule with the server (kit/lib/letters.mjs). */
+export { accountName };
 /** Connect can go at once (one click, no form): nothing to fill in, and set up by Dreamshift or the team. An entry of a
  *  registry or an address opens its sheet first, so its source and "No guarantee" are read before it connects. */
 export function oneClick(e: CatalogItem): boolean {
