@@ -186,8 +186,28 @@ struct Markdown: View {
         return out as String
     }
 
+    /// Where a bare address ends, as on the web (web/mdurl.ts, web/urlfind.ts urlChar): at punctuation outside ASCII
+    /// ("，。「」", "।"), with the ASCII `.,:;!?` right before it. Apple's parser runs a bare link to the next space.
+    private static let addressStop = try! NSRegularExpression(pattern: #"[.,:;!?*_~]*[\p{P}&&[^\x00-\x7F]]"#)
+
+    /// A bare link ("https://…", "www.…") cut at `addressStop`: the address keeps the link, the text after it is text.
+    private static func endBareLinks(_ a: inout AttributedString) {
+        for run in a.runs where run.link != nil {
+            let text = String(a[run.range].characters)
+            guard text.hasPrefix("http://") || text.hasPrefix("https://") || text.hasPrefix("www.") else { continue }
+            let ns = text as NSString
+            guard let m = addressStop.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)), m.range.location > 0 else { continue }
+            let address = ns.substring(to: m.range.location)
+            let full = address.hasPrefix("www.") ? "http://" + address : address
+            let cut = a.characters.index(run.range.lowerBound, offsetBy: address.count)
+            a[cut..<run.range.upperBound].link = nil
+            a[run.range.lowerBound..<cut].link = URL(string: full) ?? full.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed).flatMap(URL.init(string:))
+        }
+    }
+
     private static func renderInline(_ s: String) -> AttributedString {
         var a = (try? AttributedString(markdown: twoTildes(s), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        endBareLinks(&a)
         for run in a.runs {
             if run.link != nil { a[run.range].underlineStyle = .single }
             if let p = run.inlinePresentationIntent, p.contains(.code) {

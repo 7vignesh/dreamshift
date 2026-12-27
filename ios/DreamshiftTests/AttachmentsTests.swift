@@ -30,6 +30,21 @@ final class AttachmentsTests: XCTestCase {
         XCTAssertEqual(old.runs.filter { $0.inlinePresentationIntent?.contains(.strikethrough) == true }.map { String(old[$0.range].characters) }, ["3~5"])
     }
 
+    /// The cases of web/mdurl.test.ts: a bare address ends at punctuation outside ASCII; no link takes the Chinese comma
+    /// or the words after it, and a labeled link stays as written.
+    func testBareLinkEndsAtPunctuationOutsideAscii() {
+        for (s, address) in [("见 https://example.com/a，然后看", "https://example.com/a"), ("https://example.com/x.，b", "https://example.com/x"), ("ver https://example.com/x।", "https://example.com/x")] {
+            let a = Markdown.inline(s)
+            XCTAssertEqual(String(a.characters), s)
+            let linked = a.runs.filter { $0.link != nil }.map { String(a[$0.range].characters) }
+            // Where the parser links a bare address at all, it is the address alone.
+            XCTAssertTrue(linked.allSatisfy { $0 == address }, "\(s): \(linked)")
+            XCTAssertTrue(a.runs.compactMap(\.link).allSatisfy { $0.absoluteString == address }, s)
+        }
+        let labeled = Markdown.inline("[看这里](https://example.com/a)，然后")
+        XCTAssertEqual(labeled.runs.compactMap(\.link).map(\.absoluteString), ["https://example.com/a"])
+    }
+
     func testRefPiecesCutWordsAndChips() {
         let a = Markdown.inline(Attachments.refMarkdown("see [image #1] now\nok", numbers: [1]))
         let words = Attachments.refPieces(a).map { p -> String in

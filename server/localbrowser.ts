@@ -25,6 +25,7 @@ import type http from 'node:http';
 import path from 'node:path';
 import { pipeline } from 'node:stream';
 import { Marked, type Tokens } from 'marked';
+import { urlEnd } from '../web/mdurl.ts';
 import { headingCss } from '../shared/contracts/headings.gen.ts';
 import { pickInPage } from '../web/picker.ts';
 import { quietInPage } from '../web/quiet.ts';
@@ -391,7 +392,7 @@ function page(title: string, body: string, shim: string): string {
 }
 
 // Raw HTML in Markdown is shown as text: the page gets no markup (or scripts) the file did not mean as Markdown.
-const md2html = new Marked({ gfm: true, renderer: { html: ({ text }: { text: string }) => esc(text) } });
+const md2html = new Marked({ gfm: true, renderer: { html: ({ text }: { text: string }) => esc(text) } }, urlEnd); // bare links end as in the chat
 
 /** How deep lists and quotes may nest, counted per line from its leading `>`s, list markers and indent (two columns a
  *  level, so it counts high rather than low). marked recurses once a level: thousands overflow the stack, and its time

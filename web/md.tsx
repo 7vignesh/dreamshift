@@ -13,9 +13,10 @@ import { OPEN_FILE_EVENT, type OpenFileDetail } from './filetree.ts';
 import { chatPathOf } from './chatpath.ts';
 import { splitStreamed } from './streamsplit.ts';
 import { twoTildes } from './strike.ts';
+import { urlEnd } from './mdurl.ts';
 
 marked.setOptions({ gfm: true, breaks: true });
-marked.use(twoTildes);
+marked.use(twoTildes, urlEnd);
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   // A link to a Dreamshift page (#/settings/…) stays in this window, like a card's link chip; every other one opens apart.
   // An SVG link too: its tagName is "a", lower case, and without a target it would replace the app's page.
