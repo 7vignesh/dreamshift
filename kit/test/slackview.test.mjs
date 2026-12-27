@@ -109,6 +109,23 @@ test('slackView read: a channel thread with names, avatars, files, reactions, cu
   assert.ok(!again.asked.some(a => a.endsWith('users.info') || a.endsWith('emoji.list')))
 })
 
+test('slackView read: a thread longer than the limit keeps its first message and shows the newest ones', async () => {
+  const root = { ts: '1700000000.000100', user: 'ME', text: 'root', reply_count: 450 }
+  const all = Array.from({ length: 450 }, (_, i) => ({ ts: `${1700000001 + i}.000100`, thread_ts: root.ts, user: 'ME', text: `reply ${i + 1}` }))
+  const { fetcher: rest } = fakeSlack()
+  const fetcher = async (url, init) => {
+    const u = new URL(url)
+    if (!u.pathname.endsWith('/conversations.replies')) return rest(url, init)
+    const from = Number(u.searchParams.get('cursor') ?? 0)
+    return ok({ ok: true, messages: [root, ...all.slice(from, from + 100)], response_metadata: { next_cursor: from + 100 < all.length ? String(from + 100) : '' } })
+  }
+  const r = await runSync({ slack: { op: 'read', connector: 'slack-acme', ext: `C1:${root.ts}` } }, { fetcher, dir })
+  assert.equal(r.messages.length, v.THREAD_MAX)
+  assert.equal(r.messages[0].text, 'root')
+  assert.equal(r.messages[1].text, 'reply 252')
+  assert.equal(r.messages.at(-1).text, 'reply 450')
+})
+
 test('viewMessage: a message at the text limit keeps a whole emoji', () => {
   const m = v.viewMessage({ ts: '1700000000.000100', user: 'U1', text: `${'a'.repeat(39_999)}📅rest` }, 'U1')
   assert.equal(m.text.length, 39_999)

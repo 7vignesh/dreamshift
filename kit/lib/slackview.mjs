@@ -13,8 +13,10 @@ import fs from 'node:fs'
 
 const CACHE = path.join(CACHE_DIR, 'inbox-sync')
 const DAY = 86_400_000
-/** A thread reads at most this many messages; a DM this many of its newest. */
+/** A thread shows at most this many messages, its first and the newest ones; a DM this many of its newest. */
 export const THREAD_MAX = 200
+/** Slack hands a thread over oldest first: at most this many pages of 100 are read to get to the newest messages. */
+const THREAD_PAGES = 20
 export const DM_MAX = 40
 /** Images of files inline: at most this many per conversation, each at most this big. */
 export const IMG_MAX_N = 12
@@ -209,11 +211,14 @@ export async function readSlack(a, c, { fetcher = fetch, now = Date.now() } = {}
   const raw = []
   if (threadTs) {
     let cursor
+    let pages = 0
     do {
       const r = await slackCall(fetcher, token, 'conversations.replies', { channel: channelId, ts: threadTs, limit: 100, cursor })
-      raw.push(...(r.messages ?? []))
+      // Every page can start with the thread's first message again.
+      raw.push(...(r.messages ?? []).filter(m => m.ts !== threadTs || !raw.length))
+      if (raw.length > THREAD_MAX) raw.splice(1, raw.length - THREAD_MAX)
       cursor = r.response_metadata?.next_cursor || undefined
-    } while (cursor && raw.length < THREAD_MAX)
+    } while (cursor && ++pages < THREAD_PAGES)
   } else {
     const r = await slackCall(fetcher, token, 'conversations.history', { channel: channelId, limit: DM_MAX })
     raw.push(...(r.messages ?? []))
