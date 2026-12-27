@@ -7,6 +7,7 @@
 //   POST   /api/inbox/outbox/:id/restore            Undo of a cancelled send later (403 for agents)
 //   POST   /api/inbox/outbox/followups/:id/cancel   no "remind me" for this conversation after all (403 for agents)
 //   POST   /api/inbox/outbox/settings               { undoSeconds: 0|5|10|20 } the person's undo window (403 for agents)
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { cancelFollowUp, cancelSend, createSend, readOut, restoreSend, setUndoSeconds, undoSecondsFor } from '../inboxsend.ts';
@@ -22,7 +23,7 @@ export function register(router: Router) {
     const { parts, method } = route(req, url);
     if (parts[0] !== 'api' || parts[1] !== 'inbox' || parts[2] !== 'outbox') return false;
     const person = ctx.person;
-    const agent = ctx.actor.kind === 'agent' || !!ctx.via;
+    const agent = byAgent(ctx);
     const mine = (what: string) => json(res, 403, { error: `Only the person ${what} (their own click).` });
     try {
       if (parts.length === 3 && method === 'GET') {

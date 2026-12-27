@@ -10,7 +10,7 @@
 //   POST /api/settings/bug-offers      {on}: Dreamshift's offers on errors, each person's own
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
-import type { Ctx } from '../ctx.ts';
+import { byAgent, type Ctx } from '../ctx.ts';
 import { can } from '../authz.ts';
 import { getEvents, getTask, patchEvent, updateTask } from '../store.ts';
 import { closeAsk, openAsks } from '../runner.ts';
@@ -52,7 +52,7 @@ export function register(router: Router) {
   router.add(async (ctx, req, res, url) => {
     const { parts, method } = route(req, url);
     if (parts[1] === 'settings' && parts[2] === 'bug-offers' && parts.length === 3 && method === 'POST') {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person changes this.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person changes this.' });
       const body = await readBody(req);
       if (typeof body.on !== 'boolean') return json(res, 400, { error: 'on must be true or false' });
       return json(res, 200, { on: saveSettings({ bugOffers: body.on }).bugOffers });
@@ -84,7 +84,7 @@ export function register(router: Router) {
     }
     if (parts.length === 3 && parts[2] === 'github' && method === 'POST') {
       // The person's click only: an agent posts in public in their name.
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person takes a report to GitHub. Put your issue text on a card for them instead: POST /api/bug-reports/offer with {"task": "self", "kind": "bug" or "idea", "title", "text"}; their Send there is the approval.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person takes a report to GitHub. Put your issue text on a card for them instead: POST /api/bug-reports/offer with {"task": "self", "kind": "bug" or "idea", "title", "text"}; their Send there is the approval.' });
       const body = await readBody(req, BODY);
       const input = inputOf(ctx, body);
       if ('error' in input) return json(res, input.status, { error: input.error });
@@ -123,7 +123,7 @@ export function register(router: Router) {
     }
     if (parts.length === 2 && method === 'POST') {
       // Only the person sends: the report leaves this machine.
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person sends a bug report (Report a bug, or the card).' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person sends a bug report (Report a bug, or the card).' });
       const body = await readBody(req, BODY);
       const input = inputOf(ctx, body);
       if ('error' in input) return json(res, input.status, { error: input.error });

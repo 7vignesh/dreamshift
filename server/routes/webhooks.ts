@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import type http from 'node:http';
 import os from 'node:os';
-import type { Ctx } from '../ctx.ts';
+import { byAgent, type Ctx } from '../ctx.ts';
 import { ctxPerson, insideHome, personHome } from '../authz.ts';
 import { isServer, publicHosts } from '../mode.ts';
 import { meshConfig } from '../mesh.ts';
@@ -32,7 +32,6 @@ import { idempotent } from '../idempotency.ts';
 import { allowedHost, chunksOf, expandHome, json, readBody, requestHost, route, tooLarge, type Router } from './router.ts';
 import { replyTaskFromWebhook, startTaskFromWebhook } from './tasks.ts';
 
-const byAgent = (ctx: Ctx) => ctx.actor.kind === 'agent' || !!ctx.via;
 
 function decodeId(raw: string): string | null {
   try {

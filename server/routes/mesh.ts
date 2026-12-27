@@ -18,6 +18,7 @@
 //   DELETE /api/mesh/shares/:id      → stop sharing a port (owner or admin)
 //   POST   /api/mesh/switch-seen     → the person closed the "now uses the Dreamshift network" notice (meshswitch.ts;
 //                                       the person only, never an agent; kept per person, so it closes on every app)
+import { byAgent } from '../ctx.ts';
 import type { IncomingMessage } from 'node:http';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
@@ -55,7 +56,7 @@ export function register(router: Router) {
     if (parts[0] !== 'api' || parts[1] !== 'mesh') return false;
     const cfg = meshConfig();
     if (method === 'POST' && parts[2] === 'switch-seen' && parts.length === 3) {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can close this notice.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can close this notice.' });
       const raw = readMeshSwitch();
       if (raw?.ok) saveSettings({ meshSwitchSeen: raw.at });
       return json(res, 200, { ok: true });
@@ -100,7 +101,7 @@ export function register(router: Router) {
       }
       if (method === 'DELETE' && parts[2] === 'join' && parts.length === 3) {
         // The box or dialog that showed the code closed: its typed code goes (the QR code's key stays until it expires).
-        if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can do this.' });
+        if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can do this.' });
         dropPairCodes(ctx.person ?? SOLO_USER);
         return json(res, 200, { ok: true });
       }

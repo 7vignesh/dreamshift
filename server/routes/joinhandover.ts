@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
-import type { Ctx } from '../ctx.ts';
+import { byAgent, type Ctx } from '../ctx.ts';
 import { cloudAccountUrl, isServer } from '../mode.ts';
 import { isMultiplayer } from '../people.ts';
 import { actingPerson, ctxPerson, isAdmin } from '../authz.ts';
@@ -36,7 +36,7 @@ import { startMovedSignIns } from '../movedsignin.ts';
 
 /** The person's own app, never an agent; on a shared server a person of it. */
 function whoOf(ctx: Ctx): { person: string | null } | { status: number; error: string } {
-  if (ctx.actor.kind === 'agent' || ctx.via) return { status: 403, error: 'The move from your computer is the desktop app\'s own step at the join; an agent cannot do it.' };
+  if (byAgent(ctx)) return { status: 403, error: 'The move from your computer is the desktop app\'s own step at the join; an agent cannot do it.' };
   if (!isMultiplayer()) return { person: null };
   const p = actingPerson(ctx);
   return p ? { person: p.id } : { status: 403, error: 'You are not a person of this server.' };

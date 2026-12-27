@@ -10,6 +10,7 @@
 //   GET  /api/chat, POST /api/chat/send|react|new: the same for the chat on every messenger (channels.ts); the
 //        /api/whatsapp/send|react|new paths stay for routines set up before.
 //   POST /api/whatsapp/invite    { person } a one-time code (24 h) another person sends to the number to join → { code, until }
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { invite, link, newChat, react, sendText, setAllow, status, summary, unlink, whatsappAvailable } from '../whatsapp.ts';
@@ -44,7 +45,7 @@ export function register(router: Router) {
         if (parts[2] === 'unlink') return json(res, 200, await unlink(person));
         if (parts[2] === 'allow') {
           // The allowlist is the door to the agent: only the person's own click changes it, never an agent.
-          if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only you can change who may write to your agent: Settings › Messenger apps › WhatsApp. Suggest the number to the person on a card.' });
+          if (byAgent(ctx)) return json(res, 403, { error: 'Only you can change who may write to your agent: Settings › Messenger apps › WhatsApp. Suggest the number to the person on a card.' });
           setAllow(ctx, body.numbers);
           return json(res, 200, await status(person));
         }
@@ -52,7 +53,7 @@ export function register(router: Router) {
         if (parts[2] === 'react') return json(res, 200, await react(person, body.emoji, body.to));
         if (parts[2] === 'invite') {
           // A code lets a number into another person's agent: only the person's own click, never an agent.
-          if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only you can invite someone to your WhatsApp number: Settings › Messenger apps › WhatsApp › Share this number.' });
+          if (byAgent(ctx)) return json(res, 403, { error: 'Only you can invite someone to your WhatsApp number: Settings › Messenger apps › WhatsApp › Share this number.' });
           return json(res, 200, invite(ctx, body.person));
         }
         if (parts[2] === 'new') {

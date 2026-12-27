@@ -65,7 +65,7 @@ function savePlacement(body: Record<string, unknown>, ctx: Parameters<typeof ctx
   if (typeof body.useMac === 'string') {
     // The person's own click: an agent may move work to the computer only while "without asking" is on, so it may not
     // turn this on for later turns either.
-    if (ctx.actor.kind === 'agent' || ctx.via) return { status: 403, body: { error: 'Only the person decides when their computer is used for chats.' } };
+    if (byAgent(ctx)) return { status: 403, body: { error: 'Only the person decides when their computer is used for chats.' } };
     if (!['off', 'busy', 'prefer'].includes(body.useMac)) return { status: 400, body: { error: 'useMac must be off, busy or prefer' } };
     return { status: 200, body: saveSettings({ useMac: useMacOf(body.useMac) }) };
   }
@@ -202,7 +202,7 @@ export function register(router: Router) {
     // Settings › Profile on the phone apps (mobile.ts allows it): the person's own name. Only the person, never an agent
     // (as in POST /api/settings): on a shared server a name is how people see each other.
     if (parts[1] === 'settings' && parts[2] === 'name' && parts.length === 3 && method === 'POST') {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person changes their name.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person changes their name.' });
       if (isMultiplayer() && !actingPerson(ctx)) return json(res, 403, { error: 'You are not a person of this server.' });
       const body = await readBody(req);
       if (typeof body.name !== 'string' || !setOwnName(body.name)) return json(res, 400, { error: NAME_RULE });
@@ -217,7 +217,7 @@ export function register(router: Router) {
     }
     // v0.6.0 rebrand reveal completion (web, desktop, iOS, Android; mobile.ts allows it): each person's own, never an agent.
     if (parts[1] === 'settings' && parts[2] === 'brand-revealed' && parts.length === 3 && method === 'POST') {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person completes the rebrand reveal.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person completes the rebrand reveal.' });
       const body = await readBody(req);
       if (typeof body.revealed !== 'boolean') return json(res, 400, { error: 'revealed must be true or false' });
       const saved = saveSettings({ brandRevealed: body.revealed });
@@ -248,7 +248,7 @@ export function register(router: Router) {
         else if (body.changes !== undefined) {
           // Several keys at once, as the web's Settings › Keybindings saves them after it asked (and its Undo): set as
           // sent, no ask. Only the person: an agent changes one key at a time above.
-          if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person changes several keys at once; send {id, keys}' });
+          if (byAgent(ctx)) return json(res, 403, { error: 'Only the person changes several keys at once; send {id, keys}' });
           if (!body.changes || typeof body.changes !== 'object' || Array.isArray(body.changes)) return json(res, 400, { error: 'changes: {action id: keys, "" for no key, null for the default}' });
           for (const [id, keys] of Object.entries(body.changes as Record<string, unknown>)) {
             const a = actionById(id);
@@ -259,7 +259,7 @@ export function register(router: Router) {
         } else {
           const a = typeof body.id === 'string' ? actionById(body.id) : undefined;
           if (!a) return json(res, 400, { error: 'id: one of the ids GET /api/keybindings lists' });
-          if ((ctx.actor.kind === 'agent' || ctx.via) && !AGENT_KEY_ACTIONS.has(a.id)) return json(res, 403, { error: `Only the person binds keys for ${a.id}, in Settings › Keybindings` });
+          if (byAgent(ctx) && !AGENT_KEY_ACTIONS.has(a.id)) return json(res, 403, { error: `Only the person binds keys for ${a.id}, in Settings › Keybindings` });
           if (!changeable(a)) return json(res, 400, { error: `${a.id} cannot get other keys (${a.fixed ?? 'no key'})` });
           if (body.keys !== null && typeof body.keys !== 'string') return json(res, 400, { error: 'keys: a key text like "⇧⌘J" or "G X", "" for no key, or null for the default' });
           if (typeof body.keys === 'string' && body.keys !== '' && !normKeys(body.keys)) return json(res, 400, { error: `keys: "${body.keys}" is no key. Write it the Mac's way: ⌃ ⌥ ⇧ ⌘ then one key (A–Z, 0–9, a symbol, ↵ esc Tab ⌫ ↑ ↓ ← → Space); two steps with a space ("G X")` });
@@ -292,7 +292,7 @@ export function register(router: Router) {
     }
     // The GitHub star prompt (web/StarPrompt.tsx). Only the person's own click: an agent never stars or dismisses.
     if (parts[1] === 'github-star' && parts.length === 2) {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can do this.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can do this.' });
       const me = actingPerson(ctx);
       if (isMultiplayer() && !me) return json(res, 403, { error: 'Only the person can do this.' });
       if (method === 'GET') {
@@ -377,7 +377,7 @@ export function register(router: Router) {
         const body = await readBody(req);
         // The phone listener allows only the dedicated route. Older web clients report through /api/settings.
         if (timeZoneReport || (body.timeZone !== undefined && Object.keys(body).length === 1)) {
-          if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person\'s app sets their time zone.' });
+          if (byAgent(ctx)) return json(res, 403, { error: 'Only the person\'s app sets their time zone.' });
           const tz = zoneOrNull(body?.timeZone);
           if (!tz) return json(res, 400, { error: 'timeZone must be a time zone name like America/Los_Angeles' });
           if (Object.keys(body).length !== 1) return json(res, 400, { error: 'Send only timeZone' });
@@ -465,14 +465,14 @@ export function register(router: Router) {
         if (body.features && typeof body.features === 'object' && Object.keys(body).length === 1) return json(res, 200, saveSettings({ features: featuresOf({ ...getSettings().features, ...(body.features as object) }) }));
         if (typeof body.workingChip === 'boolean' && Object.keys(body).length === 1) return json(res, 200, saveSettings({ workingChip: body.workingChip }));
         if (typeof body.brandRevealed === 'boolean' && Object.keys(body).length === 1) {
-          if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person completes the rebrand reveal.' });
+          if (byAgent(ctx)) return json(res, 403, { error: 'Only the person completes the rebrand reveal.' });
           const saved = saveSettings({ brandRevealed: body.brandRevealed });
           broadcast({ type: 'me', ...(ctx.person ? { person: ctx.person } : {}) });
           return json(res, 200, saved);
         }
         // Multiplayer: the name is each person's own (people.json, `setOwnName`), also with the tour's `onboarded`.
         // On a shared server a name is how people see each other: never an agent's (also not the person's own agent).
-        if (isMultiplayer() && typeof body.name === 'string' && (ctx.actor.kind === 'agent' || ctx.via)) return json(res, 403, { error: 'Only the person changes their name.' });
+        if (isMultiplayer() && typeof body.name === 'string' && (byAgent(ctx))) return json(res, 403, { error: 'Only the person changes their name.' });
         if (isMultiplayer() && typeof body.name === 'string') {
           if (!actingPerson(ctx)) return json(res, 403, { error: 'You are not a person of this server.' });
           if (body.name.trim() && !setOwnName(body.name)) return json(res, 400, { error: NAME_RULE });

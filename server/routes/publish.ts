@@ -8,14 +8,13 @@
 import path from 'node:path';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
-import type { Ctx } from '../ctx.ts';
+import { byAgent, type Ctx } from '../ctx.ts';
 import { can } from '../authz.ts';
 import { getEvents, getTask, DATA_DIR } from '../store.ts';
 import { widgetLocalBrowser } from '../widgetpage.ts';
 import { getPublished, listPublished, pageUrl, publishBase, publishPage, unpublish, type Published } from '../publish.ts';
 
 const dir = () => path.join(DATA_DIR, 'published');
-const byAgent = (ctx: Ctx) => ctx.actor.kind === 'agent' || !!ctx.via;
 const PERSON_ONLY = 'Only the person publishes or unpublishes a page, with the Publish button in its full screen: it makes the page public.';
 
 function shown(base: string, p: Published) {

@@ -5,6 +5,7 @@
 //   POST /api/clipboard/<id>/copied  {on}: a device put it into its clipboard
 //   POST /api/settings/clipboard     {on}: the person's switch (Settings › Behavior)
 // The person's own apps only: an agent gets 403 (it uses the clipboard_set tool).
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { clipRow, getClip, markCopied, noteWindowUse, pendingClip } from '../clipboard.ts';
@@ -18,7 +19,7 @@ export function register(router: Router) {
     const { parts, method } = route(req, url);
     const isSetting = parts[1] === 'settings' && parts[2] === 'clipboard' && parts.length === 3 && method === 'POST';
     if (parts[1] !== 'clipboard' && !isSetting) return false;
-    if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person\'s own apps use this; agents use the clipboard_set tool.' });
+    if (byAgent(ctx)) return json(res, 403, { error: 'Only the person\'s own apps use this; agents use the clipboard_set tool.' });
     if (isSetting) {
       const body = await readBody(req);
       if (typeof body.on !== 'boolean') return json(res, 400, { error: 'on must be true or false' });

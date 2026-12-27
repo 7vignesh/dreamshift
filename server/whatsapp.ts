@@ -22,7 +22,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
-import type { Ctx } from './ctx.ts';
+import { byAgent, type Ctx } from './ctx.ts';
 import { DATA_DIR, type ChatEvent } from './store.ts';
 import { backfill } from './chatlog.ts';
 import { chatTaskId, inbound, inOrder, MISSED_MAX, newChat as newChatCore, outgoingMd, ownWords, registerChannel, runsLate, saveFile, say, startChannels, toChatText, type Channel } from './channels.ts';
@@ -167,7 +167,7 @@ function writeConfig(person: string | null, patch: Partial<WaConfig>) {
 
 /** The person sets who may write to their agent (the route refuses agents). */
 export function setAllow(ctx: Ctx, numbers: unknown): WaConfig {
-  if (ctx.actor.kind === 'agent' || ctx.via) throw new Error('Only the person changes who may write to their agent.');
+  if (byAgent(ctx)) throw new Error('Only the person changes who may write to their agent.');
   const list = (Array.isArray(numbers) ? numbers : [numbers]).map(normalizeNumber);
   if (list.some((x) => !x)) throw new Error('Write each number with its country code, e.g. +1 555 0100.');
   // The linked number cannot write to itself: a person who adds it has linked their own WhatsApp by mistake.
@@ -194,7 +194,7 @@ export function setAllow(ctx: Ctx, numbers: unknown): WaConfig {
  *  and sees the code, so the code alone never says who sends it: it joins only a number the invited person put on
  *  their own allowlist themselves (`whoWrites`). */
 export function invite(ctx: Ctx, guest: unknown, valid = 24 * 3600_000): { code: string; until: number } {
-  if (ctx.actor.kind === 'agent' || ctx.via) throw new Error('Only the person invites someone to their WhatsApp number.');
+  if (byAgent(ctx)) throw new Error('Only the person invites someone to their WhatsApp number.');
   if (typeof guest !== 'string' || !/^[a-z0-9_-]+$/i.test(guest) || guest === ctx.person) throw new Error('Name the person to invite.');
   const code = `TD-${randomBytes(4).toString('hex').toUpperCase()}`;
   const until = Date.now() + valid;

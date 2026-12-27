@@ -13,7 +13,7 @@
 // (two machines that renew one login sign each other out), and a plain GitHub CLI token would reach every repository,
 // which Dreamshift does not allow (kit/lib/github.mjs `onlyAppLogin` signs it out on the server within 30 minutes).
 // Long-lived setup-token accounts of the computer move without a click (adoptMovedAccount in accounts.ts).
-import type { Ctx } from './ctx.ts';
+import { byAgent, type Ctx } from './ctx.ts';
 import { getPerson } from './people.ts';
 import { personHome } from './authz.ts';
 import { addAccountCode, startAddAccount } from './accounts.ts';
@@ -188,7 +188,7 @@ export async function startMovedSignIns(ctx: Ctx, o: { taskId: string; from: str
  * to the flow, not to an agent (it is a credential). Returns null when the text is not for the card.
  */
 export function claudeCodeReply(ctx: Ctx, taskId: string, askId: string | undefined, text: string): { status: number; body: unknown } | null {
-  if (ctx.actor.kind === 'agent' || ctx.via) return null;
+  if (byAgent(ctx)) return null;
   const evs = getEvents(taskId);
   const byId = askId ? evs.find((e): e is AskEv => e.id === askId && e.kind === 'ask') : undefined;
   const card = byId ?? [...evs].reverse().find((e): e is AskEv => e.kind === 'ask' && !!e.signIn?.claude && !e.answered && !e.closed);

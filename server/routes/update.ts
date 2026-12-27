@@ -150,7 +150,7 @@ export function register(router: Router) {
       const a = securityRequest(await readBody(req));
       if (!SECURITY_ACTIONS.includes(a as SecurityAction)) return json(res, 400, { error: a });
       // Closing public SSH, opening it again and the confirmation: the person's own click. An agent gets a card up.
-      if (PERSON_ONLY.includes(a as SecurityAction) && (ctx.actor.kind === 'agent' || ctx.via)) {
+      if (PERSON_ONLY.includes(a as SecurityAction) && (byAgent(ctx))) {
         // The api tool sets `via` to the task id (an agent's call), so `via` is the agent here, never a reason to refuse.
         const agentTask = ctx.actor.kind === 'agent' ? ctx.actor.taskId : ctx.via;
         // An agent of no known task (LOCAL_AGENT, or an id with no task) has no chat to put the card in.

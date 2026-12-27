@@ -631,7 +631,7 @@ function proposeLevel(task: Task, bot: Pick<Bot, 'name' | 'face' | 'level'>, lev
 const posting = new Set<string>();
 
 export async function answerDraft(ctx: Ctx, task: Task, card: AskEv, post: 'github' | 'email' | false, note: string): Promise<{ status: number; body: unknown }> {
-  if (ctx.actor.kind === 'agent' || ctx.via || (isMultiplayer() && (task.owner ?? null) !== ctx.person)) return { status: 403, body: { error: 'Only the owner of this chat approves what goes to the Dreamshift team.' } };
+  if (byAgent(ctx) || (isMultiplayer() && (task.owner ?? null) !== ctx.person)) return { status: 403, body: { error: 'Only the owner of this chat approves what goes to the Dreamshift team.' } };
   const s = getStored(card.report!);
   const notes = getTask(task.id)?.notes ?? [];
   if (!post) {
@@ -659,9 +659,6 @@ export async function answerDraft(ctx: Ctx, task: Task, card: AskEv, post: 'gith
   return { status: 200, body: { ok: true, newTaskId: g.task } };
 }
 
-/** A request an agent made (its own task's or another's, `via` also in single-user mode): clicks that approve
- *  something for the person (their computer, people on a Bot) are refused for it. */
-const personOnly = (ctx: Ctx) => ctx.actor.kind === 'agent' || !!ctx.via;
 
 async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string, reportNote = '', client?: unknown): Promise<{ status: number; body: unknown }> {
   const p = card.proposal!;
@@ -675,7 +672,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   const notOwner = isMultiplayer() && owner !== ctx.person;
   if (p.kind === 'bug') {
     // A bug report leaves the machine: only the task's owner sends it, never an agent.
-    if (ctx.actor.kind === 'agent' || ctx.via || notOwner) return { status: 403, body: { error: 'Only the owner of this chat sends its bug report.' } };
+    if (byAgent(ctx) || notOwner) return { status: 403, body: { error: 'Only the owner of this chat sends its bug report.' } };
     if (choice === 'bug-github') {
       const s = getStored(p.report);
       if (!s) return { status: 410, body: { error: 'This report is gone (older than 7 days).' } };
@@ -696,7 +693,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   }
   if (p.kind === 'security') {
     // Closing or opening SSH on the server: only the person (an admin), never an agent.
-    if (ctx.actor.kind === 'agent' || ctx.via || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
+    if (byAgent(ctx) || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
     const { byHand, byHandNote, personActionsInApp, requestSecurity, serverSecurity } = await import('../serversecurity.ts');
     if (choice === 'security-done') {
       // A single-user server: the person ran it as root over SSH (the card showed the command).
@@ -720,7 +717,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   }
   if (p.kind === 'risky-login' || p.kind === 'hard-site') {
     // A site that may lock the account or block the server (hardsites.ts): only the owner goes on, by their own click.
-    if (personOnly(ctx) || notOwner) return { status: 403, body: { error: 'Only the owner of this chat decides this, by their own click.' } };
+    if (byAgent(ctx) || notOwner) return { status: 403, body: { error: 'Only the owner of this chat decides this, by their own click.' } };
     const setup = choice === 'risky-setup' || choice === 'hard-setup';
     const ok = choice === 'risky-yes';
     patchEvent(task.id, card.id, { answered: true, proposal: { ...p, ok, setup } });
@@ -739,7 +736,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   if (p.kind === 'site-blocked') {
     // A site refused the server browser (siteblock.ts): only the owner answers, by their own click. Routes are the
     // server's, so Try and Always need an admin. The tick sends the report (sitereport.ts), only on this click.
-    if (personOnly(ctx) || notOwner) return { status: 403, body: { error: 'Only the owner of this task decides this, by their own click.' } };
+    if (byAgent(ctx) || notOwner) return { status: 403, body: { error: 'Only the owner of this task decides this, by their own click.' } };
     const pick = choice.replace(/^block-/, '');
     if ((pick === 'try' || pick === 'always') && !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server changes where the server browser goes out.' } };
     const sb = await import('../siteblock.ts');
@@ -769,7 +766,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   }
   if (p.kind === 'security-mode') {
     // Server Security's three choices (securityguard.ts proposeGuardMode): an admin's own click.
-    if (ctx.actor.kind === 'agent' || ctx.via || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
+    if (byAgent(ctx) || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
     const { MODE_CHOICES, applyGuardSettings } = await import('../securityguard.ts');
     const c = MODE_CHOICES.find((x) => x.reply === choice);
     patchEvent(task.id, card.id, { answered: true });
@@ -783,7 +780,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   }
   if (p.kind === 'security-action') {
     // A Server Security step only the person takes (securityguard.ts PERSON_ONLY_ACTIONS): an admin's own click.
-    if (ctx.actor.kind === 'agent' || ctx.via || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
+    if (byAgent(ctx) || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
     if (choice !== 'security-action-yes') {
       patchEvent(task.id, card.id, { answered: true });
       void send(task.id, `${userName()} said not now to: ${card.question} Do not ask again unless they bring it up.`, 'continue', 'system');
@@ -800,7 +797,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   }
   if (p.kind === 'dictation') {
     // Installing local speech to text as root: an admin's own click, never an agent.
-    if (ctx.actor.kind === 'agent' || ctx.via || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
+    if (byAgent(ctx) || !isAdmin(ctx)) return { status: 403, body: { error: 'Only an admin of this server decides this, by their own click.' } };
     if (choice !== 'dictation-yes') {
       patchEvent(task.id, card.id, { answered: true });
       void send(task.id, `${userName()} said not now to: ${card.question} Do not ask again unless they bring it up.`, 'continue', 'system');
@@ -816,7 +813,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   }
   if (p.kind === 'budget' || p.kind === 'level') {
     // Only a person approves money or a higher level: never an agent, also not the Bot's own (it proposed it).
-    if (ctx.actor.kind === 'agent' || ctx.via || (isMultiplayer() && !can(ctx, task, 'reply'))) return { status: 403, body: { error: `Only a person approves a Bot's ${p.kind}.` } };
+    if (byAgent(ctx) || (isMultiplayer() && !can(ctx, task, 'reply'))) return { status: 403, body: { error: `Only a person approves a Bot's ${p.kind}.` } };
     // Approving raises the Bot's spend or level: the same right as its settings (POST /bot: 'schedule', or an admin on a
     // Bot). Anyone who may answer the card can still keep what the Bot has; the card stays open on a refusal.
     const mayRaise = can(ctx, task, 'schedule') || (!!task.bot && !task.channel && isAdmin(ctx));
@@ -864,7 +861,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   if (p.kind === 'mac') {
     // A run_on_mac that asks first (macchannel.ts): only the owner approves what runs on their Mac, by their own click,
     // never an agent (its own `api` call would approve its own command, and Always would let the next ones run unasked).
-    if (ctx.actor.kind === 'agent' || ctx.via) return { status: 403, body: { error: 'Only the owner of the chat approves commands for their computer, by their own click.' } };
+    if (byAgent(ctx)) return { status: 403, body: { error: 'Only the owner of the chat approves commands for their computer, by their own click.' } };
     if (notOwner) return { status: 403, body: { error: 'Only the owner of the chat approves commands for their computer.' } };
     if (choice === 'mac-no') {
       patchEvent(task.id, card.id, { answered: true });
@@ -884,7 +881,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   if (p.kind === 'move') {
     // Only the owner puts a task on their Mac (it runs code there as them), by their own click: never an agent
     // (it asked for the move; Always would also let it run on the Mac without asking).
-    if (ctx.actor.kind === 'agent' || ctx.via) return { status: 403, body: { error: 'Only the owner of this chat can move it to their computer, by their own click.' } };
+    if (byAgent(ctx)) return { status: 403, body: { error: 'Only the owner of this chat can move it to their computer, by their own click.' } };
     if (notOwner) return { status: 403, body: { error: 'Only the owner of this chat can move it to their computer.' } };
     if (choice !== 'move' && choice !== 'move-always') {
       patchEvent(task.id, card.id, { answered: true });
@@ -915,7 +912,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
       return { status: 200, body: { ok: true } };
     }
     // Merge archives this chat: the person's own click, never its agent (a card it proposed or not).
-    if (personOnly(ctx)) return { status: 403, body: { error: 'Only the owner of this chat decides this, by their own click.' } };
+    if (byAgent(ctx)) return { status: 403, body: { error: 'Only the owner of this chat decides this, by their own click.' } };
     const into = getTask(p.other);
     if (!into || into.status === 'archived') {
       patchEvent(task.id, card.id, { answered: true });
@@ -961,7 +958,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
     return { status: 200, body: { ok: true } };
   }
   // Agents start no chats on their own: Split is the person's own click on the card propose_split posted.
-  if (personOnly(ctx)) return { status: 403, body: { error: 'Only the owner of this chat decides this, by their own click.' } };
+  if (byAgent(ctx)) return { status: 403, body: { error: 'Only the owner of this chat decides this, by their own click.' } };
   if (!can(ctx, task, 'archive')) return { status: 403, body: { error: deniedMessage(task, 'archive') } };
   if (!fs.existsSync(task.cwd)) return { status: 400, body: { error: 'The folder of this chat does not exist any more.' } };
   patchEvent(task.id, card.id, { answered: true });
@@ -1226,7 +1223,7 @@ export function register(router: Router) {
         if (botSpec && 'channel' in channel) return json(res, 400, { error: 'The WhatsApp chat cannot be a Bot.' });
         if (botSpec) {
           if (!botsShown(ctx.person)) return json(res, 403, { error: 'Bots are turned off for you (Settings › Chats › Show Bots, or TASKDESK_BOTS on the server).' });
-          const agentRequest = ctx.actor.kind === 'agent' || !!ctx.via;
+          const agentRequest = byAgent(ctx);
           const existingFaces = listFor(ctx).flatMap((t) => (t.bot && t.status !== 'archived' ? [t.bot.face] : []));
           const bot = botFrom({ ...botSpec, level: botSpec.level ?? (agentRequest ? 1 : 3), ...(agentRequest ? { face: DEFAULT_BOT_FACE } : {}) }, undefined, asked ?? 'newbot', Date.now(), existingFaces);
           if ('error' in bot) return json(res, 400, { error: bot.error });
@@ -1720,7 +1717,7 @@ export function register(router: Router) {
         }
         if (action === 'todo') {
           // The person turned off agent edits of their to-dos (settings.ts `agentTodos`).
-          if ((ctx.actor.kind === 'agent' || !!ctx.via) && getSettings(task.owner ?? null).agentTodos === 'off') return json(res, 403, { error: 'This person turned off agent edits of their to-dos (Settings › To-dos › AI agents).' });
+          if (byAgent(ctx) && getSettings(task.owner ?? null).agentTodos === 'off') return json(res, 403, { error: 'This person turned off agent edits of their to-dos (Settings › To-dos › AI agents).' });
           // Ticks or unticks a to-do of the latest done card. The card offers Archive only when none is open.
           const done = [...getEvents(task.id)].reverse().find((e): e is Extract<ChatEvent, { kind: 'done' }> => e.kind === 'done' && !e.hidden);
           const index = Number(body.index);
@@ -1737,7 +1734,7 @@ export function register(router: Router) {
             }
           }
           // A teammate's new text: the to-do no longer starts an agent in its person's name on its own.
-          if (typeof fields.text === 'string' && fields.text !== done.todos[index].text) cardTodoEdited({ person: ctx.person, agent: ctx.actor.kind === 'agent' || !!ctx.via }, task.id, done.id, index);
+          if (typeof fields.text === 'string' && fields.text !== done.todos[index].text) cardTodoEdited({ person: ctx.person, agent: byAgent(ctx) }, task.id, done.id, index);
           const todos = done.todos.map((t, i) => {
             if (i !== index) return t;
             const next = { ...t, ...fields };
@@ -1822,7 +1819,7 @@ export function register(router: Router) {
         if (action === 'card-tick') {
           // A card's tickbox (a blocked-site card's Report to Dreamshift, siteblock.ts): the owner's own click only.
           const notOwner = isMultiplayer() && (task.owner ?? null) !== ctx.person;
-          if (personOnly(ctx) || notOwner) return json(res, 403, { error: 'Only the owner of this task changes this, by their own click.' });
+          if (byAgent(ctx) || notOwner) return json(res, 403, { error: 'Only the owner of this task changes this, by their own click.' });
           const ev = getEvents(task.id).find((e): e is AskEv => e.id === body.askId && e.kind === 'ask');
           if (!ev?.tick) return json(res, 404, { error: 'No card with a tickbox here.' });
           if (ev.answered || ev.closed) return json(res, 409, { error: 'This card was already answered.' });
@@ -1919,8 +1916,8 @@ export function register(router: Router) {
           }
           // An agent moves a task to the person's Mac only when they let their Mac run without asking (their setting,
           // never the agent's); else the owner allows it on a card. Another person's move always gets the card.
-          if (p.mac && (ctx.actor.kind === 'agent' || !!ctx.via || (isMultiplayer() && (task.owner ?? null) !== ctx.person))) {
-            const own = (ctx.actor.kind === 'agent' || !!ctx.via) && (ctx.person ?? null) === (task.owner ?? null);
+          if (p.mac && (byAgent(ctx) || (isMultiplayer() && (task.owner ?? null) !== ctx.person))) {
+            const own = byAgent(ctx) && (ctx.person ?? null) === (task.owner ?? null);
             if (!own || !macAuto(task.owner ?? null).on) {
               const r = proposeMacMove(task, p.name);
               return json(res, r.ok ? 202 : 409, { asked: r.ok, text: r.text });
@@ -2064,10 +2061,9 @@ export function register(router: Router) {
           // An agent (also a Bot on itself, through the api tool) may do most of what a person does in Bot settings; a
           // higher budget or level only as a proposal the person approves on a card, and never the end of the Bot: a
           // text a Bot reads can never give it more money or freedom.
-          const byAgent = ctx.actor.kind === 'agent' || !!ctx.via;
           const goalRequest = body.goal as { action?: string; id?: string } | null | undefined;
           if (goalRequest?.action === 'preview-track') {
-            const owner = !byAgent && (!isMultiplayer() || (task.owner ?? null) === ctx.person);
+            const owner = !byAgent(ctx) && (!isMultiplayer() || (task.owner ?? null) === ctx.person);
             const goal = metrics(task.bot).find((g) => g.id === goalRequest.id);
             const job = trackingJob(goal, task.workflow?.jobs ?? [], owner, personZone(task.owner) ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
             if ('error' in job) return json(res, 400, job);
@@ -2078,7 +2074,7 @@ export function register(router: Router) {
             if (fixed) return json(res, 400, { error: 'This Bot cannot be ended here.' });
             // Ending a Bot drops its level (and budget) altogether: like a higher level, the person's own click only,
             // never an agent's (a text a Bot reads must not free it from its level).
-            if (byAgent && task.bot) return json(res, 403, { error: 'Only the person ends a Bot (Bot settings › End Bot).' });
+            if (byAgent(ctx) && task.bot) return json(res, 403, { error: 'Only the person ends a Bot (Bot settings › End Bot).' });
             if (task.bot) activity(task.id, 'schedule', `No longer a Bot (was ${task.bot.name})`, { by: byOf(ctx, task.id) });
             const goals = metrics(task.bot);
             const jobs = goals.length ? task.workflow?.jobs.filter(job => !goals.some(g => g.id === job.id)) : undefined;
@@ -2107,14 +2103,14 @@ export function register(router: Router) {
               }
             : undefined;
           const prevBot = task.bot ?? fixedPrev;
-          const nextBody = byAgent && !prevBot ? { ...body, face: DEFAULT_BOT_FACE } : body;
+          const nextBody = byAgent(ctx) && !prevBot ? { ...body, face: DEFAULT_BOT_FACE } : body;
           const bot = botFrom(nextBody, prevBot, task.id, Date.now(), prevBot ? [] :
             listFor(ctx).flatMap(t => t.bot && t.status !== 'archived' ? [t.bot.face] : []), prevBot ? undefined : botDataDirFor(task));
           if ('error' in bot) return json(res, 400, { error: bot.error });
           // Who works with the Bot is the person's own click: an agent may take people off its team, but neither adds
           // anyone (they would see the Bot and its cards, and lend it their protected connectors) nor makes someone
           // else its manager.
-          if (byAgent) {
+          if (byAgent(ctx)) {
             const had = new Set(task.bot?.team ?? []);
             const added = (bot.team ?? []).some((p) => p !== task.owner && !had.has(p));
             const manager = bot.manager && bot.manager !== task.owner ? bot.manager : null;
@@ -2122,12 +2118,12 @@ export function register(router: Router) {
             if (!aiLimitEqual(bot.aiLimit, task.bot?.aiLimit)) return json(res, 403, { error: 'Only the person can change a Bot\'s AI usage limit.' });
           }
           // A higher level from an agent is only a proposal, like a higher budget: its card goes up after the save below.
-          const wantLevel = byAgent && bot.level > (task.bot?.level ?? 1) ? bot.level : null;
+          const wantLevel = byAgent(ctx) && bot.level > (task.bot?.level ?? 1) ? bot.level : null;
           if (wantLevel !== null) bot.level = task.bot?.level ?? 1;
           // A higher budget from an agent is only a proposal: the budget stays and the person gets a card (answerProposal).
           // The proposal is made after the checks below, so a rejected change leaves no budget card behind.
           let budgetAsk: string | null = null;
-          const want = byAgent && raisesBudget(task.bot, bot) ? bot.budget : null;
+          const want = byAgent(ctx) && raisesBudget(task.bot, bot) ? bot.budget : null;
           if (want !== null) bot.budget = task.bot?.budget ?? 0;
           const peopleError = normalizeBotPeople(bot, task.owner);
           if (peopleError) return json(res, 400, { error: peopleError });
@@ -2136,7 +2132,7 @@ export function register(router: Router) {
           let jobs = task.workflow?.jobs;
           if (body.goal !== undefined) {
             if (!prevBot) return json(res, 400, { error: 'Create the Bot first.' });
-            const owner = !byAgent && (!isMultiplayer() || (task.owner ?? null) === ctx.person);
+            const owner = !byAgent(ctx) && (!isMultiplayer() || (task.owner ?? null) === ctx.person);
             const change = changeMetric(prevBot, jobs ?? [], body.goal, owner, personZone(task.owner) ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
             if ('error' in change) return json(res, 400, change);
             Object.assign(bot, change.fields);
@@ -2156,7 +2152,7 @@ export function register(router: Router) {
           } else if (was) {
             const changed = [was.name !== bot.name && `name ${bot.name}`, was.budget !== bot.budget && `budget $${bot.budget}/month`, !aiLimitEqual(was.aiLimit, bot.aiLimit) && `AI limit ${bot.aiLimit ? aiLimitText(bot.aiLimit) : 'off'}`, was.level !== bot.level && `level ${bot.level} (${LEVELS[bot.level]})`, was.job !== bot.job && 'job', (was.team ?? []).join() !== (bot.team ?? []).join() && `team ${(bot.team ?? []).map((p) => getPerson(p)?.name ?? p).join(', ') || 'none'}`, (was.manager ?? null) !== (bot.manager ?? null) && `manager ${bot.manager ? (getPerson(bot.manager)?.name ?? bot.manager) : 'the owner'}`, (was.notify ?? 'manager') !== (bot.notify ?? 'manager') && (bot.notify === 'team' ? 'asks everyone on the team' : 'asks only the manager')].filter(Boolean);
             // The owner's own clicks post nothing (the panel shows them); an agent's or another person's change stays in the chat.
-            if ((byAgent || ctx.person !== task.owner) && changed.length) activity(task.id, 'schedule', `Bot changed: ${changed.join(', ')}`, { by: byOf(ctx, task.id) });
+            if ((byAgent(ctx) || ctx.person !== task.owner) && changed.length) activity(task.id, 'schedule', `Bot changed: ${changed.join(', ')}`, { by: byOf(ctx, task.id) });
             // The title follows a new name or face while it is still the Bot's own ("<face> <name>").
             if (!fixed && (was.name !== bot.name || was.face !== bot.face) && task.title === botTitle(was)) updateTask(task.id, { title: botTitle(bot) });
           }
@@ -2193,7 +2189,7 @@ export function register(router: Router) {
           // An explicit pause also takes precedence over an automatic pause after failed runs.
           if (!job.paused || job.failures) {
             updateTask(task.id, { workflow: { jobs: jobs.map((j) => (j.id === job.id ? { ...j, paused: j.paused ?? Date.now(), failures: 0 } : j)) } });
-            if (!task.bot || ctx.actor.kind === 'agent' || !!ctx.via || ctx.person !== task.owner) activity(task.id, 'schedule', `Paused the schedule ${job.cron}`, { by: byOf(ctx, task.id) });
+            if (!task.bot || byAgent(ctx) || ctx.person !== task.owner) activity(task.id, 'schedule', `Paused the schedule ${job.cron}`, { by: byOf(ctx, task.id) });
           }
           return json(res, 200, { ok: true });
         }
@@ -2271,7 +2267,7 @@ export function register(router: Router) {
           return json(res, 200, { ok: true });
         }
         if (action === 'run-job') {
-          if (metrics(task.bot).some(g => g.id === body.jobId) && (ctx.actor.kind === 'agent' || ctx.via || (isMultiplayer() && task.owner !== ctx.person))) {
+          if (metrics(task.bot).some(g => g.id === body.jobId) && (byAgent(ctx) || (isMultiplayer() && task.owner !== ctx.person))) {
             return json(res, 403, { error: 'Only the owner can start an extra goal check.' });
           }
           const err = runJobNow(task.id, String(body.jobId ?? ''));
@@ -2281,7 +2277,7 @@ export function register(router: Router) {
         }
         if (action === 'resume-job') {
           // A goal check the owner paused only runs again by the owner's click (like run-job): never by an agent.
-          if (metrics(task.bot).some(g => g.id === body.jobId) && (ctx.actor.kind === 'agent' || ctx.via || (isMultiplayer() && task.owner !== ctx.person))) {
+          if (metrics(task.bot).some(g => g.id === body.jobId) && (byAgent(ctx) || (isMultiplayer() && task.owner !== ctx.person))) {
             return json(res, 403, { error: 'Only the owner can resume a goal check.' });
           }
           // A job Dreamshift paused after failed runs (countFailure in runner.ts) runs again.
@@ -2291,7 +2287,7 @@ export function register(router: Router) {
           // A time that passed while it was paused is not made up: the next run is the next time of its cron.
           const nextRunAt = job.nextRunAt > Date.now() ? job.nextRunAt : (nextCron(job.cron, Date.now(), jobZone(task, job)) ?? job.nextRunAt);
           updateTask(task.id, { workflow: { jobs: jobs.map((j) => (j.id === job.id ? { ...j, paused: null, failures: 0, nextRunAt } : j)) } });
-          if (!task.bot || ctx.actor.kind === 'agent' || !!ctx.via || ctx.person !== task.owner) activity(task.id, 'schedule', `Resumed the schedule ${job.cron}`, { by: byOf(ctx, task.id) });
+          if (!task.bot || byAgent(ctx) || ctx.person !== task.owner) activity(task.id, 'schedule', `Resumed the schedule ${job.cron}`, { by: byOf(ctx, task.id) });
           return json(res, 200, { ok: true });
         }
         if (action === 'rewind-preview') {
@@ -2408,7 +2404,7 @@ export function register(router: Router) {
           return json(res, 200, { ok: true });
         }
         if (action === 'phone-terminal' || action === 'phone-terminal-input' || action === 'phone-terminal-read') {
-          if (parts.length !== 4 || personOnly(ctx) || task.status === 'archived' || task.incognito || (task.place && task.place !== 'mac') || (ctx.person && task.owner !== ctx.person)) {
+          if (parts.length !== 4 || byAgent(ctx) || task.status === 'archived' || task.incognito || (task.place && task.place !== 'mac') || (ctx.person && task.owner !== ctx.person)) {
             return json(res, 403, { error: 'Only the owner can use a terminal in a local chat folder.' });
           }
           res.setHeader('Cache-Control', 'no-store');
@@ -2445,7 +2441,7 @@ export function register(router: Router) {
           if (cmd.secret) return json(res, 400, { error: 'This command asks for a secret: run it from the web, where you can type into its terminal.' });
           if (cmd.where === 'mac') {
             if (ctx.person !== null && ctx.person !== task.owner) return json(res, 403, { error: 'Only the owner of the chat approves commands for their computer.' });
-            if (personOnly(ctx)) return json(res, 403, { error: 'Only the person approves commands for their computer, by their own click.' });
+            if (byAgent(ctx)) return json(res, 403, { error: 'Only the person approves commands for their computer, by their own click.' });
             try {
               return json(res, 200, { mac: approveCardCommand(task.id, ask.id, index, userName(task.owner ?? currentPerson())) });
             } catch (e) {
@@ -2464,7 +2460,7 @@ export function register(router: Router) {
             // A Mac command: the click is the approval, so it must be the task's owner's own click, never an agent's.
             if (cmd.where === 'mac') {
               if (ctx.person !== null && ctx.person !== task.owner) return json(res, 403, { error: 'Only the owner of the chat approves commands for their computer.' });
-              if (personOnly(ctx)) return json(res, 403, { error: 'Only the person approves commands for their computer, by their own click.' });
+              if (byAgent(ctx)) return json(res, 403, { error: 'Only the person approves commands for their computer, by their own click.' });
               try {
                 const state = approveCardCommand(task.id, body.askId, index, userName(task.owner ?? currentPerson()));
                 return json(res, 200, { mac: state });

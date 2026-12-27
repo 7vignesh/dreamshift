@@ -274,7 +274,7 @@ export function phoneToken(ctx: Ctx): { ok: true; token: string } | { ok: false;
  *  it here (POST /api/mobile/token, routes/mobile.ts) and then talks to `target`, the phone listener on the network
  *  (issue TAS-291: the phone sets up a new server on its own). Pure but for the token; tests mobiletoken.test.ts. */
 export function phoneTokenReply(ctx: Ctx, mobileTarget: string | null): { status: number; body: Record<string, unknown> } {
-  if (ctx.actor.kind === 'agent' || ctx.via) return { status: 403, body: { error: 'Only the person\'s own phone asks for its token.' } };
+  if (byAgent(ctx)) return { status: 403, body: { error: 'Only the person\'s own phone asks for its token.' } };
   const r = phoneToken(ctx);
   if (!r.ok) return { status: r.status, body: { error: r.error } };
   if (!mobileTarget) return { status: 409, body: { error: NO_NETWORK } };

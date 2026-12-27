@@ -25,7 +25,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { CdpCaller, CdpMux, PipeTransport, SocketTransport, webUrl, type MuxClient } from './cdpmux.ts';
 import { blockedSite, cookiesForSite, normSite, siteOf, storageForSite, type Cookie, type StorageEntry } from './sitefilter.ts';
 import { isMultiplayer, listPeople, type Person, type PersonId } from './people.ts';
-import type { Ctx } from './ctx.ts';
+import { byAgent, type Ctx } from './ctx.ts';
 import { LiveVideo, NotCapturable, liveVideoArgs } from './livevideo.ts';
 import { ChallengeWatcher, isCloudflareCookie } from './cfsolve.ts';
 import { pinBox, pinValue } from '../web/pin.ts';
@@ -3621,7 +3621,7 @@ export function setSensitive(ctx: Ctx | undefined, change: { sites?: unknown }) 
   if (!sensitiveStatus(ctx).canEditSites) throw new Error('Only an admin can change the list of sensitive sites.');
   if (!Array.isArray(change.sites)) throw new Error('sites: a list of sites, e.g. ["stripe.com"].');
   // An agent may add sites, never take one off: the wipe protects production sign-ins from the agents themselves.
-  if (ctx && (ctx.actor.kind === 'agent' || ctx.via) && droppedSites(loadSensitive().sites, change.sites.map(String)).length) throw new Error('Only a person can take a site off the list of sensitive sites.');
+  if (ctx && byAgent(ctx) && droppedSites(loadSensitive().sites, change.sites.map(String)).length) throw new Error('Only a person can take a site off the list of sensitive sites.');
   saveSensitive({ sites: change.sites.map(String) });
   return sensitiveStatus(ctx);
 }

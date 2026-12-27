@@ -15,6 +15,7 @@
 //   GET    /api/issues/:idOrKey
 //   POST   /api/issues/:idOrKey               the fields to change
 //   DELETE /api/issues/:idOrKey
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { isAdmin } from '../authz.ts';
 import { json, jsonCached, readBody, route } from './router.ts';
@@ -39,7 +40,7 @@ export function register(router: Router) {
     if (parts[0] !== 'api' || parts[1] !== 'issues') return false;
     const person = ctx.person;
     // An agent's call (tools.ts `api`): the activity says "agent".
-    const agent = ctx.actor.kind === 'agent' || !!ctx.via;
+    const agent = byAgent(ctx);
     const actor = { person, agent };
     try {
       if (parts.length === 2) {

@@ -1,4 +1,5 @@
 // The server browser (server mode), the Chrome extension bridge, and the Dreamshift Chrome profile on the Mac.
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, meshName, readBody, requestHost, route } from './router.ts';
 import { linkedServer, meshHeaders } from '../linkedserver.ts';
@@ -121,7 +122,7 @@ export function register(router: Router) {
     // Built-in Chrome extension bridge (server mode): status, one-click install to the paired computer, remote reload,
     // token rotation, and preconfigured ZIP download for manual setup.
     if (parts[1] === 'chromebridge' && isServer()) {
-      const agent = ctx.actor.kind === 'agent' || !!ctx.via;
+      const agent = byAgent(ctx);
       // A request without a Host (an agent's in-process call) still gets the server's public name, not wss:///.
       const host = requestHost(req) || publicHosts()[0] || '';
       // From the phone app (Connect, Developer install, Update & reload there): the address the computer's Chrome
@@ -250,7 +251,7 @@ export function register(router: Router) {
     // computer channel (macchannel.ts macBrowserOnMac, macagent.ts macBrowserOp). The person only, never an agent.
     // Changing the server or SSH address stays on the computer itself.
     if (parts[1] === 'macbrowser' && isServer()) {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can use the Dreamshift Chrome, in Settings › Agent browser.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can use the Dreamshift Chrome, in Settings › Agent browser.' });
       const call = async (op: MacBrowserOp, args: { site?: string; on?: boolean } = {}) => {
         const r = await macBrowserOnMac(ctx.person, op, args);
         if (r.exitCode !== 0) return json(res, r.offline ? 409 : 400, { error: r.error || 'The computer could not do it.' });
@@ -275,7 +276,7 @@ export function register(router: Router) {
     // The person only, never an agent, as on a server above: it holds the person's sign-ins, and an agent that set
     // the server and pressed Send would carry a site's login cookies to an address it chose (macbrowseragent.test.ts).
     if (parts[1] === 'macbrowser' && caps.chromeLocal) {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can use the Dreamshift Chrome, in Settings › Agent browser.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can use the Dreamshift Chrome, in Settings › Agent browser.' });
       // appServer: the desktop app shows a server, so the address may stay empty (sendTarget).
       const mbStatus = async () => ({ ...(await macBrowserStatus()), appServer: !!linkedServer() });
       try {

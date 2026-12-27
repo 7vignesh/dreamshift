@@ -42,6 +42,7 @@
 //   POST   /api/inbox/threads/:id/session      { text? } the thread's session (made when missing; with `text` it starts with
 //                                              that message of the person's) → { task }
 //   DELETE /api/inbox/threads/:id
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { setTaskModel } from './tasks.ts';
@@ -382,7 +383,7 @@ export function register(router: Router) {
     const { parts, method } = route(req, url);
     if (parts[0] !== 'api' || parts[1] !== 'inbox') return false;
     const person = ctx.person;
-    const by = ctx.actor.kind === 'agent' || ctx.via ? 'agent' : 'person';
+    const by = byAgent(ctx) ? 'agent' : 'person';
     try {
       if (parts.length === 2 && method === 'GET') {
         const d = readInbox(person);

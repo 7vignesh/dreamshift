@@ -4,6 +4,7 @@
 // Ending only takes rights away, so the person's own browser or desktop app may do it (approving stays on the phone,
 // the computer's Touch ID or Windows Hello). Still the person's own click: never an agent (the `api` tool, a task's
 // via), never "nobody", never a local caller on a shared server (there every local user would count as the node's owner).
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { personOf } from '../requestperson.ts';
@@ -20,7 +21,7 @@ export function register(router: Router) {
     if (p === null) return json(res, 403, { error: 'Forbidden' });
     if (parts[2] === 'live' && method === 'GET') return json(res, 200, { live: liveAccesses(p) });
     if (parts[2] !== 'end' || method !== 'POST') return json(res, 404, { error: 'Not found' });
-    if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person ends an access (Settings, or the phone app). Ask them if it should end.' });
+    if (byAgent(ctx)) return json(res, 403, { error: 'Only the person ends an access (Settings, or the phone app). Ask them if it should end.' });
     if (isMultiplayer() && fromThisMachine(req)) return json(res, 403, { error: 'End it in the app or the phone app, not from the server itself.' });
     try {
       const body = await readBody(req, 4096);

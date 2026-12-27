@@ -356,7 +356,7 @@ export function register(router: Router) {
     }
     // The person closed the shared server's notice (GET /api/me `sharedChats`): on all their devices. Their own click.
     if (parts[1] === 'me' && parts[2] === 'shared-chats-seen' && parts.length === 3 && method === 'POST') {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can close this notice.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can close this notice.' });
       saveSettings({ sharedChatsSeen: true });
       broadcast({ type: 'me' });
       return json(res, 200, { ok: true });
@@ -391,7 +391,7 @@ export function register(router: Router) {
       if (!me) return json(res, 403, { error: 'You are not a person of this server.' });
       if (method === 'GET') return json(res, 200, avatarState(me.id));
       if (method !== 'POST') return false;
-      if (ctx.actor.kind === 'agent' || ctx.via || (isMultiplayer() && !actingPerson(ctx))) return json(res, 403, { error: 'Only the person changes their profile picture.' });
+      if (byAgent(ctx) || (isMultiplayer() && !actingPerson(ctx))) return json(res, 403, { error: 'Only the person changes their profile picture.' });
       const body = await readBody(req, 2 * 1024 * 1024);
       try {
         if (typeof body.data === 'string') setUpload(me.id, Buffer.from(body.data.replace(/^data:[^,]*,/, ''), 'base64'));
@@ -406,7 +406,7 @@ export function register(router: Router) {
     // {name}). Never an agent: names are how people see each other.
     if (parts[1] === 'people' && parts.length === 3 && method === 'POST') {
       if (!isMultiplayer()) return json(res, 404, { error: 'A shared server only.' });
-      if (!isAdmin(ctx) || ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only an admin renames another person (everyone renames themselves in Settings › Profile).' });
+      if (!isAdmin(ctx) || byAgent(ctx)) return json(res, 403, { error: 'Only an admin renames another person (everyone renames themselves in Settings › Profile).' });
       const body = await readBody(req);
       const p = renamePerson(parts[2], typeof body.name === 'string' ? body.name : '');
       if (!p) return json(res, 400, { error: 'An existing person and a name of one line.' });

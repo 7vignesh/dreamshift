@@ -10,6 +10,7 @@
 //   POST /api/people-admin/:id {admin} → { id, admin }  a person's role (never your own, never the last admin)
 //   DELETE /api/people-admin/:id → { id, name, rid?, stopped, paused, devices, note? }  remove from the server
 //                                   (never yourself, never the last admin; removeperson.ts says what goes and stays)
+import { byAgent } from '../ctx.ts';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import type { Router } from './router.ts';
@@ -45,7 +46,7 @@ export function register(router: Router) {
       // A server for one person: Team shows that person alone and the commands that make it a team server (the same
       // shape as below, plus `solo`). A computer's own install has nothing to share.
       if (!isServer() || parts.length !== 2 || method !== 'GET') return json(res, 404, { error: 'People are for a shared server.' });
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only an admin adds people, with their own click.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'Only an admin adds people, with their own click.' });
       const name = userName(null);
       return json(res, 200, {
         people: [{ id: SOLO_USER, name: name || 'Admin', admin: true }],
@@ -55,7 +56,7 @@ export function register(router: Router) {
         solo: { commands: soloToTeamCommands({ name, home: os.homedir() }) },
       });
     }
-    if (!isAdmin(ctx) || ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only an admin adds people, with their own click.' });
+    if (!isAdmin(ctx) || byAgent(ctx)) return json(res, 403, { error: 'Only an admin adds people, with their own click.' });
     if (parts.length >= 3) {
       // A person's own click only: the rules below are about who clicks (never yourself), so a person must click.
       if (!ctx.person || ctx.actor.kind !== 'person' || ctx.actor.person !== ctx.person) return json(res, 403, { error: 'Only an admin changes people, with their own click.' });

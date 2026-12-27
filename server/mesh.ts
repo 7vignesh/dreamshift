@@ -13,7 +13,7 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Ctx } from './ctx.ts';
+import { byAgent, type Ctx } from './ctx.ts';
 import { isMultiplayer } from './people.ts';
 import { prettyHost } from '../web/device.ts';
 import { clip } from '../web/imagerefs.ts';
@@ -73,9 +73,6 @@ export function setHeadscaleForTest(fn: Headscale | null) {
 type HsUser = { id: number | string; name: string };
 type HsNode = { id: number | string; name?: string; given_name?: string; givenName?: string; user?: { name?: string }; ip_addresses?: string[]; ipAddresses?: string[]; last_seen?: unknown; lastSeen?: unknown; online?: boolean; expiry?: unknown; tags?: string[]; pre_auth_key?: { id?: number | string } | null; preAuthKey?: { id?: number | string } | null };
 
-/** An agent (or another task's agent through `api`) asks: never for joining or removing devices. Single-user: the
- *  person's own clicks act as 'system' (LOCAL_CTX), an agent as 'agent' or with `via`. */
-const byAgent = (ctx: Ctx) => ctx.actor.kind === 'agent' || !!ctx.via;
 
 /** The Headscale user of a context (the person, or the one owner of a server without people.json). */
 function userFor(ctx: Ctx): string | null {

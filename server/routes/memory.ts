@@ -1,5 +1,6 @@
 // Dreamshift memory (memory.ts, docs/memory.md): Settings › Memory and the nightly curator. The person's own store; their
 // agents may use every call (the `api` tool), like the memory_* tools. On a shared server each call runs as the person.
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { actingPerson } from '../authz.ts';
@@ -58,7 +59,7 @@ export function register(router: Router) {
         // POST /api/memory/notes: save (create or update) one note.
         if (parts.length === 3 && method === 'POST') {
           const b = (await readBody(req)) as Partial<SaveInput>;
-          const r = await memoryOp(who, 'save', { ...b, source: b.source ?? (ctx.actor.kind === 'agent' || ctx.via ? `task:${ctx.via ?? 'agent'}` : 'person') } as SaveInput);
+          const r = await memoryOp(who, 'save', { ...b, source: b.source ?? (byAgent(ctx) ? `task:${ctx.via ?? 'agent'}` : 'person') } as SaveInput);
           memoryChanged(who);
           return json(res, 200, r);
         }

@@ -664,7 +664,7 @@ export function register(router: Router) {
     // whether Antigravity waits for the code Google shows (providersignin.ts), and that code typed in. Only the person
     // whose sign-in it is, never an agent.
     if (parts[1] === 'providers' && parts[3] === 'login' && (parts.length === 5 || (parts.length === 6 && parts[5] === 'code'))) {
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'The sign-in is the person’s own.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'The sign-in is the person’s own.' });
       const started = providerLogins.get(parts[4]);
       if (!started || started.provider !== parts[2] || started.person !== (ctx.person ?? null) || !canAttachTerminal(ctx, parts[4])) return json(res, 404, { error: 'No such sign-in.' });
       res.setHeader('cache-control', 'no-store');
@@ -723,7 +723,7 @@ export function register(router: Router) {
     // remote browsers/phones paste the redirected URL and the server forwards it to Codex's local listener.
     if (parts[1] === 'providers' && parts[2] && parts[3] === 'codex-login') {
       if (DEMO) return json(res, 403, { error: 'Not available in demo mode.' });
-      if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'The sign-in is the person’s own.' });
+      if (byAgent(ctx)) return json(res, 403, { error: 'The sign-in is the person’s own.' });
       if (isMultiplayer() && (ctx.actor.kind !== 'person' || !ctx.person)) return json(res, 403, { error: 'Only a signed-in person can sign in to a provider.' });
       const p = listProviders().find((x) => x.id === parts[2]);
       if (!p || p.kind !== 'codex') return json(res, 404, { error: 'No such Codex provider.' });
@@ -765,7 +765,7 @@ export function register(router: Router) {
         // The order of the agent's accounts (Codex, Antigravity): account ids, and on a shared server the ids of the
         // grants the person may use, across all of the agent's accounts. Saved under the agent's own id.
         const viewer = mp() && ctx.person && ctx.actor.kind !== 'system' && ctx.actor.person === ctx.person ? getPerson(ctx.person) : undefined;
-        if (mp() ? !viewer : ctx.actor.kind === 'agent' || !!ctx.via) return json(res, 403, { error: 'A shared server member is required.' });
+        if (mp() ? !viewer : byAgent(ctx)) return json(res, 403, { error: 'A shared server member is required.' });
         const body = await readBody(req);
         const base = baseIdOf(p.id);
         const accounts = accountsOf(base);
@@ -843,7 +843,7 @@ export function register(router: Router) {
       // A subscription account's usage cap and Check again (Codex, Antigravity, Grok Build), like a Claude account's (fallback.ts overWindowCap).
       // The cap: an admin (any person on a computer) or the person who owns a share of the account.
       if (parts[3] === 'cap' && parts.length === 4 && takesCap(p)) {
-        if (ctx.actor.kind === 'agent' || ctx.via || (mp() && ctx.actor.kind !== 'person')) return json(res, 403, { error: 'Only a person can set an account cap.' });
+        if (byAgent(ctx) || (mp() && ctx.actor.kind !== 'person')) return json(res, 403, { error: 'Only a person can set an account cap.' });
         try {
           const cap = normalizeCap(await readBody(req));
           const status = await providerStatus(p, ctx.person);
@@ -861,7 +861,7 @@ export function register(router: Router) {
         }
       }
       if (parts[3] === 'check' && parts.length === 4 && takesCap(p)) {
-        if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only a person can check an account again.' });
+        if (byAgent(ctx)) return json(res, 403, { error: 'Only a person can check an account again.' });
         if (p.kind === 'acp' && p.agent) forgetProbe(p.agent, ctx.person);
         invalidateProviderStatus(p.id);
         const status = await providerStatus(p, ctx.person, { refresh: true });

@@ -1,6 +1,7 @@
 // Notifications of the web UI in a browser: its Web Push subscription (webpush.ts). The browser subscribes with the
 // server's VAPID public key (GET /api/webpush) after the person allowed notifications, and gives the subscription here.
 // Only the person's own browser: an agent (the `api` tool) never subscribes, unsubscribes or tests one.
+import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import { addWebSub, removeWebSub, sendWebPush, setWebSubOff, vapid, webSubscriptions } from '../webpush.ts';
@@ -10,7 +11,7 @@ export function register(router: Router) {
   router.add(async (ctx, req, res, url) => {
     const { parts, method } = route(req, url);
     if (parts[1] !== 'webpush') return false;
-    if (ctx.actor.kind === 'agent' || ctx.via) return json(res, 403, { error: 'Only the person can do this.' });
+    if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can do this.' });
     const mine = (endpoint: unknown) => webSubscriptions().find((s) => s.endpoint === endpoint && s.person === ctx.person);
     if (parts.length === 2 && method === 'GET') {
       const v = vapid();
