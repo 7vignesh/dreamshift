@@ -36,7 +36,7 @@ import { isServer, sudoBlocked } from './mode.ts';
 import { Router } from './routes/router.ts';
 import { type AskEv, answerFirst, commandNotShown, writeTextNow, leftOutOfCard, leftOutText, sudoCardError } from './asks.ts';
 import { watchPreview } from './previewwatch.ts';
-import { type ChatEvent, type Command, type Link, type NextStep, type Option, type Task, type Todo, addEvent, addLocalBrowserPage, broadcast, getEvents, getTask, isPersonMessage, listTasks, patchEvent, updateTask } from './store.ts';
+import { type ChatEvent, type Command, type Link, type NextStep, type Option, type Task, type Todo, addEvent, addLocalBrowserPage, broadcast, closeOpenDone, getEvents, getTask, isPersonMessage, listTasks, patchEvent, updateTask } from './store.ts';
 import { isEmoji, reactTarget, toggleReaction } from '../web/reactions.ts';
 import { approvedOption, parseApproval, renewOption } from './approval.ts';
 import { deriveWatch, parseWatch, type CardWatch, type DerivedWatch } from './cardwatch.ts';
@@ -735,7 +735,11 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
           ...(todos.length ? { todos } : {}),
         }) as NonNullable<ToolOutcome['done']>;
         const more = await orchestrate(taskId, 'done');
-        if (more) return text(`Not done yet. The orchestrator says:\n${more}\nContinue the work.`);
+        if (more) {
+          // The card is in the chat since addEvent: without this it stays open, with Archive, while the agent works on.
+          closeOpenDone(taskId, 'Not done yet.');
+          return text(`Not done yet. The orchestrator says:\n${more}\nContinue the work.`);
+        }
         outcome().done = ev;
         updateTask(taskId, { status: 'input', pending: 'done' });
         // The task's issue (issues.ts) is done with it.

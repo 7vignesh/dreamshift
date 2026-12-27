@@ -62,6 +62,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     if (mode === 'card') setTimeout(() => process.exit(0), 400);
     if (mode === 'bad-message') setTimeout(() => out(result(JSON.stringify({ action: 'continue', message: ['Go on'], reason: 'not done' }))), 200);
     if (mode === 'bad-message') setTimeout(() => process.exit(0), 400);
+    if (mode === 'continue') setTimeout(() => out(result(JSON.stringify({ action: 'continue', message: 'Run the tests.', reason: 'not verified' }))), 200);
+    if (mode === 'continue') setTimeout(() => process.exit(0), 400);
     if (mode === 'slow') setTimeout(() => out(result(JSON.stringify({ action: 'continue', message: 'Go on with the work.', reason: 'not done' }))), 1500);
   }
 }).on('close', () => { if (!judge) process.exit(0); });
@@ -355,3 +357,13 @@ test('A workflow goes on while a card waits: the run sees the card, never answer
   assert.ok(t.workflow!.jobs[0].nextRunAt > Date.now(), 'the next run is planned');
 });
 
+test('A done report the orchestrator sends back leaves no open done card', async () => {
+  fs.writeFileSync(path.join(log, 'judge-mode'), 'continue');
+  const { dreamshiftTools } = await import('./tools.ts');
+  const { openDoneOf } = await import('../web/dock.ts');
+  const task = newTask();
+  const report = dreamshiftTools(task.id, () => ({ ask: null, done: null }) as never).find((t) => t.name === 'report_done')!;
+  const r = (await report.handler({ summary: 'All fixed.' } as never)) as { content: { text: string }[] };
+  assert.match(r.content[0].text, /^Not done yet\. The orchestrator says:\nRun the tests\./);
+  assert.equal(openDoneOf(store.getEvents(task.id) as never), null);
+});

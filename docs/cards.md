@@ -216,7 +216,8 @@ On the iPhone, the one place in a chat that needs the person: pinned between the
 1. the open question cards of the agent (`ask`, not answered, not closed, not `deciding`, no `proposal`);
 2. else an open proposal (`ask` with `proposal`) as a compact "Dreamshift suggests" card;
 3. else the open done card: the newest `done` event that no person message (other than a question only, mode `wait`, or
-   an Explain) came after, and whose next step was not chosen;
+   an Explain) came after, whose next step was not chosen and that is not `closed` (a `report_done` the orchestrator
+   sends back to work closes its card);
 4. else nothing (no card is open).
 
 - Only one question card is open (see "One open card"): no tabs. Old data with several open questions shows the
