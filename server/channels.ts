@@ -67,6 +67,9 @@ export interface Channel {
   format(md: string): string;
   /** The longest text of one message; longer text is cut at paragraphs. */
   maxLen: number;
+  /** The longest formatted text one message takes, when formatting can make a part longer than `maxLen` (escapes):
+   *  such a part is cut again, in Markdown, so no cut falls inside an escape or a link the formatting made. */
+  hardMax?: number;
   /** The file types it sends (default: MEDIA_TYPES) and the largest file in bytes (default: MEDIA_MAX). */
   mediaTypes?: string[];
   mediaMax?: number;
@@ -850,6 +853,18 @@ function checkMedia(person: string | null, c: Channel, media: string[]) {
   );
 }
 
+/** Markdown in the messenger's format, in parts of at most `c.maxLen`; a part that formats past `c.hardMax` is cut
+ *  again in Markdown, smaller by as much as it grew, until it fits (or cannot be cut further). */
+export function formatParts(c: Channel, md: string): string[] {
+  const fit = (p: string): string[] => {
+    const out = c.format(p);
+    if (!c.hardMax || out.length <= c.hardMax) return [out];
+    const smaller = chunks(p, Math.floor((p.length * c.hardMax) / out.length));
+    return smaller.length > 1 && smaller.every((s) => s.length < p.length) ? smaller.flatMap(fit) : [out];
+  };
+  return chunks(md, c.maxLen).flatMap(fit).filter((p) => p.trim());
+}
+
 /** Sends markdown (and media, and a card's choices) to the person's chat, in order, on the messenger they use. */
 /** `strict`: the returned promise fails when this message did not go out (the queue goes on either way), and a file the
  *  messenger cannot send stops the whole message. */
@@ -865,7 +880,7 @@ export function say(person: string | null, md: string, media: string[] = [], o: 
     if (o.log !== false) appendChat(person, { ...agentEntry(Date.now(), md), ...(media.length ? { text: [md, ...media.map((f) => `[sent ${path.basename(f)}]`)].join('\n') } : {}) });
     const re = replyRef(md);
     const q = re.ref ? refMsg(person, re.ref) : undefined;
-    const parts = chunks(re.text, c.maxLen).map((p) => c.format(p)).filter((p) => p.trim());
+    const parts = formatParts(c, re.text);
     await c.send(person, { parts, media, ...(o.choices?.length ? { choices: o.choices, ...(o.card ? { card: o.card } : {}) } : {}), ...(q && q.channel === c.id ? { quote: q.native } : {}) });
   });
   const safe = job.catch((e) => console.error(`[chat] ${key}: send failed: ${(e as Error).message}`));

@@ -15,7 +15,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { asideUrls, BOLD, BOLD_ITALIC, BOLD_UNDER, MD_IMAGE, ITALIC_STAR, setAsideCode, MD_WEB_LINK, botTaken, claimCode, dropCodes, firstSeen, unbold, inOrder, inbound, keyOf, linkCode, ownWords, pairSafe, personOfKey, registerChannel, runsLate, saveFile, say, store, type Channel } from './channels.ts';
+import { asideUrls, BOLD, BOLD_ITALIC, BOLD_UNDER, MD_IMAGE, ITALIC_STAR, setAsideCode, MD_WEB_LINK, botTaken, claimCode, dropCodes, firstSeen, unbold, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, runsLate, saveFile, say, store, type Channel } from './channels.ts';
 import { clip } from '../web/imagerefs.ts';
 
 /** `names`: how each allowed user is called ("Ada Lovelace"), shown next to their id in Settings. */
@@ -99,32 +99,6 @@ export function toSlack(md: string): string {
   ).trim();
 }
 
-/** Slack's Block Kit section text limit. */
-const SECTION_MAX = 3000;
-
-/** Split formatted mrkdwn into section-sized pieces without clipping or cutting an escape/link/emoji. */
-export function splitSection(text: string): string[] {
-  const out: string[] = [];
-  let rest = text;
-  while (rest.length > SECTION_MAX) {
-    let cut = rest.lastIndexOf('\n', SECTION_MAX);
-    if (cut < SECTION_MAX / 2) cut = rest.lastIndexOf(' ', SECTION_MAX);
-    if (cut < SECTION_MAX / 2) cut = pairSafe(rest, SECTION_MAX);
-    // Never split a Slack entity (&amp; etc.) or an angle-bracket link/mention.
-    const amp = rest.lastIndexOf('&', cut - 1);
-    if (amp >= 0 && rest.lastIndexOf(';', cut - 1) < amp) {
-      const end = rest.indexOf(';', amp);
-      if (end >= cut && end - amp <= 8) cut = amp;
-    }
-    const lt = rest.lastIndexOf('<', cut - 1);
-    if (lt > 0 && rest.lastIndexOf('>', cut - 1) < lt && rest.indexOf('>', lt) >= cut) cut = lt;
-    if (cut < 1) cut = pairSafe(rest, SECTION_MAX);
-    out.push(rest.slice(0, cut));
-    rest = rest.slice(cut);
-  }
-  if (rest) out.push(rest);
-  return out;
-}
 
 /** A message as Slack sends it, back to plain text: links and mentions readable, &amp; &lt; &gt; decoded. */
 export function fromSlack(t: string): string {
@@ -520,8 +494,9 @@ export const slackChannel: Channel = {
   live: (person) => conns.get(keyOf(person))?.state === 'connected' && isLinked(person) && !!files.read(person).chatId,
   linked: isLinked,
   format: toSlack,
-  // Below Slack's 3000 for a block: escaping (&amp; …) makes the text a little longer.
+  // Below Slack's 3000 for a block: escaping (&amp; …) makes the text a little longer; a part that grows past it is cut again.
   maxLen: 2800,
+  hardMax: 3000,
   commands: 'new (or /taskdesk new): start a fresh chat\nstop (or /taskdesk stop): stop what I am doing',
   buttons: true,
   async send(person, msg) {
@@ -533,7 +508,7 @@ export const slackChannel: Channel = {
       const body: Record<string, unknown> = { channel: chat, text: part, unfurl_links: false, unfurl_media: false };
       if (last && msg.choices?.length) {
         body.blocks = [
-          ...splitSection(part).map((text) => ({ type: 'section', text: { type: 'mrkdwn', text } })),
+          { type: 'section', text: { type: 'mrkdwn', text: part } },
           { type: 'actions', elements: msg.choices.slice(0, 25).map((c, n) => ({ type: 'button', action_id: `pick_${n + 1}`, value: msg.card ? `${msg.card}:${n + 1}` : String(n + 1), text: { type: 'plain_text', text: clip(`${n + 1}. ${c.label}`, 75), emoji: true } })) },
         ];
       }
