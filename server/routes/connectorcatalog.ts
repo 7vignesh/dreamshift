@@ -296,8 +296,8 @@ async function connect(ctx: Ctx, req: http.IncomingMessage, w: Who, body: Record
   if (!w.person) return { status: 200, body: { name, next: 'signin', command: kitCommandLine(`login ${name}`) } };
   const p = w.person;
   const status = await gatewayStatus(p).catch(() => null);
-  if (status?.connectors.find((c) => c.name === name)?.signedIn) return { status: 200, body: { name, next: 'done' } };
   const row = (await refreshLogins(p, { notify: false }).catch(() => null))?.connectors.find((c) => c.name === name);
+  if (status?.connectors.find((c) => c.name === name)?.signedIn && row?.state === 'ok') return { status: 200, body: { name, next: 'done' } };
   // A Microsoft account signs in with a code (POST /api/logins/device), GitHub with its own device sign-in.
   if (row?.codeLogin) return { status: 200, body: { name, next: 'signin', device: 'microsoft' } };
   const provider = (await inputsOf(w).catch(() => null))?.kit.find((e) => e.id === id)?.auth?.provider;
