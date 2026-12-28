@@ -36,7 +36,7 @@ import { readJson, writeJson } from './jsonfile.ts';
 import { getSettings, type Language } from './settings.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clipDots } from '../shared/text/clip.ts';
-import { urlChar } from '../web/urlfind.ts';
+import { urlChar, urlEnd } from '../web/urlfind.ts';
 import { plainInput } from '../web/textin.ts';
 
 export type ChannelId = 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'email' | 'imessage';
@@ -339,14 +339,8 @@ export function asideUrls(s: string, aside: (url: string) => string): string {
     .replace(/&lt;((?:https?|mailto):[^\s<>\u0000]+?)&gt;/gi, (_m, url: string) => aside(url))
     .replace(/&lt;([^\s<>@&;\u0000]+@[^\s<>@&;\u0000]+\.[a-z]{2,})&gt;/gi, (_m, mail: string) => aside(mail));
   return s.replace(BARE_URL, (m) => {
-    let url = m;
-    for (;;) {
-      const end = /[.,:;!?*_~'"]+$/.exec(url);
-      if (/&(?:lt|gt);$/.test(url)) url = url.slice(0, -4);
-      else if (end) url = url.slice(0, end.index);
-      else if (url.endsWith(')') && url.split('(').length < url.split(')').length) url = url.slice(0, -1);
-      else break;
-    }
+    // An escaped `<` or `>` ends it as the sign itself would.
+    const url = urlEnd(m.replace(/&(?:lt|gt);[^]*$/i, ''), true);
     return /^https?:\/\/./i.test(url) ? aside(url) + m.slice(url.length) : m;
   });
 }

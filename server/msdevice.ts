@@ -5,6 +5,7 @@
 // tests msdevice.test.ts. Only Microsoft's own sign-in pages count as the address, so a line in the output never
 // points the person elsewhere.
 import { stripAnsi } from '../web/ansi.ts';
+import { urlChar, urlEnd } from '../web/urlfind.ts';
 
 export const MS_DEVICE_PAGE = 'https://microsoft.com/devicelogin';
 /** Microsoft's device pages (MSAL names one of them, depending on the account and the cloud). */
@@ -12,12 +13,16 @@ const MS_HOSTS = new Set(['microsoft.com', 'www.microsoft.com', 'login.microsoft
 
 export type MsDevice = { code: string | null; url: string; done: boolean; ok: boolean; error?: string };
 
+/** "open the page <address>": the address ends at a space or at the punctuation of any script (urlChar). */
+const PAGE = new RegExp(String.raw`open the page\s+(https?:\/\/${urlChar('<>"\'')}+)`, 'giu');
+
 /** Microsoft's page from the output, when it is one of Microsoft's own; else the usual one. */
 function pageOf(text: string): string {
-  const m = [...text.matchAll(/open the page\s+(https?:\/\/\S+?)[.,;)]?(?=\s|$)/gi)].pop();
+  const m = [...text.matchAll(PAGE)].pop();
   if (!m) return MS_DEVICE_PAGE;
   try {
-    const u = new URL(m[1]);
+    // The sentence's mark after it is not part of it (urlEnd, as every link finder).
+    const u = new URL(urlEnd(m[1]));
     return u.protocol === 'https:' && MS_HOSTS.has(u.hostname.toLowerCase()) && !u.username && !u.password && !u.port ? u.toString() : MS_DEVICE_PAGE;
   } catch {
     return MS_DEVICE_PAGE;

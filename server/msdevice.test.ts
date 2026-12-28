@@ -16,6 +16,8 @@ test("msDeviceOf: no code yet; a later code wins; a failure says the kit's last 
   const r = msDeviceOf(again, null);
   assert.equal(r.code, 'ABCD2345');
   assert.equal(r.url, 'https://www.microsoft.com/link');
+  // The punctuation of another script ends the address too (urlChar).
+  assert.equal(msDeviceOf(`${MSAL}open the page https://login.microsoftonline.com/common/oauth2/deviceauth。enter the code ABCD2345\r\n`, null).url, 'https://login.microsoftonline.com/common/oauth2/deviceauth');
   const failed = msDeviceOf(`${MSAL}microsoft-work: the Microsoft login did not finish (exit 1).\r\n\x1b[2m[exited with code 1]\x1b[0m\r\n`, 1);
   assert.equal(failed.done, true);
   assert.equal(failed.ok, false);

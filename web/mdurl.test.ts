@@ -17,5 +17,8 @@ test('letters of every script and ASCII stay in the address; marked keeps its ow
   assert.equal(html('https://ja.wikipedia.org/wiki/東京 ok'), '<a href="https://ja.wikipedia.org/wiki/%E6%9D%B1%E4%BA%AC">https://ja.wikipedia.org/wiki/東京</a> ok');
   assert.equal(html('(https://example.com/a_(b))'), '(<a href="https://example.com/a_(b)">https://example.com/a_(b)</a>)');
   assert.equal(html('See https://example.com.'), 'See <a href="https://example.com">https://example.com</a>.');
+  assert.equal(html("see https://example.com's page"), 'see <a href="https://example.com">https://example.com</a>&#39;s page');
+  assert.equal(html('https://example.com/a`'), '<a href="https://example.com/a">https://example.com/a</a>`');
+  assert.equal(html("https://example.com/Schindler's_List ok"), '<a href="https://example.com/Schindler&#39;s_List">https://example.com/Schindler&#39;s_List</a> ok');
   assert.equal(html('mail name@example.com，谢谢'), 'mail <a href="mailto:name@example.com">name@example.com</a>，谢谢');
 });

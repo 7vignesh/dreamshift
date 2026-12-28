@@ -1,5 +1,5 @@
 import type { IBuffer, IBufferRange } from '@xterm/xterm';
-import { urlChar } from './urlfind.ts';
+import { urlChar, urlEnd } from './urlfind.ts';
 import { stripAnsi } from './ansi.ts';
 
 // What a sign-in in the embedded terminal asks the person to do in a browser: the link to open and, for a device
@@ -13,13 +13,13 @@ export function plainText(out: string): string {
 }
 
 // Brackets count inside a link only in pairs ("…/wiki/Mercury_(planet)"), so the ")" of "(see https://…)" stays text.
-// The punctuation of every other script ends it too (urlChar in web/urlfind.ts).
+// The punctuation of every other script ends it too (urlChar in web/urlfind.ts), the ASCII signs after it are cut (urlEnd).
 const NOT_URL = String.raw`"'<>\x60`;
 const URL_IN = urlChar(String.raw`${NOT_URL}\]()`);
 const URL_RE = new RegExp(String.raw`https?:\/\/(?:\[[0-9a-f:.]+\]|${URL_IN})(?:${URL_IN}|\(${urlChar(`${NOT_URL}()`)}*\))*`, 'giu');
 
 function linkMatches(text: string) {
-  return Array.from(text.matchAll(URL_RE), (m) => ({ index: m.index, text: m[0].replace(/[.,;:!?]+$/, '') }));
+  return Array.from(text.matchAll(URL_RE), (m) => ({ index: m.index, text: urlEnd(m[0]) }));
 }
 
 /** Every web link in the text, in order, without a trailing period or comma. */

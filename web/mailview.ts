@@ -4,7 +4,7 @@
 import { norm } from "./inboxsearch.ts";
 import { humanSize } from "./sidepane.ts";
 import { firstNameOf } from "./snippets.ts";
-import { urlChar } from "./urlfind.ts";
+import { urlChar, urlEnd } from "./urlfind.ts";
 
 export type Addr = { name: string; email: string };
 
@@ -144,11 +144,9 @@ export type Seg = { text: string; href?: string };
 
 // A web address in plain text. Brackets count after the host and in pairs ("…/wiki/Mercury_(planet)"), so the ")" of
 // "(see https://example.com/x)" and the "(" of "https://example.com(new)" stay text, like the punctuation after it,
-// also that of every other script (urlChar in web/urlfind.ts).
+// also that of every other script (urlChar in web/urlfind.ts); the ASCII signs after it are cut by urlEnd.
 const PAIR = String.raw`\((?:[^\s<>()]|\([^\s<>()]*\))*\)`;
-const URL_IN = urlChar("<>()");
-const URL_END = urlChar(`<>().,;:!?'"`);
-const WEB_URL = String.raw`https?:\/\/(?:${urlChar("<>()/?#")}+[/?#](?:${URL_IN}|${PAIR})*(?:${URL_END}|${PAIR})|${URL_IN}+${URL_END})`;
+const WEB_URL = String.raw`https?:\/\/${urlChar("<>()/?#")}+(?:[/?#](?:${urlChar("<>()")}|${PAIR})*)?`;
 
 // A letter, digit, _ or - of a mail address: Latin letters with their accents (jürgen@x, also as u + U+0308). Other
 // scripts stay out: Chinese or Hindi text may stand right before an address without a space.
@@ -165,11 +163,18 @@ export function linkify(text: string): Seg[] {
     // It starts where its letters start, which also keeps a very long word fast.
     const re = new RegExp(`(${WEB_URL})|((?<![${MAIL_CHAR}.+])[${MAIL_CHAR}.+]+(?:'[${MAIL_CHAR}.+]+)*@[${MAIL_CHAR}]+(?:\\.[${MAIL_CHAR}]+)+)`, "giu");
     let last = 0;
-    for (const m of t.matchAll(re)) {
-      const i = m.index ?? 0;
+    for (let m = re.exec(t); m; m = re.exec(t)) {
+      const i = m.index;
+      // The signs after a web address (urlEnd) stay text, and the search goes on right after it, so an address in
+      // what it left ("https://example.com'jo@example.com") is still found.
+      const url = m[1] ? urlEnd(m[1]) : "";
+      if (m[1] && !/^https?:\/\/./i.test(url)) {
+        re.lastIndex = i + 1;
+        continue;
+      }
       if (i > last) out.push({ text: t.slice(last, i) });
-      out.push(m[1] ? { text: m[1], href: m[1] } : { text: m[2], href: `mailto:${m[2]}` });
-      last = i + m[0].length;
+      out.push(m[1] ? { text: url, href: url } : { text: m[2], href: `mailto:${m[2]}` });
+      last = re.lastIndex = i + (m[1] ? url.length : m[0].length);
     }
     if (last < t.length) out.push({ text: t.slice(last) });
   };

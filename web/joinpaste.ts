@@ -3,7 +3,7 @@
 // would put the code in a second time after the field took it from us (a doubled code, "no valid key").
 
 import { canonicalLink } from './deeplink.ts';
-import { urlChar } from './urlfind.ts';
+import { urlChar, urlEnd } from './urlfind.ts';
 
 /** Either name of the scheme (deeplink.ts); the link comes back in its taskdesk:// form. Stop before brackets,
  *  quotes and the punctuation of every other script (urlChar in web/urlfind.ts), which often follows a link with no space. */
@@ -14,6 +14,6 @@ export function pastedJoin(text: string | null | undefined, part: string): strin
   if (part === 'watch') return null;
   const m = JOIN_RE.exec(text ?? '');
   if (!m) return null;
-  // Trailing ASCII sentence punctuation after a copied link ("...join?key=abc.") is not part of it.
-  return canonicalLink(m[0].replace(/[.,;:!?]+$/, ''));
+  // Sentence punctuation or a mark after a copied link ("...join?key=abc.") is not part of it (urlEnd).
+  return canonicalLink(urlEnd(m[0]));
 }

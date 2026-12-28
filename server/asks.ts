@@ -3,6 +3,7 @@
 import type { ChatEvent, Command } from './store.ts';
 import { asksSomething as asksSomethingShared } from '../web/dock.ts';
 import { isPagedAnswer } from '../web/multiask.ts';
+import { urlChar, urlEnd } from '../web/urlfind.ts';
 
 type Ev<K extends ChatEvent['kind']> = Extract<ChatEvent, { kind: K }>;
 export type AskEv = Ev<'ask'>;
@@ -280,7 +281,9 @@ export function commandNotShown(events: ChatEvent[], card: { question: string; c
   return `No card was shown. It asks ${who} to run a command, but shows none: ${who} sees no tool calls or their output, so a command "above" is invisible to them. Put each command ${who} must run into \`commands\` (it gets Copy and Run buttons), or write it in a \`\`\`bash block in your chat text first. Then call ask_user again. When the card runs no command, word it so it does not sound like one.`;
 }
 
-const URLS = /https?:\/\/(?:\([^\s<>`()[\]"']*\)|[^\s<>`()[\]"'])+/gi;
+// A link in the agent's Markdown ends where every link finder ends it (urlChar, urlEnd in web/urlfind.ts).
+const URL_IN = urlChar(String.raw`<>\x60()[\]"'`);
+const URLS = new RegExp(String.raw`https?:\/\/(?:\(${URL_IN}*\)|${URL_IN})+`, 'giu');
 // An inline code span that looks like a value to copy or check (a pairing code, an ID, a key): no spaces, slashes or
 // dots (not a file path or a command), and a digit or a dash between capitals.
 const CODES = /`([A-Za-z0-9][A-Za-z0-9_-]{3,79})`/g;
@@ -300,7 +303,7 @@ export function leftOutOfCard(events: ChatEvent[], card: { question: string; con
     if (e.kind === 'user' && e.by !== 'system' && e.by !== 'orchestrator') break;
     if (e.kind !== 'assistant') continue;
     for (const m of e.text.matchAll(URLS)) {
-      const url = m[0].replace(/[.,;:!?]+$/, '');
+      const url = urlEnd(m[0], true);
       if (/^https?:\/\/./i.test(url)) said.push(url);
     }
     for (const m of e.text.matchAll(CODES)) if (looksLikeCode(m[1])) said.push(m[1]);

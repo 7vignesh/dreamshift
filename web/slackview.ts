@@ -1,8 +1,9 @@
 import type { SlackView } from "../kit/lib/slackview.mjs";
 import { fold, rankBy, terms } from "./search.ts";
-import { urlChar } from "./urlfind.ts";
+import { urlChar, urlEnd } from "./urlfind.ts";
 
-/** A bare web address in a reply: it ends at a space, `<` or the punctuation of every other script (web/urlfind.ts). */
+/** A bare web address in a reply: it ends at a space, `<` or the punctuation of every other script, without the signs
+ *  after it (urlChar, urlEnd in web/urlfind.ts). */
 const BARE_URL = new RegExp(String.raw`https?:\/\/${urlChar("<>")}+`, "giu");
 
 // Slack's message format for the Inbox's Slack view (docs/inbox.md, "Reading Slack"; pure, tested in slackview.test.ts).
@@ -253,7 +254,10 @@ export function toSlackText(text: string, people: Member[]): string {
   out = out.replace(/<(@[UW][A-Z0-9]+|#[CG][A-Z0-9]+(\|[^<>]*)?|!(here|channel|everyone)|https?:[^<>\s|]+(?:\|[^<>\r\n]*)?)>/g, preserve);
   // The lookbehind reads the text itself, so "@Ana and @Bo" finds both.
   // Protect only the @ signs in bare URLs so the rest of the URL still gets normal Slack escaping.
-  out = out.replace(BARE_URL, (url) => url.replace(/@/g, () => `\u0000${keep.push("@") - 1}\u0000`));
+  out = out.replace(BARE_URL, (m) => {
+    const url = urlEnd(m);
+    return url.replace(/@/g, () => `\u0000${keep.push("@") - 1}\u0000`) + m.slice(url.length);
+  });
   out = out.replace(/(?<![\p{L}\p{N}_@.])@([\p{L}\p{N}_-][^\n@]{0,80})/gu, (all, rest: string) => {
     const low = rest.toLowerCase();
     const hit = sorted.find((n) => low.startsWith(n) && !/[\p{L}\p{M}\p{N}_]/u.test(rest.charAt(n.length)));

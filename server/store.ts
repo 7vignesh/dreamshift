@@ -379,6 +379,7 @@ export type { SiteBlockedProposal } from './siteblock.ts';
 import type { SiteBlockedProposal } from './siteblock.ts';
 import { homeData } from './datahome.ts';
 import { writeAtomic } from './writeatomic.ts';
+import { urlChar, urlEnd } from '../web/urlfind.ts';
 
 /** The cards of hardsites.ts: a sign-in that waits (risky-login) or a hint (hard-site). */
 export type HardSiteProposal =
@@ -1285,18 +1286,19 @@ function syncPrs(taskId: string, text: string) {
 
 /** The events whose links the task's agent produced: its text, its tools' input and output, its done card. */
 const AGENT_KINDS = new Set<ChatEvent['kind']>(['assistant', 'tool', 'done']);
-const LINK = /https:\/\/[^\s"'`<>()[\]{}\\|^]+/gi;
+const LINK = new RegExp(String.raw`https:\/\/${urlChar(String.raw`"'\x60<>()[\]{}\\|^`)}+`, 'giu');
 const LINKS_MAX = 1000;
 /** Per task, the https links its agent produced (linksIn): incoming webhooks send a delivery that names one into that
  *  task (taskForLinks in webhooks.ts). Memory only: built from the events on the first ask, kept in step after that. */
 const produced = new Map<string, Set<string>>();
 
-/** The https links in a text, each once: lower case, without the #fragment, trailing punctuation or slash. */
+/** The https links in a text, each once: lower case, without the #fragment, the signs after it (urlEnd in
+ *  web/urlfind.ts, as every link finder) or a trailing slash. */
 export function linksIn(text: string): string[] {
   if (!text.includes('https://')) return [];
   const out = new Set<string>();
   for (const m of text.matchAll(LINK)) {
-    const u = m[0].replace(/#.*$/, '').replace(/[.,;:!?*_'"]+$/, '').replace(/\/+$/, '').toLowerCase();
+    const u = urlEnd(m[0].replace(/#.*$/, ''), true).replace(/\/+$/, '').toLowerCase();
     if (u.length > 12) out.add(u);
   }
   return [...out];

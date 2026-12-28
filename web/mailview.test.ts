@@ -185,6 +185,7 @@ test("linkify: an apostrophe inside an address stays in it, one around it does n
   assert.deepEqual(links("D'Angelo: d'angelo@example.com."), ["mailto:d'angelo@example.com"]);
   assert.deepEqual(links("'jane@example.com'"), ["mailto:jane@example.com"]);
   assert.deepEqual(links("it's jane@example.com"), ["mailto:jane@example.com"]);
+  assert.deepEqual(links("https://example.com'jo@example.com"), ["https://example.com", "mailto:jo@example.com"]);
   assert.equal(linkify("Write to sean.o'brien@example.com please").map((x) => x.text).join(""), "Write to sean.o'brien@example.com please");
 });
 
