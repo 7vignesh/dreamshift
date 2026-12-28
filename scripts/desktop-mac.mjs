@@ -127,6 +127,8 @@ export const LOCAL_NETWORK_TEXT = 'Dreamshift connects this computer to your Dre
  * CFBundleName and CFBundleDisplayName), which LSHasLocalizedDisplayName makes Finder and the Dock use. The unlocalized
  * CFBundleDisplayName must stay BUNDLE_NAME, the file's name: Finder uses the localized name only when the file name
  * matches it, else it takes the app for one the person renamed and shows the file name, "Taskdesk" (#5341).
+ * CFBundleAlternateNames puts SHOWN_NAME into Spotlight's kMDItemAlternateNames unlocalized, so Spotlight always matches
+ * "Dreamshift" even when kMDItemDisplayName falls back to or caches "Taskdesk".
  */
 export const SHOWN_NAME = 'Dreamshift';
 /** The bundle's own name: the file Taskdesk.app, CFBundleExecutable, the unlocalized CFBundleName and CFBundleDisplayName. */
@@ -137,6 +139,7 @@ export function infoPlistEdits(version) {
     ['CFBundleExecutable', 'string', BUNDLE_NAME],
     ['CFBundleName', 'string', BUNDLE_NAME],
     ['CFBundleDisplayName', 'string', BUNDLE_NAME], // the file's name, never SHOWN_NAME (#5341, above)
+    ['CFBundleAlternateNames', 'json', JSON.stringify([SHOWN_NAME])],
     ['LSHasLocalizedDisplayName', 'bool', 'YES'],
     ['CFBundleIdentifier', 'string', APP_ID],
     ['CFBundleShortVersionString', 'string', version],
