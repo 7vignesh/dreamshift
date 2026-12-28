@@ -58,8 +58,10 @@ enum SearchMatch {
         if (0x3131...0x318E).contains(s.value) { return one }
         let d = Array(one.decomposedStringWithCompatibilityMapping.unicodeScalars)
         let bare = d.filter { !isAccent($0.value) }
-        // Without an accent, the composed form: a kana keeps its voicing mark, a Hangul syllable its jamo.
-        let base = bare.count == d.count ? Array(one.precomposedStringWithCompatibilityMapping.unicodeScalars) : bare
+        // Without an accent, the composed form: a kana keeps its voicing mark, a Hangul syllable its jamo. Foundation's
+        // NFKC leaves a half-width voicing mark apart (ｶﾞ → カ + U+3099), so compose once more (ガ, like the web's).
+        let base = bare.count == d.count
+            ? Array(one.precomposedStringWithCompatibilityMapping.precomposedStringWithCanonicalMapping.unicodeScalars) : bare
         var out = ""
         for c in base {
             if let sp = special[c.value] { out += sp } else { out += string([c]).lowercased() }

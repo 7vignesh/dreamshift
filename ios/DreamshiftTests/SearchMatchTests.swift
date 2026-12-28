@@ -28,7 +28,8 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(cases.count, 40)
         for c in cases {
             if let f = c.fold {
-                XCTAssertEqual(SearchMatch.fold(f), c.folded, c.name)
+                // UTF-16 units, not String ==: Swift's == takes ガ and カ + U+3099 as one, the web and Android don't.
+                XCTAssertEqual(Array(SearchMatch.fold(f).utf16), c.folded.map { Array($0.utf16) }, c.name)
             } else if let t = c.terms {
                 XCTAssertEqual(SearchMatch.terms(t), c.list, c.name)
             } else if let fields = c.fields {
