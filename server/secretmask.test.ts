@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scrubSecrets } from './secretmask.ts';
+import { HOME_DIRS, scrubSecrets } from './secretmask.ts';
 import { stderrTail } from './stderrtail.ts';
 
 test('keys by their prefix and a Bearer value are hidden, other text stays', () => {
@@ -43,4 +43,14 @@ test('a long text without secrets is masked in linear time', () => {
   const t = performance.now();
   assert.equal(scrubSecrets(long), long);
   assert.ok(performance.now() - t < 500, `took ${Math.round(performance.now() - t)} ms`);
+});
+
+test('one home-folder mask: a folder path and a home in a text keep no name', () => {
+  assert.equal('/home/alice/proj'.replace(HOME_DIRS, '~'), '~/proj');
+  assert.equal('at /Users/bob/x.ts and C:\\Users\\Alice Smith\\app'.replace(HOME_DIRS, '~'), 'at ~/x.ts and ~\\app');
+  // Windows folders in any case; Unix ones as written, never inside a web address, never macOS's shared folder.
+  assert.equal('C:\\USERS\\bob\\x and d:/users/kim/a'.replace(HOME_DIRS, '~'), '~\\x and ~/a');
+  assert.equal('https://api.github.com/users/octocat/repos'.replace(HOME_DIRS, '~'), 'https://api.github.com/users/octocat/repos');
+  assert.equal('/Users/Shared/proj and /HOME/x'.replace(HOME_DIRS, '~'), '/Users/Shared/proj and /HOME/x');
+  assert.equal('"/home/a/b" (/Users/c/d)'.replace(HOME_DIRS, '~'), '"~/b" (~/d)');
 });

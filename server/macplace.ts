@@ -18,7 +18,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { personHome } from './authz.ts';
 import { writeUnique } from './routes/media.ts';
 import { runAs } from './runas.ts';
-import { type Place, type PlaceStatus, httpsOrigin, sendUploadsTo, setMacPlaces, sq } from './places.ts';
+import { type Place, type PlaceStatus, httpsOrigin, sendUploadsTo, setMacPlaces, sq, uploadsUnder } from './places.ts';
 import { execOnMac, macCanSpawn, macStatusOf, sameComputer, spawnOnMac } from './macchannel.ts';
 import { type Provider, engineOf } from './providers.ts';
 import { notReadyOn } from './agentready.ts';
@@ -175,7 +175,7 @@ export async function fetchMacFiles(person: string | null, files: string[], task
 
 /** sendUploadsTo (places.ts) the person's computer, through the Mac channel. */
 export function sendUploadsToMac(person: string | null, taskId: string, message: string, writers: readonly (string | null | undefined)[] = [person]): Promise<string> {
-  return sendUploadsTo('my-mac', taskId, message, writers, async () => macStatusOf(person).info?.home, async (script, from) => {
+  return sendUploadsTo('my-mac', taskId, message, writers, async () => { const h = macStatusOf(person).info?.home; return h && uploadsUnder(h); }, async (script, from) => {
     if (!(await copyToMac(person, taskId, script, from))) throw new Error('the copy to the Mac failed');
   });
 }

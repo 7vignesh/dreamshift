@@ -150,6 +150,14 @@ test('#1282: a new server\'s placeholder name ("Admin") is no name: the setup ag
   assert.match(setupAgentPrompt({ platform: 'server', items: [], name: 'Sina Example' }), /^Setup with Sina:/);
 });
 
+test('setup prompt: the name is saved by the agent on a computer of one person, the person sets it on a shared server', async () => {
+  const { setupAgentPrompt } = await import('./setupPrompt.ts');
+  assert.match(setupAgentPrompt({ platform: 'server', items: [] }), /save it with `POST \/api\/settings` `\{"name"/);
+  const shared = setupAgentPrompt({ platform: 'server', items: [], shared: true });
+  assert.doesNotMatch(shared, /\{"name"/);
+  assert.match(shared, /set it themselves in Settings › Profile/);
+});
+
 test('a stored desktop sighting survives every action', () => {
   const s: Stored = { skipped: {}, done: {}, desktopAt: 9 };
   assert.equal(applyAction(s, 'desktop', 'skip', 'person').desktopAt, 9);

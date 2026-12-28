@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import type { SpawnOptions, SpawnedProcess } from '@anthropic-ai/claude-agent-sdk';
 import { DATA_DIR } from './store.ts';
 import { setAside } from './setaside.ts';
@@ -16,9 +17,11 @@ import { slug as folderSlug } from './folderpick.ts';
 import { placeGhToken } from './accounts.ts';
 import { hubName, isServer } from './mode.ts';
 import { currentPerson, personDir } from './settings.ts';
+import { isMultiplayer } from './people.ts';
 import { serverLabel } from './servername.ts';
 import { uploadMayGo, writeUnique } from './routes/media.ts';
-import { uploadCopyName, uploadPaths } from './uploadpaths.ts';
+import { downloadProfile, uploadCopyName, uploadPaths } from './uploadpaths.ts';
+import { downloadsRoot } from './browserdownloads.ts';
 import { taskVoiceFiles } from './voice.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -153,8 +156,9 @@ export const sq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 const SSH_OPTS = ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4'];
 
-/** Runs a shell command on the place. `input` goes to its stdin (secrets: never in the command line). */
-export function sshRun(p: Place, script: string, timeoutMs = 20_000, input?: string | Buffer): Promise<{ code: number; out: string; err: string }> {
+/** Runs a shell command on the place. `input` goes to its stdin (secrets: never in the command line); a stream is
+ *  piped, so a large file (an upload, a server-browser download) is never held in memory whole. */
+export function sshRun(p: Place, script: string, timeoutMs = 20_000, input?: string | Buffer | Readable): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve) => {
     const child = spawn('ssh', [...SSH_OPTS, p.ssh!, script], { stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
@@ -171,7 +175,8 @@ export function sshRun(p: Place, script: string, timeoutMs = 20_000, input?: str
       resolve({ code: code ?? 255, out, err });
     });
     child.stdin.on('error', () => {});
-    child.stdin.end(input ?? '');
+    if (input instanceof Readable) input.on('error', () => child.kill('SIGKILL')).pipe(child.stdin);
+    else child.stdin.end(input ?? '');
   });
 }
 
@@ -504,33 +509,56 @@ export async function fetchFiles(p: Place, files: string[], taskId: string, pers
 }
 
 /**
- * Files dropped into a message for a chat on another machine (an SSH place, the person's computer): the session there
- * cannot read this server's uploads folder, so each upload the message names (one the writers may pass on) and each
- * voice recording of this task is copied to that machine's ~/tmp/taskdesk-uploads and the message points there. Only
- * the transport differs: `copy` runs `script` there with the file on its stdin and throws when that failed. A file that
- * cannot be copied keeps its path (the agent then says it cannot read it).
+ * The files of this server a message names that go along to the session's machine: uploads the writers may pass on
+ * (uploadMayGo), server-browser downloads of a writer's own profile (every profile on a server of one person) and this
+ * chat's voice recordings. One choice for every way they travel (sendUploadsTo).
+ */
+export function uploadsIn(message: string, taskId: string, writers: readonly (string | null | undefined)[]): string[] {
+  const root = path.join(DATA_DIR, 'uploads') + path.sep;
+  const isFile = (f: string) => {
+    const real = path.resolve(f);
+    return real.startsWith(root) && !!fs.statSync(real, { throwIfNoEntry: false })?.isFile() && uploadMayGo(real, writers);
+  };
+  // The downloads chip's "Send to agent" names the file's path: one folder per profile, the person's id in multiplayer.
+  const dlRoot = downloadsRoot() + path.sep;
+  const dlReal = fs.existsSync(dlRoot) ? fs.realpathSync(dlRoot) + path.sep : dlRoot;
+  const isDownload = (f: string) => {
+    const real = fs.realpathSync(f);
+    const profile = downloadProfile(real, dlReal);
+    return !!profile && (!isMultiplayer() || writers.includes(profile)) && fs.statSync(real).isFile();
+  };
+  return [...uploadPaths(message, root, isFile), ...uploadPaths(message, dlRoot, isDownload), ...taskVoiceFiles(message, taskId)];
+}
+
+/** Where copies of a message's files go below a home folder on the session's machine. */
+export const uploadsUnder = (home: string) => path.posix.join(home, 'tmp', 'taskdesk-uploads');
+
+/**
+ * Files dropped into a message for a session that cannot read this server's files (an SSH place, the person's
+ * computer, the owner's Linux user on a shared server): each file `uploadsIn` picks is copied into `folder()` there
+ * and the message points there. Only the transport differs: `copy` runs `script` there with the file on its stdin (or
+ * puts it at `to` its own way) and throws when that failed. A file that cannot be copied keeps its path (the agent
+ * then says it cannot read it).
  */
 export async function sendUploadsTo(
   where: string,
   taskId: string,
   message: string,
   writers: readonly (string | null | undefined)[],
-  home: () => Promise<string | null | undefined>,
-  copy: (script: string, from: string) => Promise<void>,
+  folder: () => Promise<string | null | undefined>,
+  copy: (script: string, from: string, to: string) => Promise<void>,
 ): Promise<string> {
-  const root = path.join(DATA_DIR, 'uploads') + path.sep;
-  const isFile = (f: string) => path.resolve(f).startsWith(root) && !!fs.statSync(f, { throwIfNoEntry: false })?.isFile() && uploadMayGo(f, writers);
-  const files = [...uploadPaths(message, root, isFile), ...taskVoiceFiles(message, taskId)];
+  const files = uploadsIn(message, taskId, writers);
   if (!files.length) return message;
   let out = message;
   try {
-    const dir = await home();
+    const dir = await folder();
     if (!dir) return message;
     for (const from of files) {
-      const to = path.posix.join(dir, 'tmp', 'taskdesk-uploads', uploadCopyName(path.resolve(from)));
+      const to = path.posix.join(dir, uploadCopyName(path.resolve(from)));
       try {
         // The folder made, the file empty and only the person's before anything is written into it.
-        await copy(`umask 077; mkdir -p ${sq(path.posix.dirname(to))} && : > ${sq(to)} && chmod 600 ${sq(to)} && cat > ${sq(to)}`, from);
+        await copy(`umask 077; mkdir -p ${sq(dir)} && : > ${sq(to)} && chmod 600 ${sq(to)} && cat > ${sq(to)}`, from, to);
         out = out.split(from).join(to);
       } catch (e) {
         console.error(`[${taskId}@${where}] could not copy an upload: ${(e as Error).message}`);
@@ -544,8 +572,8 @@ export async function sendUploadsTo(
 
 /** sendUploadsTo an SSH place. */
 export function sendUploads(p: Place, taskId: string, message: string, writers: readonly (string | null | undefined)[]): Promise<string> {
-  return sendUploadsTo(p.id, taskId, message, writers, () => remoteHome(p), async (script, from) => {
-    const r = await sshRun(p, script, 120_000, await fs.promises.readFile(from));
+  return sendUploadsTo(p.id, taskId, message, writers, async () => { const h = await remoteHome(p); return h && uploadsUnder(h); }, async (script, from) => {
+    const r = await sshRun(p, script, 120_000, fs.createReadStream(from));
     if (r.code !== 0) throw new Error(r.err.trim().slice(0, 200) || `exit ${r.code}`);
   });
 }

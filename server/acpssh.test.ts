@@ -231,12 +231,19 @@ test('a file attached to a message is copied to the SSH place, and the agent the
   const shot = path.join(data, 'uploads', '2026-12-26', 'shot.png');
   fs.mkdirSync(path.dirname(shot), { recursive: true });
   fs.writeFileSync(shot, 'pixels');
+  // A server-browser download goes along the same way, streamed (a large one is never read into memory whole).
+  const dl = path.join(data, 'browser', 'downloads', 'default', 'big.bin');
+  fs.mkdirSync(path.dirname(dl), { recursive: true });
+  fs.writeFileSync(dl, Buffer.alloc(3 << 20, 7));
   const t = store.createTask({ prompt: 'fix it', cwd: work, model: '', provider: 'kiro', place: 'box' });
-  await send(t.id, `What is wrong here?\n\n- ${shot}`, 'continue', 'person');
+  await send(t.id, `What is wrong here?\n\n- ${shot}\n- ${dl}`, 'continue', 'person');
   const prompt = () => fs.readFileSync(path.join(log, 'prompts'), 'utf8').split('\n').find((l) => l.includes('What is wrong here?'));
   await until('the agent got the message', () => fs.existsSync(path.join(log, 'prompts')) && !!prompt(), 20_000);
   const there = path.join(dir, 'tmp', 'taskdesk-uploads', uploadCopyName(shot));
   assert.ok(prompt()!.includes(there), prompt());
   assert.equal(fs.readFileSync(there, 'utf8'), 'pixels');
   assert.equal((fs.statSync(there).mode & 0o777).toString(8), '600');
+  const dlThere = path.join(dir, 'tmp', 'taskdesk-uploads', uploadCopyName(dl));
+  assert.ok(prompt()!.includes(dlThere), prompt());
+  assert.equal(fs.statSync(dlThere).size, 3 << 20);
 });

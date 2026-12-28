@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { uploadMayGo } from './routes/media.ts';
 import { readSafe } from './safefile.ts';
-import { maskSecrets } from './secretmask.ts';
+import { HOME_DIRS, maskSecrets } from './secretmask.ts';
 import { DATA_DIR, addEvent, getEvents, getTask, patchEvent, type ChatEvent, type Task } from './store.ts';
 import { isThinking } from '../web/toolitem.ts';
 import { getSettings, saveSettings } from './settings.ts';
@@ -93,10 +93,6 @@ const OCTET = '(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)';
 // Not a version after a name (a browser version after its name).
 const IPV4 = new RegExp(`(?<![A-Za-z0-9.])(?<![A-Za-z]/)(?:${OCTET}\\.){3}${OCTET}(?!\\.?[A-Za-z0-9])`, 'g');
 const IPV6 = /(?<![A-Za-z0-9:.])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\w:])|(?<![A-Za-z0-9:.])(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{0,4}(?::[0-9a-f]{1,4}){0,5}(?![\w:])/gi;
-/** A Windows home folder (C:\Users\<name>, d:/users/<name>, or JSON-escaped with doubled backslashes) or a WSL home
- *  seen from Windows (\\wsl.localhost\<distro>\home\<name>, \\wsl$\…): the drive or share goes too, so only ~ is left.
- *  A name may have spaces (a local account made with a full name, "Alice Smith") when a folder follows it. */
-const WINDOWS_HOME = /\b[A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+(?:[^\\/\s'"]+(?: [^\\/\s'":]+){1,3}(?=[\\/])|[^\\/\s'"]+)|\\{2,}wsl(?:\.localhost|\$)\\+[^\\\s'"]+\\+home\\+[^\\\s'"]+/gi;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The words this install knows that would name someone or something: people, Linux users, homes, hosts. */
@@ -134,7 +130,7 @@ export function mask(text: string, known: string[] = knownWords()): string {
     const label = w.includes('/') ? '~' : w.includes('@') ? '[email]' : '[name]';
     t = t.replace(new RegExp(w.includes('/') ? escape(w) : `(?<![A-Za-z0-9])${escape(w)}(?![A-Za-z0-9])`, 'gi'), label);
   }
-  return maskSecrets(t.replace(WINDOWS_HOME, '~').replace(/\/(?:home|Users)\/[^/\s'"]+/g, '~'), '[secret]')
+  return maskSecrets(t.replace(HOME_DIRS, '~'), '[secret]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
     .replace(/\b[\w-]+(?:\.[\w-]+)*\.ts\.net\b/gi, '[host].ts.net')
     .replace(TOKEN_RUN, replaceToken)

@@ -795,11 +795,12 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
         const kept = all.filter((j) => goals.has(j.id));
         const jobs = all.filter((j) => !goals.has(j.id));
         const cron = normalizeCron(args.cron ?? '');
-        const same = (j: { cron: string }) => normalizeCron(j.cron) === cron;
-        if (cron && jobs.some((j) => !same(j))) {
-          if (!jobs.some(same)) return text(`No job with the cron "${cron}". Jobs: ${jobs.map((j) => j.cron).join('; ')}`, true);
+        // The same search as schedule (addJob): the job with this cron that is not a goal check.
+        const job = cron ? jobWithCron(t, cron) : undefined;
+        if (cron && jobs.some((j) => j !== job)) {
+          if (!job) return text(`No job with the cron "${cron}". Jobs: ${jobs.map((j) => j.cron).join('; ')}`, true);
           scheduleRefused.delete(taskId);
-          updateTask(taskId, { workflow: { jobs: all.filter((j) => goals.has(j.id) || !same(j)) } });
+          updateTask(taskId, { workflow: { jobs: all.filter((j) => j !== job) } });
           activity(taskId, 'unschedule', `Job ${cron} ended`);
           return text(`The job ${cron} is ended. The other jobs go on.`);
         }

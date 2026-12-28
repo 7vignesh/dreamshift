@@ -8,7 +8,7 @@ import { sudoBlocked } from './mode.ts';
 import type { Platform, SetupItem } from './setupitems.ts';
 import { languageName, type Language } from './settings.ts';
 
-export function setupAgentPrompt(opts: { platform: Platform; items: SetupItem[]; later?: SetupItem[]; name?: string; only?: boolean; language?: Language }): string {
+export function setupAgentPrompt(opts: { platform: Platform; items: SetupItem[]; later?: SetupItem[]; name?: string; only?: boolean; language?: Language; shared?: boolean }): string {
   const who = nameGuess(opts.name) || 'the person';
   const list = opts.items
     .map((m, i) => `${i + 1}. **${m.title}** (id \`${m.id}\`)${m.optional ? ' (optional)' : ''}\n   - Do: ${m.agent.how}\n   - ${who} does: ${m.agent.you}\n   - Check: ${m.agent.check}${m.agent.background ? `\n   - Background: ${m.agent.background}` : ''}`)
@@ -42,7 +42,7 @@ ${start}
 
 ## Step 1b: name and use (asked in the welcome tour)
 
-${opts.only ? 'Skip this step: go straight to the items.' : `The welcome tour asked ${who}'s name and how they use Dreamshift. Read \`GET /api/settings\`: only when the name is missing or plainly taken from the computer's account (like "admin", "user" or "Managed via Tart"), ask for it on one card with an input field and Later, and save it with \`POST /api/settings\` \`{"name": "<first name>"}\`. Only when \`features.developer\` is not set at all, ask on one card: "Everyday work" (research, email, documents, planning) or "Software development" (repositories, branches, the terminal), or both (\`multi: true\`), and save \`POST /api/settings\` \`{"features": {"developer": true|false}}\`. Else go straight to the items.`}
+${opts.only ? 'Skip this step: go straight to the items.' : `The welcome tour asked ${who}'s name and how they use Dreamshift. Read \`GET /api/settings\`: only when the name is missing or plainly taken from the computer's account (like "admin", "user" or "Managed via Tart"), ${opts.shared ? `tell ${who} on one card that they set it themselves in Settings › Profile (on a shared server only the person changes their name, never an agent), with Later, and go on; never save it yourself.` : `ask for it on one card with an input field and Later, and save it with \`POST /api/settings\` \`{"name": "<first name>"}\`.`} Only when \`features.developer\` is not set at all, ask on one card: "Everyday work" (research, email, documents, planning) or "Software development" (repositories, branches, the terminal), or both (\`multi: true\`), and save \`POST /api/settings\` \`{"features": {"developer": true|false}}\`. Else go straight to the items.`}
 
 Do not ask what ${who} wants to work on before the setup is through: that question comes last (Step 4). When ${who} names a goal on their own anyway, acknowledge it in one line and keep it for Step 4.
 

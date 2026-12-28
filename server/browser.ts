@@ -43,7 +43,7 @@ import { Pacer, pacedMethod } from './careful.ts';
 import { noteRouteChoice, seedHomeIp } from './homeip.ts';
 import { hardSiteHint } from './hardsites.ts';
 import { blockOfTitle, endTrials, siteBlocked } from './siteblock.ts';
-import { type Download, SEND_MAX, watchDownloads } from './browserdownloads.ts';
+import { type Download, SEND_MAX, downloadsRoot, watchDownloads } from './browserdownloads.ts';
 import { freezeIdleMs, TabFreezer } from './tabfreeze.ts';
 import { PasskeyRelay } from './passkeyrelay.ts';
 import { UaPersona } from './uapersona.ts';
@@ -3059,7 +3059,7 @@ export async function startBrowsers() {
         .then(({ cdp }) =>
           watchDownloads({
             cdp,
-            dir: path.join(BROWSER_DIR, 'downloads', name),
+            dir: path.join(downloadsRoot(), name),
             taskOf: (id) => tabTask(name, id).task ?? callingTask.get(name) ?? undefined,
             onChange: (list, busyFrames) => {
               downloading.set(name, busyFrames);

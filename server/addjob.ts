@@ -60,13 +60,11 @@ export function jobWithCron(t: Task | undefined, cron: string) {
 export function addJob(taskId: string, args: JobArgs) {
   const t = getTask(taskId);
   const { cron } = args;
-  const current = t?.workflow?.jobs ?? [];
-  const goalIds = new Set(metrics(t?.bot).map((g) => g.id));
   const old = jobWithCron(t, cron);
   // "Every day 9:00" is 9:00 where the person is (#1170): the app's zone, else the existing job's own zone (the same cron keeps it), else the person's current one.
   // A missing or unknown zone in the request is no wish here (only Edit schedule can ask to follow the person).
   const { tz: own, run: tz } = zoneForEdit(t?.owner, old, zoneOrNull(args.tz) ?? undefined);
-  const jobs = current.filter((j) => goalIds.has(j.id) || normalizeCron(j.cron) !== cron);
+  const jobs = (t?.workflow?.jobs ?? []).filter((j) => j !== old);
   const next = nextCron(cron, Date.now(), tz)!;
   const gate = args.gate?.trim() || undefined;
   const model = args.model?.trim() || undefined;

@@ -10,7 +10,7 @@ import { closeOpenBugOffers, notABug, offerReport, reportRepo } from './bugrepor
 import { REPAIR_WAIT_MS, addFailure, careForJob, jobRanFine, loadCare, queueRepair, queuedRepairs, saveCare, setRepair, wantsRepair, withCare, type FailureInput } from './care.ts';
 import { isRetroJob, nightSignals, nightWork, nightlyOffHere, retroKit } from './retro.ts';
 import { openModel } from './openmodels.ts';
-import { activity, type By as ActBy } from './activity.ts';
+import { activity, backToBotsRow, type By as ActBy } from './activity.ts';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -31,11 +31,13 @@ import { isThinking, toolItem } from '../web/toolitem.ts';
 import { engineStatus, exitCodeOf } from '../shared/items/chatitem.ts';
 import { jobNameFromPrompt } from '../shared/items/originsummary.ts';
 import { isOwnFlagNotice } from '../shared/items/hiddenrows.ts';
+import { NOTE_LINES, noteLine } from '../shared/items/noteitem.ts';
 import type { ItemStatus, Origin } from '../shared/contracts/chatitem.gen.ts';
 import { runningThought, thinkingEvent } from './thinking.ts';
-import { codexOneShotText } from './codexjudge.ts';
+import { codexOneShotText } from './codexoneshot.ts';
 import { AppServerMapper, AppServerUnavailable, appServerThread, codexTransport, serverRequestAnswer, type CodexTurnEvent } from './codexturn.ts';
 import { stepSubOf } from '../web/stepsub.ts';
+import { stripAnsi } from '../web/ansi.ts';
 import { codexChangeStats, diffStats, toolStats } from './editstats.ts';
 export { toolStats };
 import { claudeMemoryEnv, claudeMemorySettings, memoryBrief, startMemoryImport, whoOf, type MemoryWho } from './memory.ts';
@@ -47,7 +49,6 @@ import { logRoute } from './routelog.ts';
 import { streamedLine, type Streamed } from './streamed.ts';
 import { afterRun, doneBackToWorkflows, FAIL_PAUSE, gateDecision, gateFailure, gateResult, isFailedEnd, isQuietEnd, jobConnectors, quietLineToHide, limitServers, quietNote, runGate, statePath, legacyStatePath, workflowEnd } from './schedgate.ts';
 import { jobLast } from './worklist.ts';
-import { downloadProfile, uploadCopyName, uploadPaths } from './uploadpaths.ts';
 import { commandText, isAgentCommand, shownCommands, type SessionCommand } from '../web/slash.ts';
 import { movesOn } from '../web/dock.ts';
 import { type AskEv, answerNote, cardBeforeAnswer, cardWithoutText, closedNote, asksQuestion, leftNote, stateBefore } from './asks.ts';
@@ -79,7 +80,7 @@ import { changeStatsScript, parseRestore, parseSnapshot, restoreScript, snapshot
 import { CLOSE_WAIT_MS, clearClosing, closingNote, closingNow, continueNote, markClosing, parseWips, touchedOf, wipAllScript, wipLines, type WipAt } from './closing.ts';
 import type { CardQRef } from './store.ts';
 import { fillFromChat } from './cardqaflow.ts';
-import { BROWSER_DIR, browserExpected, browserFor, browserReady, macOnline, onHandBack, profileFor, sensitiveAfterTurn, setCallingTask, taskTab } from './browser.ts';
+import { browserExpected, browserFor, browserReady, macOnline, onHandBack, profileFor, sensitiveAfterTurn, setCallingTask, taskTab } from './browser.ts';
 import { checkWatches, COMMAND_TIMEOUT_MS, seenConnectors, WATCH_POLL_MS, type ConnectorSeen, type WatchDeps } from './cardwatch.ts';
 import { MCP_TOKEN_HEADER, issuedMcpToken, mcpTokenFor, openTurnMcpToken, personHome, restoreMcpToken } from './authz.ts';
 import { openMcpForward } from './mcpforward.ts';
@@ -114,7 +115,7 @@ import { levelHooks, loopGuard } from './loophooks.ts';
 import { codexHooks } from './codexhooks.ts';
 import { kitDir } from './kitcmd.ts';
 import { cachedClaudeSubPct, limitIsAccountWide, limitStops, noteRateLimit } from './accounts.ts';
-import { MAC, MIRROR, sendUploads, type Place, type PlaceSecrets, agentSocket, sq, fetchFiles, getPlace, isMacPlace, isRemote, prepareFolder, remoteCwd, remoteHome, remoteAgent, remoteSpawner, sshGate, sshRun, syncMemory, syncMirror } from './places.ts';
+import { MAC, MIRROR, sendUploads, sendUploadsTo, uploadsUnder, type Place, type PlaceSecrets, agentSocket, sq, fetchFiles, getPlace, isMacPlace, isRemote, prepareFolder, remoteCwd, remoteHome, remoteAgent, remoteSpawner, sshGate, sshRun, syncMemory, syncMirror } from './places.ts';
 import { serverLabel } from './servername.ts';
 import { MAC_PLACE, macAgentProblem, macCwd, macPlace, macSpawner, prepareMacFolder, sendUploadsToMac } from './macplace.ts';
 import { highMemoryPressure, MEMORY_WAIT, busyReason, decide, macRoom, placementDeps, serverNeed, startLoadSampler, waitText, type Decision as PlaceDecision } from './placement.ts';
@@ -157,8 +158,7 @@ import {
   hasOpenCard,
   updateTask,
 } from './store.ts';
-import { uploadMayGo } from './routes/media.ts';
-import { STOPPED, cancelVoice, joinVoice, retriedForAgent, retryVoice, taskVoiceFiles, voiceForAgent, voiceGate, voiceMeta, type VoiceRef } from './voice.ts';
+import { STOPPED, cancelVoice, joinVoice, retriedForAgent, retryVoice, voiceForAgent, voiceGate, voiceMeta, type VoiceRef } from './voice.ts';
 import { approvedNote, checkApprovals, POLL_MS, type ApprovalDeps } from './approval.ts';
 import { resolveClaude } from './claudebin.ts';
 import { Wakeups, limitWaitUntil, stateFile, triesOf, withTries, withWake, withoutWakes, type Due, type Ladder, type Wake, type WakeReason } from './wakeups.ts';
@@ -1722,8 +1722,9 @@ export function sessionOn(p: Provider, model: string, owner: Pick<Person, 'id'> 
   return owner ? ownerSession(p, model, owner.id) : null;
 }
 
-/** A turn whose task names a provider that no longer exists (removed in Settings): matched in settleTurn (#1369). */
-export const REMOVED_PROVIDER = /The provider "[^"]*" of this (?:task|chat) was removed\./;
+/** A turn that ended on providerOf's error: its task names a provider that no longer exists (removed in Settings).
+ *  The line of the note table (NOTE_LINES), so the chat's banner check and this one read the same sentence. */
+export const removedProvider = (error: string) => noteLine({ kind: 'error', text: error })?.key === NOTE_LINES.providerRemoved;
 
 /** A provider that is gone never falls back to Claude quietly. */
 function providerOf(task: Task): Provider {
@@ -3070,7 +3071,8 @@ function serviceSession(sessionId: string): boolean {
 
 /**
  * Files dropped into a message, where the session can read them: on the person's Mac (a task that runs there), on an
- * SSH place (`sendUploads`), else multiplayer: in the owner's home (shareUploads), else they stay where they are.
+ * SSH place (`sendUploads`), else multiplayer: in the owner's home (shareUploads), else they stay where they are. The
+ * files are the same on every way (places.ts uploadsIn).
  */
 function uploadsForSession(task: Task, place: Place, owner: Person | null, message: string, incognito: boolean, writers: readonly (string | null | undefined)[]): Promise<string> {
   const all = [task.owner, ...writers];
@@ -3080,45 +3082,27 @@ function uploadsForSession(task: Task, place: Place, owner: Person | null, messa
 }
 
 /**
- * Multiplayer: files dropped into a message live in the service's uploads folder (voice recordings in its voice
- * folder, server-browser downloads in its browser folder), which the owner's user cannot read. Copies each one the
- * message names into the owner's ~/tmp/taskdesk-uploads (through the wrapper, as them) and points the message there.
- * A file that cannot be copied keeps its path (the agent then says it cannot read it).
+ * Multiplayer: files dropped into a message live in the service's folders (uploads, voice recordings, server-browser
+ * downloads), which the owner's user cannot read. sendUploadsTo copies each one into the owner's ~/tmp/taskdesk-uploads
+ * through the wrapper, as them (incognito: into the chat's box, under a name that says nothing).
  */
-async function shareUploads(owner: Person, cwd: string, taskId: string, message: string, incognito: boolean, writers: readonly (string | null | undefined)[]): Promise<string> {
-  const root = path.join(DATA_DIR, 'uploads') + path.sep;
-  const isFile = (p: string) => { const real = path.resolve(p); return real.startsWith(root) && !!fs.statSync(real, { throwIfNoEntry: false })?.isFile() && uploadMayGo(real, writers); };
-  // Files the server browser downloaded (the downloads chip's "Send to agent"): one folder per profile, the person's
-  // id in multiplayer, so only a download of the owner's or a writer's own profile goes.
-  const dlRoot = path.join(BROWSER_DIR, 'downloads') + path.sep;
-  const dlReal = fs.existsSync(dlRoot) ? fs.realpathSync(dlRoot) + path.sep : dlRoot;
-  const isDownload = (p: string) => {
-    const real = fs.realpathSync(p);
-    const profile = downloadProfile(real, dlReal);
-    return !!profile && writers.includes(profile) && fs.statSync(real).isFile();
-  };
-  let out = message;
-  for (const from of [...uploadPaths(message, root, isFile), ...uploadPaths(message, dlRoot, isDownload), ...taskVoiceFiles(message, taskId)]) {
-    const real = path.resolve(from);
-    const name = uploadCopyName(real);
-    // runAs throws on a bad person or folder: then the file keeps its path, as for a failed copy.
+function shareUploads(owner: Person, cwd: string, taskId: string, message: string, incognito: boolean, writers: readonly (string | null | undefined)[]): Promise<string> {
+  return sendUploadsTo(`as ${owner.linuxUser}`, taskId, message, writers, async () => (incognito ? INCOGNITO_UPLOADS : uploadsUnder(personHome(owner))), async (script, from, to) => {
     const ok = await new Promise<boolean>((resolve) => {
       const unit = `td-up-${randomUUID().replace(/-/g, '').slice(0, 12)}`;
-      // Incognito: into the task's box (the wrapper writes it as the box's user), under a name that says nothing.
+      // runAs throws on a bad person or folder: then the file keeps its path, as for a failed copy.
       const child = incognito
-        ? runAs(owner, 'incognito-put', [name], { cwd: INCOGNITO_HOME, unit, box: boxFor(taskId) })
-        : runAs(owner, 'pty', ['-c', 'umask 077; mkdir -p "$HOME/tmp/taskdesk-uploads" && cat > "$HOME/tmp/taskdesk-uploads/$1"', 'taskdesk-upload', name], { cwd, unit });
+        ? runAs(owner, 'incognito-put', [path.posix.basename(to)], { cwd: INCOGNITO_HOME, unit, box: boxFor(taskId) })
+        : runAs(owner, 'pty', ['-c', script], { cwd, unit });
       child.stdout?.resume();
       child.stderr?.resume();
       child.once('error', () => resolve(false));
       child.once('exit', (code) => resolve(code === 0));
       child.stdin?.on('error', () => {}); // EPIPE when it exited first: never crash the service
-      fs.createReadStream(real).on('error', () => child.stdin?.end()).pipe(child.stdin!);
+      fs.createReadStream(from).on('error', () => child.stdin?.end()).pipe(child.stdin!);
     }).catch(() => false);
-    if (ok) out = out.split(from).join(incognito ? `${INCOGNITO_UPLOADS}/${name}` : path.join(personHome(owner), 'tmp', 'taskdesk-uploads', name));
-    else console.error(`[${taskId}] could not copy an upload to ${owner.linuxUser}`);
-  }
-  return out;
+    if (!ok) throw new Error('the copy failed');
+  });
 }
 
 
@@ -3716,9 +3700,7 @@ export function codexExitText(exit: string): string {
 function codexExitDetails(exit: string) {
   const m = /^Codex Exec exited with code (\d+):/.exec(exit);
   if (!m) return null;
-  const stderr = exit
-    .slice(m[0].length)
-    .replace(/\x1b\[[0-9;]*m/g, '')
+  const stderr = stripAnsi(exit.slice(m[0].length))
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !CODEX_NOISE.test(l))
@@ -6532,7 +6514,7 @@ async function settleTurn(taskId: string, run: Run) {
   // The task's provider was removed in Settings (providerOf): a setup state, not a Dreamshift bug (#1369). Plain
   // hint like a task without a model; the task waits (no error state, no retry, no report offer) until the person
   // picks another model, unless a close replacement exists (replaceRemoved).
-  if (outcome.error && REMOVED_PROVIDER.test(outcome.error)) {
+  if (outcome.error && removedProvider(outcome.error)) {
     setTries(taskId, 'crash', null);
     if (await replaceRemoved(taskId)) {
       if (turnSuperseded(taskId, run)) return;
@@ -6713,7 +6695,8 @@ async function settleTurn(taskId: string, run: Run) {
       const bot = standingBot(getTask(taskId) ?? {});
       if (bot) closeOpenDone(taskId, 'Back to Bots');
       updateTask(taskId, bot ? backToBots() : { status: 'archived', pending: null, remindAt: null });
-      activity(taskId, 'archive', bot ? 'Back to Bots' : 'Back to Scheduled: nothing left to decide');
+      if (bot) backToBotsRow(taskId);
+      else activity(taskId, 'archive', 'Back to Scheduled: nothing left to decide');
       return;
     }
     updateTask(taskId, { status: 'input', pending: outcome.done && !paused ? 'done' : 'ask' });

@@ -24,10 +24,14 @@ export const refOf = (id: string): Ref => ({ id, title: getTask(id)?.title ?? id
 
 /** Adds an activity row to a task. */
 /** Another task's agent: the row reads "<text> by the agent of <link to that task>". */
-export function activity(taskId: string, act: Act, text: string, opts: { ref?: Ref; who?: string; by?: By } = {}) {
+export function activity(taskId: string, act: Act, text: string, opts: { ref?: Ref; who?: string; by?: By; backToBots?: boolean } = {}) {
   const foreign = opts.by?.foreign === true;
   if (foreign) text = `${text} by the agent of`;
   const ref = foreign ? opts.by?.ref : opts.ref;
   const who = foreign ? undefined : (opts.who ?? opts.by?.who);
-  return addEvent(taskId, { kind: 'activity', act, text, ...(ref ? { ref } : {}), ...(who ? { who } : {}) });
+  return addEvent(taskId, { kind: 'activity', act, text, ...(ref ? { ref } : {}), ...(who ? { who } : {}), ...(opts.backToBots ? { backToBots: true as const } : {}) });
 }
+
+/** The row of Back to Bots (a Bot goes idle, never archived): marked, so Undo finds it by the mark (undoBackToBots in
+ *  routes/tasks.ts), never by its text, which another agent's click changes ("… by the agent of"). */
+export const backToBotsRow = (taskId: string, by?: By) => activity(taskId, 'archive', 'Back to Bots', { by, backToBots: true });

@@ -38,6 +38,18 @@ export const FORKED_FROM = 'Forked from “{title}” before “{text}”.';
  *  title or of a message with no text (an image only) still has it (web/undo.ts chatWentOn finds the fork by it). */
 export const forkedFromNote = (title: string, text: string) => ({ kind: 'status' as const, ...noteByKey(FORKED_FROM, { title, text }) });
 
+/** Lines other code asks about by name (shared/items/hiddenrows.ts, server/runner.ts): each is a key of the tables
+ *  below, written once here, so a change of the wording reaches those checks too. */
+export const NOTE_LINES = {
+  limitSwitch: '{text} Switch the account or provider (⇧A) to go on.',
+  noModel: 'No AI model is connected yet. Connect one in Settings › AI providers (⇧A), then reply to go on.',
+  noRoom: '{provider} could not finish the turn: {reason} Dreamshift goes on when another subscription has room.',
+  providerRemoved: 'The provider "{provider}" of this task was removed. Pick another model: ⌘⇧M (⌘K → Model…).',
+  movedQuota: '{from} ran out of quota ({why}). Dreamshift moved this task to {to}. Continue where you stopped.',
+  movedSignedOut: '{from} is signed out ({why}). Dreamshift moved this task to {to}. Continue where you stopped.',
+  movedRoom: '{to} has room while {from} is at its usage limit. Dreamshift moved this task to {to}. Continue where you stopped.',
+} as const;
+
 /** Status lines (server/runner.ts, server/routes/tasks.ts, server/streams.ts, server/placement.ts, server/places.ts,
  *  server/macplace.ts). */
 const STATUS: Def[] = [
@@ -81,13 +93,13 @@ const STATUS: Def[] = [
   ['The agent did not get your last message. Send it again.', 'warn', 'warn'],
   ['Claude Code could not go on from the rewind point; the next turn goes on from the end of the session.', 'info', 'rewind'],
   // Limits and retries (runner.ts settleTurn)
-  ['{text} Switch the account or provider (⇧A) to go on.', 'warn', 'warn'],
+  [NOTE_LINES.limitSwitch, 'warn', 'warn'],
   // No model connected yet (loginfail.ts NO_MODEL_TEXT: a fresh install or server before the tour's model step)
-  ['No AI model is connected yet. Connect one in Settings › AI providers (⇧A), then reply to go on.', 'info', 'info'],
+  [NOTE_LINES.noModel, 'info', 'info'],
   ['{why} Trying again in {s} s ({tries}/{max}).', 'retry', 'retry'],
   ['{provider}: {text} Trying again in {s} s ({tries}/{max}).', 'retry', 'retry'],
   ['{provider} stopped shortly after Dreamshift started. Trying again.', 'retry', 'retry'],
-  ['{provider} could not finish the turn: {reason} Dreamshift goes on when another subscription has room.', 'warn', 'warn'],
+  [NOTE_LINES.noRoom, 'warn', 'warn'],
   // Rewind and fork (runner.ts rewind, routes/tasks.ts fork)
   ['Rewound to before “{text}”; {code}.', 'info', 'rewind'],
   ['Restored the code to before “{text}”: {code}. The conversation stays.', 'info', 'rewind'],
@@ -109,7 +121,7 @@ const STATUS: Def[] = [
 /** Errors (runner.ts settleTurn): always `danger`. */
 const ERRORS: Def[] = [
   ['The folder {dir} does not exist any more, so the agent cannot start there. Start a new task in another folder, or make the folder again and reply.', 'danger', 'folder'],
-  ['The provider "{provider}" of this task was removed. Pick another model: ⌘⇧M (⌘K → Model…).', 'danger', 'danger'],
+  [NOTE_LINES.providerRemoved, 'danger', 'danger'],
   ['The place "{place}" of this task was removed. Pick another one: ⌘K → Run this task on….', 'danger', 'computer'],
   // The chat's agent is missing or signed out on the computer it runs on (agentready.ts notReadyOn with runner.ts's
   // "Then press Resume…", the engines' own words in runner.ts, codexSignedOutThere)
@@ -141,11 +153,11 @@ const SYSTEM: Def[] = [
   ['The Claude account was switched. Continue where you stopped.', 'info', 'retry', 'Switched account.'],
   ['The provider was switched after the usage limit. Continue where you stopped.', 'info', 'retry', 'Switched provider.'],
   ['{from} ran out of quota ({why}). This chat is back on {to}. Continue where you stopped.', 'info', 'retry', 'Back on {to}.'],
-  ['{from} ran out of quota ({why}). Dreamshift moved this task to {to}. Continue where you stopped.', 'info', 'retry', 'Moved to {to}.'],
-  ['{from} is signed out ({why}). Dreamshift moved this task to {to}. Continue where you stopped.', 'info', 'retry', 'Moved to {to}.'],
+  [NOTE_LINES.movedQuota, 'info', 'retry', 'Moved to {to}.'],
+  [NOTE_LINES.movedSignedOut, 'info', 'retry', 'Moved to {to}.'],
   ['{name} moved this task to {model} after the usage limit. Continue where you stopped.', 'info', 'retry', 'Moved to {model}.'],
   ['{name} moved this task to {model}. Continue where you stopped.', 'info', 'retry', 'Moved to {model}.'],
-  ['{to} has room while {from} is at its usage limit. Dreamshift moved this task to {to}. Continue where you stopped.', 'info', 'retry', 'Moved to {to}.'],
+  [NOTE_LINES.movedRoom, 'info', 'retry', 'Moved to {to}.'],
   ['{to} is connected now. Dreamshift moved this task to {to}. Continue where you stopped.', 'info', 'retry', 'Moved to {to}.'],
   ['{to} is ready. Continue where you stopped and check which actions already completed.', 'info', 'retry', '{to} ready.'],
   ['{name} has room again, so this task is back on it. Continue where you stopped.', 'info', 'retry', 'Back on {name}.'],

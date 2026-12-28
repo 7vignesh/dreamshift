@@ -61,9 +61,9 @@ import { CHAT_WINDOW, FULL_WINDOW, compactWindow } from '../env.ts';
 import { SLASH_OUT, slashOutput, type SlashData, type SlashOutName } from '../slashout.ts';
 import { costOf, taskRows } from '../usagelog.ts';
 import { planOf } from '../../web/plan.ts';
-import { activity, byOf, refOf } from '../activity.ts';
+import { activity, backToBotsRow, byOf, refOf } from '../activity.ts';
 import { answerTeammate, heldFor, holdRequest } from '../teammatemsg.ts';
-import { addJob, checkCron, normalizeCron } from '../addjob.ts';
+import { addJob, checkCron, jobWithCron, normalizeCron } from '../addjob.ts';
 import { botDirOf } from '../../web/botdir.ts';
 import { botDataDirFor } from '../botdatadir.ts';
 import { aiLimitEqual, aiLimitText, backToBots, botFrom, botOf, botTitle, DEFAULT_BOT_FACE, fixedBotOf, fixedBotOwn, LEVELS, raisesBudget, standingBot, type Bot, type Level } from '../bots.ts';
@@ -210,7 +210,7 @@ export function archiveSideChats(main: Task) {
  *  do it; only when Back to Bots is the Bot's last activity row, so an Undo of something later brings nothing back. */
 function undoBackToBots(id: string) {
   const last = getEvents(id).findLast((e) => e.kind === 'activity' && !e.hidden);
-  if (last?.kind === 'activity' && last.act === 'archive' && last.text.startsWith('Back to Bots')) bringBackSideChats(id, last.at, true);
+  if (last?.kind === 'activity' && last.backToBots) bringBackSideChats(id, last.at, true);
 }
 
 /** The first message of a task split off for a reminder: the follow-up, where it comes from, and its due time. */
@@ -1053,7 +1053,7 @@ function keptJobsBack(task: Task, now: number): Partial<Task> {
   const set = task.workflow?.jobs ?? [];
   const goalIds = new Set(metrics(task.bot).map((g) => g.id));
   const back = (task.undo?.jobs ?? [])
-    .filter((j) => !set.some((x) => (goalIds.has(j.id) ? x.id === j.id : !goalIds.has(x.id) && normalizeCron(x.cron) === normalizeCron(j.cron))))
+    .filter((j) => (goalIds.has(j.id) ? !set.some((x) => x.id === j.id) : !jobWithCron(task, j.cron)))
     .map((j) => (j.nextRunAt > now ? j : { ...j, nextRunAt: nextCron(j.cron, now, jobZone(task, j)) ?? j.nextRunAt }));
   return { ...(back.length ? { workflow: { jobs: [...set, ...back] } } : {}), undo: undoWith(task, { jobs: undefined }) };
 }
@@ -1939,7 +1939,7 @@ export function register(router: Router) {
             stop(task.id);
             updateTask(task.id, backToBots());
             // The row first: Undo brings back the side chats archived at its time or later (undoBackToBots).
-            activity(task.id, 'archive', 'Back to Bots', { by: byOf(ctx, task.id) });
+            backToBotsRow(task.id, byOf(ctx, task.id));
             archiveSideChats(task);
             return json(res, 200, { ok: true });
           }

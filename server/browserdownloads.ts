@@ -4,6 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { CdpCaller } from './cdpmux.ts';
 import { safeFileName } from './filenames.ts';
+import { DATA_DIR } from './store.ts';
+
+/** Where the server browser saves downloads: one folder per profile below it (in multiplayer the person's id). */
+export const downloadsRoot = () => path.join(DATA_DIR, 'browser', 'downloads');
 
 export type Download = {
   id: string;

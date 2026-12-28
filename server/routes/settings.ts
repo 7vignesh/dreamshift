@@ -97,6 +97,9 @@ const toggle = (key: 'smartOrder' | 'bots' | 'onlyMine' | 'sameTask' | 'quietFyi
   fits: isBool,
   apply: (v) => (typeof v === 'boolean' ? saved(saveSettings({ [key]: v })) : refused(`${key} must be true or false`)),
 });
+/** Each person's own name and the rebrand reveal: the person, never an agent. */
+const NAME_PERSON_ONLY = 'Only the person changes their name on a shared server: ask them to set it in Settings › Profile.';
+const REVEAL_PERSON_ONLY = 'Only the person completes the rebrand reveal.';
 const PERSONAL: Record<string, PersonalSetting> = {
   smartOrder: toggle('smartOrder'), bots: toggle('bots'), onlyMine: toggle('onlyMine'), sameTask: toggle('sameTask'), quietFyi: toggle('quietFyi'), fullContext: toggle('fullContext'),
   // The default folder of new tasks (folderpick.ts); their agents may change it.
@@ -120,6 +123,32 @@ const PERSONAL: Record<string, PersonalSetting> = {
   todoStyle: { fits: isText, apply: (v) => (TODO_STYLES.includes(v as never) ? saved(saveSettings({ todoStyle: todoStyleOf(v) })) : refused('todoStyle must be simple or advanced')) },
   // How long done to-dos stay on the To-dos board (Display › Done; web/issues.ts `doneWindow`).
   doneWindow: { fits: isText, apply: (v) => (DONE_WINDOWS.some((w) => w.id === v) ? saved(saveSettings({ doneWindow: doneWindowOf(v) })) : refused('doneWindow must be 1d, 7d, 14d or all')) },
+  // The UI language (web/i18n.ts), the same one on every app.
+  language: { fits: isText, apply: (v) => (v === 'en' || v === 'de' || v === 'es' || v === 'fr' ? saved(saveSettings({ language: languageOf(v) })) : refused('language must be en, de, es or fr')) },
+  // The person's own name (multiplayer: people.json, `setOwnName`). On a shared server a name is how people see each
+  // other: only the person, never an agent (also not their own). A computer of one person: its agents may set it (the
+  // setup chat saves the name from its card). Every way to the name comes here (saveOwnName).
+  name: {
+    fits: isText,
+    apply: (v, ctx) => {
+      if (isMultiplayer() && byAgent(ctx)) return refused(NAME_PERSON_ONLY, 403);
+      if (isMultiplayer() && !actingPerson(ctx)) return refused('You are not a person of this server.', 403);
+      if (typeof v !== 'string' || !setOwnName(v)) return refused(NAME_RULE);
+      broadcast({ type: 'me', ...(ctx.person ? { person: ctx.person } : {}) });
+      return saved(getSettings());
+    },
+  },
+  // The v0.6.0 rebrand reveal is done (web, desktop, iOS, Android): each person's own, never an agent.
+  brandRevealed: {
+    fits: isBool,
+    apply: (v, ctx) => {
+      if (byAgent(ctx)) return refused(REVEAL_PERSON_ONLY, 403);
+      if (typeof v !== 'boolean') return refused('brandRevealed must be true or false');
+      const s = saveSettings({ brandRevealed: v });
+      broadcast({ type: 'me', ...(ctx.person ? { person: ctx.person } : {}) });
+      return saved(s);
+    },
+  },
   // What agents may do with the person's to-dos (auto, ask (default), off): only the person, never an agent (an agent
   // could otherwise give itself the right).
   agentTodos: {
@@ -131,10 +160,15 @@ const PERSONAL: Record<string, PersonalSetting> = {
   },
 };
 const personalSetting = (key: string): PersonalSetting | undefined => (Object.hasOwn(PERSONAL, key) ? PERSONAL[key] : undefined);
-/** Each person's own name and the rebrand reveal: the person, never an agent (on a shared server a name is how people
- *  see each other). Both routes answer with the same text. */
-const NAME_PERSON_ONLY = 'Only the person changes their name.';
-const REVEAL_PERSON_ONLY = 'Only the person completes the rebrand reveal.';
+/** The person's own name, the same rule on every route (the settings routes, the setup tour's hello step). */
+export const saveOwnName = (name: unknown, ctx: Parameters<typeof ctxPerson>[0]): Saved => PERSONAL.name.apply(name, ctx);
+/** The phone apps' own paths for three of these (POST /api/settings/<path> {field}; mobile.ts allows them): the same
+ *  entry of PERSONAL, answered with that one value. */
+const PHONE_PATHS: Record<string, { field: string; key: 'name' | 'language' | 'brandRevealed' }> = {
+  name: { field: 'name', key: 'name' },
+  language: { field: 'language', key: 'language' },
+  'brand-revealed': { field: 'revealed', key: 'brandRevealed' },
+};
 function personalView(person: string | null) {
   const s = getSettings();
   return { smartOrder: s.smartOrder, bots: s.bots, onlyMine: s.onlyMine, sameTask: s.sameTask, quietFyi: s.quietFyi, fullContext: s.fullContext, agentTodos: s.agentTodos, defaultFolder: s.defaultFolder,
@@ -245,36 +279,21 @@ export function register(router: Router) {
       if (typeof body.on !== 'boolean') return json(res, 400, { error: 'on must be true or false' });
       return json(res, 200, { on: saveSettings({ voice: body.on }).voice });
     }
-    // The UI language from the phone apps (mobile.ts allows it): each person's own, the same one the web uses.
-    if (parts[1] === 'settings' && parts[2] === 'language' && parts.length === 3 && method === 'POST') {
+    // The phone apps' paths for the name, the language and the rebrand reveal: the entries of PERSONAL.
+    if (parts[1] === 'settings' && parts.length === 3 && method === 'POST' && Object.hasOwn(PHONE_PATHS, parts[2])) {
+      const { field, key } = PHONE_PATHS[parts[2]];
       const body = await readBody(req);
-      if (body.language !== 'en' && body.language !== 'de' && body.language !== 'es' && body.language !== 'fr') return json(res, 400, { error: 'language must be en, de, es or fr' });
-      return json(res, 200, { language: saveSettings({ language: languageOf(body.language) }).language });
-    }
-    // Settings › Profile on the phone apps (mobile.ts allows it): the person's own name. Only the person, never an agent
-    // (as in POST /api/settings): on a shared server a name is how people see each other.
-    if (parts[1] === 'settings' && parts[2] === 'name' && parts.length === 3 && method === 'POST') {
-      if (byAgent(ctx)) return json(res, 403, { error: NAME_PERSON_ONLY });
-      if (isMultiplayer() && !actingPerson(ctx)) return json(res, 403, { error: 'You are not a person of this server.' });
-      const body = await readBody(req);
-      if (typeof body.name !== 'string' || !setOwnName(body.name)) return json(res, 400, { error: NAME_RULE });
-      broadcast({ type: 'me', ...(ctx.person ? { person: ctx.person } : {}) });
-      return json(res, 200, { name: getSettings().name });
+      const r = PERSONAL[key].apply(body[field], ctx);
+      if (r.status === 200) return json(res, 200, { [key]: getSettings()[key] });
+      // The entry names its key; this path's body names the field (brandRevealed is `revealed` here).
+      const error = (r.body as { error?: string }).error;
+      return json(res, r.status, field !== key && error ? { error: error.split(key).join(field) } : r.body);
     }
     // Settings › Sessions › "Task names in the app's language" on the phone apps (mobile.ts allows it): each person's own.
     if (parts[1] === 'settings' && parts[2] === 'names-in-app-language' && parts.length === 3 && method === 'POST') {
       const body = await readBody(req);
       if (typeof body.on !== 'boolean') return json(res, 400, { error: 'on must be true or false' });
       return json(res, 200, { on: saveSettings({ namesInAppLanguage: body.on }).namesInAppLanguage });
-    }
-    // v0.6.0 rebrand reveal completion (web, desktop, iOS, Android; mobile.ts allows it): each person's own, never an agent.
-    if (parts[1] === 'settings' && parts[2] === 'brand-revealed' && parts.length === 3 && method === 'POST') {
-      if (byAgent(ctx)) return json(res, 403, { error: REVEAL_PERSON_ONLY });
-      const body = await readBody(req);
-      if (typeof body.revealed !== 'boolean') return json(res, 400, { error: 'revealed must be true or false' });
-      const saved = saveSettings({ brandRevealed: body.revealed });
-      broadcast({ type: 'me', ...(ctx.person ? { person: ctx.person } : {}) });
-      return json(res, 200, { brandRevealed: saved.brandRevealed });
     }
     // The person's favorite models (the model picker's stars): the whole list in their order. The person and their own
     // agents may set it.
@@ -400,10 +419,9 @@ export function register(router: Router) {
           }
           return json(res, 200, { timeZone: tz });
         }
-        // Multiplayer: name and keep awake stay the admin's. The end of the welcome tour is each person's own (their
-        // settings file, the request runs in their scope), so it does not come back on every load.
-        // The tour's end sends the name together with `onboarded`: the name is then ignored, so the end still counts.
-        // The person's own settings the phone changes too (PERSONAL above): one entry for both routes.
+        // Multiplayer: keep awake stays the admin's. The end of the welcome tour is each person's own (their settings
+        // file, the request runs in their scope), so it does not come back on every load.
+        // The person's own settings the phone changes too (PERSONAL above): one entry for every route.
         const only = Object.keys(body).length === 1 ? Object.keys(body)[0] : undefined;
         const setting = only === undefined ? undefined : personalSetting(only);
         if (only !== undefined && setting?.fits(body[only])) {
@@ -429,30 +447,20 @@ export function register(router: Router) {
         if (typeof body.voice === 'boolean' && Object.keys(body).length === 1) return json(res, 200, saveSettings({ voice: body.voice }));
         // Task names in the app's language (firsttitle.ts): each person's own.
         if (typeof body.namesInAppLanguage === 'boolean' && Object.keys(body).length === 1) return json(res, 200, saveSettings({ namesInAppLanguage: body.namesInAppLanguage }));
-        // UI language (web/i18n.ts) is each person's own too.
-        if (typeof body.language === 'string' && Object.keys(body).length === 1) {
-          if (body.language !== 'en' && body.language !== 'de' && body.language !== 'es' && body.language !== 'fr') return json(res, 400, { error: 'language must be en, de, es or fr' });
-          return json(res, 200, saveSettings({ language: languageOf(body.language) }));
-        }
         // How the sidebar lists tasks (one list, groups, own folders): each person's own.
         // Projects and which chat is in which (web/sidesort.ts). Agents may change it like every button of the app: the
         // sibling tools only ever reach chats of the same owner (server/projectcontext.ts), so it widens nothing.
         if (body.sidebar && typeof body.sidebar === 'object' && Object.keys(body).length === 1) return json(res, 200, saveSettings({ sidebar: sidebarOf(body.sidebar) }));
         if (typeof body.workingChip === 'boolean' && Object.keys(body).length === 1) return json(res, 200, saveSettings({ workingChip: body.workingChip }));
-        if (typeof body.brandRevealed === 'boolean' && Object.keys(body).length === 1) {
-          if (byAgent(ctx)) return json(res, 403, { error: REVEAL_PERSON_ONLY });
-          const saved = saveSettings({ brandRevealed: body.brandRevealed });
-          broadcast({ type: 'me', ...(ctx.person ? { person: ctx.person } : {}) });
-          return json(res, 200, saved);
-        }
-        // Multiplayer: the name is each person's own (people.json, `setOwnName`), also with the tour's `onboarded`.
-        // On a shared server a name is how people see each other: never an agent's (also not the person's own agent).
-        if (isMultiplayer() && typeof body.name === 'string' && byAgent(ctx)) return json(res, 403, { error: NAME_PERSON_ONLY });
-        if (isMultiplayer() && typeof body.name === 'string') {
-          if (!actingPerson(ctx)) return json(res, 403, { error: 'You are not a person of this server.' });
-          if (body.name.trim() && !setOwnName(body.name)) return json(res, 400, { error: NAME_RULE });
+        // The name with other keys (the tour's end sends it with `onboarded`): the same entry (PERSONAL.name). An empty
+        // name next to other keys is skipped (the tour sends one when the person typed none); alone it is refused above
+        // (400, NAME_RULE).
+        if (typeof body.name === 'string') {
+          if (body.name.trim()) {
+            const r = PERSONAL.name.apply(body.name, ctx);
+            if (r.status !== 200) return json(res, r.status, r.body);
+          }
           delete body.name;
-          broadcast({ type: 'me', ...(ctx.person ? { person: ctx.person } : {}) });
           if (!Object.keys(body).length) return json(res, 200, getSettings());
         }
         if (!isAdmin(ctx)) {
@@ -464,7 +472,6 @@ export function register(router: Router) {
           return json(res, 200, getSettings());
         }
         const patch: Partial<ReturnType<typeof getSettings>> = {};
-        if (typeof body.name === 'string') patch.name = body.name;
         if (body.onboarded === true) {
           patch.onboardedAt = Date.now();
           if (getSettings().onboardedAt === null) patch.brandRevealed = true;
@@ -474,7 +481,6 @@ export function register(router: Router) {
         if (typeof body.awakeServer === 'boolean') patch.awakeServer = body.awakeServer;
         if (typeof body.awakeComputerUse === 'boolean') patch.awakeComputerUse = body.awakeComputerUse;
         const saved = saveSettings(patch);
-        if (patch.name !== undefined) broadcast({ type: 'me' });
         if (patch.keepAwake !== undefined || patch.awakeServer !== undefined || patch.awakeComputerUse !== undefined) awakeSettingChanged();
         return json(res, 200, saved);
       }

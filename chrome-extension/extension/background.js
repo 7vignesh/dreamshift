@@ -8,7 +8,7 @@
 // A client sees only the tabs it opened (and their popups). The person's other tabs stay invisible to it until the
 // server shares one with it (shareTab, asked for by the agent through Dreamshift's API); unshareTab takes it back.
 import { CONFIG } from './config.js'
-import { bridgeProof, closeReason, isRelay, shouldRetry, validServer } from './shared.js'
+import { bridgeProof, closeReason, isRelay, linkState, shouldRetry, validServer } from './shared.js'
 
 const CLAIM_IDLE_MS = 5 * 60_000
 const PING_MS = 20_000
@@ -204,10 +204,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     return {
       configured: configured(),
       server: cfg.server,
-      // Connected only once the server accepted this Chrome (through the relay: the challenge answered, {authed}); an
-      // open socket the server has not accepted yet is still connecting.
-      connected: !!(ws && ws.readyState === 1 && wsReady),
-      connecting: !!(ws && ws.readyState <= 1 && !wsReady),
+      // Connected only once the server accepted this Chrome (shared.js linkState).
+      ...linkState(ws?.readyState, wsReady),
       error: lastError,
       tabs: tabCount,
       claims: inUse.map((c) => ({ label: c.label || 'An agent', url: c.url || '' })),

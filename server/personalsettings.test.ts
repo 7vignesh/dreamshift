@@ -61,7 +61,7 @@ test('POST /api/settings/personal refuses anything else', async () => {
   assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/personal', {})).status, 400);
   assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/personal', { smartOrder: true, bots: true })).status, 400, 'one at a time');
   assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/personal', { smartOrder: 'yes' })).status, 400);
-  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/personal', { name: 'Kim' })).status, 400, 'only the listed settings');
+  assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/personal', { keepAwake: true })).status, 400, 'only the listed settings');
   assert.equal((await callApi(LOCAL_CTX, 'POST', '/api/settings/personal', { onboarded: true })).status, 400);
 });
 

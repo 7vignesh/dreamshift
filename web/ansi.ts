@@ -11,5 +11,10 @@ const CODES = new RegExp(
   'g',
 );
 
-/** Text without terminal control codes. Carriage returns and line ends stay: each caller treats them its own way. */
-export const stripAnsi = (s: string) => s.replace(CODES, '');
+/** The opening code of a terminal hyperlink (OSC 8) with its target. */
+const LINK = /\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]+)(?:\x07|\x1b\\)/g;
+
+/** Text without terminal control codes. Carriage returns and line ends stay: each caller treats them its own way.
+ *  `links`: a hyperlink's target stays as text, between spaces, in front of the words it is on (a sign-in link
+ *  shown as "Sign in"). */
+export const stripAnsi = (s: string, o: { links?: boolean } = {}) => (o.links ? s.replace(LINK, ' $1 ') : s).replace(CODES, '');

@@ -392,12 +392,17 @@ test('the extension says why it is not connected, and what to do about Local net
   assert.doesNotMatch(ext.fetchFailText(relay, 'granted'), /Allow/, 'allowed already: only the desktop app is left');
   assert.equal(ext.permissionsPage('chrome-extension://abcdefghijklmnopabcdefghijklmnop'), 'chrome://settings/content/siteDetails?site=chrome-extension%3A%2F%2Fabcdefghijklmnopabcdefghijklmnop');
   assert.ok(ext.CONNECT_WAIT_MS >= 10_000);
-  // The confirm page shows Connected only after the service worker confirms the bridge (not after the pair call).
-  const page = fs.readFileSync(path.join(import.meta.dirname, '../chrome-extension/extension/connect.js'), 'utf8');
-  const afterSave = page.slice(page.indexOf('chrome.storage.local.set'));
-  assert.ok(afterSave.indexOf('await verify()') > 0 && !/only\('done'\)/.test(afterSave.slice(0, afterSave.indexOf('await verify()'))));
-  const bg = fs.readFileSync(path.join(import.meta.dirname, '../chrome-extension/extension/background.js'), 'utf8');
-  assert.match(bg, /connected: !!\(ws && ws\.readyState === 1 && wsReady\)/, 'an open socket the server has not accepted is not "connected"');
+  // An open socket the server has not accepted yet is connecting, not connected.
+  assert.deepEqual(ext.linkState(1, false), { connected: false, connecting: true });
+  assert.deepEqual(ext.linkState(1, true), { connected: true, connecting: false });
+  assert.deepEqual(ext.linkState(undefined, false), { connected: false, connecting: false });
+  // The confirm page shows Connected only once the service worker reports this server's bridge accepted.
+  let t = 0;
+  const clock = { wait: 2000, sleep: async (ms: number) => void (t += ms), now: () => t };
+  const replies = (...list: unknown[]) => async () => list.shift() ?? list.at(-1) ?? null;
+  assert.equal(await ext.waitConnected(local, replies({ server: local, connected: false, connecting: true }, { server: local, connected: true }), clock), '');
+  assert.equal(await ext.waitConnected(local, replies({ server: relay, connected: true }), clock), 'unreachable', 'connected to another server');
+  assert.equal(await ext.waitConnected(local, replies({ server: local, connected: false, error: 'unauthorized' }), clock), 'unauthorized', 'a refused key: at once');
 });
 
 test('both official store items can pair and connect; the server is not tied to one of them (#4672)', () => {

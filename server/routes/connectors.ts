@@ -268,12 +268,12 @@ export function register(router: Router) {
     if (parts[0] === 'oauth' && parts[1] === 'google') return googleSignin(ctx, req, res, url);
     // GET /api/connectors/prompt: routes/connectorcatalog.ts (it resolves every id of the person's catalog).
     if (parts[1] === 'connectors') {
+      // Adding, removing, keys, sign-ins and folder rules are the person's own click (removing drops a connector's level
+      // and sealed sign-in): an agent reads here and works with `taskdesk` in its own shell. One person or several alike.
+      if (method !== 'GET' && byAgent(ctx)) return json(res, 403, { error: 'Only the person changes connectors, keys and folder rules here, in Settings › Connectors.' });
       const p = me(ctx);
       if (isMultiplayer()) {
         if (!p) return json(res, 403, { error: 'Forbidden' });
-        // Adding, removing, keys, sign-ins and folder rules are the person's (removing drops a connector's level and
-        // sealed sign-in): an agent reads here and works with `taskdesk` in its own shell.
-        if (method !== 'GET' && byAgent(ctx)) return json(res, 403, { error: 'Only the person changes connectors, keys and folder rules here, in Settings › Connectors.' });
         if (parts.length > 2) return kitRoutes(p, req, res, url, parts, method);
         // The person's folder rules; servers = their registered connectors.
         const servers = async () =>
@@ -285,8 +285,6 @@ export function register(router: Router) {
         }
         return false;
       }
-      // Single user: reading connectors/rules is fine for an agent, changing them is the person's own click.
-      if (method !== 'GET' && byAgent(ctx)) return json(res, 403, { error: 'Only the person changes connectors, keys and folder rules here, in Settings › Connectors.' });
       // Connectors per folder: which MCP servers the sessions in a folder get.
       const servers = DEMO ? DEMO_SERVERS : userServers();
       if (method === 'GET') return json(res, 200, { ...getSettings().mcp, servers });

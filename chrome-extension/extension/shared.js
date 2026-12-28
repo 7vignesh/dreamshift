@@ -129,3 +129,30 @@ export function fetchFailText(server, lna) {
 
 /** How long the confirm page waits for the bridge to connect after pairing before it says what is wrong. */
 export const CONNECT_WAIT_MS = 15_000
+
+/**
+ * The bridge as the popup and the confirm page read it (the service worker's status): connected only once the server
+ * accepted this Chrome (through the relay: the challenge answered); an open socket it has not accepted yet is still
+ * connecting. `readyState` is the WebSocket's, undefined without one.
+ */
+export function linkState(readyState, accepted) {
+  return { connected: readyState === 1 && accepted, connecting: readyState !== undefined && readyState <= 1 && !accepted }
+}
+
+/**
+ * After pairing: waits until `status()` (the service worker's) says the server accepted this Chrome on `server`; ''
+ * then, else the reason: at once for one that is not retried, the last one (or unreachable) when the wait ends. The
+ * pair call only proves the code; the bridge connection is a second way in, which Chrome, the desktop app or the
+ * server can still refuse, so the confirm page shows Connected only on ''.
+ */
+export async function waitConnected(server, status, { wait = CONNECT_WAIT_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
+  const until = now() + wait
+  let s = null
+  while (now() < until) {
+    s = await status()
+    if (s?.connected && s.server === server) return ''
+    if (s?.error && !shouldRetry(s.error)) return s.error
+    await sleep(400)
+  }
+  return s?.error || 'unreachable'
+}

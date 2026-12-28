@@ -15,6 +15,7 @@ import { DATA_DIR, getEvents, getTask, listTasks, onChange } from './store.ts';
 import { isClaude, priceFor, priceIn, priceList, type ModelPrice, type Price } from './prices.ts';
 import { wallOf } from '../web/wallclock.ts';
 import { firstJsonObject } from './modeljson.ts';
+import { HOME_DIRS } from './secretmask.ts';
 
 export type UsageKind = 'task' | 'workflow' | 'subagent' | 'orchestrator' | 'taskdesk' | 'outside';
 export const KINDS: UsageKind[] = ['task', 'workflow', 'subagent', 'orchestrator', 'taskdesk', 'outside'];
@@ -490,7 +491,7 @@ function itemOf(taskId: string): { id: string; title: string; folder: string; fi
   if (!t) return null;
   const first = getEvents(taskId).find((e) => e.kind === 'user');
   const text = first && 'text' in first ? String(first.text) : '';
-  return { id: taskId, title: t.title, folder: t.cwd.replace(/^\/(?:home|Users)\/[^/]+\//, '~/'), first: text.replace(/\s+/g, ' ').slice(0, 400) };
+  return { id: taskId, title: t.title, folder: t.cwd.replace(HOME_DIRS, '~'), first: text.replace(/\s+/g, ' ').slice(0, 400) };
 }
 
 let classifying: Promise<void> | null = null;

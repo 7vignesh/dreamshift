@@ -98,18 +98,19 @@ const lookups = new WeakMap<object, Map<string, ModelPrice | null>>();
 
 function lookup(list: PriceList | null, model: string): ModelPrice | null {
   if (isFree(model)) return FREE;
-  for (const c of candidates(model)) {
+  const names = candidates(model);
+  for (const c of names) {
     const hit = list?.models[c];
     if (hit) return hit;
   }
-  const normalized = model.trim().toLowerCase().replace(/\[1m\]$/, '');
-  if (!isClaude(normalized)) {
+  // The model's own name, as candidates makes it (no [1m], no :variant).
+  const bare = names[0];
+  if (!isClaude(bare)) {
     // An OpenRouter id the list names under its vendor only (`kimi-k3.1-pro` for `moonshotai/kimi-k3.1-pro`).
-    const tail = normalized.replace(/:[\w-]+$/, '');
-    const key = list && !tail.includes('/') ? Object.keys(list.models).find((k) => k.endsWith(`/${tail}`)) : undefined;
+    const key = list && !bare.includes('/') ? Object.keys(list.models).find((k) => k.endsWith(`/${bare}`)) : undefined;
     return key ? list!.models[key] : null;
   }
-  return BUILTIN.find(([re]) => re.test(normalized))?.[1] ?? null;
+  return BUILTIN.find(([re]) => re.test(bare))?.[1] ?? null;
 }
 
 /** The price that applies to one call: the long-prompt price once the prompt reaches its threshold. */

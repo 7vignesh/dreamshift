@@ -162,7 +162,7 @@ export function extractToken(out: string): string | null {
 
 /** The sign-in link in setup-token's output (also inside OSC 8 hyperlinks). */
 export function extractLoginUrl(out: string): string | null {
-  const urls = out.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\r/g, '').match(/https:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g) ?? [];
+  const urls = stripAnsi(out, { links: true }).replace(/\r/g, '').match(/https:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g) ?? [];
   const login = urls.filter((u) => /oauth|authorize/i.test(u));
   return login.length ? login[login.length - 1] : null;
 }

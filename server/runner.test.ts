@@ -1477,13 +1477,19 @@ test('old sessions of the service user start fresh as the owner; uploads are cop
   const other = path.join(data, 'uploads', 'people', 'kim', '2026-11-19');
   fs.mkdirSync(other, { recursive: true });
   fs.writeFileSync(path.join(other, 'theirs.txt'), 'not yours');
+  // Server-browser downloads the same way: only one of the owner's own profile folder.
+  const dl = path.join(data, 'browser', 'downloads', 'sam', 'report.pdf');
+  const dlOther = path.join(data, 'browser', 'downloads', 'kim', 'bank.pdf');
+  for (const f of [dl, dlOther]) fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, 'pdf');
   const task = ownTask('sam');
   store.updateTask(task.id, { sessionId: 'old-session' });
-  await send(task.id, `look at ${path.join(up, 'note.txt')} and ${path.join(other, 'theirs.txt')} please`, 'continue');
+  await send(task.id, `look at ${path.join(up, 'note.txt')} and ${path.join(other, 'theirs.txt')} please, also ${dl} and ${dlOther}`, 'continue');
   const argv = fs.readFileSync(path.join(log, `${unitForTask(task.id)}.args`), 'utf8');
   assert.ok(!argv.includes('old-session'), 'no --resume of a session the owner cannot read');
   assert.equal(fs.readFileSync(path.join(log, 'td-sam', 'tmp', 'taskdesk-uploads', uploadCopyName(path.join(up, 'note.txt'))), 'utf8'), 'secret note');
   assert.ok(!fs.existsSync(path.join(log, 'td-sam', 'tmp', 'taskdesk-uploads', uploadCopyName(path.join(other, 'theirs.txt')))), "another person's upload is not copied");
+  assert.equal(fs.readFileSync(path.join(log, 'td-sam', 'tmp', 'taskdesk-uploads', uploadCopyName(dl)), 'utf8'), 'pdf');
+  assert.ok(!fs.existsSync(path.join(log, 'td-sam', 'tmp', 'taskdesk-uploads', uploadCopyName(dlOther))), "another person's download is not copied");
 });
 
 test('back on Claude from another provider: a new session with a handover, never --resume of that provider\'s session', async () => {
@@ -1607,11 +1613,12 @@ test('keyRefused: another provider refusing its key, not ordinary text or other 
 });
 
 test('removed provider: matched, never a bug report (#1369)', async () => {
-  const { REMOVED_PROVIDER } = await import('./runner.ts');
+  const { removedProvider } = await import('./runner.ts');
   const { notABug } = await import('./bugreport.ts');
-  const error = 'The provider "openrouter" of this task was removed. Pick another model: ⌘K → Change the model of this task.';
-  assert.ok(REMOVED_PROVIDER.test(error));
-  assert.ok(!REMOVED_PROVIDER.test('The place "x" of this task was removed. Pick another one: ⌘K → Run this chat on….'), 'a removed place is another case');
+  const error = 'The provider "openrouter" of this chat was removed. Pick another model: ⌘⇧M (⌘K → Model…).';
+  assert.ok(removedProvider(error));
+  assert.ok(removedProvider(error.replace('chat', 'task')), 'the wording of older chats');
+  assert.ok(!removedProvider('The place "x" of this chat was removed. Pick another one: ⌘K → Run this chat on….'), 'a removed place is another case');
   assert.ok(notABug(error));
   assert.ok(!notABug('The provider "openrouter" of this task failed with code 1.'), 'a real provider crash still reports');
 });
