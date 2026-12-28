@@ -41,6 +41,9 @@ Android (`android/…/Theme.kt`) apps use the same tokens and button kinds. Wher
    `inOverlay(e)` (web/typing.ts). A dialog keeps the app's Esc order (App.tsx): Radix does not close it by itself.
    A key the input method is composing with never reaches a handler (`guardComposing`, web/typing.ts): a new
    handler needs no `isComposing` check of its own.
+   A key typed into a field (a search, the terminal, an editable text, an embedded page) is text: a page's single-key
+   shortcuts go through `useKeys` (web/Team.tsx), which hands them only Esc while typing (`fieldKey`), and any other
+   window handler asks `isTyping(e)` (web/typing.ts), never its own tag-name check.
 3. **Short text.** A group shows its title and at most one short line. Longer help goes behind an ⓘ (`InfoTip` in
    `web/ui.tsx`); `SetGroup`'s `note` does this by itself when the note is longer than one line.
    The iPhone app does not use an ⓘ: its settings keep the full footer text (iOS convention).

@@ -11,6 +11,7 @@ import { Button, StatusMark } from './ui/parts.tsx';
 import { Shimmer } from './components/ui/shimmer.tsx';
 import { TourMore } from './TourChoice.tsx';
 import { serverText, t, useT } from './i18n.ts';
+import { isTyping } from './typing.ts';
 
 /** `only`: just these items (the model step installs Claude Code alone). `onStatus`: every status, for the tour.
  *  `onReady`: once, when the items shown turn ready (never again on every poll).
@@ -70,7 +71,7 @@ export function InstallList({ only, onStatus, onReady, autoStart = false, enterS
   // I installs, as the button (R retries after a failure; Enter too with `enterStarts`); the tour's own keys do the rest.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       const k = e.key.toLowerCase();
       if (k === extraKey && !e.shiftKey && extra && ready && shown && !shown.running) {
         e.preventDefault();

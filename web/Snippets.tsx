@@ -6,7 +6,7 @@
 // - SaveSnippet: "Save as snippet" from a compose (a small dialog: the name).
 // - SnippetsPage (#/inbox/snippets): make, change and delete them.
 // ⌘K's Insert snippet goes to the compose the person typed in last (`activeBox`).
-import { escUsed } from "./typing.ts";
+import { escUsed, isTyping } from "./typing.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.ts";
@@ -413,7 +413,7 @@ export function SnippetsPage({ onBack, flash }: { onBack: () => void; flash: (m:
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector(".scrim")) return;
-      const typing = !!(document.activeElement as HTMLElement | null)?.closest("input, textarea, select, [contenteditable=true]");
+      const typing = isTyping(e);
       if (edit) {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) return e.preventDefault(), save();
         if (e.key === "Escape") return escUsed(e), setEdit(null);

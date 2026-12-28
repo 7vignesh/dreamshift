@@ -12,6 +12,7 @@ import { demoTasks, onDemoChange } from './demomode.ts';
 import { OPEN_TASK_EVENT, PRACTICE_BOT_ID, PRACTICE_NAV_EVENT, type PracticeTarget } from './demolink.ts';
 import { coachFor, coachSpot, PRACTICE_MESSAGE, STEPS, type PracticeEnd } from './practice.ts';
 import demoData from './demo.json' with { type: 'json' };
+import { isTyping } from './typing.ts';
 
 type Stage = 'chats' | 'bots' | 'todos' | 'shortcuts';
 
@@ -24,10 +25,7 @@ function tell(end: PracticeEnd) {
   if (window.parent !== window) window.parent.postMessage({ type: PRACTICE_MESSAGE, end }, location.origin);
 }
 
-const typingNow = () => {
-  const a = document.activeElement as HTMLElement | null;
-  return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
-};
+const typingNow = () => isTyping();
 
 /** The coach card steps aside while a dialog of the demo is open (Remind me at 1024x768 sat under it): its place from
  *  `coachSpot`, looked at again whenever the page changes or the window resizes. */

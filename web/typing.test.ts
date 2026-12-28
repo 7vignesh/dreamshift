@@ -30,7 +30,7 @@ class El {
 (globalThis as any).Element = El;
 const doc = { activeElement: null as El | null, querySelector: () => null };
 (globalThis as any).document = doc;
-const { escUsed, guardComposing, inField, inOverlay, isTyping, isWebKit, ownEsc } = await import('./typing.ts');
+const { escUsed, fieldKey, guardComposing, inField, inOverlay, isTyping, isWebKit, ownEsc } = await import('./typing.ts');
 
 const body = new El('BODY');
 const key = (target: El) => ({ target }) as unknown as Event;
@@ -64,6 +64,16 @@ test('a key on the page with nothing focused is a shortcut', () => {
   doc.activeElement = body;
   assert.equal(isTyping(key(body)), false);
   assert.equal(isTyping(key(new El('INPUT', body))), true);
+});
+
+test('a page shortcut leaves every key but Esc to the field being typed in (search, terminal), and has them all elsewhere', () => {
+  const press = (k: string, target: El) => fieldKey({ key: k, target } as unknown as KeyboardEvent);
+  doc.activeElement = body;
+  for (const field of [new El('INPUT', body), new El('SPAN', new El('DIV', body, 'xterm'))]) {
+    for (const k of ['2', 'n', 'Backspace', 'Enter']) assert.equal(press(k, field), true, k);
+    assert.equal(press('Escape', field), false);
+  }
+  for (const k of ['2', 'n', 'Escape']) assert.equal(press(k, body), false, k);
 });
 
 test('a key inside an open dropdown, menu or popover belongs to it, not to the page keys', () => {

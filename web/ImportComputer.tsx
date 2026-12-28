@@ -18,7 +18,7 @@ import { Notice, Badge, Select, Kbd, SkeletonRows } from "./ui.tsx";
 import { Checkbox } from "./components/ui/checkbox.tsx";
 import { Label } from "./components/ui/label.tsx";
 import { useT } from "./i18n.ts";
-import { inOverlay } from "./typing.ts";
+import { isTyping } from "./typing.ts";
 
 export type ImportOpen = "accounts" | "github" | "passwords" | "mac";
 export type ImportControls = { ticked: number; busy: boolean; reading: boolean; unread: boolean; failed: boolean; results: ImportResult[] | null; run: () => void; scan: () => void };
@@ -137,7 +137,7 @@ export function ImportComputer({
   // The keys, as one function: the tour calls it, else a window listener does.
   const onKey = useRef<(e: KeyboardEvent) => boolean>(() => false);
   onKey.current = (e: KeyboardEvent) => {
-    if ((e.target instanceof Element && e.target.closest("input, textarea, select")) || inOverlay(e)) return false;
+    if (isTyping(e)) return false;
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !onControls) {
       // After an import ⌘↵ is Done, never the same import again.
       if (results) onDone?.();

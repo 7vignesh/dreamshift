@@ -3,7 +3,7 @@
 // "Sending… Undo (Z)" toast with its countdown, the Send later picker (⌘⇧↵), the "Remind me" control (⇧H, ⌘⇧H while
 // typing), a conversation's "Scheduled for …" line, the Scheduled view and the undo window's row in Settings.
 // The rules are pure in sendlater.ts. Styles: css/inbox-send.css.
-import { escUsed } from "./typing.ts";
+import { escUsed, isTyping } from "./typing.ts";
 import { ariaKeys } from "./keys.ts";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -506,7 +506,7 @@ export function ScheduledView({ sources, threads, onOpen, flash, badge }: { sour
   );
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector(".scrim") || /^(INPUT|TEXTAREA)$/.test((document.activeElement as HTMLElement | null)?.tagName ?? "")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector(".scrim") || isTyping(e)) return;
       const take = () => (e.preventDefault(), e.stopPropagation());
       const it = rows[sel];
       if (e.key === "j" || e.key === "ArrowDown") return take(), setCur(Math.min(rows.length - 1, sel + 1));

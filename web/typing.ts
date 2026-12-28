@@ -50,6 +50,12 @@ export function isTyping(e?: Event | null): boolean {
   return inField(e?.target) || (typeof document !== "undefined" && inField(document.activeElement)) || inOverlay(e);
 }
 
+/** Whether a page's shortcut leaves this key to the field being typed in: every key but Esc while typing. Esc still
+ *  reaches the page, which then leaves the field (blur) or closes. `useKeys` (web/Team.tsx) asks this for every page. */
+export function fieldKey(e: KeyboardEvent): boolean {
+  return e.key !== "Escape" && isTyping(e);
+}
+
 // The terminal reads the keys of a composition itself (xterm.js).
 const OWN_COMPOSING = ".term, .xterm";
 

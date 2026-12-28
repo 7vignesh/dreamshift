@@ -16,7 +16,7 @@ import { TourChoice } from './TourChoice.tsx';
 import { useT } from './i18n.ts';
 import type { Foot } from './SetupShell.tsx';
 import { ENGINE_LABEL, ago, batches, enginesFound, folderName, grouped, picksOf, rowsOf } from './sessionpick.ts';
-import { escUsed } from './typing.ts';
+import { escUsed, isTyping } from './typing.ts';
 
 type Choice = 'all' | 'pick' | 'none';
 
@@ -145,7 +145,7 @@ export function ImportSessions({ tour = false, initialSources, onDone, onSkip, o
     }
     const h = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (isTyping(e)) return;
       if (!box.current?.contains(el)) return;
       if (onKey(e)) {
         e.preventDefault();

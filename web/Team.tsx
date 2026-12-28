@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, type AddFlow, type TeamAccount } from './api.ts';
 import { I } from './icons.tsx';
 import { firstChar, getMe, initial, myId, personAvatar, personColor, personName } from './team.ts';
-import { isTyping, inOverlay, escUsed } from './typing.ts';
+import { fieldKey, isTyping, inOverlay, escUsed } from './typing.ts';
 import { StepNumber, Notice, Chip, Button, Kbd, Select, Shimmer } from "./ui.tsx";
 import { Input } from "./components/ui/input.tsx";
 import { Checkbox } from "./components/ui/checkbox.tsx";
@@ -37,12 +37,13 @@ export function Avatar({ person, size = 18, title, name }: { person: string | nu
   );
 }
 
+/** A page's single-key shortcuts. A key typed into a field never reaches `handler`, only Esc does (`fieldKey`). */
 export function useKeys(handler: (e: KeyboardEvent) => boolean) {
   const ref = useRef(handler);
   ref.current = handler;
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || keyAway() || inOverlay(e)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || keyAway() || inOverlay(e) || fieldKey(e)) return;
       if (ref.current(e)) {
         e.preventDefault();
         e.stopImmediatePropagation();
