@@ -19,6 +19,8 @@ private typealias Obj = MutableMap<String, Any?>
  * comes back with a done card, like an agent would.
  */
 object Demo {
+    /** A colour as the server takes it. */
+    private val COLOR = Regex("#[0-9a-fA-F]{6}")
     const val HOST = "demo.taskdesk.invalid"
     private const val S = "/home/alice/Source/"
     /** How long the demo agent takes to answer a question on a card (tests set 0). */
@@ -104,6 +106,7 @@ object Demo {
         val issues = mutableListOf<Obj>()
         val issueGroups = mutableListOf<Obj>()
         val issueLabels = mutableListOf<Obj>()
+        val removedIssues = mutableMapOf<String, Obj>()
         /** The next number per issue key prefix (the highest key of the samples, then counted up). */
         val issueSeq = mutableMapOf("I" to 0)
         val groups = mutableListOf<Obj>()
@@ -432,7 +435,7 @@ object Demo {
             url.startsWith("/api/voice") || url.startsWith("/api/dictate") -> throw dev.taskdesk.mobile.api.ApiException(400, tr("Voice is off in the demo."))
             p.getOrNull(1) == "todos" && p.getOrNull(2) == "groups" -> {
                 if (method == "DELETE") { s.groups.removeAll { it["id"] == p.getOrNull(3) }; s.todos.filter { it["group"] == p.getOrNull(3) }.forEach { it["group"] = null }; return OK }
-                val g: Obj = mutableMapOf("id" to "g${++s.n}", "name" to (b["name"] as? String).orEmpty(), "color" to "#9f7aea")
+                val g: Obj = mutableMapOf("id" to "g${++s.n}", "name" to IssueRules.cleanName(b["name"] as? String, 40).orEmpty(), "color" to "#9f7aea") // i18n-ignore
                 s.groups.add(g)
                 return encode(g)
             }
@@ -454,6 +457,85 @@ object Demo {
                     "group" to g?.get("id"), "creator" to s.person, "order" to -(s.issues.size.toDouble()), "at" to now, "updatedAt" to now)
                 s.issues.add(0, i)
                 return encode(i)
+            }
+            url == "/api/issues/labels" -> {
+                val n = IssueRules.cleanName(b["name"] as? String, 30) ?: throw dev.taskdesk.mobile.api.ApiException(400, tr("A label needs a name."))
+                // The server's rule (server/issues.ts setLabel): a rename onto a label there already merges into that one,
+                // with its own spelling, and a to-do keeps it once.
+                fun same(a: Any?, c: Any?) = (a as? String).equals(c as? String, true)
+                val was = (b["was"] as? String)?.let { w -> s.issueLabels.firstOrNull { same(it["name"], w) } }
+                var l = s.issueLabels.firstOrNull { same(it["name"], n) } ?: was
+                if (was != null && was["name"] != n) {
+                    val old = was["name"]
+                    val next = if (l != null && l !== was) l["name"] as String else n
+                    for (i in s.issues) {
+                        val labels = (i["labels"] as? List<*>).orEmpty()
+                        if (labels.any { same(it, old) }) i["labels"] = labels.map { if (same(it, old) || same(it, next)) next else it }.distinct()
+                    }
+                    if (l === was) was["name"] = n else s.issueLabels.remove(was)
+                }
+                if (l == null) l = mutableMapOf<String, Any?>("name" to n, "color" to IssueRules.nextColor(s.issueLabels.mapNotNull { it["color"] as? String })).also { s.issueLabels.add(it) }
+                (b["color"] as? String)?.takeIf { COLOR.matches(it) }?.let { l["color"] = it.lowercase() }
+                return encode(l)
+            }
+            url.startsWith("/api/issues/labels/") && method == "DELETE" -> {
+                val name = java.net.URLDecoder.decode(p.getOrNull(3).orEmpty(), "UTF-8")
+                s.issueLabels.removeAll { (it["name"] as? String).equals(name, true) }
+                for (i in s.issues) i["labels"] = (i["labels"] as? List<*>).orEmpty().filterNot { (it as? String).equals(name, true) }
+                return OK
+            }
+            url == "/api/issues/groups" -> {
+                val n = IssueRules.cleanName(b["name"] as? String, 40) ?: throw dev.taskdesk.mobile.api.ApiException(400, tr("A group needs a name."))
+                s.issueGroups.firstOrNull { (it["name"] as? String).equals(n, true) }?.let { return encode(it) }
+                // The server's rule (server/issues.ts addGroupTo): a typed key when it is free and valid, else one from the name.
+                val taken = s.issueGroups.mapNotNull { it["key"] as? String }
+                val typed = (b["key"] as? String)?.uppercase().orEmpty()
+                val key = if (IssueRules.isGroupKey(typed) && typed !in taken) typed else IssueRules.groupKeyFor(n, taken)
+                val color = (b["color"] as? String)?.takeIf { COLOR.matches(it) }?.lowercase() ?: IssueRules.nextColor(s.issueGroups.mapNotNull { it["color"] as? String })
+                val g: Obj = mutableMapOf("id" to "ig${++s.n}", "name" to n, "color" to color, "key" to key, "owner" to s.person, "shared" to (b["shared"] != false)) // i18n-ignore
+                s.issueGroups.add(g)
+                return encode(g)
+            }
+            url.startsWith("/api/issues/groups/") && method == "POST" -> {
+                val g = s.issueGroups.firstOrNull { it["id"] == p.getOrNull(3) } ?: throw dev.taskdesk.mobile.api.ApiException(404, tr("Not in the demo"))
+                // The server's answers (server/issues.ts updateGroup), also when it refuses.
+                fun refuse(why: String): Nothing = throw dev.taskdesk.mobile.api.ApiException(400, why)
+                if ("name" in b) {
+                    val n = IssueRules.cleanName(b["name"] as? String, 40) ?: refuse(tr("A group needs a name."))
+                    if (s.issueGroups.any { it !== g && (it["name"] as? String).equals(n, true) }) refuse(tr("There is a group \"{name}\" already.", "name" to n))
+                    g["name"] = n
+                }
+                (b["color"] as? String)?.takeIf { COLOR.matches(it) }?.let { g["color"] = it.lowercase() }
+                (b["shared"] as? Boolean)?.let { g["shared"] = it }
+                (b["key"] as? String)?.trim()?.uppercase()?.takeIf { it != g["key"] }?.let { k ->
+                    if (!IssueRules.isGroupKey(k)) refuse(tr("A key is 1 to 6 capital letters or digits, starting with a letter (e.g. TD)."))
+                    if (s.issueGroups.any { it !== g && it["key"] == k } || s.issues.any { it["group"] != g["id"] && (it["key"] as? String).orEmpty().startsWith("$k-") }) refuse(tr("The key {key} is taken.", "key" to k))
+                    s.issues.filter { it["group"] == g["id"] }.forEach { i ->
+                        (i["key"] as? String)?.substringAfterLast('-')?.let { num -> i["key"] = "$k-$num" }
+                    }
+                    g["key"] = k
+                }
+                return encode(g)
+            }
+            url.startsWith("/api/issues/groups/") && method == "DELETE" -> {
+                s.issueGroups.removeAll { it["id"] == p.getOrNull(3) }
+                s.issues.filter { it["group"] == p.getOrNull(3) }.forEach { it["group"] = null }
+                return OK
+            }
+            url == "/api/issues/restore" -> {
+                val id = ((b["issue"] as? Map<*, *>)?.get("id") ?: b["id"]) as? String
+                val i = id?.let { s.removedIssues.remove(it) } ?: throw dev.taskdesk.mobile.api.ApiException(404, tr("No such issue."))
+                if (s.issueGroups.none { it["id"] == i["group"] }) i["group"] = null
+                i["updatedAt"] = now
+                s.issues.add(i)
+                return encode(i)
+            }
+            url.startsWith("/api/issues/") && method == "DELETE" -> {
+                val id = url.removePrefix("/api/issues/")
+                val i = s.issues.firstOrNull { it["id"] == id || it["key"] == id } ?: throw dev.taskdesk.mobile.api.ApiException(404, tr("No such issue."))
+                s.issues.remove(i)
+                s.removedIssues[i["id"] as String] = i
+                return OK
             }
             p.getOrNull(1) == "issues" && p.size == 3 -> {
                 val i = s.issues.firstOrNull { it["id"] == p[2] || it["key"] == p[2] } ?: throw dev.taskdesk.mobile.api.ApiException(404, tr("No such issue."))

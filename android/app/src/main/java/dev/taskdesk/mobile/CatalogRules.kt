@@ -56,9 +56,11 @@ object CatalogRules {
     /** The account name as Connect takes it (the server does the same): accents off ("Büro" → buro), letters like đ and ł
      *  spelled out, lower case, other characters as dashes. */
     fun accountName(s: String): String =
-        Normalizer.normalize(s.trim(), Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
-            .map { SPELL[it] ?: it.toString() }.joinToString("")
-            .replace(Regex("[^a-z0-9-]+"), "-").trim('-').take(40)
+        asciiLower(s.trim()).replace(Regex("[^a-z0-9-]+"), "-").trim('-').take(40)
+    /** Lower case with accents off and letters like ø, ł, ß spelled in ASCII (kit/lib/letters.mjs `asciiFold`, then
+     *  lower case); every other character stays. The account name and a to-do group's key (IssueRules.groupKeyFor). */
+    fun asciiLower(s: String): String =
+        Normalizer.normalize(s, Normalizer.Form.NFKD).replace(MARKS, "").lowercase().map { SPELL[it] ?: it.toString() }.joinToString("")
     private val MARKS = Regex("\\p{M}+")
     /** Letters NFKD does not split, as kit/lib/letters.mjs spells them. */
     private val SPELL = mapOf(

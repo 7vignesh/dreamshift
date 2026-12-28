@@ -35,8 +35,11 @@ export function duplicateLabel(labels: { name: string }[], name: string, before?
   return labels.some((l) => l !== before && l.name.toLowerCase() === key);
 }
 
+/** A group's key as a person may type it: 1 to 6 capital letters or digits, a letter first (TD, WEB2). */
+export const isGroupKey = (k: string) => /^[A-Z][A-Z0-9]{0,5}$/.test(k);
+
 /** A short key for a group's issues: initials of several words ("Side project" → SP), else the first letters
- *  ("Dreamshift" → TAS), made unique against `taken` with a digit. ø, ł, ß and the like are spelled out ("Łódź" → LOD). */
+ *  ("Dreamshift" → DRE), made unique against `taken` with a digit. ø, ł, ß and the like are spelled out ("Łódź" → LOD). */
 export function groupKeyFor(name: string, taken: string[]): string {
   const words = asciiFold(name).replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
   let base = words.length > 1 ? words.map((w) => w[0]).join('').slice(0, 4) : (words[0] ?? 'G').slice(0, 3);

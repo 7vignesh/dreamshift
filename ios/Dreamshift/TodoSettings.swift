@@ -93,7 +93,7 @@ enum TodoImportWords {
         if name.hasPrefix("logo-") { Image(name).resizable().scaledToFit().frame(width: 22, height: 22).foregroundStyle(Palette.ink) } else { Image(systemName: name) }
     }
     /// The web's group colours (web/todos.ts GROUP_COLORS).
-    static let colors = ["#2563eb", "#16a34a", "#d97706", "#9333ea", "#dc2626", "#0891b2", "#db2777", "#65a30d"] // i18n-ignore: colours
+    static let colors = IssueRules.groupColors
 
     /// What one run did, in one line (the toast).
     static func text(from: String, _ r: TodoImportResult) -> String {

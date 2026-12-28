@@ -407,12 +407,17 @@ enum CatalogRules {
         "ı": "i", "ə": "a", "ø": "o", "æ": "ae", "œ": "oe", "ł": "l", "đ": "d", "ð": "d", "þ": "th", "ß": "ss",
         "ħ": "h", "ŧ": "t",
     ]
+    /// Lower case with accents off and letters like ø, ł, ß spelled in ASCII (kit/lib/letters.mjs `asciiFold`, then lower
+    /// case); every other character stays. The account name and a to-do group's key (`IssueRules.groupKeyFor`).
+    static func asciiLower(_ s: String) -> String {
+        let split = s.decomposedStringWithCompatibilityMapping
+        let bare = String(String.UnicodeScalarView(split.unicodeScalars.filter { !CharacterSet.nonBaseCharacters.contains($0) }))
+        return bare.lowercased().unicodeScalars.map { spell[$0] ?? String($0) }.joined()
+    }
     /// The account name as Connect takes it (the server does the same): accents off ("Büro" → buro), letters like đ and
     /// ł spelled out, lower case, other characters as dashes.
     static func accountName(_ s: String) -> String {
-        let split = s.trimmingCharacters(in: .whitespacesAndNewlines).decomposedStringWithCompatibilityMapping
-        let bare = String(String.UnicodeScalarView(split.unicodeScalars.filter { !CharacterSet.nonBaseCharacters.contains($0) }))
-        let plain = bare.lowercased().unicodeScalars.map { spell[$0] ?? String($0) }.joined()
+        let plain = asciiLower(s.trimmingCharacters(in: .whitespacesAndNewlines))
         var out = ""
         var dash = false
         for ch in plain.unicodeScalars {

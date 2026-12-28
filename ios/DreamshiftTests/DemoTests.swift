@@ -153,4 +153,35 @@ final class DemoTests: XCTestCase {
         XCTAssertFalse(try JSONDecoder().decode([TaskItem].self, from: data).isEmpty)
         XCTAssertTrue(Demo.pairing.isDemo)
     }
+
+    func testTodoTagsGroupsAndDeleteWorkLikeTheServer() throws {
+        func issues() throws -> IssueList { try JSONDecoder().decode(IssueList.self, from: get("/api/issues")) }
+        func postData(_ path: String, _ body: [String: Any]) throws -> Data {
+            try Demo.handle(path: path, method: "POST", body: try JSONSerialization.data(withJSONObject: body))
+        }
+        let tag = try JSONDecoder().decode(IssueLabel.self, from: postData("/api/issues/labels", ["name": "Release  notes "]))
+        XCTAssertEqual(tag.name, "Release notes")
+        XCTAssertEqual(try JSONDecoder().decode(IssueLabel.self, from: postData("/api/issues/labels", ["name": "release notes"])), tag)
+        try post("/api/issues/labels", ["name": "Letters"])
+        try post("/api/issues/labels", ["name": "letters", "was": "post"])
+        // Onto a tag there already: its own spelling, once.
+        XCTAssertEqual(try issues().issues.first { $0.id == "i-CO-9" }?.labels.filter { $0.lowercased() == "letters" }, ["Letters"])
+        _ = try Demo.handle(path: "/api/issues/labels/in%20person", method: "DELETE", body: nil)
+        XCTAssertTrue(try issues().issues.allSatisfy { !$0.labels.contains("in person") })
+
+        let g = try JSONDecoder().decode(IssueGroup.self, from: postData("/api/issues/groups", ["name": "Side  project"]))
+        XCTAssertEqual(g.key, "SP")
+        XCTAssertEqual(try JSONDecoder().decode(IssueGroup.self, from: postData("/api/issues/groups", ["name": "side project"])).id, g.id)
+        let renamed = try JSONDecoder().decode(IssueGroup.self, from: postData("/api/issues/groups/\(g.id)", ["name": "Side  quests", "color": "#123456"]))
+        XCTAssertEqual(renamed.name, "Side quests")
+        XCTAssertEqual(renamed.color, "#123456")
+        XCTAssertEqual(try JSONDecoder().decode(IssueGroup.self, from: postData("/api/issues/groups", ["name": "Apis"])).key, "API2")
+        _ = try Demo.handle(path: "/api/issues/groups/ig2", method: "DELETE", body: nil)
+        XCTAssertTrue(try issues().issues.allSatisfy { $0.group != "ig2" })
+
+        _ = try Demo.handle(path: "/api/issues/i-CO-12", method: "DELETE", body: nil)
+        XCTAssertTrue(try issues().issues.allSatisfy { $0.id != "i-CO-12" })
+        try post("/api/issues/restore", ["issue": ["id": "i-CO-12"]])
+        XCTAssertTrue(try issues().issues.contains { $0.id == "i-CO-12" })
+    }
 }

@@ -297,3 +297,20 @@ test('S cycles a to-do through all six statuses, including Won\'t do, and wraps 
   const { ISSUE_STATUSES, nextStatus } = await import('./issues.ts');
   assert.deepEqual(ISSUE_STATUSES.map(nextStatus), ['todo', 'progress', 'review', 'done', 'canceled', 'backlog']);
 });
+
+test('a group key and label and group names: the shared cases (web/issues.cases.json, also run by the phone apps)', async () => {
+  const { cleanLabel, groupKeyFor, isGroupKey } = await import('./issues.ts');
+  const { cleanGroupName, GROUP_COLORS, nextColor } = await import('./todos.ts');
+  const { readFileSync } = await import('node:fs');
+  const c = JSON.parse(readFileSync(new URL('./issues.cases.json', import.meta.url), 'utf8')) as {
+    groupKeys: { cases: { name: string; taken: string[]; key: string }[] };
+    cleanNames: { cases: { kind: 'label' | 'group'; text: string; name: string | null }[] };
+    groupKeyChecks: { keys: Record<string, boolean> };
+    nextColors: { colors: string[]; cases: { used: string[]; color: string }[] };
+  };
+  for (const k of c.groupKeys.cases) assert.equal(groupKeyFor(k.name, k.taken), k.key, k.name);
+  for (const n of c.cleanNames.cases) assert.equal((n.kind === 'label' ? cleanLabel : cleanGroupName)(n.text), n.name, JSON.stringify(n.text));
+  for (const [k, valid] of Object.entries(c.groupKeyChecks.keys)) assert.equal(isGroupKey(k), valid, k);
+  assert.deepEqual(GROUP_COLORS, c.nextColors.colors);
+  for (const x of c.nextColors.cases) assert.equal(nextColor(x.used), x.color, String(x.used.length));
+});

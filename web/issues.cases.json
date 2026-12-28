@@ -1,5 +1,5 @@
 {
-  "about": "The To-dos page's Display rules (web/issues.ts orderSorter, groupIssues, doneLast, recentEnough, visibleGroupIds) the blockers (blockState, waitsFor, canceledBlockers, makesLoop, blockerChoices) and the board's lanes (boardLaneIds, peopleLaneName), run by web/issues.test.ts, Android IssueRulesTest and iOS IssueRulesTests. Change them together.",
+  "about": "The To-dos page's Display rules (web/issues.ts orderSorter, groupIssues, doneLast, recentEnough, visibleGroupIds) the blockers (blockState, waitsFor, canceledBlockers, makesLoop, blockerChoices) and the board's lanes (boardLaneIds, peopleLaneName), a new group's key and the names of labels and groups (groupKeyFor, isGroupKey, cleanLabel, cleanGroupName, nextColor), run by web/issues.test.ts, Android IssueRulesTest and iOS IssueRulesTests. Change them together.",
   "rows": [
     { "n": "a", "priority": 2, "order": 2, "at": 10, "updatedAt": 50, "due": "2026-12-20", "text": "banana", "status": "todo", "labels": ["bug", "ios"], "assignee": "me", "group": "g1" },
     { "n": "b", "priority": 2, "order": 3, "at": 30, "updatedAt": 20, "due": "2026-12-12", "text": "Apple", "status": "progress", "labels": ["Bug"], "assignee": "agent", "group": "g1" },
@@ -117,5 +117,52 @@
       { "id": "d", "set": ["b", "c"], "loop": false }
     ],
     "choices": { "b": ["d", "f", "g"], "d": ["b", "e", "f", "g", "h", "i"] }
+  },
+  "groupKeys": {
+    "about": "A new group's key from its name (web/issues.ts groupKeyFor; the server and the demo on every app use it): initials of several words (at most 4), else the first 3 letters, accents off and letters like ø, ł, þ, æ spelled out, a letter first (else G before it), I alone is IS, a digit makes it unique against the keys taken.",
+    "cases": [
+      {"name": "Side project", "taken": [], "key": "SP"},
+      {"name": "Dreamshift", "taken": [], "key": "DRE"},
+      {"name": "Dreamshift", "taken": ["DRE", "DRE2"], "key": "DRE3"},
+      {"name": "Łódź", "taken": [], "key": "LOD"},
+      {"name": "Ørsted", "taken": [], "key": "ORS"},
+      {"name": "Þór and Ægir", "taken": [], "key": "TAA"},
+      {"name": "Ægir", "taken": [], "key": "AEG"},
+      {"name": "Büro", "taken": [], "key": "BUR"},
+      {"name": "2026 plans", "taken": [], "key": "G2P"},
+      {"name": "I", "taken": [], "key": "IS"},
+      {"name": "!!!", "taken": [], "key": "G"},
+      {"name": "Ab-cd ef gh ij", "taken": [], "key": "ACEG"},
+      {"name": "sales_ops", "taken": [], "key": "SO"},
+      {"name": "Apis", "taken": ["API"], "key": "API2"}
+    ]
+  },
+  "cleanNames": {
+    "about": "A label's name (cleanLabel, at most 30) and a group's (cleanGroupName, at most 40): one line, spaces folded, trimmed, never half an emoji; nothing left is no name (null).",
+    "cases": [
+      {"kind": "label", "text": "  Release \t notes\n ", "name": "Release notes"},
+      {"kind": "label", "text": "   ", "name": null},
+      {"kind": "label", "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀", "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      {"kind": "group", "text": "Side   project", "name": "Side project"},
+      {"kind": "group", "text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb🙂x", "name": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+      {"kind": "label", "text": "a\u2028b", "name": "a b"},
+      {"kind": "label", "text": "a\u00a0\u00a0b", "name": "a b"},
+      {"kind": "group", "text": "\ufeffx\u3000", "name": "x"},
+      {"kind": "group", "text": "a\u0085b", "name": "a\u0085b"}
+    ]
+  },
+  "groupKeyChecks": {
+    "about": "A key a person types for a group (web/issues.ts isGroupKey): 1 to 6 capital letters or digits, a letter first.",
+    "keys": { "A": true, "AB12": true, "TD": true, "1AB": false, "ABCDEFG": false, "ab": false, "A-B": false, "": false }
+  },
+  "nextColors": {
+    "about": "A new group's or tag's colour (web/todos.ts nextColor): the first of GROUP_COLORS not in use, else by how many are in use.",
+    "colors": ["#2563eb", "#16a34a", "#d97706", "#9333ea", "#dc2626", "#0891b2", "#db2777", "#65a30d"],
+    "cases": [
+      { "used": [], "color": "#2563eb" },
+      { "used": ["#2563eb", "#16a34a"], "color": "#d97706" },
+      { "used": ["#2563eb", "#16a34a", "#d97706", "#9333ea", "#dc2626", "#0891b2", "#db2777", "#65a30d"], "color": "#2563eb" },
+      { "used": ["#2563eb", "#16a34a", "#d97706", "#9333ea", "#dc2626", "#0891b2", "#db2777", "#65a30d", "#2563eb"], "color": "#16a34a" }
+    ]
   }
 }

@@ -1,6 +1,8 @@
 package dev.taskdesk.mobile
 
 import dev.taskdesk.mobile.api.ChatEvent
+import dev.taskdesk.mobile.api.IssueGroup
+import dev.taskdesk.mobile.api.IssueLabel
 import dev.taskdesk.mobile.api.IssueList
 import dev.taskdesk.mobile.api.TaskItem
 import dev.taskdesk.mobile.api.TodosPage
@@ -165,6 +167,35 @@ class DemoTest {
         assertEquals("Write the release notes", tasks().first().title)
         assertFalse(Pairing.demo.baseUrl.isEmpty())
         assertTrue(Pairing.demo.isDemo)
+    }
+
+    @Test fun todoTagsGroupsAndDeleteWorkLikeTheServer() {
+        fun issues() = json.decodeFromString(IssueList.serializer(), Demo.handle("/api/issues", "GET", null))
+        // Tags: the name is cleaned like the server's, the same name again is the same tag, a rename moves it on the to-dos.
+        val tag = json.decodeFromString(IssueLabel.serializer(), Demo.handle("/api/issues/labels", "POST", """{"name":"Release  notes "}"""))
+        assertEquals("Release notes", tag.name)
+        assertEquals(tag, json.decodeFromString(IssueLabel.serializer(), Demo.handle("/api/issues/labels", "POST", """{"name":"release notes"}""")))
+        Demo.handle("/api/issues/labels", "POST", """{"name":"Letters"}""")
+        Demo.handle("/api/issues/labels", "POST", """{"name":"letters","was":"post"}""")
+        // Onto a tag there already: its own spelling, once.
+        assertEquals(listOf("Letters"), issues().issues.first { it.id == "i-CO-9" }.labels.filter { it.equals("letters", true) })
+        Demo.handle("/api/issues/labels/in%20person", "DELETE", null)
+        assertTrue(issues().issues.none { "in person" in it.labels })
+        // Groups: a key from the name, the same name again is the same group, edit/rename updates it, a removed group leaves its to-dos.
+        val g = json.decodeFromString(IssueGroup.serializer(), Demo.handle("/api/issues/groups", "POST", """{"name":"Side  project"}"""))
+        assertEquals("SP", g.key)
+        assertEquals(g.id, json.decodeFromString(IssueGroup.serializer(), Demo.handle("/api/issues/groups", "POST", """{"name":"side project"}""")).id)
+        val renamed = json.decodeFromString(IssueGroup.serializer(), Demo.handle("/api/issues/groups/${g.id}", "POST", """{"name":"Side  quests","color":"#123456"}"""))
+        assertEquals("Side quests", renamed.name)
+        assertEquals("#123456", renamed.color)
+        assertEquals("API2", json.decodeFromString(IssueGroup.serializer(), Demo.handle("/api/issues/groups", "POST", """{"name":"Apis"}""")).key)
+        Demo.handle("/api/issues/groups/ig2", "DELETE", null)
+        assertTrue(issues().issues.none { it.group == "ig2" })
+        // Delete, then Undo brings it back.
+        Demo.handle("/api/issues/i-CO-12", "DELETE", null)
+        assertTrue(issues().issues.none { it.id == "i-CO-12" })
+        Demo.handle("/api/issues/restore", "POST", """{"issue":{"id":"i-CO-12"}}""")
+        assertTrue(issues().issues.any { it.id == "i-CO-12" })
     }
 
     /** web/demo.json, the samples every app shares. */

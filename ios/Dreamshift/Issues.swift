@@ -18,6 +18,42 @@ enum IssueRules {
         return values.filter { keys.contains($0.key) || ($0.key == "remind" && keys.contains("due")) }
     }
 
+    /// A new group's key from its name (web/issues.ts groupKeyFor, the "groupKeys" cases of web/issues.cases.json):
+    /// initials of several words, else the first letters, a letter first, made unique against `taken` with a digit.
+    static func groupKeyFor(_ name: String, taken: [String]) -> String {
+        let plain = String(CatalogRules.asciiLower(name).unicodeScalars.map { ("a" ... "z").contains($0) || ("0" ... "9").contains($0) ? Character($0) : " " })
+        let words = plain.split(separator: " ").map(String.init)
+        var base = (words.count > 1 ? String(words.map { $0.prefix(1) }.joined().prefix(4)) : String((words.first ?? "g").prefix(3))).uppercased()
+        if !(base.unicodeScalars.first.map { ("A" ... "Z").contains($0) } ?? false) { base = String(("G" + base).prefix(4)) }
+        if base == "I" { base = "IS" }
+        var k = base
+        var n = 2
+        while taken.contains(k) { k = "\(base)\(n)"; n += 1 }
+        return k
+    }
+
+    /// The spaces of JavaScript's `\s`, which the web's rule folds.
+    private static let spaces = #"[\t\n\u000B\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+"#
+
+    /// A group's key as a person may type it (web/issues.ts isGroupKey): 1 to 6 capital letters or digits, a letter first.
+    static func isGroupKey(_ k: String) -> Bool { k.range(of: "^[A-Z][A-Z0-9]{0,5}$", options: .regularExpression) != nil }
+
+    /// The colours a group or tag can have (web/todos.ts GROUP_COLORS), and a new one's: the first not in use (nextColor).
+    static let groupColors = ["#2563eb", "#16a34a", "#d97706", "#9333ea", "#dc2626", "#0891b2", "#db2777", "#65a30d"] // i18n-ignore: colours
+    static func nextColor(_ used: [String]) -> String { groupColors.first { !used.contains($0) } ?? groupColors[used.count % groupColors.count] }
+
+    /// A label's name (`max` 30, web/issues.ts cleanLabel) or a group's (40, web/todos.ts cleanGroupName): one line,
+    /// spaces folded, trimmed, never half an emoji; nil when nothing is left (the "cleanNames" cases).
+    static func cleanName(_ v: String?, max: Int) -> String? {
+        guard let v else { return nil }
+        let s = v.replacingOccurrences(of: Self.spaces, with: " ", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: " "))
+        let u = Array(s.utf16)
+        guard u.count > max else { return s.isEmpty ? nil : s }
+        let n = max > 0 && UTF16.isLeadSurrogate(u[max - 1]) ? max - 1 : max
+        let cut = String(decoding: u[0 ..< n], as: UTF16.self)
+        return cut.isEmpty ? nil : cut
+    }
+
     // MARK: Waits for (web/issues.ts blockState, waitsFor, canceledBlockers, makesLoop, blockerChoices;
     // web/issues.cases.json `blockers`)
 

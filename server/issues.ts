@@ -16,7 +16,7 @@ import { setAside } from './setaside.ts';
 import { isMultiplayer, listPeople, type Person } from './people.ts';
 import { dueZone, personZone } from './cronzone.ts';
 import { cleanDue, cleanGroupName, nextColor, pastFires, type Zone } from '../web/todos.ts';
-import { blockState, byIdOf, cleanLabel, groupKeyFor, ISSUE_STATUSES, makesLoop, type IssueStatus } from '../web/issues.ts';
+import { blockState, byIdOf, cleanLabel, groupKeyFor, isGroupKey, ISSUE_STATUSES, makesLoop, type IssueStatus } from '../web/issues.ts';
 import { clip } from '../web/imagerefs.ts';
 
 export type { IssueStatus } from '../web/issues.ts';
@@ -219,7 +219,7 @@ function nextKey(f: File, groupId: string | null | undefined): string {
 
 function addGroupTo(f: File, owner: string, name: string, o: { color?: string; shared?: boolean; key?: string; id?: string } = {}): Group {
   const taken = f.groups.map((g) => g.key);
-  const key = o.key && /^[A-Z][A-Z0-9]{0,5}$/.test(o.key) && !taken.includes(o.key) ? o.key : groupKeyFor(name, taken);
+  const key = o.key && isGroupKey(o.key) && !taken.includes(o.key) ? o.key : groupKeyFor(name, taken);
   const g: Group = { id: o.id ?? randomUUID().slice(0, 8), name, color: o.color && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color.toLowerCase() : nextColor(f.groups.map((x) => x.color)), key, owner, shared: o.shared ?? true };
   f.groups.push(g);
   return g;
@@ -638,7 +638,7 @@ export function updateGroup(person: string | null, id: string, body: Record<stri
   if (typeof body.key === 'string') {
     const k = body.key.trim().toUpperCase();
     if (k !== g.key) {
-      if (!/^[A-Z][A-Z0-9]{0,5}$/.test(k)) throw new Error('A key is 1 to 6 capital letters or digits, starting with a letter (e.g. TD).');
+      if (!isGroupKey(k)) throw new Error('A key is 1 to 6 capital letters or digits, starting with a letter (e.g. TD).');
       if (f.groups.some((x) => x.id !== g.id && x.key === k) || f.issues.some((x) => x.group !== g.id && (x.key.startsWith(`${k}-`) || x.aliases?.some((a) => a.startsWith(`${k}-`))))) throw new Error(`The key ${k} is taken.`);
       // The group's issues get the new key; their old keys still find them.
       for (const i of f.issues.filter((x) => x.group === g.id)) {

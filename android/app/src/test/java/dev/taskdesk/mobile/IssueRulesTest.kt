@@ -297,6 +297,28 @@ class IssueRulesTest {
         assertEquals("I-1", added.key)
     }
 
+    /** web/issues.cases.json `groupKeys` and `cleanNames`: a new group's key and the names of tags and groups, shared
+     *  with the web (web/issues.test.ts) and the iPhone (IssueRulesTests). */
+    @Test fun sharedKeyAndNameCases() {
+        val root = json.parseToJsonElement(javaClass.classLoader!!.getResource("issues.cases.json")!!.readText()).jsonObject
+        for (c in root["groupKeys"]!!.jsonObject["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val name = c["name"]!!.jsonPrimitive.content
+            assertEquals(name, c["key"]!!.jsonPrimitive.content, IssueRules.groupKeyFor(name, c["taken"]!!.jsonArray.map { it.jsonPrimitive.content }))
+        }
+        for (c in root["cleanNames"]!!.jsonObject["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val text = c["text"]!!.jsonPrimitive.content
+            val max = if (c["kind"]!!.jsonPrimitive.content == "label") 30 else 40
+            assertEquals(text, (c["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content, IssueRules.cleanName(text, max))
+        }
+        for ((k, valid) in root["groupKeyChecks"]!!.jsonObject["keys"]!!.jsonObject) assertEquals(k, valid.jsonPrimitive.boolean, IssueRules.isGroupKey(k))
+        val colors = root["nextColors"]!!.jsonObject
+        assertEquals(colors["colors"]!!.jsonArray.map { it.jsonPrimitive.content }, IssueRules.GROUP_COLORS)
+        for (c in colors["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val used = c["used"]!!.jsonArray.map { it.jsonPrimitive.content }
+            assertEquals("${used.size}", c["color"]!!.jsonPrimitive.content, IssueRules.nextColor(used))
+        }
+    }
+
     /** web/issues.cases.json `blockers`: waiting, ready and Won't do, the keys it waits for, loops and the picker's
      *  choices, shared with the web (web/issues.test.ts) and the iPhone (IssueRulesTests). */
     @Test fun sharedBlockerCases() {
