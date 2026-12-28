@@ -153,7 +153,7 @@ test('a server.json from an address gets key names of its own; a file of the tea
   const f = async () => new Response(JSON.stringify(j), { status: 200 })
   const remote = await loadManifestRef('https://example.com/server.json', { f })
   assert.equal(remote.source, 'url')
-  assert.deepEqual(connectorFrom(remote).keys, ['MCP_LINEAR_API_KEY'])
+  assert.deepEqual(connectorFrom(remote).keys, ['MCP_LINEAR_LINEAR_API_KEY'])
   const file = path.join(tmp(), 'linear.json')
   fs.writeFileSync(file, JSON.stringify(j))
   assert.deepEqual(connectorFrom(await loadManifestRef(file)).keys, ['LINEAR_API_KEY'])

@@ -223,11 +223,13 @@ export function manifestOf(c, opts) {
   return null
 }
 
-/** Whether a saved connector was made from this entry (its setup, team file, registry name or address). */
+/** Whether a saved connector (or catalog entry) was made from this entry: setup, team file, registry name or address. */
 export function madeFrom(m, c) {
-  if (m.source === 'dreamshift') return c.recipe === m.id || (!!m.server.url && !!c.url && !c.recipe && bare(c.url) === bare(m.server.url))
+  const url = c.url ?? c.server?.url
+  if (m.source === 'dreamshift') return c.recipe === m.id || (!!m.server.url && !!url && !c.recipe && bare(url).toLowerCase() === bare(m.server.url).toLowerCase())
   if (m.source === 'team' && c.source === 'team') return c.manifest === m.registryName || c.manifest === m.id
-  return (!!m.registryName && c.registryName === m.registryName) || (!!m.server.url && !!c.url && bare(c.url) === bare(m.server.url))
+  const sameSource = c.source === m.source || (!!c.server && m.source === 'team' && c.source === 'registry')
+  return (sameSource && !!m.registryName && c.registryName === m.registryName) || (!!m.server.url && !!url && bare(url).toLowerCase() === bare(m.server.url).toLowerCase())
 }
 
 /**
@@ -485,13 +487,13 @@ export function fromRegistry(serverJson, opts = {}) {
   const id = origin === 'builtin' ? name.split('/')[1] : registryId(name, server.title || titleOf(name))
   const keys = new Map()
   const vars = new Map()
-  // A registry entry's key always carries its id (API_KEY → MCP_WEATHER_API_KEY, NOTES_TOKEN of notes → MCP_NOTES_NOTES_TOKEN),
+  // A foreign entry's key always carries its id (API_KEY → MCP_WEATHER_API_KEY, NOTES_TOKEN of notes → MCP_NOTES_NOTES_TOKEN),
   // so a second server that reads the same env name never gets the first one's key without asking.
-  const keyName = x => (origin !== 'registry' && UPPER.test(x) ? x : `${up(id)}_${up(x)}`)
-  const key = (base, info = {}) => {
+  const keyName = x => (!foreign && UPPER.test(x) ? x : `${up(id)}_${up(x)}`)
+  const key = (base, info = {}, raw = base) => {
     const n = foreign ? `${FOREIGN_KEY_PREFIX}${base}` : base
     if (!foreign && base.startsWith(FOREIGN_KEY_PREFIX)) throw new Error(`\${${base}}: key names starting with ${FOREIGN_KEY_PREFIX} are kept for registry entries`)
-    if (!keys.has(n)) keys.set(n, { name: n, base, ...(info.description ? { help: info.description } : {}) })
+    if (!keys.has(n)) keys.set(n, { name: n, base, raw, ...(info.description ? { help: info.description } : {}) })
     return `\${${n}}`
   }
   const variable = (n, info = {}) => {
@@ -522,7 +524,7 @@ export function fromRegistry(serverJson, opts = {}) {
     return s.replace(/\{([A-Za-z0-9_.-]+)\}/g, (_, x) => {
       if (origin === 'builtin' && BUILTIN_PLACEHOLDERS.includes(x)) return `\${${x}}`
       const d = defs?.[x] ?? {}
-      return secret || d.isSecret ? key(keyName(x), d) : variable(up(x), d)
+      return secret || d.isSecret ? key(keyName(x), d, x) : variable(up(x), d)
     })
   }
   const remotes = Array.isArray(server.remotes) ? server.remotes : []
@@ -554,7 +556,7 @@ export function fromRegistry(serverJson, opts = {}) {
       } else if (h.value != null && !h.isSecret) headers[h.name] = String(h.value)
       // "Authorization" without a template is a bearer token: store just the token.
       else if (/^authorization$/i.test(h.name)) headers[h.name] = `Bearer ${key(`${up(id)}_TOKEN`, h)}`
-      else if (h.isSecret) headers[h.name] = key(keyName(h.name), h)
+      else if (h.isSecret) headers[h.name] = key(keyName(h.name), h, h.name)
       else if (h.isRequired || h.default != null) headers[h.name] = variable(up(h.name), h)
     }
     if (Object.keys(headers).length) s.headers = headers
@@ -590,7 +592,7 @@ export function fromRegistry(serverJson, opts = {}) {
         const v = template(e.value, e.variables, { secret: !!e.isSecret, optional: !e.isRequired && !e.isSecret })
         if (v != null) env[e.name] = v
       } else if (e.value != null && !e.isSecret) env[e.name] = String(e.value)
-      else if (e.isSecret) env[e.name] = key(keyName(e.name), e)
+      else if (e.isSecret) env[e.name] = key(keyName(e.name), e, e.name)
       else if (e.isRequired || e.default != null) env[e.name] = variable(own, e)
     }
     if (Object.keys(env).length) s.env = env
@@ -610,8 +612,8 @@ export function fromRegistry(serverJson, opts = {}) {
 
   // Keys: their labels, key pages and sharing from _meta (the help is the standard's description).
   const keyMeta = isObj(meta.keys) ? meta.keys : {}
-  const keyList = [...keys.values()].map(({ base, ...k }) => {
-    const x = keyMeta[base] ?? {}
+  const keyList = [...keys.values()].map(({ base, raw, ...k }) => {
+    const x = keyMeta[raw] ?? keyMeta[base] ?? {}
     return { ...k, ...(x.label ? { label: x.label } : {}), ...(x.help && !k.help ? { help: x.help } : {}), ...(x.url ? { url: x.url } : {}), ...(x.shared ? { shared: true } : {}) }
   })
   const auth = { kind: keyList.length ? 'key' : s.url ? 'oauth' : 'none' }

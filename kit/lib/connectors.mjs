@@ -210,7 +210,7 @@ export async function addConnector(input, { name: wanted, account, email, client
     if (!m) {
       name = named(slug(new URL(input).hostname.replace(/^(mcp|api)\./, '').split('.')[0]))
       c = { source: 'url', type: 'http', url: input }
-      sameService = o => !!o.url && !o.recipe && bareUrl(o.url) === bareUrl(input)
+      sameService = o => !!o.url && !o.recipe && bareUrl(o.url).toLowerCase() === bareUrl(input).toLowerCase()
       title = new URL(input).hostname
     }
   } else if (!m) {
@@ -235,8 +235,7 @@ export async function addConnector(input, { name: wanted, account, email, client
     // built-in (search lists it by its registry name, io.github.alice/slack-mcp → slack) gets the next free name.
     if (!wanted && !label) {
       const saved = loadConnectors()
-      const same = o => (!!c.recipe && o.recipe === c.recipe) || (!!c.manifest && o.source === 'team' && o.manifest === c.manifest) || (!!m.registryName && o.registryName === m.registryName) || (!!m.server.url && !!o.url && bareUrl(o.url) === bareUrl(c.url))
-      for (let n = 2; saved[name] && !same(saved[name]); n++) name = `${m.id}-${n}`
+      for (let n = 2; saved[name] && !sameService(saved[name]); n++) name = `${m.id}-${n}`
     }
     // A registry entry's keys carry the connector's own name (a second "Weather" saved as weather-2 reads
     // MCP_WEATHER_2_TOKEN, not MCP_WEATHER_TOKEN): two servers whose titles give the same id never share a key name,
@@ -278,11 +277,6 @@ export async function addConnector(input, { name: wanted, account, email, client
   const connectors = loadConnectors()
   if (email) {
     const wantEmail = email.trim().toLowerCase()
-    const normUrl = u => (typeof u === 'string' ? u.trim().replace(/\/+$/, '').toLowerCase() : '')
-    const sameService = other =>
-      (c.recipe && other.recipe === c.recipe) ||
-      (c.registryName && other.registryName === c.registryName) ||
-      (c.url && other.url && normUrl(c.url) === normUrl(other.url))
     for (const [otherName, other] of Object.entries(connectors)) {
       if (otherName === name || !sameService(other)) continue
       const existingEmail = (other.email || (m?.account ? other.env?.[m.account.env] : '') || '').trim().toLowerCase()

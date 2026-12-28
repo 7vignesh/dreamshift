@@ -5,7 +5,7 @@ export const NAMESPACE: string;
 /** Our setups (kit/connectors/*.json), read once by the one reader. */
 export function builtinManifests(opts?: { dir?: string }): Manifest[];
 /** Any server.json as a connector: origin builtin | team | registry (default; its _meta is never read). */
-export function fromRegistry(serverJson: Record<string, unknown>, opts?: { origin?: 'builtin' | 'team' | 'registry' }): Manifest;
+export function fromRegistry(serverJson: Record<string, unknown>, opts?: { origin?: 'builtin' | 'team' | 'registry'; foreign?: boolean }): Manifest;
 /** The same server: the same remote address or the same npm/PyPI package. */
 export function sameServer(a: { server?: Manifest['server'] } | null | undefined, b: { server?: Manifest['server'] } | null | undefined): boolean;
 export function titleOf(registryName: string): string;

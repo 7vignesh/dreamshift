@@ -4,7 +4,7 @@
 //  2. team registries (lib/sources.mjs, `taskdesk sources add <url>`),
 //  3. the official MCP Registry (registry.modelcontextprotocol.io), searched live.
 // The catalog the apps show (with GitHub's MCP Registry as its main list) is the service's: server/connectorcatalog.ts.
-import { allManifests, builtinManifests, currentEntry, fromRegistry, publisherOf, registryId, sameServer, savedServer } from './manifest.mjs'
+import { allManifests, builtinManifests, currentEntry, fromRegistry, madeFrom, publisherOf, registryId, sameServer, savedServer } from './manifest.mjs'
 import { searchSources } from './sources.mjs'
 import { slug } from './util.mjs'
 
@@ -85,7 +85,7 @@ export async function search(query) {
   const team = (await searchSources(q).catch(() => [])).filter(e => score(q, e) > 0)
   let reg = []
   try {
-    reg = (await registryFor(q)).filter(e => !e.unsupported && ![...manifests, ...team].some(m => m.registryName === e.registryName || sameServer(m, e)))
+    reg = (await registryFor(q)).filter(e => !e.unsupported && ![...manifests, ...team].some(m => madeFrom(m, e) || sameServer(m, e)))
   } catch {}
   const hit = (e, base) => ({ ...e, id: e.source === 'dreamshift' ? e.id : e.registryName, how: howOf(e), description: e.about ?? '', score: base + score(q, e) + (publishedBy(e, q) ? 5 : 0) })
   return [...own.map(e => hit(e, 200)), ...team.map(e => hit(e, 100)), ...reg.map(e => hit(e, 0)).filter(e => e.score > 0)].sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
