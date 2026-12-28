@@ -498,3 +498,17 @@ test('a leading "the" and the German counterparts of the number and part-of-day 
   for (const [typed, row] of [['in einer st', 'In 1 hour'], ['zwei w', 'In 2 weeks'], ['acht', 'In 8 hours'], ['a w', 'In a week']])
     assert.equal(suggestWhen(typed, NOW)[0]?.label, row, typed);
 });
+
+test('the rows of a typed time are in the app\'s language and match its words (#6128)', async () => {
+  const { translate } = await import('./i18n.ts');
+  const de = (k: string, v?: Record<string, string | number>) => translate('de', k, v);
+  const rows = (typed: string) => suggestWhen(typed, NOW, 8, de, 'de-DE').map((s) => s.label);
+  assert.deepEqual(rows('morgen fr'), ['Morgen früh']);
+  assert.equal(rows('in 2 st')[0], 'In 2 Stunden');
+  assert.equal(rows('in einer st')[0], 'In 1 Stunde');
+  assert.equal(rows('nächsten di')[0], 'Nächsten Dienstag');
+  assert.equal(rows('nächsten mon')[0], 'Nächsten Monat');
+  assert.equal(rows('fr 3')[0], 'Freitag 15:00');
+  // Each row keeps the time of its English reading.
+  assert.equal(suggestWhen('morgen fr', NOW, 8, de, 'de-DE')[0].at, suggestWhen('tomorrow mo', NOW)[0].at);
+});

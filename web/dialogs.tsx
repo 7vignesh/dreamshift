@@ -1174,7 +1174,7 @@ export function RemindDialog({ title, current, onPick, onClear, onClose, heading
   const inputRef = useRef<HTMLInputElement>(null);
   const q = custom.trim().toLowerCase();
   // Autocomplete: "2d" → In 2 days; an unclear "2" or "fri 3" lists every reading, each with its time.
-  const typed = useMemo(() => (q ? suggestWhen(q, now) : []), [q, now]);
+  const typed = useMemo(() => (q ? suggestWhen(q, now, 8, tr, uiLocale()) : []), [q, now, tr]);
   type Row = { key: string; label: string; hint: string; run: () => void };
   const rows = useMemo(() => {
     const out: Row[] = typed.map((t, i) => ({ key: `typed-${i}`, label: t.label, hint: whenAt(t.at, now), run: () => onPick(t.at) }));
