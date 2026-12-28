@@ -21,6 +21,7 @@ import { csvText } from '../web/csvtext.ts';
 import { child, find, findAll, isOn, kids, parseXml, rels, Zip, type XmlNode } from './officezip.ts';
 import { chartSvg, readChart } from './pptxchart.ts';
 import { clip } from '../web/imagerefs.ts';
+import { CONTENT_HREF, contentHref } from '../shared/links/contenthref.ts';
 
 export const LIB_SEGMENT = '_dreamshift/';
 
@@ -911,7 +912,7 @@ function sheetHtml(t: XmlNode, targets: ReturnType<typeof rels>, shared: string[
   const links = new Map<string, string>();
   for (const l of findAll(find(t, 'hyperlinks'), 'hyperlink')) {
     const target = targets.get(l.attrs.id ?? '')?.target ?? '';
-    if (SAFE_LINK.test(target) && !target.startsWith('#')) links.set((l.attrs.ref ?? '').split(':')[0]!, target + (l.attrs.location ? `#${l.attrs.location}` : ''));
+    if (contentHref(target) && !target.startsWith('#')) links.set((l.attrs.ref ?? '').split(':')[0]!, target + (l.attrs.location ? `#${l.attrs.location}` : ''));
   }
   // Excel writes a filled-down formula out once, as a shared formula; the other cells only name it (`si`).
   const formulas = new Map<string, { parts: (string | FormulaRef)[]; row: number; col: number }>();
@@ -1028,11 +1029,9 @@ const DOCX_CSS = `body{background:#e9e9ee}#doc{transform-origin:0 0}#doc .docx-w
 #doc .docx-wrapper>section.docx{margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.18)}#err{display:none}
 @media (prefers-color-scheme:dark){body{background:#111113}}`;
 
-const SAFE_LINK = /^(https?:|mailto:|tel:|#)/i;
-
 /** Only links that leave nothing to run: http(s), mail, phone and anchors in the page. Pure. */
 export function safeLinks(html: string): string {
-  return html.replace(/\shref="([^"]*)"/gi, (m, href: string) => (SAFE_LINK.test(href.replace(/&amp;/g, '&').trim()) ? m : ''));
+  return html.replace(/\shref="([^"]*)"/gi, (m, href: string) => (contentHref(href.replace(/&amp;/g, '&')) ? m : ''));
 }
 
 /** The bullets Word and PowerPoint take from the Symbol and Wingdings fonts, as characters other fonts have: their own
@@ -1052,7 +1051,7 @@ const raw=new URL(location.href);raw.search="?raw=1";raw.hash="";
 const blob=await fetch(raw.href).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.blob()});
 const doc=$("doc");
 await window.docx.renderAsync(blob,doc,undefined,{className:"docx",inWrapper:true,breakPages:true,useBase64URL:true,renderComments:false,renderAltChunks:false,experimental:false});
-for(const a of doc.querySelectorAll("a[href]")){if(!/^(https?:|mailto:|tel:|#)/i.test(a.getAttribute("href").trim()))a.removeAttribute("href");else if(!/^#/.test(a.getAttribute("href")))a.target="_blank";}
+for(const a of doc.querySelectorAll("a[href]")){if(!${CONTENT_HREF}.test(a.getAttribute("href").trim()))a.removeAttribute("href");else if(!/^#/.test(a.getAttribute("href")))a.target="_blank";}
 for(const s of doc.querySelectorAll("script,iframe,object,embed"))s.remove();
 const PUA=${JSON.stringify(PUA)};
 for(const st of document.querySelectorAll("style"))if(/[\uf000-\uf0ff]/.test(st.textContent))st.textContent=st.textContent.replace(/[\uf000-\uf0ff]/g,(c)=>PUA[c]||"\u2022");
@@ -1315,7 +1314,7 @@ function slideHtml(zip: Zip, part: string, load: (p: string) => { tree: XmlNode;
         // The run names its link; the address is in the slide's rels part. A jump to another slide stays text.
         const click = child(rPr, 'hlinkClick');
         const target = partRels.get(click?.attrs.id ?? '')?.target ?? '';
-        const href = SAFE_LINK.test(target) && !target.startsWith('#') ? target : '';
+        const href = contentHref(target) && !target.startsWith('#') ? target : '';
         const css: string[] = [];
         // <p> carries the first run's font-size (for bullets), so compare each run against `first`, not `base`.
         if (size !== first) css.push(`font-size:${fs(size)}`);

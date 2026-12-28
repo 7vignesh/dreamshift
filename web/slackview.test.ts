@@ -31,6 +31,7 @@ test("inline: Slack's entities", () => {
   ]);
   assert.deepEqual(inline("<https://x.example/a?b=1&amp;c=2|the *docs*>"), [{ k: "link", href: "https://x.example/a?b=1&c=2", kids: [{ k: "text", text: "the " }, { k: "b", kids: [{ k: "text", text: "docs" }] }] }]);
   assert.deepEqual(inline("<mailto:a@example.com|a@example.com>"), [{ k: "link", href: "mailto:a@example.com", kids: [{ k: "text", text: "a@example.com" }] }]);
+  assert.deepEqual(inline("<tel:+4930123>"), [{ k: "link", href: "tel:+4930123", kids: [{ k: "text", text: "+4930123" }] }]);
   // Never a link with another scheme.
   assert.deepEqual(inline("<javascript:alert(1)|click>"), [{ k: "text", text: "click" }]);
   assert.deepEqual(inline("<!date^1392734382^{date}|Feb 18, 2014>"), [{ k: "text", text: "Feb 18, 2014" }]);

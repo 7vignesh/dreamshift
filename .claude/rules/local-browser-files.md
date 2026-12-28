@@ -12,6 +12,7 @@ paths:
   - "server/docview.test.ts"
   - "server/pptxchart.ts"
   - "server/pptxchart.test.ts"
+  - "shared/links/contenthref.ts"
 ---
 
 Reviewing a preview fix (number formats, CSV separators, chart axes): it needs a file a real Office app writes that way (Excel, Google Sheets, LibreOffice, PowerPoint; the PR says which app and how), as CONTRIBUTING.md asks. A case only a hand-edited file has stays out, also with a test. Rare formats LibreOffice really writes (the hour-only clock, a truncated last line in `guessSep`) stay.
@@ -44,3 +45,5 @@ The claude.ai sign-in hint (`preview-note`, "This artifact needs a claude.ai sig
 Permission errors (`localBrowserUrlFor` in `server/localbrowser.ts`): when `fs.realpathSync` fails with `EACCES`/`EPERM` inside the task owner's own home or per-account folder (such as a `0700` `~/.claude` or `/var/lib/taskdesk-accounts/<user>/…` parent, without crossing a symlink), or when `fs.accessSync` fails on an owner-owned `0600` file, `localBrowserUrlFor` reports that the path is not readable by the Dreamshift service instead of claiming it does not exist; paths outside the owner's own folders still return `does not exist.` so multiplayer never leaks other homes. Test `server/localbrowser.test.ts`.
 
 Office yes/no values in the previews (bold, italic, hidden rows and columns, wrap, merged table cells, `date1904`, `showMasterSp`, a chart title's `autoTitleDeleted`) are read by one function, `isOn` in `server/officezip.ts`: `1` and `true` are on, `0` and `false` off, anything else the caller's fallback (an element like `<b/>` without a value is on). Never compare to `'1'` alone: Excel writes `1`, other apps `true`. Tests `server/officezip.test.ts`, `server/docview.test.ts`.
+
+Links in outside content (Office previews in `server/docview.ts`: Word, Excel cell and slide links, mail in `web/MailBody.tsx`, Slack messages in `web/slackview.ts`) stay links only by one rule, `contentHref` in `shared/links/contenthref.ts`: web pages, mail, phone and anchors in the page; anything else (taskdesk:, file:, javascript:, an app's own scheme) becomes plain text. Links an agent sends go by `safeHref` in `web/links.ts` instead. Test `shared/links/contenthref.test.ts`.

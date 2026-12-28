@@ -1,6 +1,7 @@
 import type { SlackView } from "../kit/lib/slackview.mjs";
 import { fold, rankBy, terms } from "./search.ts";
 import { urlChar, urlEnd } from "./urlfind.ts";
+import { contentHref } from "../shared/links/contenthref.ts";
 
 /** A bare web address in a reply: it ends at a space, `<` or the punctuation of every other script, without the signs
  *  after it (urlChar, urlEnd in web/urlfind.ts). */
@@ -23,7 +24,6 @@ export type Inline =
 export type Block = { k: "p"; kids: Inline[] } | { k: "pre"; text: string } | { k: "quote"; kids: Block[] };
 
 const unescape = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-const SAFE_LINK = /^(https?:|mailto:)/i;
 
 /** One <…> entity of Slack's format. */
 export function entity(body: string): Inline {
@@ -40,7 +40,7 @@ export function entity(body: string): Inline {
     return { k: "text", text: label ?? `@${what}` };
   }
   const href = unescape(head);
-  if (SAFE_LINK.test(href)) return { k: "link", href, kids: rawLabel ? inline(rawLabel, true) : [{ k: "text", text: href.replace(/^mailto:/i, "") }] };
+  if (contentHref(href)) return { k: "link", href, kids: rawLabel ? inline(rawLabel, true) : [{ k: "text", text: href.replace(/^(?:mailto|tel):/i, "") }] };
   return { k: "text", text: label ?? href };
 }
 
