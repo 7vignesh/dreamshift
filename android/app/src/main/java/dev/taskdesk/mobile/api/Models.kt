@@ -1095,6 +1095,8 @@ data class ChatEvent(
         val kind: String = "host",
         val target: String = "",
         val image: String? = null,
+        /** Every name the image runs under, the scanned one first; older servers send only `image`. */
+        val images: List<String>? = null,
         val pkg: String = "",
         val installed: String = "",
         val fixed: List<String> = emptyList(),

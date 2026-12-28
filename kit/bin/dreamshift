@@ -9,7 +9,7 @@ import path from 'node:path'
 import { search } from '../lib/catalog.mjs'
 import { addSource, listSources, removeSource, sourceEntries } from '../lib/sources.mjs'
 import { catalogEntries, teamManifests } from '../lib/manifest.mjs'
-import { accountRename, addConnector, annotate, asksFirst, renameConnector, applyAll, blockers, describe, loadConnectors, offForAgents, saveConnectors, printHeaders, removeConnector, runServer, secretsOf } from '../lib/connectors.mjs'
+import { accountRename, addConnector, annotate, connectorState, renameConnector, applyAll, describe, loadConnectors, saveConnectors, printHeaders, removeConnector, runServer, secretsOf } from '../lib/connectors.mjs'
 import { exportCred, sealable } from '../lib/credseal.mjs'
 import { DEFAULT_SERVICE, checkItem, getItem, listItems, listSecrets, localValues, ownSecret, promptSecret, readValueOrThrow, removeKey, secretBackend, setItem, setLink, setSecret, setSecrets, tidyNow, vaultLink } from '../lib/secrets.mjs'
 import { LINK_NAME, callLink } from '../lib/vaultlink.mjs'
@@ -412,17 +412,15 @@ async function main() {
       if (flag('--json')) {
         // For tools (Dreamshift): offline, names and states only, never a key.
         const list = Object.entries(loadConnectors()).sort(([a], [b]) => a.localeCompare(b)).map(([name, c]) => {
-          const missing = blockers(c)
-          return { name, type: c.type, kind: c.type === 'stdio' ? 'local' : secretsOf(c).length ? 'key' : 'login', state: c.level === 'never' ? 'off' : missing.length ? 'waiting' : c.level === 'approval' && !c.protected ? 'asks' : registered[name] ? 'registered' : 'not registered', waitsFor: missing, describe: describe(c), ...(c.email ? { email: c.email } : {}), ...(c.recipe ? { recipe: c.recipe } : {}), ...(c.registryName ? { registryName: c.registryName } : {}), ...(listUrl(c.url) ? { url: listUrl(c.url) } : {}), ...(c.protected ? { protected: c.protected } : {}), ...(c.level === 'never' || (c.level === 'approval' && !c.protected) ? { level: c.level } : {}) }
+          const { state, waitsFor } = connectorState(c, !!registered[name])
+          return { name, type: c.type, kind: c.type === 'stdio' ? 'local' : secretsOf(c).length ? 'key' : 'login', state, waitsFor, describe: describe(c), ...(c.email ? { email: c.email } : {}), ...(c.recipe ? { recipe: c.recipe } : {}), ...(c.registryName ? { registryName: c.registryName } : {}), ...(listUrl(c.url) ? { url: listUrl(c.url) } : {}), ...(c.protected ? { protected: c.protected } : {}), ...(c.level === 'never' || (c.level === 'approval' && !c.protected) ? { level: c.level } : {}) }
         })
         return console.log(JSON.stringify({ connectors: list }, null, 2))
       }
       const all = Object.entries(await annotate())
       if (!all.length) return console.log('No connectors yet. Try: taskdesk search slack')
       for (const [name, c] of all.sort()) {
-        const missing = blockers(c)
-        const state = c.level === 'never' ? 'off for agents' : missing.length ? `waits for: ${missing.join(', ')}` : c.level === 'approval' && !c.protected ? 'asks you (through Dreamshift)' : registered[name] ? 'registered' : 'not registered'
-        console.log(`${name.padEnd(20)} ${state.padEnd(15)} ${describe(c)}${c.email ? ` (${c.email})` : ''}`)
+        console.log(`${name.padEnd(20)} ${connectorState(c, !!registered[name]).text.padEnd(15)} ${describe(c)}${c.email ? ` (${c.email})` : ''}`)
       }
       return
     }
@@ -1071,9 +1069,7 @@ async function doctor() {
   const registered = readJson(path.join(HOME, '.claude.json'), {}).mcpServers ?? {}
   const own = await annotate()
   for (const [name, c] of Object.entries(own).sort()) {
-    const missing = blockers(c)
-    const state = offForAgents(c) ? 'off for agents' : missing.length ? `waits for: ${missing.join(', ')}` : asksFirst(c) ? 'asks you (through Dreamshift)' : registered[name] ? 'ok' : 'not registered (taskdesk apply)'
-    console.log(`  ${name.padEnd(20)} ${state.padEnd(8)} ${describe(c)}${c.email ? `  (${c.email})` : ''}`)
+    console.log(`  ${name.padEnd(20)} ${connectorState(c, !!registered[name]).text.padEnd(15)} ${describe(c)}${c.email ? `  (${c.email})` : ''}`)
   }
   const foreign = Object.keys(registered).filter(k => !own[k])
   if (foreign.length) console.log(`  not managed by taskdesk: ${foreign.join(', ')}`)

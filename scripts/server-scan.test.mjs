@@ -129,7 +129,7 @@ test('images: one image under two tags is reachable when either container publis
   assert.match(by.libssl3.why, /^container public publishes/);
   assert.deepEqual(by.libssl3.images, ['nginx:1', 'web:prod']);
   assert.equal(by.zlib1g.exposed, false, 'another image stays unreachable');
-  assert.equal(by.zlib1g.images, undefined);
+  assert.deepEqual(by.zlib1g.images, ['redis:8'], 'one name: written too');
   // The broker finds the container by either name.
   const settings = normalize({ mode: 'full' }, r.at);
   const d = decide({ by: 'bot', action: 'stop-container', args: { name: 'public', owner: 'root' } }, { now: r.at, settings, scan: r, containers: r.containers });

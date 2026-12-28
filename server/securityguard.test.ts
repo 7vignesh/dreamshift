@@ -97,6 +97,12 @@ test('newsOf: only new act findings, newly open ports, new errors, and a stale s
   assert.equal(g.newsOf(s2, stale.seen, late + 600_000).news, null, 'once per stale stretch');
 });
 
+test('an image finding keeps every name the image runs under, for the apps and the bot', () => {
+  const s = scanOf(NOW, [finding('i', { kind: 'image', target: 'nginx:1 (debian 12)', image: 'nginx:1', images: ['nginx:1', 'web:prod'] })]);
+  assert.deepEqual(s?.findings[0].images, ['nginx:1', 'web:prod']);
+  assert.match(g.wakeText(g.newsOf(s, null, NOW).news!), /in image nginx:1, web:prod/);
+});
+
 test('newsOf wakes the bot once if no scan has run since enabling it', () => {
   const late = NOW + 4 * 3_600_000;
   assert.equal(g.newsOf(null, null, NOW, NOW).news, null, 'give the first scan time to run');

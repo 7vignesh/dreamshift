@@ -268,6 +268,8 @@ struct ServerSecurity: Decodable, Equatable {
         var kind: String
         var target: String
         var image: String?
+        /// Every name the image runs under, the scanned one first; older servers send only `image`.
+        var images: [String]? = nil
         var pkg: String
         var installed: String?
         var fixed: [String]?
@@ -342,7 +344,7 @@ extension ServerSecurity.Scan {
 }
 
 extension ServerSecurity.Finding {
-    private enum K: String, CodingKey { case id, kind, target, image, pkg, installed, fixed, severity, cves, cveCount, kev, exposed, why, level, ignored }
+    private enum K: String, CodingKey { case id, kind, target, image, images, pkg, installed, fixed, severity, cves, cveCount, kev, exposed, why, level, ignored }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         self.init(
@@ -350,6 +352,7 @@ extension ServerSecurity.Finding {
             kind: try c.decodeIfPresent(String.self, forKey: .kind) ?? "host",
             target: try c.decodeIfPresent(String.self, forKey: .target) ?? "",
             image: try c.decodeIfPresent(String.self, forKey: .image),
+            images: try c.decodeIfPresent([String].self, forKey: .images),
             pkg: try c.decodeIfPresent(String.self, forKey: .pkg) ?? "",
             installed: try c.decodeIfPresent(String.self, forKey: .installed),
             fixed: try c.decodeIfPresent([String].self, forKey: .fixed),
@@ -458,10 +461,10 @@ enum ServerGuard {
             .compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Where it is: the target, and the image when it says more.
+    /// Where it is: the target, and every name of the image that says more.
     static func findingWhere(_ f: ServerSecurity.Finding) -> String {
-        [f.target.isEmpty ? nil : f.target, f.image.flatMap { $0.isEmpty || $0 == f.target ? nil : $0 }]
-            .compactMap { $0 }.joined(separator: " · ")
+        let names = (f.images ?? f.image.map { [$0] } ?? []).filter { !$0.isEmpty && $0 != f.target }.joined(separator: ", ")
+        return [f.target.isEmpty ? nil : f.target, names.isEmpty ? nil : names].compactMap { $0 }.joined(separator: " · ")
     }
 
     static func severity(_ s: String) -> String? {

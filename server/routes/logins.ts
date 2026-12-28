@@ -23,10 +23,11 @@
 import { actingPerson, personHome, trackTerminal } from '../authz.ts';
 import type http from 'node:http';
 import type { Router } from './router.ts';
+import { kitFail } from './kitfail.ts';
 import { json, readBody, route } from './router.ts';
 import { byAgent, type Ctx } from '../ctx.ts';
 import { getPerson, isMultiplayer, type Person } from '../people.ts';
-import { KitError, checkConnector, checkSecretItem, kitText, loginFinish, loginStart, setSecretItem } from '../kit.ts';
+import { checkConnector, checkSecretItem, kitText, loginFinish, loginStart, setSecretItem } from '../kit.ts';
 import { kitCommandLine } from '../kitcmd.ts';
 import { loopbackCallback, takeSignin } from '../oauthcallback.ts';
 import { lastLogins, markAppLogin, needsYou, refreshLogins } from '../logins.ts';
@@ -45,7 +46,6 @@ function me(ctx: Ctx): Person | null {
   if (!isMultiplayer()) return null;
   return actingPerson(ctx) ?? null;
 }
-const fail = (res: http.ServerResponse, e: unknown) => json(res, e instanceof KitError && e.code === null ? 400 : 502, { error: e instanceof Error ? e.message : String(e) });
 /** The services Dreamshift offers first (connectorpicks.ts: the most popular entries of the catalog),
  *  each with the connector that has it: the phone apps' "Connect a service" (the web shows the whole catalog). `how`
  *  says what the phone does: login and none add `add` at once (POST /api/connectors/add), key, app and account start a
@@ -247,7 +247,7 @@ export function register(router: Router) {
         return json(res, 200, { terminalId: id });
       }
     } catch (e) {
-      return fail(res, e);
+      return kitFail(res, e);
     }
     return false;
   });

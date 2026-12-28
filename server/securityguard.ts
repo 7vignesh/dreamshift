@@ -227,6 +227,8 @@ export type Finding = {
   kind: 'host' | 'image' | 'kernel';
   target: string;
   image?: string;
+  /** Every name the image runs under, the scanned one first (scripts/server/scan.mjs). */
+  images?: string[];
   owners?: string[];
   pkg: string;
   installed: string;
@@ -280,6 +282,7 @@ export function parseScan(raw: unknown): Scan | null {
         kind: f.kind as Finding['kind'],
         target: str(f.target, 200),
         ...(typeof f.image === 'string' ? { image: str(f.image, 200) } : {}),
+        ...(Array.isArray(f.images) ? { images: strs(f.images, 20, 200) } : {}),
         ...(Array.isArray(f.owners) ? { owners: strs(f.owners, 20, 64) } : {}),
         pkg: str(f.pkg, 200),
         installed: str(f.installed, 120),
@@ -570,7 +573,7 @@ export function wakeText(n: News): string {
   if (n.stale) return '[Server Security] There is no security scan report from the last 3 hours. Look at `GET /api/server-security` and tell the person in one card what is wrong and how to fix it.';
   const lines = ['[Server Security] The scan found something new. Judge each (your bot.md), act through the API or ignore with a reason, then one or two lines here.'];
   for (const f of n.act.slice(0, 15)) {
-    lines.push(`- ${f.kev.length ? 'KNOWN EXPLOITED ' : ''}${f.severity} ${f.pkg} ${f.installed} in ${f.kind === 'image' ? `image ${f.image ?? f.target}` : f.target}${f.fixed.length ? `, fixed in ${f.fixed.join(', ')}` : ', no fix yet'}; ${f.cveCount} CVE${f.cveCount === 1 ? '' : 's'}${f.kev.length ? ` (KEV: ${f.kev.join(', ')})` : ''}; ${f.why} (id ${f.id})`);
+    lines.push(`- ${f.kev.length ? 'KNOWN EXPLOITED ' : ''}${f.severity} ${f.pkg} ${f.installed} in ${f.kind === 'image' ? `image ${f.images?.join(', ') ?? f.image ?? f.target}` : f.target}${f.fixed.length ? `, fixed in ${f.fixed.join(', ')}` : ', no fix yet'}; ${f.cveCount} CVE${f.cveCount === 1 ? '' : 's'}${f.kev.length ? ` (KEV: ${f.kev.join(', ')})` : ''}; ${f.why} (id ${f.id})`);
   }
   if (n.act.length > 15) lines.push(`- and ${n.act.length - 15} more: GET /api/server-security/findings`);
   if (n.ports.length) lines.push(`- Newly open to the internet: ${n.ports.join(', ')}. Is that intended?`);

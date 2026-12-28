@@ -202,7 +202,6 @@ export function buildReport(input) {
     let exposed = false;
     let why = '';
     const running = g.kind === 'image' ? containersOf(g.image) : [];
-    const tags = [...new Set(running.map((c) => c.image))];
     if (g.kind === 'image') {
       const names = running.filter((c) => c.public).map((c) => c.name);
       exposed = names.length > 0;
@@ -228,8 +227,8 @@ export function buildReport(input) {
     findings.push({
       id,
       kind: g.kind,
-      ...(g.image ? { image: g.image, owners: [...new Set(running.map((c) => c.owner))] } : {}),
-      ...(tags.length > 1 ? { images: tags } : {}), // every name it runs under, for the broker's stop-container
+      // images: every name it runs under (the scanned one first), for the apps, the agent and the broker's stop-container.
+      ...(g.image ? { image: g.image, images: [...new Set([g.image, ...running.map((c) => c.image)])], owners: [...new Set(running.map((c) => c.owner))] } : {}),
       target: g.target.slice(0, 300),
       pkg: g.pkg.slice(0, 120),
       installed: g.installed.slice(0, 80),

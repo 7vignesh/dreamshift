@@ -1731,7 +1731,7 @@ export type UpdateChannel = 'stable' | 'beta' | 'edge';
 /** GET /api/server-update (server/serverupdate.ts). */
 /** Server Security (server/securityguard.ts guardOverview, docs/server-security.md). */
 export type GuardMode = "off" | "basic" | "full";
-export type GuardFinding = { id: string; kind: "host" | "image" | "kernel"; target: string; image?: string; pkg: string; installed: string; fixed: string[]; severity: string; cves: string[]; cveCount: number; kev: string[]; exposed: boolean; why: string; level: "act" | "watch" | "info"; ignored?: string };
+export type GuardFinding = { id: string; kind: "host" | "image" | "kernel"; target: string; image?: string; images?: string[]; pkg: string; installed: string; fixed: string[]; severity: string; cves: string[]; cveCount: number; kev: string[]; exposed: boolean; why: string; level: "act" | "watch" | "info"; ignored?: string };
 /** GET /api/server-security: the hardening (server/serversecurity.ts) and Server Security (`guard`). */
 export type ServerSecurityState = {
   installed: boolean;

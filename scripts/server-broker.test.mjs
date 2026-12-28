@@ -7,8 +7,8 @@ import { normalize } from './server/securitysettings.mjs';
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
 const KEV_HOST = { id: 'aaaaaaaaaaaaaaaa', kind: 'host', pkg: 'openssh-server', kev: ['CVE-2026-1'], exposed: true, why: 'listens on 2200/tcp (sshd), open to the internet', fixed: ['2'] };
-const KEV_IMAGE = { id: 'bbbbbbbbbbbbbbbb', kind: 'image', image: 'web:1', pkg: 'libssl3', kev: ['CVE-2026-2'], exposed: true, why: 'container web publishes a port on a public address', fixed: ['3'] };
-const PLAIN = { id: 'cccccccccccccccc', kind: 'image', image: 'db:1', pkg: 'perl', kev: [], exposed: false, why: '', fixed: [] };
+const KEV_IMAGE = { id: 'bbbbbbbbbbbbbbbb', kind: 'image', image: 'web:1', images: ['web:1'], pkg: 'libssl3', kev: ['CVE-2026-2'], exposed: true, why: 'container web publishes a port on a public address', fixed: ['3'] };
+const PLAIN = { id: 'cccccccccccccccc', kind: 'image', image: 'db:1', images: ['db:1'], pkg: 'perl', kev: [], exposed: false, why: '', fixed: [] };
 const UNREACHABLE_KEV = { ...KEV_IMAGE, id: 'dddddddddddddddd', image: 'db:1', exposed: false };
 
 function ctx(over = {}) {

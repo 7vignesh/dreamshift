@@ -22,13 +22,14 @@
 import type http from 'node:http';
 import path from 'node:path';
 import type { Router } from './router.ts';
+import { kitFail } from './kitfail.ts';
 import { DEMO, DEMO_CONNECTIONS, json, readBody, route } from './router.ts';
 import { byAgent, type Ctx } from '../ctx.ts';
 import { actingPerson } from '../authz.ts';
 import { isMultiplayer, type Person } from '../people.ts';
 import { DATA_DIR } from '../store.ts';
 import { isServer } from '../mode.ts';
-import { GATEWAY_KEY, KEY_NAME, KitError, addInput, keyValueProblem, gatewayStatus, kitJson, kitText, type KitPerson } from '../kit.ts';
+import { GATEWAY_KEY, KEY_NAME, KitError, addInput, keyValueProblem, kitJson, kitText, type KitPerson } from '../kit.ts';
 import { connectorIndex, type Manifest } from '../connectorindex.ts';
 import { githubList, type GithubEntry } from '../connectorgithub.ts';
 import { popularityData, type PopularityLookup } from '../connectorpopularity.ts';
@@ -295,9 +296,9 @@ async function connect(ctx: Ctx, req: http.IncomingMessage, w: Who, body: Record
   // A connector that signs in: the sign-in now, unless it is signed in already (connected again).
   if (!w.person) return { status: 200, body: { name, next: 'signin', command: kitCommandLine(`login ${name}`) } };
   const p = w.person;
-  const status = await gatewayStatus(p).catch(() => null);
+  // Signed in and working (summarize in logins.ts: a login row is ok only with a token and no failed renewal).
   const row = (await refreshLogins(p, { notify: false }).catch(() => null))?.connectors.find((c) => c.name === name);
-  if (status?.connectors.find((c) => c.name === name)?.signedIn && row?.state === 'ok') return { status: 200, body: { name, next: 'done' } };
+  if (row?.state === 'ok') return { status: 200, body: { name, next: 'done' } };
   // A Microsoft account signs in with a code (POST /api/logins/device), GitHub with its own device sign-in.
   if (row?.codeLogin) return { status: 200, body: { name, next: 'signin', device: 'microsoft' } };
   const provider = (await inputsOf(w).catch(() => null))?.kit.find((e) => e.id === id)?.auth?.provider;
@@ -383,7 +384,7 @@ export function register(router: Router) {
         try {
           free = planOf(await kitJson(w.kit, ['add', e.add, '--plan'], { env: kitEnv(), timeoutMs: SLOW })).name;
         } catch (err) {
-          return json(res, err instanceof KitError && err.code === null ? 400 : 502, { error: err instanceof Error ? err.message : String(err) });
+          return kitFail(res, err);
         }
       }
       res.setHeader('cache-control', 'no-store');
@@ -407,7 +408,7 @@ export function register(router: Router) {
       return json(res, r.status, r.body);
     } catch (e) {
       if (e instanceof Bad) return json(res, 400, { error: e.message });
-      return json(res, e instanceof KitError && e.code === null ? 400 : 502, { error: e instanceof Error ? e.message : String(e) });
+      return kitFail(res, e);
     }
   });
 }

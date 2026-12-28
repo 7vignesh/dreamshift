@@ -34,7 +34,7 @@ The three choices in the setup:
 
 ### What a finding means here
 
-One finding is one package at one version in one place (the host, one image, the running kernel) with all its CVEs. Its `level`:
+One finding is one package at one version in one place (the host, one image, the running kernel) with all its CVEs. An image finding names every tag the image runs under (`images`, the scanned one first): the apps and the bot show them all, and the emergency stop finds the container by any of them. Its `level`:
 
 | Level | When |
 | --- | --- |

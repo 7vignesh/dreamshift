@@ -75,6 +75,7 @@ final class ServerGuardTests: XCTestCase {
         XCTAssertEqual(ServerGuard.findingTitle(act[0]), "openssl · Critical · known exploited")
         XCTAssertEqual(ServerGuard.findingTitle(act[1]), "libxml2 · High")
         XCTAssertEqual(ServerGuard.findingWhere(act[1]), "web · nginx:1.25")
+        XCTAssertEqual(ServerGuard.findingWhere(ServerSecurity.Finding(id: "c", kind: "image", target: "web", image: "nginx:1", images: ["nginx:1", "web:prod"], pkg: "p", severity: "HIGH", why: "", level: "act")), "web · nginx:1, web:prod")
         XCTAssertEqual(ServerGuard.waitingLine(g.updates), "1 update waits for the safety delay")
         XCTAssertEqual(ServerGuard.waitingRows(g.updates, day: { _ in "D" }), ["nodejs until D"])
         XCTAssertNil(ServerGuard.waitingLine(ServerSecurity.Updates(at: 0, on: true, now: 0, waiting: [])))

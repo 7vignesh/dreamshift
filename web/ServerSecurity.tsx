@@ -93,7 +93,7 @@ export function ServerSecurity({ openTask }: { openTask: (id: string) => void })
             <SetRow key={f.id} label={<code>{f.pkg}</code>} sub={f.why} tip={f.cves.slice(0, 8).join(", ")}>
               {f.kev.length > 0 && <Badge tone="bad">{tr("known exploited")}</Badge>}
               <Badge tone="warn">{f.severity}</Badge>
-              <span className="muted" title={f.target}>{shortWhere(f.kind === "image" ? (f.image ?? f.target) : f.target)}</span>
+              <span className="muted" title={f.target}>{shortWhere(f.kind === "image" ? (f.images?.join(", ") ?? f.image ?? f.target) : f.target)}</span>
             </SetRow>
           ))}
           {g.updates && g.updates.waiting.length > 0 && (

@@ -66,6 +66,7 @@ class SecurityRulesTest {
         assertEquals("openssl · Critical · known exploited", SecurityRules.findingTitle(act[0]))
         assertEquals("libxml2 · High", SecurityRules.findingTitle(act[1]))
         assertEquals("web · nginx:1.25", SecurityRules.findingWhere(act[1]))
+        assertEquals("web · nginx:1, web:prod", SecurityRules.findingWhere(ServerSecurity.Finding(target = "web", image = "nginx:1", images = listOf("nginx:1", "web:prod"))))
         assertEquals("1 update waits for the safety delay", SecurityRules.waitingLine(g.updates))
         assertEquals(listOf("nodejs until D"), SecurityRules.waitingRows(g.updates) { "D" })
         assertNull(SecurityRules.waitingLine(ServerSecurity.Updates()))

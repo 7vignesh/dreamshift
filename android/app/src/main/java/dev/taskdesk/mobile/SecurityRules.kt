@@ -68,9 +68,12 @@ object SecurityRules {
         if (f.kev.isNotEmpty()) tr("known exploited") else null,
     ).joinToString(" · ")
 
-    /** Where it is: the target, and the image when it says more. */
+    /** Where it is: the target, and every name of the image that says more. */
     fun findingWhere(f: ServerSecurity.Finding): String =
-        listOfNotNull(f.target.ifEmpty { null }, f.image?.takeIf { it.isNotEmpty() && it != f.target }).joinToString(" · ")
+        listOfNotNull(
+            f.target.ifEmpty { null },
+            (f.images ?: listOfNotNull(f.image)).filter { it.isNotEmpty() && it != f.target }.joinToString(", ").ifEmpty { null },
+        ).joinToString(" · ")
 
     fun severity(s: String): String? = when (s.uppercase()) {
         "CRITICAL" -> tr("Critical")

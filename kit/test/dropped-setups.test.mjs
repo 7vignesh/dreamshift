@@ -48,11 +48,14 @@ test('the CLI lists them (list, list --json, doctor)', () => {
   const plain = spawnSync(process.execPath, [bin, 'list'], { env, encoding: 'utf8', input: '', timeout: 30000 })
   assert.equal(plain.status, 0, plain.stderr)
   assert.match(plain.stdout, /notion\s.*Dreamshift setup/)
+  const line = (out, name) => out.split('\n').map(l => l.trim()).find(l => l.startsWith(`${name} `))
   const doctor = spawnSync(process.execPath, [bin, 'doctor'], { env, encoding: 'utf8', input: '', timeout: 60000 })
   assert.equal(doctor.status, 0, doctor.stderr)
   assert.match(doctor.stdout, /notion\s/)
   assert.match(doctor.stdout, /stripe\s+asks you \(through Dreamshift\)/)
   assert.doesNotMatch(doctor.stdout, /tested/)
+  // One state rule for both (connectorState): doctor's row is list's row.
+  for (const name of ['brave', 'notion', 'stripe']) assert.equal(line(doctor.stdout, name), line(plain.stdout, name), name)
 })
 
 test('the gateway still signs one in', async () => {

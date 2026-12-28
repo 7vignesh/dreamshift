@@ -443,6 +443,15 @@ export const offForAgents = c => c?.level === 'never'
 /** "Asks you" for a connector whose key or sign-in the kit keeps (a protected one asks by its nature). */
 export const asksFirst = c => c?.level === 'approval' && !c.protected
 
+/** A connector's state, one rule for `taskdesk list` (its --json `state`) and `taskdesk doctor`: off (Never for
+ *  agents), waiting (for a key or a tool), asks (Asks you), registered or not registered (in ~/.claude.json). */
+export function connectorState(c, registered) {
+  const waitsFor = blockers(c)
+  const state = offForAgents(c) ? 'off' : waitsFor.length ? 'waiting' : asksFirst(c) ? 'asks' : registered ? 'registered' : 'not registered'
+  const text = { off: 'off for agents', waiting: `waits for: ${waitsFor.join(', ')}`, asks: 'asks you (through Dreamshift)', registered: 'registered', 'not registered': 'not registered (taskdesk apply)' }[state]
+  return { state, waitsFor, text }
+}
+
 /** Sets a connector's level and registers it again (or takes it out of Claude Code). Returns the new level. */
 export function setLevel(name, level, { load = loadConnectors, store = save, reg = register, unreg = unregister } = {}) {
   if (!LEVELS.includes(level)) throw new Error(`level: ${LEVELS.join(', ')}`)
