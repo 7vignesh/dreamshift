@@ -1,0 +1,17 @@
+{
+  // Read by scripts/js-names.mjs (part of `pnpm typecheck`): the kit's plain JS goes through tsc's checker so a
+  // name that is not defined (a renamed function left behind) fails CI instead of the command.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "checkJs": true,
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["**/*.mjs", "**/*.cjs", "**/*.js"]
+}
