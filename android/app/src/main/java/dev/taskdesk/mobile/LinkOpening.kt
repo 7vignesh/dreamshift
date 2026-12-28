@@ -90,7 +90,7 @@ object LinkOpening {
         val choices = listOfNotNull(if (serverBrowser.value) SERVER else null, APP, BROWSER)
         val labels = choices.map { when (it) { SERVER -> tr("Server browser"); APP -> tr("In the app"); else -> tr("In your browser") } }
         runCatching {
-            android.app.AlertDialog.Builder(a)
+            android.app.AlertDialog.Builder(AppTheme.dialogContext(a))
                 .setTitle(tr("Open link"))
                 .setItems(labels.toTypedArray()) { _, i -> openAs(a, url, choices[i]) }
                 .setNegativeButton(tr("Cancel"), null)

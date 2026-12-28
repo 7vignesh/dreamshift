@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,7 +104,7 @@ fun ProjectScreen(
     var filesBusy by remember(project.id) { mutableStateOf(false) }
     var filesError by remember(project.id) { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var removeError by remember { mutableStateOf<String?>(null) }
 
@@ -292,14 +293,14 @@ fun ProjectEditDialog(
 ) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf(project?.name.orEmpty()) }
-    var cwd by remember { mutableStateOf(project?.cwd.orEmpty()) }
-    var instructions by remember { mutableStateOf(project?.instructions.orEmpty()) }
-    var icon by remember { mutableStateOf(project?.icon ?: "default") }
-    var color by remember { mutableStateOf(project?.color ?: "default") }
+    var name by rememberSaveable { mutableStateOf(project?.name.orEmpty()) }
+    var cwd by rememberSaveable { mutableStateOf(project?.cwd.orEmpty()) }
+    var instructions by rememberSaveable { mutableStateOf(project?.instructions.orEmpty()) }
+    var icon by rememberSaveable { mutableStateOf(project?.icon ?: "default") }
+    var color by rememberSaveable { mutableStateOf(project?.color ?: "default") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var pickingFolder by remember { mutableStateOf(false) }
+    var pickingFolder by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },

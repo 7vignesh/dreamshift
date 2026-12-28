@@ -51,11 +51,14 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|locale|layoutDirection|fontScale|density|fontWeightAdjustment"
             android:windowSoftInputMode="adjustResize">
-            <!-- Turning the phone, unfolding it or resizing its window keeps the activity: Compose lays the screen out
-                 again from LocalConfiguration, so what the person typed, attached or opened stays everywhere. A hardware
-                 keyboard (PhoneKeys.connected), the theme and the language still restart it. -->
+            <!-- Turning the phone, unfolding it, resizing its window, switching light/dark, the system language, the font or
+                 display size or bold text keeps the activity: Compose draws the screen again from LocalConfiguration
+                 (isSystemInDarkTheme, the layout direction, density and font scale; the app's own language is I18n state), so
+                 what the person typed, attached or opened stays everywhere. The system bars and Android's own dialogs follow
+                 the look (MainActivity.followLook, AppTheme.dialogContext). A hardware keyboard (PhoneKeys.connected) still
+                 restarts it, and Android can still end the app in the background. -->
             <!-- Each link below also under the new name, dreamshift:// (DeepLink.kt makes it taskdesk:// for the handlers). The
                  data elements of one filter combine as every scheme with every host, so with one host per filter the second
                  scheme adds exactly dreamshift://<that host> and nothing else. -->

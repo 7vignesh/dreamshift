@@ -338,7 +338,7 @@ private fun Agenda(box: InboxState) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ DatePickerDialog(context, { _, y, m, d -> day = LocalDate.of(y, m + 1, d) },
+                TextButton({ DatePickerDialog(AppTheme.dialogContext(context), { _, y, m, d -> day = LocalDate.of(y, m + 1, d) },
                     day.year, day.monthValue - 1, day.dayOfMonth).show() }) { Text(day.toString()) }
                 TextButton({ day = LocalDate.now() }) { Text(tr("Today")) }
                 IconButton({ refresh++ }) { Icon(Icons.Default.Refresh, tr("Refresh")) }
@@ -464,8 +464,9 @@ private fun DateAction(title: String, onPick: (Long) -> Unit) {
     val context = LocalContext.current
     TextButton(onClick = {
         val c = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }
-        val day = DatePickerDialog(context, { _, y, m, d ->
-            TimePickerDialog(context, { _, h, min ->
+        val look = AppTheme.dialogContext(context)
+        val day = DatePickerDialog(look, { _, y, m, d ->
+            TimePickerDialog(look, { _, h, min ->
                 c.set(y, m, d, h, min, 0)
                 c.set(Calendar.MILLISECOND, 0)
                 onPick(c.timeInMillis)

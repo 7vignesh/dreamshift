@@ -137,7 +137,7 @@ fun NewTaskScreen(
     var pickingFolder by rememberSaveable { mutableStateOf(false) }
     var pickingRepeat by rememberSaveable { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
-    var creatingProject by remember { mutableStateOf(false) }
+    var creatingProject by rememberSaveable { mutableStateOf(false) }
     var pickedProjectId by rememberSaveable(project?.id) { mutableStateOf(project?.id) }
     var repeatSchedule by rememberSaveable(startRepeat, stateSaver = RepeatSchedule.Saver) { mutableStateOf(if (startRepeat) dev.taskdesk.mobile.RepeatSchedule.WEEKDAY_DEFAULT else dev.taskdesk.mobile.RepeatSchedule.OFF) }
     var folderRef by remember { mutableStateOf(false) }

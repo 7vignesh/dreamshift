@@ -103,4 +103,19 @@ class FormsKeepTextTest {
         turn.emulateSavedInstanceStateRestore()
         compose.onNode(hasSetTextAction() and hasText("Reports go out on Fridays")).assertExists()
     }
+
+    /** A new project's form stays open with its name when the activity is made again (saved state). */
+    @Test
+    fun aNewProjectKeepsItsNameOverARecreation() {
+        val turn = StateRestorationTester(compose)
+        turn.setContent {
+            NewTaskScreen(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), {}, false, null, false, false, null, onBack = {}, onDictate = { _, _ -> }, onStart = {},
+                onCreateProject = { _, _, _, _, _ -> null })
+        }
+        compose.onNodeWithText("No project").performClick()
+        compose.onNodeWithText("New project…").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Project name")).performTextInput("Taxes 2026")
+        turn.emulateSavedInstanceStateRestore()
+        compose.onNode(hasSetTextAction() and hasText("Taxes 2026")).assertExists()
+    }
 }

@@ -73,6 +73,9 @@ private val Dark = Palette(
 
 val LocalPalette = staticCompositionLocalOf { Light }
 
+/** The palette of a look, also outside Compose (the window background before the first frame). */
+fun palette(dark: Boolean): Palette = if (dark) Dark else Light
+
 /** Whether the app renders dark right now (Settings › App › Appearance, else the system's look). */
 @Composable
 fun isAppDark(): Boolean {
@@ -100,7 +103,7 @@ fun providerColor(kind: String): Color {
 @Composable
 fun DreamshiftTheme(content: @Composable () -> Unit) {
     val dark = isAppDark()
-    val p = if (dark) Dark else Light
+    val p = palette(dark)
     val scheme = if (dark) {
         darkColorScheme(primary = p.ink, onPrimary = p.onInk, background = p.bg, onBackground = p.ink, surface = p.bg, onSurface = p.ink,
             surfaceVariant = p.surfaceStrong, onSurfaceVariant = p.inkMuted, secondaryContainer = p.surfaceStrong, onSecondaryContainer = p.ink,
