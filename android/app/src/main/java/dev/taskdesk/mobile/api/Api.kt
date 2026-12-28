@@ -319,8 +319,8 @@ class Api(private val pairing: Pairing) {
     data class ChatPageResult(val events: List<ChatEvent>?, val etag: String?, val older: Int, val from: String?)
     /** The hidden events of one server-folded finished turn (loaded on demand when the user expands the fold). */
     suspend fun foldEvents(id: String, fold: String): List<ChatEvent> {
-        val text = send("/api/tasks/$id/events?fold=" + enc(fold))
-        return withContext(Dispatchers.Default) { ChatPerf.decode { json.decodeFromString(ListSerializer(ChatEvent.serializer()), text) } }
+        val text = send("/api/tasks/$id/events?fold=" + enc(fold) + "&" + ItemFields.SHAPE)
+        return withContext(Dispatchers.Default) { ChatPerf.decode { json.decodeFromString(ListSerializer(ChatEvent.serializer()), text).map(ItemFields::fill) } }
     }
     /** One tool step's raw JSON input for "Copy the input as JSON" (mobile.ts slimEvents omits large inputs). */
     suspend fun toolInput(taskId: String, eventId: String): String {

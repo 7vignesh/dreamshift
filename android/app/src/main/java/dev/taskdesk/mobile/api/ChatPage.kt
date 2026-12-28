@@ -28,12 +28,14 @@ object ChatPage {
             if (folded) "folded=1" else null,
             limit?.let { "limit=$it" },
             before?.let { "before=" + java.net.URLEncoder.encode(it, "UTF-8") },
+            // The app reads each event's item (ItemFields): the server sends every field once (server/phoneitems.ts).
+            ItemFields.SHAPE,
         )
         return "/api/tasks/$id/events" + if (q.isEmpty()) "" else "?" + q.joinToString("&")
     }
 
     /** A page (`{events, older, from}`) or the whole chat as a plain list (no `limit`, or a server from before pages). */
     fun decode(text: String): Decoded =
-        if (text.firstOrNull() == '{') json.decodeFromString(Page.serializer(), text).let { Decoded(it.events, it.older, it.from) }
-        else Decoded(json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ChatEvent.serializer()), text), 0, null)
+        if (text.firstOrNull() == '{') json.decodeFromString(Page.serializer(), text).let { Decoded(it.events.map(ItemFields::fill), it.older, it.from) }
+        else Decoded(json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ChatEvent.serializer()), text).map(ItemFields::fill), 0, null)
 }

@@ -1,0 +1,2218 @@
+{
+ "about": "Both shapes of each kind of chat row on the phones' events page: `old` without `?item=1`, `wire` with it (server/phoneitems.ts). An app fills the older fields it reads from the item (iOS ItemFields.swift, Android ItemFields.kt): both shapes then read as `filled` (compared without `item` and `args`): the fields of `old`, plus the label of an old activity or compaction row that has none of its own. Written by server/phoneitems.test.ts.",
+ "cases": [
+  {
+   "name": "a shell command with its output and exit code",
+   "old": {
+    "id": "e1",
+    "at": 1700000000000,
+    "kind": "tool",
+    "name": "Bash",
+    "summary": "pnpm test",
+    "isError": true,
+    "act": "command",
+    "label": "Ran a command",
+    "labelKey": "Ran a command",
+    "icon": "terminal",
+    "kv": [
+     {
+      "k": "description",
+      "v": "Run the tests"
+     }
+    ],
+    "cmd": "pnpm test",
+    "result": "Exit code 1\nfail 0\nfail 1\nfail 2\nfail 3\nfail 4\nfail 5\nfail 6\nfail 7\nfail 8\nfail 9\nfail 10\nfail 11\nfail 12\nfail 13\nfail 14\nfail 15\nfail 16\nfail 17\nfail 18\nfail 19\nfail 20\nfail 21\nfail 22\nfail 23\nfail 24\nfail 25\nfail 26\nfail 27\nfail 28\nfail 29\nfail 30\nfail 31\nfail 32\nfail 33\nfail 34\nfail 35\nfail 36\nfail 37\nfail 38\nfail 39\nfail 40\nfail 41\nfail 42\nfail 43\nfail 44\nfail 45\nfail 46\nfail 47\nfail 48\nfail 49\nfail 50\nfail 51\nfail 52\nfail 53\nfail 54\nfail 55\nfail 56\nfail 57\nfail 58\nfail 59\nfail 60\nfail 61\nfail 62\nfail 63\nfail 64\nfail 65\nfail 66\nfail 67\nfail 68\nfail 69\nfail 70\nfail 71\nfail 72\nfail 73\nfail 74\nfail 75\nfail 76\nfail 77\nfail 78\nfail 79\nfail 80\nfail 81\nfail 82\nfail 83\nfail 84\nfail 85\nfail 86\nfail 87\nfail 88\nfail 89\nfail 90\nfail 91\nfail 92\nfail 93\nfail 94\nfail 95\nfail 96\nfail 97\nfail 98\nfail 99\nfail 100\nfail 101\nfail 102\nfail 103\nfail 104\nfail 105\nfail 106\nfail 107\nfail 108\nfail 109\nfail 110\nfail 111\nfail 112\nfail 113\nfail 114\nfail 115\nfail 116\nfail 117\nfail 118\nfail 119\nfail 120\nfail 121\nfail 122\nfail 123\nfail 124\nfail 125\nfail 126\nfail 127\nfail 128\nfail 129\nfail 130\nfail 131\nfail 132\nfail 133\nfail 134\nfail 135\nfail 136\nfail 137\nfail 138\nfail 139\nfail 140\nfail 141\nfail 142\nfail 143\nfail 144\nfail 145\nfail 146\nfail 147\nfail 148\nfail 149\nfail 150\nfail 151\nfail 152\nfail 153\nfail 154\nfail 155\nfail 156\nfail 157\nfail 158\nfail 159\nfail 160\nfail 161\nfail 162\nfail 163\nfail 164\nfail 165\nfail 166\nfail 167\nfail 168\nfail 169\nfail 170\nfail 171\nfail 172\nfail 173\nfail 174\nfail 175\nfail 176\nfail…",
+    "item": {
+     "id": "e1",
+     "at": 1700000000000,
+     "status": "failed",
+     "labelKey": "Ran a command",
+     "label": "Ran a command",
+     "icon": "terminal",
+     "act": "command",
+     "startedAt": 1700000000000,
+     "type": "command",
+     "command": "pnpm test",
+     "ranBy": "agent",
+     "exitCode": 1,
+     "output": "Exit code 1\nfail 0\nfail 1\nfail 2\nfail 3\nfail 4\nfail 5\nfail 6\nfail 7\nfail 8\nfail 9\nfail 10\nfail 11\nfail 12\nfail 13\nfail 14\nfail 15\nfail 16\nfail 17\nfail 18\nfail 19\nfail 20\nfail 21\nfail 22\nfail 23\nfail 24\nfail 25\nfail 26\nfail 27\nfail 28\nfail 29\nfail 30\nfail 31\nfail 32\nfail 33\nfail 34\nfail 35\nfail 36\nfail 37\nfail 38\nfail 39\nfail 40\nfail 41\nfail 42\nfail 43\nfail 44\nfail 45\nfail 46\nfail 47\nfail 48\nfail 49\nfail 50\nfail 51\nfail 52\nfail 53\nfail 54\nfail 55\nfail 56\nfail 57\nfail 58\nfail 59\nfail 60\nfail 61\nfail 62\nfail 63\nfail 64\nfail 65\nfail 66\nfail 67\nfail 68\nfail 69\nfail 70\nfail 71\nfail 72\nfail 73\nfail 74\nfail 75\nfail 76\nfail 77\nfail 78\nfail 79\nfail 80\nfail 81\nfail 82\nfail 83\nfail 84\nfail 85\nfail 86\nfail 87\nfail 88\nfail 89\nfail 90\nfail 91\nfail 92\nfail 93\nfail 94\nfail 95\nfail 96\nfail 97\nfail 98\nfail 99\nfail 100\nfail 101\nfail 102\nfail 103\nfail 104\nfail 105\nfail 106\nfail 107\nfail 108\nfail 109\nfail 110\nfail 111\nfail 112\nfail 113\nfail 114\nfail 115\nfail 116\nfail 117\nfail 118\nfail 119\nfail 120\nfail 121\nfail 122\nfail 123\nfail 124\nfail 125\nfail 126\nfail 127\nfail 128\nfail 129\nfail 130\nfail 131\nfail 132\nfail 133\nfail 134\nfail 135\nfail 136\nfail 137\nfail 138\nfail 139\nfail 140\nfail 141\nfail 142\nfail 143\nfail 144\nfail 145\nfail 146\nfail 147\nfail 148\nfail 149\nfail 150\nfail 151\nfail 152\nfail 153\nfail 154\nfail 155\nfail 156\nfail 157\nfail 158\nfail 159\nfail 160\nfail 161\nfail 162\nfail 163\nfail 164\nfail 165\nfail 166\nfail 167\nfail 168\nfail 169\nfail 170\nfail 171\nfail 172\nfail 173\nfail 174\nfail 175\nfail 176\nfail ",
+     "outputCut": true,
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e1",
+    "at": 1700000000000,
+    "kind": "tool",
+    "name": "Bash",
+    "summary": "pnpm test",
+    "isError": true,
+    "item": {
+     "id": "e1",
+     "at": 1700000000000,
+     "status": "failed",
+     "labelKey": "Ran a command",
+     "label": "Ran a command",
+     "icon": "terminal",
+     "act": "command",
+     "startedAt": 1700000000000,
+     "type": "command",
+     "command": "pnpm test",
+     "ranBy": "agent",
+     "exitCode": 1,
+     "output": "Exit code 1\nfail 0\nfail 1\nfail 2\nfail 3\nfail 4\nfail 5\nfail 6\nfail 7\nfail 8\nfail 9\nfail 10\nfail 11\nfail 12\nfail 13\nfail 14\nfail 15\nfail 16\nfail 17\nfail 18\nfail 19\nfail 20\nfail 21\nfail 22\nfail 23\nfail 24\nfail 25\nfail 26\nfail 27\nfail 28\nfail 29\nfail 30\nfail 31\nfail 32\nfail 33\nfail 34\nfail 35\nfail 36\nfail 37\nfail 38\nfail 39\nfail 40\nfail 41\nfail 42\nfail 43\nfail 44\nfail 45\nfail 46\nfail 47\nfail 48\nfail 49\nfail 50\nfail 51\nfail 52\nfail 53\nfail 54\nfail 55\nfail 56\nfail 57\nfail 58\nfail 59\nfail 60\nfail 61\nfail 62\nfail 63\nfail 64\nfail 65\nfail 66\nfail 67\nfail 68\nfail 69\nfail 70\nfail 71\nfail 72\nfail 73\nfail 74\nfail 75\nfail 76\nfail 77\nfail 78\nfail 79\nfail 80\nfail 81\nfail 82\nfail 83\nfail 84\nfail 85\nfail 86\nfail 87\nfail 88\nfail 89\nfail 90\nfail 91\nfail 92\nfail 93\nfail 94\nfail 95\nfail 96\nfail 97\nfail 98\nfail 99\nfail 100\nfail 101\nfail 102\nfail 103\nfail 104\nfail 105\nfail 106\nfail 107\nfail 108\nfail 109\nfail 110\nfail 111\nfail 112\nfail 113\nfail 114\nfail 115\nfail 116\nfail 117\nfail 118\nfail 119\nfail 120\nfail 121\nfail 122\nfail 123\nfail 124\nfail 125\nfail 126\nfail 127\nfail 128\nfail 129\nfail 130\nfail 131\nfail 132\nfail 133\nfail 134\nfail 135\nfail 136\nfail 137\nfail 138\nfail 139\nfail 140\nfail 141\nfail 142\nfail 143\nfail 144\nfail 145\nfail 146\nfail 147\nfail 148\nfail 149\nfail 150\nfail 151\nfail 152\nfail 153\nfail 154\nfail 155\nfail 156\nfail 157\nfail 158\nfail 159\nfail 160\nfail 161\nfail 162\nfail 163\nfail 164\nfail 165\nfail 166\nfail 167\nfail 168\nfail 169\nfail 170\nfail 171\nfail 172\nfail 173\nfail 174\nfail 175\nfail 176\nfail…",
+     "keep": false,
+     "args": [
+      {
+       "k": "description",
+       "v": "Run the tests"
+      }
+     ]
+    }
+   },
+   "filled": {
+    "id": "e1",
+    "at": 1700000000000,
+    "kind": "tool",
+    "name": "Bash",
+    "summary": "pnpm test",
+    "isError": true,
+    "label": "Ran a command",
+    "labelKey": "Ran a command",
+    "icon": "terminal",
+    "act": "command",
+    "kv": [
+     {
+      "k": "description",
+      "v": "Run the tests"
+     }
+    ],
+    "cmd": "pnpm test",
+    "result": "Exit code 1\nfail 0\nfail 1\nfail 2\nfail 3\nfail 4\nfail 5\nfail 6\nfail 7\nfail 8\nfail 9\nfail 10\nfail 11\nfail 12\nfail 13\nfail 14\nfail 15\nfail 16\nfail 17\nfail 18\nfail 19\nfail 20\nfail 21\nfail 22\nfail 23\nfail 24\nfail 25\nfail 26\nfail 27\nfail 28\nfail 29\nfail 30\nfail 31\nfail 32\nfail 33\nfail 34\nfail 35\nfail 36\nfail 37\nfail 38\nfail 39\nfail 40\nfail 41\nfail 42\nfail 43\nfail 44\nfail 45\nfail 46\nfail 47\nfail 48\nfail 49\nfail 50\nfail 51\nfail 52\nfail 53\nfail 54\nfail 55\nfail 56\nfail 57\nfail 58\nfail 59\nfail 60\nfail 61\nfail 62\nfail 63\nfail 64\nfail 65\nfail 66\nfail 67\nfail 68\nfail 69\nfail 70\nfail 71\nfail 72\nfail 73\nfail 74\nfail 75\nfail 76\nfail 77\nfail 78\nfail 79\nfail 80\nfail 81\nfail 82\nfail 83\nfail 84\nfail 85\nfail 86\nfail 87\nfail 88\nfail 89\nfail 90\nfail 91\nfail 92\nfail 93\nfail 94\nfail 95\nfail 96\nfail 97\nfail 98\nfail 99\nfail 100\nfail 101\nfail 102\nfail 103\nfail 104\nfail 105\nfail 106\nfail 107\nfail 108\nfail 109\nfail 110\nfail 111\nfail 112\nfail 113\nfail 114\nfail 115\nfail 116\nfail 117\nfail 118\nfail 119\nfail 120\nfail 121\nfail 122\nfail 123\nfail 124\nfail 125\nfail 126\nfail 127\nfail 128\nfail 129\nfail 130\nfail 131\nfail 132\nfail 133\nfail 134\nfail 135\nfail 136\nfail 137\nfail 138\nfail 139\nfail 140\nfail 141\nfail 142\nfail 143\nfail 144\nfail 145\nfail 146\nfail 147\nfail 148\nfail 149\nfail 150\nfail 151\nfail 152\nfail 153\nfail 154\nfail 155\nfail 156\nfail 157\nfail 158\nfail 159\nfail 160\nfail 161\nfail 162\nfail 163\nfail 164\nfail 165\nfail 166\nfail 167\nfail 168\nfail 169\nfail 170\nfail 171\nfail 172\nfail 173\nfail 174\nfail 175\nfail 176\nfail…"
+   }
+  },
+  {
+   "name": "a shell command still running",
+   "old": {
+    "id": "e2",
+    "at": 1700000001000,
+    "kind": "tool",
+    "name": "Bash",
+    "summary": "sleep 5",
+    "act": "command",
+    "label": "Ran a command",
+    "labelKey": "Ran a command",
+    "icon": "terminal",
+    "running": true,
+    "kv": [
+     {
+      "k": "timeout",
+      "v": "10000"
+     }
+    ],
+    "cmd": "sleep 5",
+    "item": {
+     "id": "e2",
+     "at": 1700000001000,
+     "status": "running",
+     "labelKey": "Ran a command",
+     "label": "Ran a command",
+     "icon": "terminal",
+     "act": "command",
+     "startedAt": 1700000001000,
+     "type": "command",
+     "command": "sleep 5",
+     "ranBy": "agent",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e2",
+    "at": 1700000001000,
+    "kind": "tool",
+    "name": "Bash",
+    "summary": "sleep 5",
+    "running": true,
+    "item": {
+     "id": "e2",
+     "at": 1700000001000,
+     "status": "running",
+     "labelKey": "Ran a command",
+     "label": "Ran a command",
+     "icon": "terminal",
+     "act": "command",
+     "startedAt": 1700000001000,
+     "type": "command",
+     "command": "sleep 5",
+     "ranBy": "agent",
+     "keep": false,
+     "args": [
+      {
+       "k": "timeout",
+       "v": "10000"
+      }
+     ]
+    }
+   },
+   "filled": {
+    "id": "e2",
+    "at": 1700000001000,
+    "kind": "tool",
+    "name": "Bash",
+    "summary": "sleep 5",
+    "running": true,
+    "label": "Ran a command",
+    "labelKey": "Ran a command",
+    "icon": "terminal",
+    "act": "command",
+    "kv": [
+     {
+      "k": "timeout",
+      "v": "10000"
+     }
+    ],
+    "cmd": "sleep 5"
+   }
+  },
+  {
+   "name": "a file read",
+   "old": {
+    "id": "e3",
+    "at": 1700000002000,
+    "kind": "tool",
+    "name": "Read",
+    "summary": "web/App.tsx",
+    "act": "read",
+    "label": "Read App.tsx",
+    "labelKey": "Read {file}",
+    "labelVars": {
+     "file": "App.tsx"
+    },
+    "icon": "file",
+    "kv": [
+     {
+      "k": "file_path",
+      "v": "~/web/App.tsx"
+     },
+     {
+      "k": "limit",
+      "v": "40"
+     }
+    ],
+    "result": "1\timport x\n2\t",
+    "item": {
+     "id": "e3",
+     "at": 1700000002000,
+     "status": "completed",
+     "labelKey": "Read {file}",
+     "vars": {
+      "file": "App.tsx"
+     },
+     "label": "Read App.tsx",
+     "icon": "file",
+     "act": "read",
+     "startedAt": 1700000002000,
+     "type": "dynamic_tool",
+     "tool": "Read",
+     "path": "/home/td-alice/web/App.tsx",
+     "output": "1\timport x\n2\t",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e3",
+    "at": 1700000002000,
+    "kind": "tool",
+    "name": "Read",
+    "summary": "web/App.tsx",
+    "item": {
+     "id": "e3",
+     "at": 1700000002000,
+     "status": "completed",
+     "labelKey": "Read {file}",
+     "vars": {
+      "file": "App.tsx"
+     },
+     "label": "Read App.tsx",
+     "icon": "file",
+     "act": "read",
+     "startedAt": 1700000002000,
+     "type": "dynamic_tool",
+     "tool": "Read",
+     "path": "/home/td-alice/web/App.tsx",
+     "output": "1\timport x\n2\t",
+     "keep": false,
+     "args": [
+      {
+       "k": "file_path",
+       "v": "~/web/App.tsx"
+      },
+      {
+       "k": "limit",
+       "v": "40"
+      }
+     ]
+    }
+   },
+   "filled": {
+    "id": "e3",
+    "at": 1700000002000,
+    "kind": "tool",
+    "name": "Read",
+    "summary": "web/App.tsx",
+    "label": "Read App.tsx",
+    "labelKey": "Read {file}",
+    "labelVars": {
+     "file": "App.tsx"
+    },
+    "icon": "file",
+    "act": "read",
+    "kv": [
+     {
+      "k": "file_path",
+      "v": "~/web/App.tsx"
+     },
+     {
+      "k": "limit",
+      "v": "40"
+     }
+    ],
+    "result": "1\timport x\n2\t"
+   }
+  },
+  {
+   "name": "an edit with its lines",
+   "old": {
+    "id": "e4",
+    "at": 1700000003000,
+    "kind": "tool",
+    "name": "Edit",
+    "summary": "web/App.tsx",
+    "act": "edit",
+    "label": "Edited App.tsx",
+    "labelKey": "Edited {file}",
+    "labelVars": {
+     "file": "App.tsx"
+    },
+    "icon": "pencil",
+    "added": 2,
+    "removed": 1,
+    "kv": [
+     {
+      "k": "file_path",
+      "v": "~/web/App.tsx"
+     },
+     {
+      "k": "old_string",
+      "v": "a"
+     },
+     {
+      "k": "new_string",
+      "v": "b\nc"
+     }
+    ],
+    "result": "ok",
+    "item": {
+     "id": "e4",
+     "at": 1700000003000,
+     "status": "completed",
+     "labelKey": "Edited {file}",
+     "vars": {
+      "file": "App.tsx"
+     },
+     "label": "Edited App.tsx",
+     "icon": "pencil",
+     "act": "edit",
+     "startedAt": 1700000003000,
+     "type": "file_change",
+     "path": "/home/td-alice/web/App.tsx",
+     "change": "edit",
+     "added": 2,
+     "removed": 1,
+     "oldText": "a",
+     "newText": "b\nc",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e4",
+    "at": 1700000003000,
+    "kind": "tool",
+    "name": "Edit",
+    "summary": "web/App.tsx",
+    "item": {
+     "id": "e4",
+     "at": 1700000003000,
+     "status": "completed",
+     "labelKey": "Edited {file}",
+     "vars": {
+      "file": "App.tsx"
+     },
+     "label": "Edited App.tsx",
+     "icon": "pencil",
+     "act": "edit",
+     "startedAt": 1700000003000,
+     "type": "file_change",
+     "path": "/home/td-alice/web/App.tsx",
+     "change": "edit",
+     "added": 2,
+     "removed": 1,
+     "oldText": "a",
+     "newText": "b\nc",
+     "keep": false,
+     "args": [
+      {
+       "k": "file_path",
+       "v": "~/web/App.tsx"
+      },
+      {
+       "k": "old_string",
+       "v": "a"
+      },
+      {
+       "k": "new_string",
+       "v": "b\nc"
+      }
+     ],
+     "output": "ok"
+    }
+   },
+   "filled": {
+    "id": "e4",
+    "at": 1700000003000,
+    "kind": "tool",
+    "name": "Edit",
+    "summary": "web/App.tsx",
+    "label": "Edited App.tsx",
+    "labelKey": "Edited {file}",
+    "labelVars": {
+     "file": "App.tsx"
+    },
+    "icon": "pencil",
+    "act": "edit",
+    "kv": [
+     {
+      "k": "file_path",
+      "v": "~/web/App.tsx"
+     },
+     {
+      "k": "old_string",
+      "v": "a"
+     },
+     {
+      "k": "new_string",
+      "v": "b\nc"
+     }
+    ],
+    "result": "ok",
+    "added": 2,
+    "removed": 1
+   }
+  },
+  {
+   "name": "a new file",
+   "old": {
+    "id": "e5",
+    "at": 1700000004000,
+    "kind": "tool",
+    "name": "Write",
+    "summary": "notes.md",
+    "act": "edit",
+    "label": "Created notes.md",
+    "labelKey": "Created {file}",
+    "labelVars": {
+     "file": "notes.md"
+    },
+    "icon": "pencil",
+    "added": 1,
+    "kv": [
+     {
+      "k": "file_path",
+      "v": "~/notes.md"
+     },
+     {
+      "k": "content",
+      "v": "# Notes\n"
+     }
+    ],
+    "result": "File created",
+    "item": {
+     "id": "e5",
+     "at": 1700000004000,
+     "status": "completed",
+     "labelKey": "Created {file}",
+     "vars": {
+      "file": "notes.md"
+     },
+     "label": "Created notes.md",
+     "icon": "pencil",
+     "act": "edit",
+     "startedAt": 1700000004000,
+     "type": "file_change",
+     "path": "/home/td-alice/notes.md",
+     "change": "create",
+     "added": 1,
+     "newText": "# Notes\n",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e5",
+    "at": 1700000004000,
+    "kind": "tool",
+    "name": "Write",
+    "summary": "notes.md",
+    "item": {
+     "id": "e5",
+     "at": 1700000004000,
+     "status": "completed",
+     "labelKey": "Created {file}",
+     "vars": {
+      "file": "notes.md"
+     },
+     "label": "Created notes.md",
+     "icon": "pencil",
+     "act": "edit",
+     "startedAt": 1700000004000,
+     "type": "file_change",
+     "path": "/home/td-alice/notes.md",
+     "change": "create",
+     "added": 1,
+     "newText": "# Notes\n",
+     "keep": false,
+     "args": [
+      {
+       "k": "file_path",
+       "v": "~/notes.md"
+      },
+      {
+       "k": "content",
+       "v": "# Notes\n"
+      }
+     ],
+     "output": "File created"
+    }
+   },
+   "filled": {
+    "id": "e5",
+    "at": 1700000004000,
+    "kind": "tool",
+    "name": "Write",
+    "summary": "notes.md",
+    "label": "Created notes.md",
+    "labelKey": "Created {file}",
+    "labelVars": {
+     "file": "notes.md"
+    },
+    "icon": "pencil",
+    "act": "edit",
+    "kv": [
+     {
+      "k": "file_path",
+      "v": "~/notes.md"
+     },
+     {
+      "k": "content",
+      "v": "# Notes\n"
+     }
+    ],
+    "result": "File created",
+    "added": 1
+   }
+  },
+  {
+   "name": "a search with its output",
+   "old": {
+    "id": "e6",
+    "at": 1700000005000,
+    "kind": "tool",
+    "name": "Grep",
+    "summary": "TODO",
+    "act": "search",
+    "label": "Searched “TODO”",
+    "labelKey": "Searched “{query}”",
+    "labelVars": {
+     "query": "TODO"
+    },
+    "icon": "search",
+    "kv": [
+     {
+      "k": "pattern",
+      "v": "TODO"
+     },
+     {
+      "k": "path",
+      "v": "web"
+     }
+    ],
+    "result": "web/a.ts:1: TODO",
+    "item": {
+     "id": "e6",
+     "at": 1700000005000,
+     "status": "completed",
+     "labelKey": "Searched “{query}”",
+     "vars": {
+      "query": "TODO"
+     },
+     "label": "Searched “TODO”",
+     "icon": "search",
+     "act": "search",
+     "startedAt": 1700000005000,
+     "type": "search",
+     "tool": "Grep",
+     "query": "TODO",
+     "path": "web",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e6",
+    "at": 1700000005000,
+    "kind": "tool",
+    "name": "Grep",
+    "summary": "TODO",
+    "item": {
+     "id": "e6",
+     "at": 1700000005000,
+     "status": "completed",
+     "labelKey": "Searched “{query}”",
+     "vars": {
+      "query": "TODO"
+     },
+     "label": "Searched “TODO”",
+     "icon": "search",
+     "act": "search",
+     "startedAt": 1700000005000,
+     "type": "search",
+     "tool": "Grep",
+     "query": "TODO",
+     "path": "web",
+     "keep": false,
+     "args": [
+      {
+       "k": "pattern",
+       "v": "TODO"
+      },
+      {
+       "k": "path",
+       "v": "web"
+      }
+     ],
+     "output": "web/a.ts:1: TODO"
+    }
+   },
+   "filled": {
+    "id": "e6",
+    "at": 1700000005000,
+    "kind": "tool",
+    "name": "Grep",
+    "summary": "TODO",
+    "label": "Searched “TODO”",
+    "labelKey": "Searched “{query}”",
+    "labelVars": {
+     "query": "TODO"
+    },
+    "icon": "search",
+    "act": "search",
+    "kv": [
+     {
+      "k": "pattern",
+      "v": "TODO"
+     },
+     {
+      "k": "path",
+      "v": "web"
+     }
+    ],
+    "result": "web/a.ts:1: TODO"
+   }
+  },
+  {
+   "name": "a web fetch",
+   "old": {
+    "id": "e7",
+    "at": 1700000006000,
+    "kind": "tool",
+    "name": "WebFetch",
+    "summary": "example.com",
+    "act": "web",
+    "label": "Opened example.com",
+    "labelKey": "Opened {host}",
+    "labelVars": {
+     "host": "example.com"
+    },
+    "icon": "globe",
+    "kv": [
+     {
+      "k": "url",
+      "v": "https://example.com"
+     },
+     {
+      "k": "prompt",
+      "v": "title?"
+     }
+    ],
+    "result": "Example Domain",
+    "item": {
+     "id": "e7",
+     "at": 1700000006000,
+     "status": "completed",
+     "labelKey": "Opened {host}",
+     "vars": {
+      "host": "example.com"
+     },
+     "label": "Opened example.com",
+     "icon": "globe",
+     "act": "web",
+     "startedAt": 1700000006000,
+     "type": "web",
+     "tool": "WebFetch",
+     "url": "https://example.com",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e7",
+    "at": 1700000006000,
+    "kind": "tool",
+    "name": "WebFetch",
+    "summary": "example.com",
+    "item": {
+     "id": "e7",
+     "at": 1700000006000,
+     "status": "completed",
+     "labelKey": "Opened {host}",
+     "vars": {
+      "host": "example.com"
+     },
+     "label": "Opened example.com",
+     "icon": "globe",
+     "act": "web",
+     "startedAt": 1700000006000,
+     "type": "web",
+     "tool": "WebFetch",
+     "url": "https://example.com",
+     "keep": false,
+     "args": [
+      {
+       "k": "url",
+       "v": "https://example.com"
+      },
+      {
+       "k": "prompt",
+       "v": "title?"
+      }
+     ],
+     "output": "Example Domain"
+    }
+   },
+   "filled": {
+    "id": "e7",
+    "at": 1700000006000,
+    "kind": "tool",
+    "name": "WebFetch",
+    "summary": "example.com",
+    "label": "Opened example.com",
+    "labelKey": "Opened {host}",
+    "labelVars": {
+     "host": "example.com"
+    },
+    "icon": "globe",
+    "act": "web",
+    "kv": [
+     {
+      "k": "url",
+      "v": "https://example.com"
+     },
+     {
+      "k": "prompt",
+      "v": "title?"
+     }
+    ],
+    "result": "Example Domain"
+   }
+  },
+  {
+   "name": "a browser step",
+   "old": {
+    "id": "e8",
+    "at": 1700000007000,
+    "kind": "tool",
+    "name": "mcp__browser__navigate_page",
+    "summary": "",
+    "act": "browser",
+    "label": "Opened example.com",
+    "labelKey": "Opened {host}",
+    "labelVars": {
+     "host": "example.com"
+    },
+    "icon": "cursor",
+    "source": {
+     "name": "Browser"
+    },
+    "kv": [
+     {
+      "k": "url",
+      "v": "https://example.com"
+     }
+    ],
+    "result": "ok",
+    "item": {
+     "id": "e8",
+     "at": 1700000007000,
+     "status": "completed",
+     "labelKey": "Opened {host}",
+     "vars": {
+      "host": "example.com"
+     },
+     "label": "Opened example.com",
+     "icon": "cursor",
+     "act": "browser",
+     "source": {
+      "name": "Browser"
+     },
+     "startedAt": 1700000007000,
+     "type": "browser",
+     "tool": "mcp__browser__navigate_page",
+     "url": "https://example.com",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e8",
+    "at": 1700000007000,
+    "kind": "tool",
+    "name": "mcp__browser__navigate_page",
+    "summary": "",
+    "item": {
+     "id": "e8",
+     "at": 1700000007000,
+     "status": "completed",
+     "labelKey": "Opened {host}",
+     "vars": {
+      "host": "example.com"
+     },
+     "label": "Opened example.com",
+     "icon": "cursor",
+     "act": "browser",
+     "source": {
+      "name": "Browser"
+     },
+     "startedAt": 1700000007000,
+     "type": "browser",
+     "tool": "mcp__browser__navigate_page",
+     "url": "https://example.com",
+     "keep": false,
+     "args": [
+      {
+       "k": "url",
+       "v": "https://example.com"
+      }
+     ],
+     "output": "ok"
+    }
+   },
+   "filled": {
+    "id": "e8",
+    "at": 1700000007000,
+    "kind": "tool",
+    "name": "mcp__browser__navigate_page",
+    "summary": "",
+    "label": "Opened example.com",
+    "labelKey": "Opened {host}",
+    "labelVars": {
+     "host": "example.com"
+    },
+    "icon": "cursor",
+    "act": "browser",
+    "source": {
+     "name": "Browser"
+    },
+    "kv": [
+     {
+      "k": "url",
+      "v": "https://example.com"
+     }
+    ],
+    "result": "ok"
+   }
+  },
+  {
+   "name": "a computer step",
+   "old": {
+    "id": "e9",
+    "at": 1700000008000,
+    "kind": "tool",
+    "name": "mcp__cua__click",
+    "summary": "",
+    "act": "computer",
+    "label": "Clicked in Finder",
+    "labelKey": "Clicked in {app}",
+    "labelVars": {
+     "app": "Finder"
+    },
+    "icon": "monitor",
+    "source": {
+     "name": "Computer"
+    },
+    "kv": [
+     {
+      "k": "app",
+      "v": "Finder"
+     },
+     {
+      "k": "x",
+      "v": "3"
+     },
+     {
+      "k": "y",
+      "v": "4"
+     }
+    ],
+    "result": "clicked",
+    "item": {
+     "id": "e9",
+     "at": 1700000008000,
+     "status": "completed",
+     "labelKey": "Clicked in {app}",
+     "vars": {
+      "app": "Finder"
+     },
+     "label": "Clicked in Finder",
+     "icon": "monitor",
+     "act": "computer",
+     "source": {
+      "name": "Computer"
+     },
+     "startedAt": 1700000008000,
+     "type": "computer",
+     "tool": "mcp__cua__click",
+     "app": "Finder",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e9",
+    "at": 1700000008000,
+    "kind": "tool",
+    "name": "mcp__cua__click",
+    "summary": "",
+    "item": {
+     "id": "e9",
+     "at": 1700000008000,
+     "status": "completed",
+     "labelKey": "Clicked in {app}",
+     "vars": {
+      "app": "Finder"
+     },
+     "label": "Clicked in Finder",
+     "icon": "monitor",
+     "act": "computer",
+     "source": {
+      "name": "Computer"
+     },
+     "startedAt": 1700000008000,
+     "type": "computer",
+     "tool": "mcp__cua__click",
+     "app": "Finder",
+     "keep": false,
+     "args": [
+      {
+       "k": "app",
+       "v": "Finder"
+      },
+      {
+       "k": "x",
+       "v": "3"
+      },
+      {
+       "k": "y",
+       "v": "4"
+      }
+     ],
+     "output": "clicked"
+    }
+   },
+   "filled": {
+    "id": "e9",
+    "at": 1700000008000,
+    "kind": "tool",
+    "name": "mcp__cua__click",
+    "summary": "",
+    "label": "Clicked in Finder",
+    "labelKey": "Clicked in {app}",
+    "labelVars": {
+     "app": "Finder"
+    },
+    "icon": "monitor",
+    "act": "computer",
+    "source": {
+     "name": "Computer"
+    },
+    "kv": [
+     {
+      "k": "app",
+      "v": "Finder"
+     },
+     {
+      "k": "x",
+      "v": "3"
+     },
+     {
+      "k": "y",
+      "v": "4"
+     }
+    ],
+    "result": "clicked"
+   }
+  },
+  {
+   "name": "an integration tool with a command argument",
+   "old": {
+    "id": "e10",
+    "at": 1700000009000,
+    "kind": "tool",
+    "name": "mcp__runner__exec",
+    "summary": "",
+    "act": "tool",
+    "label": "Used Runner: exec",
+    "labelKey": "Used {server}: {what}",
+    "labelVars": {
+     "server": "Runner",
+     "what": "exec"
+    },
+    "icon": "plug",
+    "source": {
+     "name": "Runner"
+    },
+    "kv": [
+     {
+      "k": "cwd",
+      "v": "/tmp"
+     }
+    ],
+    "cmd": "ls -la",
+    "result": "total 0",
+    "item": {
+     "id": "e10",
+     "at": 1700000009000,
+     "status": "completed",
+     "labelKey": "Used {server}: {what}",
+     "vars": {
+      "server": "Runner",
+      "what": "exec"
+     },
+     "label": "Used Runner: exec",
+     "icon": "plug",
+     "act": "tool",
+     "source": {
+      "name": "Runner"
+     },
+     "startedAt": 1700000009000,
+     "type": "dynamic_tool",
+     "tool": "exec",
+     "server": "runner",
+     "output": "total 0",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e10",
+    "at": 1700000009000,
+    "kind": "tool",
+    "name": "mcp__runner__exec",
+    "summary": "",
+    "item": {
+     "id": "e10",
+     "at": 1700000009000,
+     "status": "completed",
+     "labelKey": "Used {server}: {what}",
+     "vars": {
+      "server": "Runner",
+      "what": "exec"
+     },
+     "label": "Used Runner: exec",
+     "icon": "plug",
+     "act": "tool",
+     "source": {
+      "name": "Runner"
+     },
+     "startedAt": 1700000009000,
+     "type": "dynamic_tool",
+     "tool": "exec",
+     "server": "runner",
+     "output": "total 0",
+     "keep": false,
+     "args": [
+      {
+       "k": "cwd",
+       "v": "/tmp"
+      }
+     ],
+     "cmd": "ls -la"
+    }
+   },
+   "filled": {
+    "id": "e10",
+    "at": 1700000009000,
+    "kind": "tool",
+    "name": "mcp__runner__exec",
+    "summary": "",
+    "label": "Used Runner: exec",
+    "labelKey": "Used {server}: {what}",
+    "labelVars": {
+     "server": "Runner",
+     "what": "exec"
+    },
+    "icon": "plug",
+    "act": "tool",
+    "source": {
+     "name": "Runner"
+    },
+    "kv": [
+     {
+      "k": "cwd",
+      "v": "/tmp"
+     }
+    ],
+    "cmd": "ls -la",
+    "result": "total 0"
+   }
+  },
+  {
+   "name": "a subagent that runs",
+   "old": {
+    "id": "e11",
+    "at": 1700000010000,
+    "kind": "tool",
+    "name": "Task",
+    "summary": "Review",
+    "act": "agent",
+    "label": "Started a subagent: Review the diff",
+    "labelKey": "Started a subagent: {what}",
+    "labelVars": {
+     "what": "Review the diff"
+    },
+    "icon": "robot",
+    "running": true,
+    "sub": {
+     "status": "running",
+     "toolUses": 3,
+     "tokens": 1200,
+     "startedAt": 1700000000100,
+     "summary": "Reading files"
+    },
+    "kv": [
+     {
+      "k": "description",
+      "v": "Review the diff"
+     },
+     {
+      "k": "prompt",
+      "v": "Look at it"
+     },
+     {
+      "k": "subagent_type",
+      "v": "general-purpose"
+     }
+    ],
+    "item": {
+     "id": "e11",
+     "at": 1700000010000,
+     "status": "running",
+     "labelKey": "Started a subagent: {what}",
+     "vars": {
+      "what": "Review the diff"
+     },
+     "label": "Started a subagent: Review the diff",
+     "icon": "robot",
+     "act": "agent",
+     "startedAt": 1700000000100,
+     "type": "subagent",
+     "description": "Review the diff",
+     "toolUses": 3,
+     "tokens": 1200,
+     "result": "Reading files",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e11",
+    "at": 1700000010000,
+    "kind": "tool",
+    "name": "Task",
+    "summary": "Review",
+    "running": true,
+    "sub": {
+     "status": "running",
+     "toolUses": 3,
+     "tokens": 1200,
+     "startedAt": 1700000000100,
+     "summary": "Reading files"
+    },
+    "item": {
+     "id": "e11",
+     "at": 1700000010000,
+     "status": "running",
+     "labelKey": "Started a subagent: {what}",
+     "vars": {
+      "what": "Review the diff"
+     },
+     "label": "Started a subagent: Review the diff",
+     "icon": "robot",
+     "act": "agent",
+     "startedAt": 1700000000100,
+     "type": "subagent",
+     "description": "Review the diff",
+     "toolUses": 3,
+     "tokens": 1200,
+     "result": "Reading files",
+     "keep": true,
+     "args": [
+      {
+       "k": "description",
+       "v": "Review the diff"
+      },
+      {
+       "k": "prompt",
+       "v": "Look at it"
+      },
+      {
+       "k": "subagent_type",
+       "v": "general-purpose"
+      }
+     ]
+    }
+   },
+   "filled": {
+    "id": "e11",
+    "at": 1700000010000,
+    "kind": "tool",
+    "name": "Task",
+    "summary": "Review",
+    "running": true,
+    "sub": {
+     "status": "running",
+     "toolUses": 3,
+     "tokens": 1200,
+     "startedAt": 1700000000100,
+     "summary": "Reading files"
+    },
+    "label": "Started a subagent: Review the diff",
+    "labelKey": "Started a subagent: {what}",
+    "labelVars": {
+     "what": "Review the diff"
+    },
+    "icon": "robot",
+    "act": "agent",
+    "kv": [
+     {
+      "k": "description",
+      "v": "Review the diff"
+     },
+     {
+      "k": "prompt",
+      "v": "Look at it"
+     },
+     {
+      "k": "subagent_type",
+      "v": "general-purpose"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a step list update",
+   "old": {
+    "id": "e12",
+    "at": 1700000011000,
+    "kind": "tool",
+    "name": "TodoWrite",
+    "summary": "",
+    "act": "plan",
+    "label": "Updated the plan",
+    "labelKey": "Updated the plan",
+    "icon": "list",
+    "quiet": true,
+    "args": "{\"todos\":[{\"content\":\"Write tests\",\"status\":\"in_progress\",\"activeForm\":\"Writing tests\"}]}",
+    "result": "Todos updated",
+    "item": {
+     "id": "e12",
+     "at": 1700000011000,
+     "status": "completed",
+     "labelKey": "Updated the plan",
+     "label": "Updated the plan",
+     "icon": "list",
+     "act": "plan",
+     "startedAt": 1700000011000,
+     "type": "todo_list",
+     "tool": "TodoWrite",
+     "quiet": true,
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e12",
+    "at": 1700000011000,
+    "kind": "tool",
+    "name": "TodoWrite",
+    "summary": "",
+    "quiet": true,
+    "item": {
+     "id": "e12",
+     "at": 1700000011000,
+     "status": "completed",
+     "labelKey": "Updated the plan",
+     "label": "Updated the plan",
+     "icon": "list",
+     "act": "plan",
+     "startedAt": 1700000011000,
+     "type": "todo_list",
+     "tool": "TodoWrite",
+     "quiet": true,
+     "keep": false,
+     "output": "Todos updated"
+    }
+   },
+   "filled": {
+    "id": "e12",
+    "at": 1700000011000,
+    "kind": "tool",
+    "name": "TodoWrite",
+    "summary": "",
+    "quiet": true,
+    "label": "Updated the plan",
+    "labelKey": "Updated the plan",
+    "icon": "list",
+    "act": "plan",
+    "result": "Todos updated"
+   }
+  },
+  {
+   "name": "a thought",
+   "old": {
+    "id": "e13",
+    "at": 1700000012000,
+    "kind": "tool",
+    "name": "Thinking",
+    "summary": "",
+    "act": "think",
+    "label": "Thought for 1s",
+    "labelKey": "Thought for {time}",
+    "labelVars": {
+     "time": "1s"
+    },
+    "icon": "sparkle",
+    "kv": [],
+    "result": "Hmm 0\nHmm 1\nHmm 2\nHmm 3\nHmm 4\nHmm 5\nHmm 6\nHmm 7\nHmm 8\nHmm 9\nHmm 10\nHmm 11\nHmm 12\nHmm 13\nHmm 14\nHmm 15\nHmm 16\nHmm 17\nHmm 18\nHmm 19\nHmm 20\nHmm 21\nHmm 22\nHmm 23\nHmm 24\nHmm 25\nHmm 26\nHmm 27\nHmm 28\nHmm 29",
+    "item": {
+     "id": "e13",
+     "at": 1700000012000,
+     "status": "completed",
+     "labelKey": "Thought for {time}",
+     "vars": {
+      "time": "1s"
+     },
+     "label": "Thought for 1s",
+     "icon": "sparkle",
+     "act": "think",
+     "startedAt": 1700000012000,
+     "type": "reasoning",
+     "text": "Hmm 0\nHmm 1\nHmm 2\nHmm 3\nHmm 4\nHmm 5\nHmm 6\nHmm 7\nHmm 8\nHmm 9\nHmm 10\nHmm 11\nHmm 12\nHmm 13\nHmm 14\nHmm 15\nHmm 16\nHmm 17\nHmm 18\nHmm 19\nHmm 20\nHmm 21\nHmm 22\nHmm 23\nHmm 24\nHmm 25\nHmm 26\nHmm 27\nHmm 28\nHmm 29",
+     "durationMs": 1200,
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e13",
+    "at": 1700000012000,
+    "kind": "tool",
+    "name": "Thinking",
+    "summary": "",
+    "item": {
+     "id": "e13",
+     "at": 1700000012000,
+     "status": "completed",
+     "labelKey": "Thought for {time}",
+     "vars": {
+      "time": "1s"
+     },
+     "label": "Thought for 1s",
+     "icon": "sparkle",
+     "act": "think",
+     "startedAt": 1700000012000,
+     "type": "reasoning",
+     "text": "Hmm 0\nHmm 1\nHmm 2\nHmm 3\nHmm 4\nHmm 5\nHmm 6\nHmm 7\nHmm 8\nHmm 9\nHmm 10\nHmm 11\nHmm 12\nHmm 13\nHmm 14\nHmm 15\nHmm 16\nHmm 17\nHmm 18\nHmm 19\nHmm 20\nHmm 21\nHmm 22\nHmm 23\nHmm 24\nHmm 25\nHmm 26\nHmm 27\nHmm 28\nHmm 29",
+     "durationMs": 1200,
+     "keep": false,
+     "args": []
+    }
+   },
+   "filled": {
+    "id": "e13",
+    "at": 1700000012000,
+    "kind": "tool",
+    "name": "Thinking",
+    "summary": "",
+    "label": "Thought for 1s",
+    "labelKey": "Thought for {time}",
+    "labelVars": {
+     "time": "1s"
+    },
+    "icon": "sparkle",
+    "act": "think",
+    "kv": [],
+    "result": "Hmm 0\nHmm 1\nHmm 2\nHmm 3\nHmm 4\nHmm 5\nHmm 6\nHmm 7\nHmm 8\nHmm 9\nHmm 10\nHmm 11\nHmm 12\nHmm 13\nHmm 14\nHmm 15\nHmm 16\nHmm 17\nHmm 18\nHmm 19\nHmm 20\nHmm 21\nHmm 22\nHmm 23\nHmm 24\nHmm 25\nHmm 26\nHmm 27\nHmm 28\nHmm 29"
+   }
+  },
+  {
+   "name": "a message of the person",
+   "old": {
+    "id": "e14",
+    "at": 1700000013000,
+    "kind": "user",
+    "text": "Please fix the login",
+    "by": "person",
+    "mode": "continue",
+    "uuid": "u-1",
+    "sessionId": "s-1",
+    "parentUuid": null,
+    "item": {
+     "id": "e14",
+     "type": "user_message",
+     "at": 1700000013000,
+     "status": "completed",
+     "origin": {
+      "kind": "person"
+     },
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e14",
+    "at": 1700000013000,
+    "kind": "user",
+    "by": "person",
+    "mode": "continue",
+    "uuid": "u-1",
+    "item": {
+     "id": "e14",
+     "type": "user_message",
+     "at": 1700000013000,
+     "status": "completed",
+     "text": "Please fix the login",
+     "origin": {
+      "kind": "person"
+     },
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e14",
+    "at": 1700000013000,
+    "kind": "user",
+    "by": "person",
+    "mode": "continue",
+    "uuid": "u-1",
+    "text": "Please fix the login"
+   }
+  },
+  {
+   "name": "a wake-up of a Bot",
+   "old": {
+    "id": "e15",
+    "at": 1700000014000,
+    "kind": "user",
+    "text": "[Dreamshift: a scheduled run of the Bot]\nCheck the pull requests. 0\nCheck the pull requests. 1\nCheck the pull requests. 2\nCheck the pull requests. 3\nCheck the pull requests. 4\nCheck the pull requests. 5\nCheck the pull requests. 6\nCheck the pull requests. 7",
+    "by": "system",
+    "mode": "continue",
+    "origin": {
+     "kind": "automation",
+     "jobId": "j1"
+    },
+    "item": {
+     "id": "e15",
+     "type": "user_message",
+     "at": 1700000014000,
+     "status": "completed",
+     "origin": {
+      "kind": "automation",
+      "jobId": "j1"
+     },
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e15",
+    "at": 1700000014000,
+    "kind": "user",
+    "by": "system",
+    "mode": "continue",
+    "item": {
+     "id": "e15",
+     "type": "user_message",
+     "at": 1700000014000,
+     "status": "completed",
+     "text": "[Dreamshift: a scheduled run of the Bot]\nCheck the pull requests. 0\nCheck the pull requests. 1\nCheck the pull requests. 2\nCheck the pull requests. 3\nCheck the pull requests. 4\nCheck the pull requests. 5\nCheck the pull requests. 6\nCheck the pull requests. 7",
+     "origin": {
+      "kind": "automation",
+      "jobId": "j1"
+     },
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e15",
+    "at": 1700000014000,
+    "kind": "user",
+    "by": "system",
+    "mode": "continue",
+    "text": "[Dreamshift: a scheduled run of the Bot]\nCheck the pull requests. 0\nCheck the pull requests. 1\nCheck the pull requests. 2\nCheck the pull requests. 3\nCheck the pull requests. 4\nCheck the pull requests. 5\nCheck the pull requests. 6\nCheck the pull requests. 7"
+   }
+  },
+  {
+   "name": "an agent message",
+   "old": {
+    "id": "e16",
+    "at": 1700000015000,
+    "kind": "assistant",
+    "text": "Done: the login works again.",
+    "phase": "final_answer",
+    "uuid": "u-2",
+    "item": {
+     "id": "e16",
+     "type": "assistant_message",
+     "at": 1700000015000,
+     "status": "completed",
+     "phase": "final_answer",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e16",
+    "at": 1700000015000,
+    "kind": "assistant",
+    "phase": "final_answer",
+    "uuid": "u-2",
+    "item": {
+     "id": "e16",
+     "type": "assistant_message",
+     "at": 1700000015000,
+     "status": "completed",
+     "text": "Done: the login works again.",
+     "phase": "final_answer",
+     "keep": false
+    }
+   },
+   "filled": {
+    "id": "e16",
+    "at": 1700000015000,
+    "kind": "assistant",
+    "phase": "final_answer",
+    "uuid": "u-2",
+    "text": "Done: the login works again."
+   }
+  },
+  {
+   "name": "a status line",
+   "old": {
+    "id": "e17",
+    "at": 1700000016000,
+    "kind": "status",
+    "text": "You've hit your limit Switch the account or provider (⇧A) to go on.",
+    "labelKey": "{text} Switch the account or provider (⇧A) to go on.",
+    "labelVars": {
+     "text": "You've hit your limit"
+    },
+    "icon": "warn",
+    "tone": "warn",
+    "item": {
+     "id": "e17",
+     "type": "notice",
+     "at": 1700000016000,
+     "status": "completed",
+     "labelKey": "{text} Switch the account or provider (⇧A) to go on.",
+     "vars": {
+      "text": "You've hit your limit"
+     },
+     "label": "You've hit your limit Switch the account or provider (⇧A) to go on.",
+     "icon": "warn",
+     "summaryKey": "Update needs attention",
+     "tone": "warn",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e17",
+    "at": 1700000016000,
+    "kind": "status",
+    "labelKey": "{text} Switch the account or provider (⇧A) to go on.",
+    "labelVars": {
+     "text": "You've hit your limit"
+    },
+    "icon": "warn",
+    "tone": "warn",
+    "item": {
+     "id": "e17",
+     "type": "notice",
+     "at": 1700000016000,
+     "status": "completed",
+     "labelKey": "{text} Switch the account or provider (⇧A) to go on.",
+     "vars": {
+      "text": "You've hit your limit"
+     },
+     "label": "You've hit your limit Switch the account or provider (⇧A) to go on.",
+     "icon": "warn",
+     "summaryKey": "Update needs attention",
+     "tone": "warn",
+     "text": "You've hit your limit Switch the account or provider (⇧A) to go on.",
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e17",
+    "at": 1700000016000,
+    "kind": "status",
+    "labelKey": "{text} Switch the account or provider (⇧A) to go on.",
+    "labelVars": {
+     "text": "You've hit your limit"
+    },
+    "icon": "warn",
+    "tone": "warn",
+    "text": "You've hit your limit Switch the account or provider (⇧A) to go on."
+   }
+  },
+  {
+   "name": "an error",
+   "old": {
+    "id": "e18",
+    "at": 1700000017000,
+    "kind": "error",
+    "text": "API Error: 500",
+    "item": {
+     "id": "e18",
+     "type": "error",
+     "at": 1700000017000,
+     "status": "completed",
+     "label": "API Error: 500",
+     "icon": "danger",
+     "summaryKey": "Request failed",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e18",
+    "at": 1700000017000,
+    "kind": "error",
+    "item": {
+     "id": "e18",
+     "type": "error",
+     "at": 1700000017000,
+     "status": "completed",
+     "label": "API Error: 500",
+     "icon": "danger",
+     "summaryKey": "Request failed",
+     "text": "API Error: 500",
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e18",
+    "at": 1700000017000,
+    "kind": "error",
+    "text": "API Error: 500"
+   }
+  },
+  {
+   "name": "an orchestrator note",
+   "old": {
+    "id": "e19",
+    "at": 1700000018000,
+    "kind": "orchestrator",
+    "action": "continue",
+    "text": "Told the agent to go on",
+    "reason": "It asked whether to go on",
+    "item": {
+     "id": "e19",
+     "type": "notice",
+     "at": 1700000018000,
+     "status": "completed",
+     "labelKey": "Orchestrator: went on",
+     "icon": "orchestrator",
+     "act": "orchestrator",
+     "tone": "info",
+     "detail": "It asked whether to go on",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e19",
+    "at": 1700000018000,
+    "kind": "orchestrator",
+    "action": "continue",
+    "item": {
+     "id": "e19",
+     "type": "notice",
+     "at": 1700000018000,
+     "status": "completed",
+     "labelKey": "Orchestrator: went on",
+     "icon": "orchestrator",
+     "act": "orchestrator",
+     "tone": "info",
+     "text": "Told the agent to go on",
+     "detail": "It asked whether to go on",
+     "keep": false
+    }
+   },
+   "filled": {
+    "id": "e19",
+    "at": 1700000018000,
+    "kind": "orchestrator",
+    "action": "continue",
+    "text": "Told the agent to go on",
+    "reason": "It asked whether to go on"
+   }
+  },
+  {
+   "name": "an activity with its task",
+   "old": {
+    "id": "e20",
+    "at": 1700000019000,
+    "kind": "activity",
+    "act": "overlap",
+    "text": "Note from another chat: all green",
+    "ref": {
+     "id": "t2",
+     "title": "Other chat"
+    },
+    "icon": "merge",
+    "labelKey": "Note from another chat: {note}",
+    "labelVars": {
+     "note": "all green"
+    },
+    "item": {
+     "id": "e20",
+     "type": "activity",
+     "at": 1700000019000,
+     "status": "completed",
+     "labelKey": "Note from another chat: {note}",
+     "vars": {
+      "note": "all green"
+     },
+     "icon": "merge",
+     "act": "overlap",
+     "ref": {
+      "id": "t2",
+      "title": "Other chat"
+     },
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e20",
+    "at": 1700000019000,
+    "kind": "activity",
+    "item": {
+     "id": "e20",
+     "type": "activity",
+     "at": 1700000019000,
+     "status": "completed",
+     "labelKey": "Note from another chat: {note}",
+     "vars": {
+      "note": "all green"
+     },
+     "icon": "merge",
+     "act": "overlap",
+     "text": "Note from another chat: all green",
+     "ref": {
+      "id": "t2",
+      "title": "Other chat"
+     },
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e20",
+    "at": 1700000019000,
+    "kind": "activity",
+    "text": "Note from another chat: all green",
+    "labelKey": "Note from another chat: {note}",
+    "labelVars": {
+     "note": "all green"
+    },
+    "icon": "merge",
+    "act": "overlap",
+    "ref": {
+     "id": "t2",
+     "title": "Other chat"
+    }
+   }
+  },
+  {
+   "name": "a page the agent opened",
+   "old": {
+    "id": "e21",
+    "at": 1700000020000,
+    "kind": "activity",
+    "act": "page",
+    "text": "Opened example.com",
+    "url": "https://example.com",
+    "title": "Example",
+    "where": "preview",
+    "item": {
+     "id": "e21",
+     "type": "activity",
+     "at": 1700000020000,
+     "status": "completed",
+     "icon": "globe",
+     "act": "page",
+     "url": "https://example.com",
+     "title": "Example",
+     "where": "preview",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e21",
+    "at": 1700000020000,
+    "kind": "activity",
+    "item": {
+     "id": "e21",
+     "type": "activity",
+     "at": 1700000020000,
+     "status": "completed",
+     "icon": "globe",
+     "act": "page",
+     "text": "Opened example.com",
+     "url": "https://example.com",
+     "title": "Example",
+     "where": "preview",
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e21",
+    "at": 1700000020000,
+    "kind": "activity",
+    "text": "Opened example.com",
+    "icon": "globe",
+    "act": "page",
+    "url": "https://example.com",
+    "title": "Example",
+    "where": "preview"
+   }
+  },
+  {
+   "name": "a compaction",
+   "old": {
+    "id": "e22",
+    "at": 1700000021000,
+    "kind": "compact",
+    "before": 367885,
+    "after": 38445,
+    "trigger": "auto",
+    "labelKey": "Auto-compacted",
+    "icon": "compact",
+    "sizeKey": "{before} → {after} tokens",
+    "sizeVars": {
+     "before": "368k",
+     "after": "38k"
+    },
+    "summary": "The chat so far 0\nThe chat so far 1\nThe chat so far 2\nThe chat so far 3\nThe chat so far 4\nThe chat so far 5\nThe chat so far 6\nThe chat so far 7",
+    "item": {
+     "id": "e22",
+     "type": "compaction",
+     "at": 1700000021000,
+     "status": "completed",
+     "labelKey": "Auto-compacted",
+     "icon": "compact",
+     "trigger": "auto",
+     "before": 367885,
+     "after": 38445,
+     "sizeKey": "{before} → {after} tokens",
+     "sizeVars": {
+      "before": "368k",
+      "after": "38k"
+     },
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e22",
+    "at": 1700000021000,
+    "kind": "compact",
+    "before": 367885,
+    "after": 38445,
+    "trigger": "auto",
+    "item": {
+     "id": "e22",
+     "type": "compaction",
+     "at": 1700000021000,
+     "status": "completed",
+     "labelKey": "Auto-compacted",
+     "icon": "compact",
+     "trigger": "auto",
+     "before": 367885,
+     "after": 38445,
+     "summary": "The chat so far 0\nThe chat so far 1\nThe chat so far 2\nThe chat so far 3\nThe chat so far 4\nThe chat so far 5\nThe chat so far 6\nThe chat so far 7",
+     "sizeKey": "{before} → {after} tokens",
+     "sizeVars": {
+      "before": "368k",
+      "after": "38k"
+     },
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e22",
+    "at": 1700000021000,
+    "kind": "compact",
+    "before": 367885,
+    "after": 38445,
+    "trigger": "auto",
+    "summary": "The chat so far 0\nThe chat so far 1\nThe chat so far 2\nThe chat so far 3\nThe chat so far 4\nThe chat so far 5\nThe chat so far 6\nThe chat so far 7",
+    "labelKey": "Auto-compacted",
+    "icon": "compact",
+    "sizeKey": "{before} → {after} tokens",
+    "sizeVars": {
+     "before": "368k",
+     "after": "38k"
+    }
+   }
+  },
+  {
+   "name": "a command the person ran from a card",
+   "old": {
+    "id": "e23",
+    "at": 1700000022000,
+    "kind": "command",
+    "label": "Run",
+    "command": "pnpm build",
+    "exitCode": 0,
+    "output": "built",
+    "askId": "a1",
+    "index": 0,
+    "approvedBy": "td-alice",
+    "item": {
+     "id": "e23",
+     "type": "command",
+     "at": 1700000022000,
+     "status": "completed",
+     "labelKey": "You ran: {command}",
+     "vars": {
+      "command": "Run"
+     },
+     "icon": "terminal",
+     "act": "command",
+     "command": "pnpm build",
+     "ranBy": "person",
+     "exitCode": 0,
+     "output": "built",
+     "person": "td-alice",
+     "keep": false
+    }
+   },
+   "wire": {
+    "id": "e23",
+    "at": 1700000022000,
+    "kind": "command",
+    "label": "Run",
+    "askId": "a1",
+    "index": 0,
+    "item": {
+     "id": "e23",
+     "type": "command",
+     "at": 1700000022000,
+     "status": "completed",
+     "labelKey": "You ran: {command}",
+     "vars": {
+      "command": "Run"
+     },
+     "icon": "terminal",
+     "act": "command",
+     "command": "pnpm build",
+     "ranBy": "person",
+     "exitCode": 0,
+     "output": "built",
+     "person": "td-alice",
+     "keep": false
+    }
+   },
+   "filled": {
+    "id": "e23",
+    "at": 1700000022000,
+    "kind": "command",
+    "label": "Run",
+    "askId": "a1",
+    "index": 0,
+    "command": "pnpm build",
+    "output": "built",
+    "exitCode": 0,
+    "approvedBy": "td-alice"
+   }
+  },
+  {
+   "name": "a question card",
+   "old": {
+    "id": "e24",
+    "at": 1700000023000,
+    "kind": "ask",
+    "question": "Merge it?",
+    "context": "Checks are green.",
+    "options": [
+     {
+      "label": "Merge",
+      "reply": "Merge it"
+     }
+    ],
+    "links": [],
+    "commands": [],
+    "answered": true,
+    "item": {
+     "id": "e24",
+     "type": "request",
+     "at": 1700000023000,
+     "status": "completed",
+     "requestKind": "ask",
+     "requestStatus": "answered",
+     "title": "Merge it?",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e24",
+    "at": 1700000023000,
+    "kind": "ask",
+    "context": "Checks are green.",
+    "options": [
+     {
+      "label": "Merge",
+      "reply": "Merge it"
+     }
+    ],
+    "links": [],
+    "commands": [],
+    "answered": true,
+    "item": {
+     "id": "e24",
+     "type": "request",
+     "at": 1700000023000,
+     "status": "completed",
+     "requestKind": "ask",
+     "requestStatus": "answered",
+     "title": "Merge it?",
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e24",
+    "at": 1700000023000,
+    "kind": "ask",
+    "context": "Checks are green.",
+    "options": [
+     {
+      "label": "Merge",
+      "reply": "Merge it"
+     }
+    ],
+    "links": [],
+    "commands": [],
+    "answered": true,
+    "question": "Merge it?"
+   }
+  },
+  {
+   "name": "a closed question card",
+   "old": {
+    "id": "e25",
+    "at": 1700000024000,
+    "kind": "ask",
+    "question": "Still needed?",
+    "options": [],
+    "links": [],
+    "commands": [],
+    "closed": "No longer applies",
+    "item": {
+     "id": "e25",
+     "type": "request",
+     "at": 1700000024000,
+     "status": "cancelled",
+     "requestKind": "ask",
+     "requestStatus": "closed",
+     "title": "Still needed?",
+     "closedReason": "No longer applies",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e25",
+    "at": 1700000024000,
+    "kind": "ask",
+    "options": [],
+    "links": [],
+    "commands": [],
+    "item": {
+     "id": "e25",
+     "type": "request",
+     "at": 1700000024000,
+     "status": "cancelled",
+     "requestKind": "ask",
+     "requestStatus": "closed",
+     "title": "Still needed?",
+     "closedReason": "No longer applies",
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e25",
+    "at": 1700000024000,
+    "kind": "ask",
+    "options": [],
+    "links": [],
+    "commands": [],
+    "question": "Still needed?",
+    "closed": "No longer applies"
+   }
+  },
+  {
+   "name": "a done card",
+   "old": {
+    "id": "e26",
+    "at": 1700000025000,
+    "kind": "done",
+    "summary": "The login works again.",
+    "links": [],
+    "nextSteps": [
+     {
+      "label": "Ship it",
+      "kind": "here"
+     }
+    ],
+    "item": {
+     "id": "e26",
+     "type": "request",
+     "at": 1700000025000,
+     "status": "completed",
+     "requestKind": "done",
+     "requestStatus": "pending",
+     "title": "The login works again.",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e26",
+    "at": 1700000025000,
+    "kind": "done",
+    "links": [],
+    "nextSteps": [
+     {
+      "label": "Ship it",
+      "kind": "here"
+     }
+    ],
+    "item": {
+     "id": "e26",
+     "type": "request",
+     "at": 1700000025000,
+     "status": "completed",
+     "requestKind": "done",
+     "requestStatus": "pending",
+     "title": "The login works again.",
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e26",
+    "at": 1700000025000,
+    "kind": "done",
+    "links": [],
+    "nextSteps": [
+     {
+      "label": "Ship it",
+      "kind": "here"
+     }
+    ],
+    "summary": "The login works again."
+   }
+  },
+  {
+   "name": "a decision stack",
+   "old": {
+    "id": "e27",
+    "at": 1700000026000,
+    "kind": "stack",
+    "title": "PR round",
+    "cards": [
+     {
+      "id": "c1",
+      "question": "Merge PR 1?",
+      "options": [
+       {
+        "label": "Merge"
+       }
+      ],
+      "rev": 1,
+      "state": "open"
+     }
+    ],
+    "item": {
+     "id": "e27",
+     "type": "request",
+     "at": 1700000026000,
+     "status": "completed",
+     "requestKind": "stack",
+     "requestStatus": "pending",
+     "title": "PR round",
+     "keep": true
+    }
+   },
+   "wire": {
+    "id": "e27",
+    "at": 1700000026000,
+    "kind": "stack",
+    "cards": [
+     {
+      "id": "c1",
+      "question": "Merge PR 1?",
+      "options": [
+       {
+        "label": "Merge"
+       }
+      ],
+      "rev": 1,
+      "state": "open"
+     }
+    ],
+    "item": {
+     "id": "e27",
+     "type": "request",
+     "at": 1700000026000,
+     "status": "completed",
+     "requestKind": "stack",
+     "requestStatus": "pending",
+     "title": "PR round",
+     "keep": true
+    }
+   },
+   "filled": {
+    "id": "e27",
+    "at": 1700000026000,
+    "kind": "stack",
+    "cards": [
+     {
+      "id": "c1",
+      "question": "Merge PR 1?",
+      "options": [
+       {
+        "label": "Merge"
+       }
+      ],
+      "rev": 1,
+      "state": "open"
+     }
+    ],
+    "title": "PR round"
+   }
+  }
+ ]
+}

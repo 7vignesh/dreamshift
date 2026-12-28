@@ -74,6 +74,27 @@
       "properties": { "id": { "type": "string" }, "title": { "type": "string" } },
       "required": ["id", "title"]
     },
+    "StepArgLabel": {
+      "description": "A sub-step's own label on an argument line (a step list's step): its key and vars, `sub` filling `{sub}`.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "vars": { "type": "object", "additionalProperties": { "type": "string" } },
+        "sub": { "$ref": "#/$defs/Part" }
+      },
+      "required": ["key"]
+    },
+    "StepArg": {
+      "description": "One line of an opened step's arguments (shared/items/toolitem.ts ArgRow): name, value (cut), depth of a nested value.",
+      "type": "object",
+      "properties": {
+        "k": { "type": "string" },
+        "v": { "type": "string" },
+        "d": { "type": "integer" },
+        "label": { "$ref": "#/$defs/StepArgLabel" }
+      },
+      "required": ["k", "v"]
+    },
     "ItemBase": {
       "description": "The fields every item has.",
       "type": "object",
@@ -91,7 +112,9 @@
         "source": { "$ref": "#/$defs/Source" },
         "startedAt": { "type": "number" },
         "endedAt": { "type": "number" },
-        "keep": { "type": "boolean", "description": "Stays visible when its finished turn folds (set by the server)." }
+        "keep": { "type": "boolean", "description": "Stays visible when its finished turn folds (set by the server)." },
+        "args": { "type": "array", "items": { "$ref": "#/$defs/StepArg" }, "description": "A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`, server/phoneitems.ts)." },
+        "cmd": { "type": "string", "description": "A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only on the phones' item-only chat page." }
       },
       "required": ["id", "type", "at", "status"]
     },
@@ -101,7 +124,7 @@
         "type": { "const": "user_message" },
         "detail": { "type": "string", "description": "First line of the prompt when the displayed system note uses a shorter label." },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
-        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
+        "text": { "type": "string", "description": "On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts)." },
         "origin": { "$ref": "#/$defs/Origin" },
         "queued": { "type": "boolean", "description": "Sent while the agent works and not read yet." }
       },
@@ -111,7 +134,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "assistant_message" },
-        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
+        "text": { "type": "string", "description": "On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts)." },
         "phase": { "$ref": "#/$defs/Phase" }
       },
       "required": ["text"]
@@ -142,6 +165,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "file_change" },
+        "output": { "type": "string", "description": "The start of the step's output (the phones' item-only chat page; the web reads the event's)." },
         "path": { "type": "string" },
         "change": { "$ref": "#/$defs/FileChangeKind" },
         "added": { "type": "integer" },
@@ -155,6 +179,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "search" },
+        "output": { "type": "string", "description": "The start of the step's output (the phones' item-only chat page; the web reads the event's)." },
         "tool": { "type": "string" },
         "query": { "type": "string" },
         "path": { "type": "string" }
@@ -164,6 +189,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "web" },
+        "output": { "type": "string", "description": "The start of the step's output (the phones' item-only chat page; the web reads the event's)." },
         "tool": { "type": "string" },
         "url": { "type": "string" },
         "query": { "type": "string" }
@@ -173,6 +199,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "browser" },
+        "output": { "type": "string", "description": "The start of the step's output (the phones' item-only chat page; the web reads the event's)." },
         "tool": { "type": "string" },
         "url": { "type": "string" }
       },
@@ -182,6 +209,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "computer" },
+        "output": { "type": "string", "description": "The start of the step's output (the phones' item-only chat page; the web reads the event's)." },
         "tool": { "type": "string" },
         "app": { "type": "string" }
       },
@@ -204,6 +232,7 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "subagent" },
+        "output": { "type": "string", "description": "The start of the step's output (the phones' item-only chat page; the web reads the event's)." },
         "description": { "type": "string" },
         "toolUses": { "type": "integer" },
         "tokens": { "type": "integer" },
@@ -215,13 +244,14 @@
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "todo_list" },
+        "output": { "type": "string", "description": "The start of the step's output (the phones' item-only chat page; the web reads the event's)." },
         "tool": { "type": "string" },
         "quiet": { "type": "boolean" }
       },
       "required": ["tool"]
     },
     "Request": {
-      "description": "A card: its full content stays in the event's older fields for now.",
+      "description": "A card: its content (options, links, commands, next steps, a stack's cards) stays in the event's older fields; the item has its kind, state, title and why it closed.",
       "allOf": [{ "$ref": "#/$defs/ItemBase" }],
       "properties": {
         "type": { "const": "request" },
@@ -239,7 +269,7 @@
         "type": { "const": "notice" },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
         "tone": { "$ref": "#/$defs/Tone" },
-        "text": { "type": "string", "description": "The text as Taskdesk wrote it (English); the line to show is labelKey. The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
+        "text": { "type": "string", "description": "The text as Taskdesk wrote it (English); the line to show is labelKey. On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts)." },
         "detail": { "type": "string", "description": "More for the opened view (an orchestrator's reason)." },
         "action": { "$ref": "#/$defs/Action" }
       },
@@ -250,7 +280,7 @@
       "properties": {
         "type": { "const": "error" },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
-        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
+        "text": { "type": "string", "description": "On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts)." },
         "failure": { "type": "string", "description": "What failed, as a short code (limit, auth, network, …), when known." },
         "retry": { "type": "boolean", "description": "Taskdesk tries again by itself." }
       },
@@ -263,7 +293,7 @@
         "trigger": { "$ref": "#/$defs/CompactTrigger" },
         "before": { "type": "integer" },
         "after": { "type": "integer" },
-        "summary": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `summary` (server/mobile.ts slimEvents); read the event's." },
+        "summary": { "type": "string", "description": "On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts)." },
         "sizeKey": { "type": "string" },
         "sizeVars": { "type": "object", "additionalProperties": { "type": "string" } }
       },
@@ -275,7 +305,7 @@
       "properties": {
         "type": { "const": "activity" },
         "summaryKey": { "type": "string", "description": "Optional short translation key for the collapsed row." },
-        "text": { "type": "string", "description": "The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's." },
+        "text": { "type": "string", "description": "On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts)." },
         "ref": { "$ref": "#/$defs/TaskRef" },
         "who": { "type": "string" },
         "whoKey": { "type": "string" },

@@ -59,6 +59,7 @@ import { approveMacGrant, denyMacGrant, endMacGrant, macGrantsOf, pairBegin, pai
 import { foldEventsForWire, itemOptsOf, withItems, type WithItemsOptions } from '../shared/items/chatitem.ts';
 import type { ChatItem } from '../shared/contracts/chatitem.gen.ts';
 import { foldedPage, foldSteps } from './foldedchat.ts';
+import { ITEM_PARAM, ITEM_SHAPE, itemOnlyEvents } from './phoneitems.ts';
 import { tailParam } from '../web/chattail.ts';
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, url: URL, ctx: Ctx) => unknown;
@@ -318,7 +319,7 @@ function json(res: http.ServerResponse, status: number, body: unknown) {
  *  bookkeeping and tool loading, which no app shows as a step. The phone apps show the step list from Task.plan; the
  *  step list's tools still keep their input (small) as `args` for older phone apps, which build the steps themselves
  *  (web/plan.ts; until 2027-06-30, then `args` goes). */
-export function slimEvents(list: ChatEvent[], opts: WithItemsOptions = {}) {
+export function slimEvents(list: ChatEvent[], opts: WithItemsOptions = {}, whole = false) {
   // Rewound events (`hidden`) are gone from the conversation: the web hides them too.
   const visible = list.filter((e) => !(e as { hidden?: boolean }).hidden);
   // The typed item (shared/items/chatitem.ts) next to the older fields, made from the whole event with `requestStatus`
@@ -326,13 +327,14 @@ export function slimEvents(list: ChatEvent[], opts: WithItemsOptions = {}) {
   const enriched = withItems(visible, { ...opts, outputMax: RESULT_MAX, thinkMax: THINK_PHONE_MAX });
   return enriched.map((e) => {
     const slim = slimEvent(e);
-    return e.item ? { ...slim, item: sentOnce(e.item, slim) } : slim;
+    // `whole`: the item with its text, for an app that reads the item (phoneitems.ts leaves the event's copy out).
+    return e.item ? { ...slim, item: whole ? e.item : sentOnce(e.item, slim) } : slim;
   });
 }
 
 /** An item's `text` and `summary` repeat the event's own fields (a Bot's wake-up prompt: 6 KB twice in every row of
- *  its chat). The phones read both from the event, never from the item, and their generated decoders read a missing
- *  one as '' (since the first ChatItem build), so the copy is left out when it is the same. */
+ *  its chat). Builds without `?item=1` read both from the event, never from the item, and their generated decoders
+ *  read a missing one as '' (since the first ChatItem build), so the copy is left out when it is the same. */
 function sentOnce(item: ChatItem, slim: object): ChatItem {
   const ev = slim as Record<string, unknown>;
   const it = item as Record<string, unknown>;
@@ -1017,19 +1019,27 @@ export function mobileHandler(api: ApiHandler, media: Handler, localCtx = mobile
           // `&before=<event id>` (with `limit`): the page before that event, as the person scrolls up. The phones once
           // loaded the whole chat at the top of the page and kept loading it whole at every change (27 MB for a Bot).
           const before = limit ? url.searchParams.get('before')?.replace(/^fold-/, '') || undefined : undefined;
+          // `&item=1`: the app reads the item, so each event goes once, as its item plus what the item does not carry
+          // (phoneitems.ts); an app without it gets the older shape (the event's fields with the item next to them).
+          const item = url.searchParams.get(ITEM_PARAM) === ITEM_SHAPE;
+          const shape = item ? (l: ChatEvent[], o: WithItemsOptions) => slimEvents(l, o, true) : slimEvents;
+          const out = <E extends object>(list: E[]) => (item ? itemOnlyEvents(list) : list);
           const stateTag = `${task.busy ? 1 : 0}.${task.status}`;
-          const tag = `mev.${eventsVersion(task.id)}.${task.owner ?? ''}.${stateTag}.${folded ? 'f' : ''}.${fold ?? ''}.${limit ?? ''}.${before ?? ''}`;
+          const tag = `mev.${eventsVersion(task.id)}.${task.owner ?? ''}.${stateTag}.${folded ? 'f' : ''}.${fold ?? ''}.${limit ?? ''}.${before ?? ''}.${item ? ITEM_SHAPE : ''}`;
           // gzipped with an ETag of the chat's version: the open chat polls every 2.5 s and mostly gets a 304, which
           // costs nothing (the body is built only when the chat changed).
-          if (fold) return void jsonVersioned(req, res, tag, () => foldSteps(task, fold, slimEvents));
+          if (fold) return void jsonVersioned(req, res, tag, () => out(foldSteps(task, fold, shape)));
           if (limit) return void jsonVersioned(req, res, tag, () => {
-            if (folded) return foldedPage(task, { limit, before }, slimEvents);
+            if (folded) {
+              const page = foldedPage(task, { limit, before }, shape);
+              return { ...page, events: out(page.events as object[]) };
+            }
             const page = eventsPage(task.id, { limit, before });
-            return { ...page, events: slimEvents(page.events, opts) };
+            return { ...page, events: out(shape(page.events, opts)) };
           });
           return void jsonVersioned(req, res, tag, () => {
-            const slim = slimEvents(getEvents(task.id), opts);
-            return folded ? foldEventsForWire(slim, opts) : slim;
+            const slim = shape(getEvents(task.id), opts);
+            return out(folded ? foldEventsForWire(slim, opts) : slim);
           });
         }
         // The push stream (mobilestream.ts): Server-Sent Events that say when the list or a chat changed, so the app

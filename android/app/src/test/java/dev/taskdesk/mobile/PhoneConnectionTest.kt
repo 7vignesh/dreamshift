@@ -120,7 +120,7 @@ class PhoneConnectionTest {
         assertEquals(listOf("e1", "e2"), changed?.map { it.id })
         assertEquals("\"ev.2\"", etag2)
         assertEquals(2, ChatPerf.decodes.get())
-        assertEquals("/api/tasks/a/events?folded=1 \"ev.1\"", asked[1])
+        assertEquals("/api/tasks/a/events?folded=1&item=1 \"ev.1\"", asked[1])
     }
 
     @Test

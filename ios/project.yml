@@ -256,6 +256,8 @@ targets:
         buildPhase: resources
       - path: ../shared/items/toolargs.cases.json  # the lines of an opened step, the same cases as shared/items/toolitem.test.ts
         buildPhase: resources
+      - path: ../shared/items/itemonly.cases.json  # both shapes of each chat row (ItemFieldsTests), the same cases as server/phoneitems.test.ts and Android's ItemFieldsTest
+        buildPhase: resources
       - path: ../shared/feed/turnfold.cases.json  # the fold of finished turns, the same cases as shared/feed/turnfold.test.ts
         buildPhase: resources
       - path: ../shared/items/noteitem.cases.json  # Dreamshift's own lines in the chat, the same cases as shared/items/noteitem.test.ts

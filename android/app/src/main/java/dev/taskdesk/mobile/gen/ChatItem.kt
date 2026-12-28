@@ -244,6 +244,26 @@ data class TaskRef(
     val title: String = "",
 )
 
+/** A sub-step's own label on an argument line (a step list's step): its key and vars, `sub` filling `{sub}`. */
+@Serializable
+data class StepArgLabel(
+    val key: String = "",
+    val vars: Map<String, String>? = null,
+    val sub: Part? = null,
+)
+
+/**
+ * One line of an opened step's arguments (shared/items/toolitem.ts ArgRow): name, value (cut), depth of a nested
+ * value.
+ */
+@Serializable
+data class StepArg(
+    val k: String = "",
+    val v: String = "",
+    val d: Long? = null,
+    val label: StepArgLabel? = null,
+)
+
 @Serializable
 data class UserMessageItem(
     override val type: String = "user_message",
@@ -270,13 +290,23 @@ data class UserMessageItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     /** First line of the prompt when the displayed system note uses a shorter label. */
     val detail: String? = null,
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
     /**
-     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
-     * slimEvents); read the event's.
+     * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+     * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
      */
     val text: String = "",
     val origin: Origin? = null,
@@ -311,8 +341,18 @@ data class AssistantMessageItem(
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
     /**
-     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
-     * slimEvents); read the event's.
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /**
+     * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+     * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
      */
     val text: String = "",
     val phase: Phase? = null,
@@ -344,6 +384,16 @@ data class ReasoningItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     /** The thought as written; only for the opened view. */
     val text: String? = null,
     val durationMs: Double? = null,
@@ -375,6 +425,16 @@ data class CommandItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     val command: String = "",
     val ranBy: RanBy = RanBy.UNKNOWN,
     /** null or missing: not known (still running, or the engine does not say). */
@@ -414,6 +474,18 @@ data class FileChangeItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+    val output: String? = null,
     val path: String = "",
     val change: FileChangeKind? = null,
     val added: Long? = null,
@@ -450,6 +522,18 @@ data class SearchItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+    val output: String? = null,
     val tool: String? = null,
     val query: String? = null,
     val path: String? = null,
@@ -481,6 +565,18 @@ data class WebItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+    val output: String? = null,
     val tool: String? = null,
     val url: String? = null,
     val query: String? = null,
@@ -512,6 +608,18 @@ data class BrowserItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+    val output: String? = null,
     val tool: String = "",
     val url: String? = null,
 ) : ChatItem
@@ -542,6 +650,18 @@ data class ComputerItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+    val output: String? = null,
     val tool: String = "",
     val app: String? = null,
 ) : ChatItem
@@ -573,6 +693,16 @@ data class DynamicToolItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     val tool: String = "",
     /** The integration's id (the MCP server), when it is one. */
     val server: String? = null,
@@ -608,6 +738,18 @@ data class SubagentItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+    val output: String? = null,
     val description: String? = null,
     val toolUses: Long? = null,
     val tokens: Long? = null,
@@ -641,11 +783,26 @@ data class TodoListItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
+    /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+    val output: String? = null,
     val tool: String = "",
     val quiet: Boolean? = null,
 ) : ChatItem
 
-/** A card: its full content stays in the event's older fields for now. */
+/**
+ * A card: its content (options, links, commands, next steps, a stack's cards) stays in the event's older fields; the
+ * item has its kind, state, title and why it closed.
+ */
 @Serializable
 data class RequestItem(
     override val type: String = "request",
@@ -672,6 +829,16 @@ data class RequestItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     val requestKind: RequestKind = RequestKind.UNKNOWN,
     val requestStatus: RequestStatus = RequestStatus.UNKNOWN,
     /** The question, the done summary or the stack's title. */
@@ -706,12 +873,23 @@ data class NoticeItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
     val tone: Tone = Tone.UNKNOWN,
     /**
-     * The text as Taskdesk wrote it (English); the line to show is labelKey. The phones' chat page leaves it out when
-     * it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's.
+     * The text as Taskdesk wrote it (English); the line to show is labelKey. On the phones' chat page it goes once:
+     * without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts
+     * slimEvents, server/phoneitems.ts).
      */
     val text: String = "",
     /** More for the opened view (an orchestrator's reason). */
@@ -745,11 +923,21 @@ data class ErrorItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
     /**
-     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
-     * slimEvents); read the event's.
+     * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+     * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
      */
     val text: String = "",
     /** What failed, as a short code (limit, auth, network, …), when known. */
@@ -784,12 +972,22 @@ data class CompactionItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     val trigger: CompactTrigger = CompactTrigger.UNKNOWN,
     val before: Long = 0L,
     val after: Long? = null,
     /**
-     * The phones' chat page leaves it out when it is the same as the event's own `summary` (server/mobile.ts
-     * slimEvents); read the event's.
+     * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+     * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
      */
     val summary: String? = null,
     val sizeKey: String? = null,
@@ -823,11 +1021,21 @@ data class ActivityItem(
     val endedAt: Double? = null,
     /** Stays visible when its finished turn folds (set by the server). */
     val keep: Boolean? = null,
+    /**
+     * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+     * server/phoneitems.ts).
+     */
+    val args: List<StepArg>? = null,
+    /**
+     * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only
+     * on the phones' item-only chat page.
+     */
+    val cmd: String? = null,
     /** Optional short translation key for the collapsed row. */
     val summaryKey: String? = null,
     /**
-     * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts
-     * slimEvents); read the event's.
+     * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+     * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
      */
     val text: String = "",
     val ref: TaskRef? = null,

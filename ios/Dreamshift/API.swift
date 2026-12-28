@@ -727,7 +727,8 @@ struct ChatEvent: Codable, Identifiable, Equatable {
     var after: Int?
     var trigger: String?
     /// The step list's tools (TaskCreate, TaskUpdate, TodoWrite) keep their input and result (server/mobile.ts
-    /// slimEvents) for older apps; this one shows Task.plan.
+    /// slimEvents) for older apps; this one shows Task.plan, and the item-only page leaves `args` out (Copy the input
+    /// as JSON loads it, API.toolInput).
     var args: String?
     var result: String?
     /// Tool events: the one item model the server sets (web/toolitem.ts): `act` (above, shared with activity rows),
@@ -852,9 +853,10 @@ struct ChatEvent: Codable, Identifiable, Equatable {
         }
     }
 
-    /// The event as a typed item (shared/contracts/chatitem.schema.json, Gen/ChatItem.swift), sent next to the older
-    /// fields. Decoded only for now: the views still read the older fields. A broken or unknown item reads as
-    /// `.unknown` and never fails the chat.
+    /// The event as a typed item (shared/contracts/chatitem.schema.json, Gen/ChatItem.swift). The events page sends each
+    /// field once (`item=1`, server/phoneitems.ts): the fields above that the event leaves out are filled from it when
+    /// it is decoded (ItemFields.swift), and some views read it directly (keep, a thought, an exit code, a file change,
+    /// a notice's action, a message's origin). A broken or unknown item reads as `.unknown` and never fails the chat.
     var item: ChatItem?
 
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
@@ -1908,22 +1910,24 @@ struct API {
     }
     static func eventsPath(_ id: String, folded: Bool, limit: Int?, before: String? = nil) -> String {
         let b = limit == nil ? nil : before.map { "before=" + API.queryPart($0) }
-        let q = [folded ? "folded=1" : nil, limit.map { "limit=\($0)" }, b].compactMap { $0 }
+        let q = [folded ? "folded=1" : nil, limit.map { "limit=\($0)" }, b, API.itemShape].compactMap { $0 }
         return "/api/tasks/\(id)/events" + (q.isEmpty ? "" : "?" + q.joined(separator: "&"))
     }
+    /// The app reads each event's item (ItemFields.swift): the server sends every field once (server/phoneitems.ts).
+    static let itemShape = "item=1"
     /// A page (`{events, older, from}`) or the whole chat as a plain list (no `limit`, or a server from before pages).
     static func chatPage(_ data: Data) throws -> (events: [ChatEvent], older: Int, from: String?) {
         struct Page: Decodable { var events: [ChatEvent]; var older: Int?; var from: String? }
         if data.first == UInt8(ascii: "{") {
             let p = try JSONDecoder().decode(Page.self, from: data)
-            return (p.events, p.older ?? 0, p.from)
+            return (p.events.map { $0.filledFromItem() }, p.older ?? 0, p.from)
         }
-        return (try JSONDecoder().decode([ChatEvent].self, from: data), 0, nil)
+        return (try JSONDecoder().decode([ChatEvent].self, from: data).map { $0.filledFromItem() }, 0, nil)
     }
     /// The hidden events of one server-folded finished turn (loaded on demand when the user expands the fold).
     func foldEvents(_ id: String, fold: String) async throws -> [ChatEvent] {
         let q = API.queryPart(fold)
-        return try JSONDecoder().decode([ChatEvent].self, from: await send("/api/tasks/\(id)/events?fold=\(q)"))
+        return try JSONDecoder().decode([ChatEvent].self, from: await send("/api/tasks/\(id)/events?fold=\(q)&\(API.itemShape)")).map { $0.filledFromItem() }
     }
     /// The person's projects and which chat is in which (Projects.swift). Older servers answer 404: then nil.
     func projects() async throws -> ProjectsInfo? {

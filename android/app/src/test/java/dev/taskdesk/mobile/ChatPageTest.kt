@@ -9,16 +9,16 @@ import org.junit.Test
  *  `before`. */
 class ChatPageTest {
     @Test fun pathAsksForAPageOfTheFoldedChat() {
-        assertEquals("/api/tasks/t1/events?folded=1&limit=300", ChatPage.path("t1", true, ChatPage.SIZE))
-        assertEquals("/api/tasks/t1/events?limit=60", ChatPage.path("t1", false, ChatPage.TAIL))
-        assertEquals("/api/tasks/t1/events?folded=1", ChatPage.path("t1", true, null))
-        assertEquals("/api/tasks/t1/events", ChatPage.path("t1", false, null))
+        assertEquals("/api/tasks/t1/events?folded=1&limit=300&item=1", ChatPage.path("t1", true, ChatPage.SIZE))
+        assertEquals("/api/tasks/t1/events?limit=60&item=1", ChatPage.path("t1", false, ChatPage.TAIL))
+        assertEquals("/api/tasks/t1/events?folded=1&item=1", ChatPage.path("t1", true, null))
+        assertEquals("/api/tasks/t1/events?item=1", ChatPage.path("t1", false, null))
     }
 
     @Test fun pathAsksForThePageBeforeAnEvent() {
         // An older page as the person scrolls up (ChatPaging, Store.loadEarlierChat): `before` comes after the limit.
-        assertEquals("/api/tasks/t1/events?folded=1&limit=300&before=e42", ChatPage.path("t1", true, ChatPage.SIZE, before = "e42"))
-        assertEquals("/api/tasks/t1/events?limit=300&before=a%2Fb+c%26d", ChatPage.path("t1", false, ChatPage.SIZE, before = "a/b c&d"))
+        assertEquals("/api/tasks/t1/events?folded=1&limit=300&before=e42&item=1", ChatPage.path("t1", true, ChatPage.SIZE, before = "e42"))
+        assertEquals("/api/tasks/t1/events?limit=300&before=a%2Fb+c%26d&item=1", ChatPage.path("t1", false, ChatPage.SIZE, before = "a/b c&d"))
     }
 
     @Test fun decodesAPageAndAServerFromBeforePages() {

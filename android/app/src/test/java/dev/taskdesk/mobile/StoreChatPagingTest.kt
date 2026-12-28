@@ -76,7 +76,7 @@ class StoreChatPagingTest {
         waitFor("the older page") { store.events.value.size == 600 }
         assertEquals("e101", store.events.value.first().id)
         assertEquals(100, store.chatOlder.value)
-        assertTrue(asked.any { it.endsWith("limit=300&before=e401") })
+        assertTrue(asked.any { it.contains("limit=300&before=e401") })
 
         // The agent writes on: the poll brings the new end page, which joins onto the older page.
         count.set(701)

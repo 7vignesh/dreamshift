@@ -298,7 +298,8 @@ data class ChatEvent(
     /** Images and videos of a card (paths on the Dreamshift machine, read through /media?path=). */
     val media: List<String>? = null,
     /** The step list's tools (TaskCreate, TaskUpdate, TodoWrite) keep their input and result (server/mobile.ts
-     *  slimEvents) for older apps; this one shows Task.plan. */
+     *  slimEvents) for older apps; this one shows Task.plan, and the item-only page leaves `args` out (Copy the input
+     *  as JSON loads it, Api.toolInput). */
     val args: String? = null,
     val result: String? = null,
     /** A decision stack (kind "stack", server/stack.ts; Stack.kt): its title and cards. `closed` says why it closed. */
@@ -347,9 +348,10 @@ data class ChatEvent(
      *  ("{before} → {after} tokens"), the summary the agent keeps is `summary`. */
     val sizeKey: String? = null,
     val sizeVars: Map<String, String>? = null,
-    /** The event as a typed item (shared/contracts/chatitem.schema.json, gen/ChatItem.kt), sent next to the older
-     *  fields. Decoded only for now: the screens still read the older fields. An unknown or broken item reads as
-     *  UnknownItem and never fails the chat. */
+    /** The event as a typed item (shared/contracts/chatitem.schema.json, gen/ChatItem.kt). The events page sends each
+     *  field once (`item=1`, server/phoneitems.ts): the fields above that the event leaves out are filled from it when
+     *  it is decoded (ItemFields), and some screens read it directly (keep, a thought, an exit code, a file change, a
+     *  notice's action, a message's origin). An unknown or broken item reads as UnknownItem and never fails the chat. */
     val item: dev.taskdesk.mobile.gen.ChatItem? = null,
     /** Emoji reactions on this message (web/reactions.ts): the person's and the agent's. */
     val reactions: List<Reaction>? = null,

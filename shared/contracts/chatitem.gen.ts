@@ -86,6 +86,24 @@ export type TaskRef = {
   title: string;
 };
 
+/** A sub-step's own label on an argument line (a step list's step): its key and vars, `sub` filling `{sub}`. */
+export type StepArgLabel = {
+  key: string;
+  vars?: Record<string, string>;
+  sub?: Part;
+};
+
+/**
+ * One line of an opened step's arguments (shared/items/toolitem.ts ArgRow): name, value (cut), depth of a nested
+ * value.
+ */
+export type StepArg = {
+  k: string;
+  v: string;
+  d?: number;
+  label?: StepArgLabel;
+};
+
 /** The fields every item has. */
 export type ItemBase = {
   /** The event's id: stable, also across updates of the row. */
@@ -111,6 +129,16 @@ export type ItemBase = {
   endedAt?: number;
   /** Stays visible when its finished turn folds (set by the server). */
   keep?: boolean;
+  /**
+   * A tool step's arguments as lines, for its opened view. Only on the phones' item-only chat page (`?item=1`,
+   * server/phoneitems.ts).
+   */
+  args?: StepArg[];
+  /**
+   * A tool step's command argument when the step is not a shell command (a command type has it in `command`). Only on
+   * the phones' item-only chat page.
+   */
+  cmd?: string;
 };
 
 export type UserMessageItem = ItemBase & {
@@ -120,8 +148,8 @@ export type UserMessageItem = ItemBase & {
   /** Optional short translation key for the collapsed row. */
   summaryKey?: string;
   /**
-   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
-   * read the event's.
+   * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+   * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
    */
   text: string;
   origin?: Origin;
@@ -132,8 +160,8 @@ export type UserMessageItem = ItemBase & {
 export type AssistantMessageItem = ItemBase & {
   type: 'assistant_message';
   /**
-   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
-   * read the event's.
+   * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+   * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
    */
   text: string;
   phase?: Phase;
@@ -163,6 +191,8 @@ export type CommandItem = ItemBase & {
 
 export type FileChangeItem = ItemBase & {
   type: 'file_change';
+  /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+  output?: string;
   path: string;
   change?: FileChangeKind;
   added?: number;
@@ -175,6 +205,8 @@ export type FileChangeItem = ItemBase & {
 
 export type SearchItem = ItemBase & {
   type: 'search';
+  /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+  output?: string;
   tool?: string;
   query?: string;
   path?: string;
@@ -182,6 +214,8 @@ export type SearchItem = ItemBase & {
 
 export type WebItem = ItemBase & {
   type: 'web';
+  /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+  output?: string;
   tool?: string;
   url?: string;
   query?: string;
@@ -189,12 +223,16 @@ export type WebItem = ItemBase & {
 
 export type BrowserItem = ItemBase & {
   type: 'browser';
+  /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+  output?: string;
   tool: string;
   url?: string;
 };
 
 export type ComputerItem = ItemBase & {
   type: 'computer';
+  /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+  output?: string;
   tool: string;
   app?: string;
 };
@@ -213,6 +251,8 @@ export type DynamicToolItem = ItemBase & {
 
 export type SubagentItem = ItemBase & {
   type: 'subagent';
+  /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+  output?: string;
   description?: string;
   toolUses?: number;
   tokens?: number;
@@ -222,11 +262,16 @@ export type SubagentItem = ItemBase & {
 /** The agent's step list bookkeeping (the list itself is Task.plan); never a row of its own. */
 export type TodoListItem = ItemBase & {
   type: 'todo_list';
+  /** The start of the step's output (the phones' item-only chat page; the web reads the event's). */
+  output?: string;
   tool: string;
   quiet?: boolean;
 };
 
-/** A card: its full content stays in the event's older fields for now. */
+/**
+ * A card: its content (options, links, commands, next steps, a stack's cards) stays in the event's older fields; the
+ * item has its kind, state, title and why it closed.
+ */
 export type RequestItem = ItemBase & {
   type: 'request';
   requestKind: RequestKind;
@@ -243,8 +288,9 @@ export type NoticeItem = ItemBase & {
   summaryKey?: string;
   tone: Tone;
   /**
-   * The text as Taskdesk wrote it (English); the line to show is labelKey. The phones' chat page leaves it out when
-   * it is the same as the event's own `text` (server/mobile.ts slimEvents); read the event's.
+   * The text as Taskdesk wrote it (English); the line to show is labelKey. On the phones' chat page it goes once:
+   * without `?item=1` only on the event (left out here when the same), with `?item=1` only here (server/mobile.ts
+   * slimEvents, server/phoneitems.ts).
    */
   text: string;
   /** More for the opened view (an orchestrator's reason). */
@@ -257,8 +303,8 @@ export type ErrorItem = ItemBase & {
   /** Optional short translation key for the collapsed row. */
   summaryKey?: string;
   /**
-   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
-   * read the event's.
+   * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+   * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
    */
   text: string;
   /** What failed, as a short code (limit, auth, network, …), when known. */
@@ -273,8 +319,8 @@ export type CompactionItem = ItemBase & {
   before: number;
   after?: number;
   /**
-   * The phones' chat page leaves it out when it is the same as the event's own `summary` (server/mobile.ts
-   * slimEvents); read the event's.
+   * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+   * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
    */
   summary?: string;
   sizeKey?: string;
@@ -287,8 +333,8 @@ export type ActivityItem = ItemBase & {
   /** Optional short translation key for the collapsed row. */
   summaryKey?: string;
   /**
-   * The phones' chat page leaves it out when it is the same as the event's own `text` (server/mobile.ts slimEvents);
-   * read the event's.
+   * On the phones' chat page it goes once: without `?item=1` only on the event (left out here when the same), with
+   * `?item=1` only here (server/mobile.ts slimEvents, server/phoneitems.ts).
    */
   text: string;
   ref?: TaskRef;
@@ -326,23 +372,23 @@ export const CHAT_ITEM_TYPES: readonly ChatItemType[] = ['user_message', 'assist
 
 /** The fields each item type may have (base fields included), for checks and tests. */
 export const CHAT_ITEM_FIELDS: Readonly<Record<ChatItemType, readonly string[]>> = {
-  user_message: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'detail', 'summaryKey', 'text', 'origin', 'queued'],
-  assistant_message: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'text', 'phase'],
-  reasoning: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'text', 'durationMs'],
-  command: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'command', 'ranBy', 'exitCode', 'output', 'outputCut', 'secret', 'person'],
-  file_change: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'path', 'change', 'added', 'removed', 'oldText', 'newText'],
-  search: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'tool', 'query', 'path'],
-  web: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'tool', 'url', 'query'],
-  browser: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'tool', 'url'],
-  computer: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'tool', 'app'],
-  dynamic_tool: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'tool', 'server', 'path', 'output', 'outputCut'],
-  subagent: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'description', 'toolUses', 'tokens', 'result'],
-  todo_list: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'tool', 'quiet'],
-  request: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'requestKind', 'requestStatus', 'title', 'closedReason'],
-  notice: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'summaryKey', 'tone', 'text', 'detail', 'action'],
-  error: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'summaryKey', 'text', 'failure', 'retry'],
-  compaction: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'trigger', 'before', 'after', 'summary', 'sizeKey', 'sizeVars'],
-  activity: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'summaryKey', 'text', 'ref', 'who', 'whoKey', 'whoVars', 'url', 'title', 'where'],
+  user_message: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'detail', 'summaryKey', 'text', 'origin', 'queued'],
+  assistant_message: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'text', 'phase'],
+  reasoning: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'text', 'durationMs'],
+  command: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'command', 'ranBy', 'exitCode', 'output', 'outputCut', 'secret', 'person'],
+  file_change: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'output', 'path', 'change', 'added', 'removed', 'oldText', 'newText'],
+  search: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'output', 'tool', 'query', 'path'],
+  web: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'output', 'tool', 'url', 'query'],
+  browser: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'output', 'tool', 'url'],
+  computer: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'output', 'tool', 'app'],
+  dynamic_tool: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'tool', 'server', 'path', 'output', 'outputCut'],
+  subagent: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'output', 'description', 'toolUses', 'tokens', 'result'],
+  todo_list: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'output', 'tool', 'quiet'],
+  request: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'requestKind', 'requestStatus', 'title', 'closedReason'],
+  notice: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'summaryKey', 'tone', 'text', 'detail', 'action'],
+  error: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'summaryKey', 'text', 'failure', 'retry'],
+  compaction: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'trigger', 'before', 'after', 'summary', 'sizeKey', 'sizeVars'],
+  activity: ['type', 'id', 'at', 'status', 'labelKey', 'vars', 'subs', 'label', 'icon', 'act', 'source', 'startedAt', 'endedAt', 'keep', 'args', 'cmd', 'summaryKey', 'text', 'ref', 'who', 'whoKey', 'whoVars', 'url', 'title', 'where'],
 };
 
 /** The fields each item type must have. */
