@@ -80,12 +80,14 @@ export function register(router: Router) {
       // Forget the paired iPhone on the Mac (Touch ID there): the server's copy of that pairing goes too.
       if (parts[2] === 'guard' && parts[3] === 'forget') {
         const r = await forgetMacPhone(ctx.person);
-        if (r.ok && isServer() && ctx.person) {
-          // That computer only (the default one, where the phone was forgotten).
+        if (r.ok && isServer()) {
+          // That computer only (the default one, where the phone was forgotten). Single-user server mode keeps the
+          // server's records under '' (like the phone's unpair route, mobile.ts).
+          const who = ctx.person ?? '';
           const d = resolveMac(ctx.person);
           const node = d.ok ? d.id : null;
-          removeMacKey(ctx.person, { pairing: true, node });
-          dismissAllOnMac(ctx.person, node);
+          removeMacKey(who, { pairing: true, node });
+          dismissAllOnMac(who, node);
         }
         return json(res, r.ok ? 200 : 400, r.ok ? { ok: true, guard: guardView(ctx.person) } : { error: r.error ?? 'Not changed.' });
       }
