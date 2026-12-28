@@ -21,8 +21,9 @@ export class RenewError extends Error {
   }
 }
 
-/** Why a renewal runs: the schedule (due), a caller that needs it now (a 401, Codex asking, a turn's start). */
-export type RenewWhy = { force: boolean; reason: string; by?: string };
+/** Why a renewal runs: the schedule (due), a caller that needs it now (a 401, Codex asking, a turn's start).
+ *  `refused`: the provider refused the login's access token (an auth error), so the renewal is to replace it. */
+export type RenewWhy = { force: boolean; reason: string; by?: string; refused?: boolean };
 
 export type DetailValue = string | number | boolean | null;
 
@@ -57,6 +58,10 @@ export function createRefreshService(deps: ServiceDeps = { now: Date.now, deadli
   const refused = new Map<string, { error: RenewError; fp: string | null }>();
   /** Passing failures in a row, when the scheduled renewal may try again, and the fingerprint that failed. */
   const backoff = new Map<string, { failures: number; until: number; fp: string | null }>();
+  /** Logins renewed because their access token was refused, whose new token has not worked since (`worked`): the
+   *  fingerprint that renewal left. A second refusal with it is final, like a refused refresh token, so an account the
+   *  provider keeps refusing never loops on renewals. */
+  const renewedAfterRefusal = new Map<string, string | null>();
 
   const adapterOf = (l: Login) => {
     const a = adapters.get(l.provider);
@@ -96,6 +101,13 @@ export function createRefreshService(deps: ServiceDeps = { now: Date.now, deadli
         refused.delete(key);
         backoff.delete(key);
       }
+      if (why.refused && renewedAfterRefusal.has(key) && renewedAfterRefusal.get(key) === fp) {
+        const err = new RenewError(`The ${l.provider} login was renewed, and its new token was refused too: sign in again.`, { terminal: true });
+        refused.set(key, { error: err, fp });
+        renewedAfterRefusal.delete(key);
+        deps.log({ provider: l.provider, account: l.account, person: l.person, kind: 'renew_failed', reason: err.message, detail: { force: why.force, reason: why.reason, terminal: true } });
+        throw err;
+      }
       const wait = backoff.get(key);
       if (wait && a.fingerprint && fp !== wait.fp) backoff.delete(key);
       const detailOf = () => {
@@ -116,6 +128,8 @@ export function createRefreshService(deps: ServiceDeps = { now: Date.now, deadli
       try {
         const out = await withDeadline(raw, `Renewing the ${l.provider} login`, () => ctrl.abort());
         backoff.delete(key);
+        // Only a working token ends it (`worked`): a due renewal in between carries it to the new fingerprint.
+        if (why.refused || renewedAfterRefusal.has(key)) renewedAfterRefusal.set(key, a.fingerprint?.(l) ?? null);
         deps.log({ provider: l.provider, account: l.account, person: l.person, kind: 'renewed', detail: detailOf() });
         return out;
       } catch (e) {
@@ -197,6 +211,14 @@ export function createRefreshService(deps: ServiceDeps = { now: Date.now, deadli
     },
     renew,
     round,
+    /** The renewal of `l` running now, if one does: a caller that needs a token waits for it instead of taking the old. */
+    running<T = unknown>(l: Login): Promise<T> | null {
+      return (inFlight.get(keyOf(l)) as Promise<T> | undefined) ?? null;
+    },
+    /** A token of `l` worked: a refusal after this is a new one (it may be renewed again). */
+    worked(l: Login) {
+      renewedAfterRefusal.delete(keyOf(l));
+    },
     /** Whether `l` was refused for good with the refresh token it has now (the person must sign in again). */
     refusedNow(l: Login): RenewError | null {
       const no = refused.get(keyOf(l));
@@ -239,6 +261,7 @@ export function createRefreshService(deps: ServiceDeps = { now: Date.now, deadli
       active.clear();
       refused.clear();
       backoff.clear();
+      renewedAfterRefusal.clear();
     },
   };
 }

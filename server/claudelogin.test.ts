@@ -308,6 +308,45 @@ test('a refused token of a full login whose renewal fails with invalid_grant: ma
   assert.equal(hits, 1, 'only one renewal attempt');
 });
 
+test('a full login Claude refuses again right after its renewal is rejected, not renewed in a loop (#4850)', async () => {
+  const v = await accounts.startAddAccount(sam, { email: 'loop@example.com', connectors: true });
+  login._setLoginFetch((async () => new Response(JSON.stringify(grant('loop@example.com')().body), { status: 200 })) as unknown as typeof fetch);
+  const done = await accounts.addAccountCodeAny(sam, v.id, 'code-12345678');
+  const id = done.accountId!;
+  let renewals = 0;
+  login._setLoginFetch((async () => (renewals++, new Response(JSON.stringify(grant('loop@example.com')().body), { status: 200 }))) as unknown as typeof fetch);
+  const refused = { reason: 'OAuth authentication is currently not allowed for this organization', auth: true };
+  const first = login.tokenId(store.readToken(id));
+  // The first refusal: renewed once, waited for, the account stays.
+  await accounts.accountProblemHit(id, refused, 'sam', first);
+  assert.equal(renewals, 1);
+  assert.ok(!accounts.accountByKeyMp(id)!.rejected);
+  // Another task still ran on the old token: its refusal renews nothing and rejects nothing.
+  await accounts.accountProblemHit(id, refused, 'sam', first);
+  assert.equal(renewals, 1);
+  assert.ok(!accounts.accountByKeyMp(id)!.rejected);
+  // Refused again with the renewed token, no working turn between: rejected, no second renewal.
+  await accounts.accountProblemHit(id, refused, 'sam', login.tokenId(store.readToken(id)));
+  assert.equal(renewals, 1);
+  assert.ok(accounts.accountByKeyMp(id)!.rejected);
+});
+
+test('a token asked for while a renewal runs is the renewed one, never the one it replaces (#4850)', async () => {
+  const v = await accounts.startAddAccount(sam, { email: 'race2@example.com', connectors: true });
+  login._setLoginFetch((async () => new Response(JSON.stringify(grant('race2@example.com')().body), { status: 200 })) as unknown as typeof fetch);
+  const id = (await accounts.addAccountCodeAny(sam, v.id, 'code-12345678')).accountId!;
+  const old = store.readToken(id);
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  login._setLoginFetch((async () => (await gate, new Response(JSON.stringify(grant('race2@example.com')().body), { status: 200 }))) as unknown as typeof fetch);
+  const forced = login.freshToken(id, true);
+  const asked = login.freshToken(id); // not due by itself: without the wait it would get the old token at once
+  release();
+  const [a, b] = await Promise.all([forced, asked]);
+  assert.equal(a, b);
+  assert.notEqual(b, old);
+});
+
 test('a refresh token Claude refused for good is not sent again until the person signs in again', async () => {
   const id = accounts.accountOrderOf('kim')[0];
   const l = store.readFullLogin(id)!;

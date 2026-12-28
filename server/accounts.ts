@@ -22,7 +22,7 @@ import type { Ctx } from './ctx.ts';
 import { listTasks } from './store.ts';
 import { claudeInstalled } from './claudebin.ts';
 import { claudeLoginWorks } from './modelready.ts';
-import { cancelFullFlow, freshToken, getFullFlow, isFullFlow, openLocalClaudeCallback, scopesOf, startFullLogin, submitFullCode, validRedirectUri } from './claudelogin.ts';
+import { cancelFullFlow, freshToken, getFullFlow, isFullFlow, loginWorked, openLocalClaudeCallback, renewRefused, scopesOf, startFullLogin, submitFullCode, validRedirectUri } from './claudelogin.ts';
 import { type SetupView, cancelSetupFlow, deleteFullLogin, readFullLogin, writeFullLogin, claudeForSetup, deleteToken, getSetupFlow, isClaudeToken, readToken, startSetupToken, submitSetupCode, writeToken } from './tokenstore.ts';
 import { refreshService } from './auth/refresh.ts';
 import { keychainDelete, keychainRead, keychainWrite } from '../kit/lib/secrets.mjs';
@@ -300,10 +300,10 @@ export function serverLimitHit(account: string | null, resetsAt: number | null, 
   return next ? { email: next.email } : null;
 }
 
-/** Claude rejected the token of `account` (expired or revoked). Returns the account new sessions use now when it changed. */
-export function serverTokenRejected(account: string | null, person: string | null = null): { email: string } | null {
+/** Claude rejected the token of `account` (expired or revoked; `failedToken`: the tokenId the turn ran with). Returns the account new sessions use now when it changed. */
+export function serverTokenRejected(account: string | null, person: string | null = null, failedToken?: string | null): { email: string } | null {
   if (!isServer() || !account) return null;
-  if (mp()) return mpTokenRejected(account, person);
+  if (mp()) return mpTokenRejected(account, person, false, failedToken);
   const { accounts, state } = srv();
   if (state.rejected[account]) return null;
   const next = markRejected(accounts, state, account, autoSwitchOn());
@@ -1001,7 +1001,7 @@ async function fullLoginFor(a: RegAccount, person: string): Promise<{ accountId:
     token = await freshToken(a.id);
   } catch (e) {
     console.error(`taskdesk: could not renew the full login of account ${a.id} (${(e as Error).message})`);
-    if ((e as { grant?: boolean }).grant) {
+    if ((e as { terminal?: boolean }).terminal) {
       mpTokenRejected(a.id, person, true);
       const next = accountFor(person);
       return next ? loginFor(person, { accountPin: next.id }) : null;
@@ -1149,11 +1149,18 @@ function rejected(a: { id: string; email: string; owner: string }, person: strin
   }
 }
 
-function mpTokenRejected(account: string, person: string | null, confirmed = false): null {
+function mpTokenRejected(account: string, person: string | null, confirmed = false, failedToken?: string | null): null {
   const r = registry();
   const a = r.accounts.find((x) => x.id === account);
   if (!a || a.rejected) return null;
-  if (a.full && !confirmed && !renewInstead(a.id, person)) return null;
+  // A full login's token may only have run out: renewed in the background; refused for good, it is marked then.
+  if (a.full && !confirmed) {
+    void renewRefused(a.id, failedToken).catch((e: Error & { terminal?: boolean }) => {
+      console.error(`taskdesk: could not renew the full login of account ${a.id} (${e.message})`);
+      if (e.terminal) mpTokenRejected(a.id, person, true);
+    });
+    return null;
+  }
   regMarkRejected(r, account);
   regSave();
   rejected(a, person);
@@ -1163,25 +1170,34 @@ function mpTokenRejected(account: string, person: string | null, confirmed = fal
 }
 
 /**
- * Multiplayer: a turn failed because of the account itself (see accountProblem). The account is skipped from now on
+ * Multiplayer: a turn failed because of the account itself (see accountProblem). `failedToken`: the tokenId the turn ran with. The account is skipped from now on
  * (with the reason in ⇧A) until a turn on it works or someone checks it again. Returns the names of the account and of
  * the one this person's tasks use next (null when they have none left).
+ * A full login's refused token is renewed first, and the caller waits for that one renewal (the refresh service): the
+ * next turn gets the new token. Refused again right after it, the service ends the login and the account is rejected;
+ * a renewal that fails for a passing reason marks the account's problem without rejecting it.
  */
-export function accountProblemHit(account: string, problem: { reason: string; auth: boolean }, person: string | null): { from: string; next: string | null } | null {
+export async function accountProblemHit(account: string, problem: { reason: string; auth: boolean }, person: string | null, failedToken?: string | null): Promise<{ from: string; next: string | null } | null> {
   if (!mp()) return null;
-  const r = registry();
-  const was = r.accounts.find((x) => x.id === account);
-  const wasRejected = !!was?.rejected;
-  // A full login's access token may only have run out (a long session): a renewal settles it without a re-login.
-  if (problem.auth && was?.full && !wasRejected && !renewInstead(account, person)) {
-    const next = accountFor(person);
-    return { from: accountName(was), next: next ? accountName(next) : null };
+  const was = registry().accounts.find((x) => x.id === account);
+  let reject = problem.auth;
+  if (problem.auth && was?.full && !was.rejected) {
+    try {
+      await renewRefused(account, failedToken);
+      const next = accountFor(person);
+      return { from: accountName(was), next: next ? accountName(next) : null };
+    } catch (e) {
+      console.error(`taskdesk: could not renew the full login of account ${account} (${(e as Error).message})`);
+      reject = !!(e as { terminal?: boolean }).terminal;
+    }
   }
+  const r = registry();
+  const wasRejected = !!r.accounts.find((x) => x.id === account)?.rejected;
   const a = regMarkProblem(r, account, problem.reason);
   if (!a) return null;
-  if (problem.auth) regMarkRejected(r, account);
+  if (reject) regMarkRejected(r, account);
   regSave();
-  if (problem.auth && !wasRejected) {
+  if (reject && !wasRejected) {
     rejected(a, person);
     recordAuthEvent({ provider: 'claude', account, person, kind: 'rejected', reason: problem.reason, detail: { full: !!a.full } });
   }
@@ -1190,29 +1206,10 @@ export function accountProblemHit(account: string, problem: { reason: string; au
   return { from: accountName(a), next: next ? accountName(next) : null };
 }
 
-/**
- * A full login (claudelogin.ts) that Claude refused: its access token may only have run out (a session longer than the
- * token, or a renewal that failed for the network). Renews now in the background: it works, nothing is marked; Claude
- * refuses the refresh token, the account is marked rejected then (with the re-login hook). Returns false when a renewal
- * takes over (the caller marks nothing), true when the account is to be marked now (a renewal of it failed just now).
- */
-const renewFailed = new Map<string, number>();
-function renewInstead(id: string, person: string | null): boolean {
-  if (Date.now() - (renewFailed.get(id) ?? 0) < 60_000) return true;
-  void freshToken(id, true).then(
-    () => accountWorked(id),
-    (e) => {
-      renewFailed.set(id, Date.now());
-      console.error(`taskdesk: could not renew the full login of account ${id} (${(e as Error).message})`);
-      if ((e as { grant?: boolean }).grant) mpTokenRejected(id, person, true);
-    },
-  );
-  return false;
-}
-
 /** Multiplayer: a turn on the account worked: a problem noted on it before is over. */
 export function accountWorked(account: string | null) {
   if (!mp() || !account) return;
+  loginWorked(account);
   const r = registry();
   if (!regClearProblem(r, account)) return;
   regSave();
@@ -1316,7 +1313,7 @@ async function checkAccount(a: RegAccount): Promise<CheckResult> {
   if (running) return running;
   const p = (async (): Promise<CheckResult> => {
     if (a.full) {
-      const ended = await freshToken(a.id).then(() => null, (e: Error & { grant?: boolean }) => (e.grant ? e.message : null));
+      const ended = await freshToken(a.id).then(() => null, (e: Error & { terminal?: boolean }) => (e.terminal ? e.message : null));
       if (ended) return { kind: 'problem', auth: true, reason: `The claude.ai login has ended (${ended}). Sign it in again.` };
     }
     const token = tokenOf(a);
