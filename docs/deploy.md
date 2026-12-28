@@ -143,7 +143,8 @@ How it works and what it keeps:
 - The user data stays readable on the machine (`/var/lib/cloud`, the provider's metadata service). From the install
   on, only root may ask the metadata service (169.254.169.254, `fd00:ec2::254`): an nftables table of its own,
   `deploy/taskdesk-metadata-guard.nft`, loaded at every boot by `taskdesk-metadata-guard.service`. cloud-init and the
-  provider's agents run as root and keep working; the people's agents and containers cannot read it. Incognito boxes
+  provider's agents run as root and keep working; the people's agents and containers cannot read it. DNS to that
+  address (port 53) stays open, since on Google Cloud it is also the name server everyone asks. Incognito boxes
   block all of 169.254.0.0/16 anyway. `METADATA_GUARD=0` turns it off.
 - `TASKDESK_SETUP_RELAY=https://…` (in the user data's env lines) uses a relay of your own; `off` sends nothing. The
   install keeps it in `/etc/taskdesk/claim.env` for `taskdesk-claim.timer`. The desktop app takes only an https relay

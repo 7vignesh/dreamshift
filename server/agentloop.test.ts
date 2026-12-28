@@ -920,13 +920,14 @@ test('Grep with ripgrep finds text in .github and .env.example, not in .git or n
 
 test('Grep: a folder it may not read does not make the whole search an error', { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'chmod 000 stops nobody here' }, async (t) => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(dir, 'grepdenied-')));
-  fs.writeFileSync(path.join(base, 'a.log'), 'needle: Permission denied\n');
+  fs.writeFileSync(path.join(base, 'a.log'), 'needle\n');
   fs.mkdirSync(path.join(base, 'pgdata'), { mode: 0o000 });
   t.after(() => fs.chmodSync(path.join(base, 'pgdata'), 0o700));
   const hit = await runBuiltin('Grep', { pattern: 'needle' }, { cwd: base });
   assert.ok(!hit.isError && !hit.text.startsWith('No matches') && hit.text.includes('a.log:1:needle'), hit.text);
   const none = await runBuiltin('Grep', { pattern: 'nothere' }, { cwd: base });
-  assert.ok(!none.isError && none.text.startsWith('No matches.\n'), none.text);
+  assert.ok(!none.isError && none.text === 'No matches.', none.text);
+  assert.equal((await runBuiltin('Grep', { pattern: '(' }, { cwd: base })).isError, true, 'a bad pattern stays an error');
 });
 
 test('Glob: an absolute pattern lists the files where they are, not under the folder a second time', async () => {

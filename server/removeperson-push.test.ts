@@ -94,3 +94,12 @@ test('a phone or browser saved before accounts gets none of anyone\'s pushes on 
   await push.notifyTodo({ person: 'ana', key: '1440@2026-12-25', title: 'To-do due in 1 day', body: 'Call the bank', ref: { todo: 't1' }, fire: { before: 1440 } });
   assert.deepEqual(got.sort(), ['browser of ana', 'browser of ana', 'browser of max', 'phone of ana', 'phone of ana', 'phone of max']);
 });
+
+test('reaches: one rule for every phone and browser filter', () => {
+  assert.equal(push.reaches('ana', 'ana'), true);
+  assert.equal(push.reaches('ana', null), true, 'a notification for everyone');
+  assert.equal(push.reaches('ana', 'max'), false);
+  assert.equal(push.reaches('ana', (p) => p === 'ana'), true);
+  assert.equal(push.reaches(null, 'ana'), false, 'saved before accounts, on a shared server');
+  assert.equal(push.reaches('gone', null), false, 'no longer on the server');
+});

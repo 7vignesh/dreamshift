@@ -175,9 +175,9 @@ function ownPermError(abs: string, task: { owner?: string; home?: string }): boo
  * Throws with a sentence for the agent when the path cannot be shown.
  */
 export function localBrowserUrlFor(task: { id: string; owner?: string; cwd: string; home?: string }, file: string, homes: string[] = []): string {
+  // A plain path: `file://` links are turned into one by `sourcePath` (tools.ts) before they get here.
   // `~/…` is the task owner's home, as in a shell (not a folder named `~` in the task's folder).
-  const local = file.replace(/^file:\/\//, '');
-  const abs = path.resolve(task.cwd || '/', task.home ? local.replace(/^~(?=\/|$)/, task.home) : local);
+  const abs = path.resolve(task.cwd || '/', task.home ? file.replace(/^~(?=\/|$)/, task.home) : file);
   let real: string;
   try {
     real = fs.realpathSync(abs);

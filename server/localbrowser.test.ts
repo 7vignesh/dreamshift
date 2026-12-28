@@ -49,7 +49,7 @@ test('a file gets an address under its folder; the same folder keeps its token',
   const b = pv.localBrowserUrlFor(task, path.join(work, 'site/notes.md'));
   assert.match(a, /^\/local-browser\/[\w-]{22}\/index\.html$/);
   assert.equal(a.split('/')[2], b.split('/')[2]);
-  assert.match(pv.localBrowserUrlFor(task, `file://${work}/site`), /^\/local-browser\/[\w-]{22}\/$/);
+  assert.match(pv.localBrowserUrlFor(task, path.join(work, 'site')), /^\/local-browser\/[\w-]{22}\/$/);
   // Another task: a token of its own.
   assert.notEqual(pv.localBrowserUrlFor({ id: 't2', cwd: work }, 'site/index.html').split('/')[2], a.split('/')[2]);
   assert.ok(JSON.parse(fs.readFileSync(path.join(data, 'local-browser.json'), 'utf8')).length >= 2);
