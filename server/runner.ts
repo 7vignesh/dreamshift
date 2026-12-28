@@ -6097,7 +6097,10 @@ export function handleMessage(taskId: string, m: SDKMessage, run: Run, toolEvent
     else if (outcome.textRow) patchEvent(taskId, outcome.textRow, { phase: 'final_answer' });
     // Why, from the result's own fields; a turn that went on after an API error and ended well failed nowhere.
     if (m.subtype !== 'success' || m.is_error) outcome.failure = claudeResultFailure(m, outcome.error ?? '') ?? outcome.failure;
-    else delete outcome.failure;
+    else {
+      outcome.error = null;
+      delete outcome.failure;
+    }
     outcome.textRow = undefined;
   }
 }

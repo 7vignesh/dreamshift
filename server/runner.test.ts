@@ -1524,6 +1524,16 @@ test('a busy Claude server (429, "not your usage limit") is no used-up account: 
   assert.equal(crashRetryDelay(`Claude Code returned an error result: ${text}`, 1, 2), 30);
 });
 
+test('a turn that goes on after an API error and ends well keeps no error', async () => {
+  const { handleMessage } = await import('./runner.ts');
+  const task = store.createTask({ prompt: 'p', cwd: work, model: 'opus' });
+  const run = { outcome: { error: null, limit: null } } as Parameters<typeof handleMessage>[2];
+  handleMessage(task.id, { type: 'result', subtype: 'success', is_error: true, result: 'API Error: 529 Overloaded' } as never, run, new Map());
+  assert.equal(run.outcome.error, 'API Error: 529 Overloaded');
+  handleMessage(task.id, { type: 'result', subtype: 'success', is_error: false, result: 'answer' } as never, run, new Map());
+  assert.equal(run.outcome.error, null);
+});
+
 test("a subagent refused at its own model's limit leaves the chat without a limit", async () => {
   const { handleMessage } = await import('./runner.ts');
   const task = store.createTask({ prompt: 'p', cwd: work, model: 'opus', owner: 'bob' });
