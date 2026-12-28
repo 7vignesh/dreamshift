@@ -12,6 +12,7 @@ import { byAgent } from '../ctx.ts';
 import type { Router } from './router.ts';
 import { json, jsonCached, readBody, route } from './router.ts';
 import { getSettings } from '../settings.ts';
+import { AgentTodosRefused } from '../issues.ts';
 import { addGroup, addTodo, listTodos, removeGroup, removeTodo, updateGroup, updateTodo } from '../todos.ts';
 
 export function register(router: Router) {
@@ -19,8 +20,9 @@ export function register(router: Router) {
     const { parts, method } = route(req, url);
     if (parts[0] !== 'api' || parts[1] !== 'todos') return false;
     const person = ctx.person;
+    const actor = { person, agent: byAgent(ctx) };
     // The person turned off agent edits of their to-dos (settings.ts `agentTodos`): an agent may still read them.
-    if (method !== 'GET' && byAgent(ctx) && getSettings(person).agentTodos === 'off') return json(res, 403, { error: 'This person turned off agent edits of their to-dos (Settings › To-dos › AI agents).' });
+    if (method !== 'GET' && actor.agent && getSettings(person).agentTodos === 'off') return json(res, 403, { error: 'This person turned off agent edits of their to-dos (Settings › To-dos › AI agents).' });
     try {
       if (parts.length === 2) {
         // With an ETag (router.ts jsonCached): the phones read it with every list poll and mostly get a 304.
@@ -29,9 +31,9 @@ export function register(router: Router) {
       }
       if (parts[2] === 'groups') {
         if (parts.length === 3 && method === 'POST') return json(res, 200, addGroup(person, (await readBody(req)).name));
-        if (parts.length === 4 && method === 'POST') return json(res, 200, updateGroup(person, parts[3], await readBody(req)));
+        if (parts.length === 4 && method === 'POST') return json(res, 200, updateGroup(actor, parts[3], await readBody(req)));
         if (parts.length === 4 && method === 'DELETE') {
-          removeGroup(person, parts[3]);
+          removeGroup(actor, parts[3]);
           return json(res, 200, { ok: true });
         }
       } else if (parts.length === 3) {
@@ -42,7 +44,7 @@ export function register(router: Router) {
         }
       }
     } catch (e) {
-      return json(res, 400, { error: (e as Error).message });
+      return json(res, e instanceof AgentTodosRefused ? 403 : 400, { error: (e as Error).message });
     }
     return json(res, 404, { error: 'Not found' });
   });

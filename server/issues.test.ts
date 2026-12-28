@@ -66,7 +66,7 @@ test('groups: keys, shared with the team or private, a move changes the key and 
   const side = issues.addGroup('ann', { name: 'Side project', shared: false });
   assert.equal(side.key, 'SP');
   assert.ok(!issues.listIssues('bob').groups.some((g) => g.id === side.id));
-  assert.throws(() => issues.updateGroup('bob', side.id, { name: 'x' }), /No such group/);
+  assert.throws(() => issues.updateGroup({ person: 'bob' }, side.id, { name: 'x' }), /No such group/);
 
   const i = issues.addIssue(ann, { title: 'Ship the board', group: 'Taskdesk', labels: ['feature', ' Feature ', ''], priority: 2 });
   assert.equal(i.key, 'TAS-1');
@@ -83,21 +83,21 @@ test('groups: keys, shared with the team or private, a move changes the key and 
   assert.match(issues.findIssue('bob', i.id)!.activity!.map((a) => a.text).join('|'), /gave it to Bob/);
 
   // A new key renames the group's issues; their old keys still work.
-  issues.updateGroup('ann', td.id, { key: 'td' });
+  issues.updateGroup({ person: 'ann' }, td.id, { key: 'td' });
   assert.match(issues.findIssue('ann', i.id)!.key, /^TD-\d+$/);
-  assert.throws(() => issues.updateGroup('ann', side.id, { key: 'TD' }), /taken/);
-  assert.throws(() => issues.updateGroup('ann', side.id, { key: '1x' }), /capital letters/);
-  assert.throws(() => issues.updateGroup('bob', td.id, { shared: false }), /Only the person who made/);
+  assert.throws(() => issues.updateGroup({ person: 'ann' }, side.id, { key: 'TD' }), /taken/);
+  assert.throws(() => issues.updateGroup({ person: 'ann' }, side.id, { key: '1x' }), /capital letters/);
+  assert.throws(() => issues.updateGroup({ person: 'bob' }, td.id, { shared: false }), /Only the person who made/);
 });
 
 test('groups: a group can reclaim its previous key and ignores surrounding whitespace on its own key', () => {
   const g = issues.addGroup('ann', { name: 'Reclaimable', key: 'OLD' });
   const item = issues.addIssue(ann, { title: 'Keep alias', group: g.id });
   assert.equal(item.key, 'OLD-1');
-  issues.updateGroup('ann', g.id, { key: 'NEW' });
+  issues.updateGroup({ person: 'ann' }, g.id, { key: 'NEW' });
   assert.equal(issues.findIssue('ann', item.id)!.key, 'NEW-1');
-  assert.equal(issues.updateGroup('ann', g.id, { key: ' new ' }).key, 'NEW');
-  assert.equal(issues.updateGroup('ann', g.id, { key: 'OLD' }).key, 'OLD');
+  assert.equal(issues.updateGroup({ person: 'ann' }, g.id, { key: ' new ' }).key, 'NEW');
+  assert.equal(issues.updateGroup({ person: 'ann' }, g.id, { key: 'OLD' }).key, 'OLD');
   assert.equal(issues.findIssue('ann', item.id)!.key, 'OLD-1');
   assert.equal(issues.findIssue('ann', 'NEW-1')?.id, item.id);
 });
@@ -144,66 +144,66 @@ test('fields: status keeps done in step, bad values are refused, a backlog issue
 test('labels: made when used, renamed and removed everywhere', () => {
   const i = issues.addIssue(ann, { title: 'Label me', labels: ['bug'] });
   assert.ok(issues.listIssues('ann').labels.some((l) => l.name === 'bug'));
-  issues.setLabel('ann', { was: 'bug', name: 'Bug' });
+  issues.setLabel({ person: 'ann' }, { was: 'bug', name: 'Bug' });
   assert.deepEqual(issues.findIssue('ann', i.id)!.labels, ['Bug']);
-  issues.removeLabel('ann', 'bug');
+  issues.removeLabel({ person: 'ann' }, 'bug');
   assert.deepEqual(issues.findIssue('ann', i.id)!.labels, []);
 });
 
 test('Manage tags: an unused tag survives reload for its creator alone', () => {
   const name = 'Launch';
-  const tag = issues.setLabel('ann', { name, color: '#123456' });
+  const tag = issues.setLabel({ person: 'ann' }, { name, color: '#123456' });
   assert.deepEqual(tag, { name, color: '#123456' });
   const seesTag = (person: string, value: string) => issues.listIssues(person).labels.find((l) => l.name === value);
   issues.resetIssuesCache();
   assert.deepEqual(seesTag('ann', name), tag);
   assert.equal(seesTag('bob', name), undefined);
   assert.ok(!issues.listIssues('ann', { task: 'none' }).labels.length);
-  issues.setLabel('bob', { name });
-  issues.setLabel('ann', { was: name, name: 'Release', color: '#abcdef' });
+  issues.setLabel({ person: 'bob' }, { name });
+  issues.setLabel({ person: 'ann' }, { was: name, name: 'Release', color: '#abcdef' });
   assert.deepEqual(seesTag('ann', 'Release'), { name: 'Release', color: '#abcdef' });
   assert.equal(seesTag('ann', name), undefined);
   assert.deepEqual(seesTag('bob', name), tag);
   assert.equal(seesTag('bob', 'Release'), undefined);
-  issues.removeLabel('bob', 'Release');
+  issues.removeLabel({ person: 'bob' }, 'Release');
   assert.ok(seesTag('ann', 'Release'));
-  issues.removeLabel('ann', 'Release');
+  issues.removeLabel({ person: 'ann' }, 'Release');
   assert.equal(seesTag('ann', 'Release'), undefined);
-  issues.removeLabel('bob', name);
+  issues.removeLabel({ person: 'bob' }, name);
 });
 
 test('labels: Bob cannot rename, recolour or remove a label on Ann\'s private issue', () => {
   const a = issues.addIssue(ann, { title: 'Ann alone', labels: ['secret'] });
   const b = issues.addIssue(bob, { title: 'Bob alone', labels: ['secret'] });
   const colour = issues.listIssues('ann').labels.find((l) => l.name === 'secret')!.color;
-  issues.setLabel('bob', { was: 'secret', name: 'open' });
+  issues.setLabel({ person: 'bob' }, { was: 'secret', name: 'open' });
   assert.deepEqual(issues.findIssue('ann', a.id)!.labels, ['secret'], 'rename stays on his issues');
   assert.deepEqual(issues.findIssue('bob', b.id)!.labels, ['open']);
-  assert.throws(() => issues.setLabel('bob', { name: 'secret', color: '#123456' }), /colour stays/);
+  assert.throws(() => issues.setLabel({ person: 'bob' }, { name: 'secret', color: '#123456' }), /colour stays/);
   assert.equal(issues.listIssues('ann').labels.find((l) => l.name === 'secret')!.color, colour);
-  issues.removeLabel('bob', 'secret');
+  issues.removeLabel({ person: 'bob' }, 'secret');
   assert.deepEqual(issues.findIssue('ann', a.id)!.labels, ['secret'], 'removal too');
-  issues.removeLabel('ann', 'secret');
+  issues.removeLabel({ person: 'ann' }, 'secret');
   assert.deepEqual(issues.findIssue('ann', a.id)!.labels, []);
   assert.ok(!issues.listIssues('ann').labels.some((l) => l.name === 'secret'), 'gone once nobody uses it');
 });
 
 test('labels: renaming a label into an existing one merges into it once, in its own case', () => {
-  const urgent = issues.setLabel('ann', { name: 'MergeUrgent', color: '#abcdef' });
+  const urgent = issues.setLabel({ person: 'ann' }, { name: 'MergeUrgent', color: '#abcdef' });
   const both = issues.addIssue(ann, { title: 'Both labels', labels: ['MergeUrgent', 'merge-rush'] });
-  assert.deepEqual(issues.setLabel('ann', { was: 'merge-rush', name: 'mergeurgent' }), urgent);
+  assert.deepEqual(issues.setLabel({ person: 'ann' }, { was: 'merge-rush', name: 'mergeurgent' }), urgent);
   assert.deepEqual(issues.findIssue('ann', both.id)!.labels, ['MergeUrgent']);
 });
 
 test('labels: renaming or removing a label updates issues carrying it in another case', () => {
   const lower = issues.addIssue(ann, { title: 'Lower case', labels: ['casebug'] });
   const upper = issues.addIssue(ann, { title: 'Upper case', labels: ['CaseBug'] });
-  issues.setLabel('ann', { was: 'casebug', name: 'casedefect' });
+  issues.setLabel({ person: 'ann' }, { was: 'casebug', name: 'casedefect' });
   assert.deepEqual(issues.findIssue('ann', lower.id)!.labels, ['casedefect']);
   assert.deepEqual(issues.findIssue('ann', upper.id)!.labels, ['casedefect']);
   const a = issues.addIssue(ann, { title: 'Lower remove', labels: ['caseui'] });
   const b = issues.addIssue(ann, { title: 'Upper remove', labels: ['CASEUI'] });
-  issues.removeLabel('ann', 'caseui');
+  issues.removeLabel({ person: 'ann' }, 'caseui');
   assert.deepEqual(issues.findIssue('ann', a.id)!.labels, []);
   assert.deepEqual(issues.findIssue('ann', b.id)!.labels, []);
 });
@@ -648,6 +648,33 @@ test('agentTodos: an agent that assigns a to-do by display name meets that perso
   const ctx = { person: 'bob', actor: { kind: 'agent' as const, taskId: task.id, person: 'bob' }, via: task.id };
   try {
     assert.equal((await callApi(ctx, 'POST', '/api/issues', { title: 'Call Ann', assignee: 'Ann' })).status, 403);
+  } finally {
+    saveSettings({ agentTodos: 'ask' }, 'ann');
+  }
+});
+
+test('agentTodos: off also covers the groups and labels of the person\'s to-dos, for every agent and both APIs', async () => {
+  const { callApi } = await import('./tools.ts');
+  const { saveSettings } = await import('./settings.ts');
+  saveSettings({ agentTodos: 'off' }, 'ann');
+  const task = store.createTask({ prompt: 'tidy groups', cwd: dir, model: 'm', owner: 'bob' } as Parameters<typeof store.createTask>[0]);
+  const ctx = { person: 'bob', actor: { kind: 'agent' as const, taskId: task.id, person: 'bob' }, via: task.id };
+  const asks = async (method: 'POST' | 'DELETE', url: string, body?: Record<string, unknown>) => (await callApi(ctx, method, url, body)).status;
+  const home = issues.addGroup('ann', { name: 'Home chores', shared: true });
+  const mine = issues.addIssue(ann, { title: 'Call the plumber', group: home.id, labels: ['house'] });
+  const backlog = issues.addGroup('ann', { name: 'Refactors', shared: true });
+  issues.addIssue(ann, { title: 'Split the router', group: backlog.id, assignee: null });
+  try {
+    for (const api of ['issues', 'todos']) {
+      assert.equal(await asks('POST', `/api/${api}/groups/${home.id}`, { name: 'Misc' }), 403, api);
+      assert.equal(await asks('DELETE', `/api/${api}/groups/${home.id}`), 403, api);
+      assert.equal(await asks('POST', `/api/${api}/groups/${home.id}`, { color: '#123456' }), 200, `${api}: only a colour`);
+      assert.equal(await asks('POST', `/api/${api}/groups/${backlog.id}`, { name: `Cleanups ${api}` }), 200, `${api}: nobody's to-dos`);
+    }
+    assert.equal(await asks('POST', '/api/issues/labels', { name: 'misc', was: 'house' }), 403);
+    assert.equal(await asks('DELETE', '/api/issues/labels/house'), 403);
+    const now = issues.findIssue('ann', mine.id)!;
+    assert.deepEqual([now.group, now.labels], [home.id, ['house']]);
   } finally {
     saveSettings({ agentTodos: 'ask' }, 'ann');
   }

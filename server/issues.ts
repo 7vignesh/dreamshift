@@ -13,7 +13,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DATA_DIR, broadcast, eventsLoaded, getEvents, getTask, listTasks, onChange, patchEvent, type ChatEvent, type Task } from './store.ts';
 import { setAside } from './setaside.ts';
-import { isMultiplayer, listPeople, type Person } from './people.ts';
+import { getPerson, isMultiplayer, listPeople, type Person } from './people.ts';
+import { getSettings } from './settings.ts';
 import { dueZone, personZone } from './cronzone.ts';
 import { cleanDue, cleanGroupName, nextColor, pastFires, type Zone } from '../web/todos.ts';
 import { blockState, byIdOf, cleanLabel, groupKeyFor, isGroupKey, ISSUE_STATUSES, makesLoop, type IssueStatus } from '../web/issues.ts';
@@ -486,6 +487,26 @@ export function agentTodoRefusal(me: string, before: Pick<Issue, 'assignee'> | u
 export type Actor = { person: string | null; agent?: boolean };
 const byOf = (a: Actor) => (a.agent ? 'agent' : meOf(a.person));
 
+/** A person's agentTodos setting is off ('me': the single person of this install). */
+export const agentTodosOff = (id: string): boolean => {
+  if (id === 'me') return getSettings(null).agentTodos === 'off';
+  if (!getPerson(id)) return false;
+  return getSettings(id).agentTodos === 'off';
+};
+
+/** An agent's change of a group or a label that would change a to-do of someone whose agentTodos is off: 403. */
+export class AgentTodosRefused extends Error {}
+
+/** Refuses an agent's change of a group or a label when one of `touched`, the issues it changes, is the to-do of someone
+ *  whose `agentTodos` is off: the rule of a single to-do (`agentTodoRefusal`), for each of them. */
+function agentGroupLabelRefusal(actor: Actor, touched: Issue[]) {
+  if (!actor.agent) return;
+  for (const i of touched) {
+    const refused = agentTodoRefusal(meOf(actor.person), i, undefined, agentTodosOff);
+    if (refused) throw new AgentTodosRefused(refused);
+  }
+}
+
 export function addIssue(actor: Actor, body: Record<string, unknown>): Issue {
   const f = load();
   const me = meOf(actor.person);
@@ -619,11 +640,13 @@ export function ensureGroup(person: string | null, name: string, o: { shared?: b
   return g;
 }
 
-export function updateGroup(person: string | null, id: string, body: Record<string, unknown>): Group {
+export function updateGroup(actor: Actor, id: string, body: Record<string, unknown>): Group {
   const f = load();
-  const me = meOf(person);
+  const me = meOf(actor.person);
   const g = f.groups.find((x) => x.id === id && seesGroup(me, x));
   if (!g) throw new Error('No such group.');
+  // Only a new name or key shows on its to-dos; its colour and who sees it stay free.
+  if ('name' in body || 'key' in body) agentGroupLabelRefusal(actor, f.issues.filter((i) => i.group === id));
   if ('name' in body) {
     const n = cleanGroupName(body.name);
     if (!n) throw new Error('A group needs a name.');
@@ -655,11 +678,12 @@ export function updateGroup(person: string | null, id: string, body: Record<stri
 }
 
 /** Removes a group; its issues stay, without a group (their keys stay as they are). */
-export function removeGroup(person: string | null, id: string) {
+export function removeGroup(actor: Actor, id: string) {
   const f = load();
-  const me = meOf(person);
+  const me = meOf(actor.person);
   const g = f.groups.find((x) => x.id === id && seesGroup(me, x));
   if (!g) throw new Error('No such group.');
+  agentGroupLabelRefusal(actor, f.issues.filter((i) => i.group === id));
   if (isMultiplayer() && g.owner !== me && g.shared) {
     const others = f.issues.some((i) => i.group === id && i.creator !== me);
     if (others) throw new Error('Others have issues in this group: only the person who made it can remove it.');
@@ -676,9 +700,12 @@ const sameLabel = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const hiddenUse = (f: File, me: string, label: StoredLabel) =>
   label.savedFor?.some((id) => id !== me) || f.issues.some((i) => !sees(f, me, i) && i.labels.some((x) => sameLabel(x, label.name)));
 
-export function setLabel(person: string | null, body: Record<string, unknown>): Label {
+/** The issues a rename or a removal of the label by `me` changes: the ones they see that carry it. */
+const carrying = (f: File, me: string, label: StoredLabel) => f.issues.filter((i) => sees(f, me, i) && i.labels.some((x) => sameLabel(x, label.name)));
+
+export function setLabel(actor: Actor, body: Record<string, unknown>): Label {
   const f = load();
-  const me = meOf(person);
+  const me = meOf(actor.person);
   const n = cleanLabel(body.name);
   if (!n) throw new Error('A label needs a name.');
   const was = typeof body.was === 'string' ? f.labels.find((l) => l.name.toLowerCase() === String(body.was).toLowerCase()) : undefined;
@@ -691,6 +718,7 @@ export function setLabel(person: string | null, body: Record<string, unknown>): 
     throw new Error(`"${l.name}" is also in use by someone else, so its colour stays.`);
   }
   if (was && was.name !== n) {
+    agentGroupLabelRefusal(actor, carrying(f, me, was));
     // Merging into an existing label keeps that label's canonical casing and deduplicates issues that carry both.
     const next = l && l !== was ? l.name : n;
     was.savedFor = was.savedFor?.filter((id) => id !== me);
@@ -712,11 +740,12 @@ export function setLabel(person: string | null, body: Record<string, unknown>): 
   return publicLabel(l);
 }
 
-export function removeLabel(person: string | null, name: string) {
+export function removeLabel(actor: Actor, name: string) {
   const f = load();
-  const me = meOf(person);
+  const me = meOf(actor.person);
   const l = f.labels.find((x) => x.name.toLowerCase() === name.toLowerCase());
   if (!l) throw new Error('No such label.');
+  agentGroupLabelRefusal(actor, carrying(f, me, l));
   l.savedFor = l.savedFor?.filter((id) => id !== me);
   for (const i of f.issues) if (sees(f, me, i)) i.labels = i.labels.filter((x) => !sameLabel(x, l.name));
   if (!hiddenUse(f, me, l)) f.labels.splice(f.labels.indexOf(l), 1);

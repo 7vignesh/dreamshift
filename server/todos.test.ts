@@ -81,7 +81,7 @@ test('own to-dos and groups: add, find a group by name, edit, remove a group', (
   assert.equal(u.due, undefined);
   assert.equal(u.done, true);
   assert.ok(u.doneAt);
-  todos.removeGroup(null, p.id);
+  todos.removeGroup({ person: null }, p.id);
   assert.equal(todos.listTodos(null).todos.find((x) => x.id === t.id)?.group, undefined);
   todos.resetTodosCache();
   assert.equal(todos.listTodos(null).groups.length, 1, 'saved to the file');
