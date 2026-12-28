@@ -17,6 +17,7 @@ const store = await import('./store.ts');
 const ch = await import('./channels.ts');
 const { withRest } = await import('./email.ts');
 const { until } = await import('./testuntil.ts');
+const { isRunning } = await import('./runner.ts');
 
 // A messenger with buttons that records what it sends.
 const sent: { parts: string[]; choices?: { label: string }[]; card?: string }[] = [];
@@ -39,13 +40,18 @@ ch.registerChannel({
 ch.startChannels();
 
 const task = store.createTask({ prompt: 'hi', cwd: dir, model: 'x', channel: 'whatsapp', title: 'Personal Assistant' });
+// A question card as the product puts one up: links and commands are always there (asks.ts reads them).
+type Ask = Extract<import('./store.ts').ChatEvent, { kind: 'ask' }>;
+type AskIn = Omit<Ask, 'id' | 'at' | 'kind' | 'links' | 'commands'> & Partial<Pick<Ask, 'id' | 'links' | 'commands'>>;
+const askEv = (o: AskIn): Ask => ({ id: 'a', at: 1, kind: 'ask', links: [], commands: [], ...o });
+const addAsk = (o: AskIn) => store.addEvent(task.id, { kind: 'ask', links: [], commands: [], ...o });
 fs.mkdirSync(path.join(data, 'assistant'), { recursive: true });
 fs.writeFileSync(path.join(data, 'assistant', 'local.json'), JSON.stringify({ taskId: task.id, via: 'email' }));
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 test('a question card goes out when it opens (ask_user opens it with an update), once, and not when answered', async () => {
   sent.length = 0;
-  const ask = store.addEvent(task.id, { kind: 'ask', question: 'Apples or pears?', options: [{ label: 'Apples' }, { label: 'Pears' }], deciding: true } as never);
+  const ask = addAsk({ question: 'Apples or pears?', options: [{ label: 'Apples' }, { label: 'Pears' }], deciding: true });
   await settle();
   assert.equal(sent.length, 0, 'still deciding: the orchestrator may answer it');
   store.patchEvent(task.id, ask.id, { deciding: false });
@@ -60,7 +66,7 @@ test('a question card goes out when it opens (ask_user opens it with an update),
 });
 
 test('a card answered or replaced takes no pick from its old button', async () => {
-  const open = store.addEvent(task.id, { kind: 'ask', question: 'Now?', options: [{ label: 'Yes' }] } as never);
+  const open = addAsk({ question: 'Now?', options: [{ label: 'Yes' }] });
   assert.equal(ch.cardOpen(null, open.id), true);
   store.patchEvent(task.id, open.id, { answered: 'Yes' });
   assert.equal(ch.cardOpen(null, open.id), false);
@@ -82,7 +88,7 @@ test('the agent text goes out; the person typing in the app is mirrored; nothing
 
 test('a short line right after an open question does not go out; a real text does', async () => {
   sent.length = 0;
-  const ask = store.addEvent(task.id, { kind: 'ask', question: 'Dinner?', options: [{ label: 'Pasta' }] } as never);
+  const ask = addAsk({ question: 'Dinner?', options: [{ label: 'Pasta' }] });
   store.addEvent(task.id, { kind: 'orchestrator', action: 'escalate', text: '' } as never);
   store.addEvent(task.id, { kind: 'assistant', text: 'Waiting for your pick.' } as never);
   await settle();
@@ -96,7 +102,7 @@ test('a short line right after an open question does not go out; a real text doe
 
 test('the question once more in the agent’s own words after the card does not go out either', async () => {
   sent.length = 0;
-  const ask = store.addEvent(task.id, { kind: 'ask', question: 'Which humidifier?', options: [{ label: 'Send details' }, { label: 'Later' }] } as never);
+  const ask = addAsk({ question: 'Which humidifier?', options: [{ label: 'Send details' }, { label: 'Later' }] });
   store.addEvent(task.id, { kind: 'orchestrator', action: 'escalate', text: '' } as never);
   store.addEvent(task.id, { kind: 'assistant', text: 'I asked you how to go on with the humidifier. Answer with the number or in your own words:\n\n1. You send me the room size and budget, then I pick one.\n2. Later.' } as never);
   await settle();
@@ -106,13 +112,13 @@ test('the question once more in the agent’s own words after the card does not 
 });
 
 test('cardAsk: callouts read as signs, fields as lines to fill in', () => {
-  const text = ch.cardAsk({ id: 'a', at: 1, kind: 'ask', question: 'Delete them?', context: '> [!WARNING]\n> This cannot be undone.', options: [], links: [], commands: [], fields: [{ label: 'VAT ID', placeholder: 'DE123456789' }, { label: 'Code', kind: 'code' }] } as never);
+  const text = ch.cardAsk(askEv({ question: 'Delete them?', context: '> [!WARNING]\n> This cannot be undone.', options: [], fields: [{ label: 'VAT ID', placeholder: 'DE123456789' }, { label: 'Code', kind: 'code' }] }));
   assert.match(text, /> ⚠️\n> This cannot be undone\./);
   assert.match(text, /VAT ID: \(e\.g\. DE123456789\)\nCode: …/);
 });
 
 test('cardAsk: a command is a code block of its own, so no messenger reads its first word as the language', () => {
-  const text = ch.cardAsk({ id: 'a', at: 1, kind: 'ask', question: 'Restart it?', options: [], links: [], commands: [{ label: 'Restart', command: 'sudo systemctl restart nginx' }] } as never);
+  const text = ch.cardAsk(askEv({ question: 'Restart it?', options: [], commands: [{ label: 'Restart', command: 'sudo systemctl restart nginx' }] }));
   assert.match(text, /▶ Restart:\n```\nsudo systemctl restart nginx\n```\n/);
 });
 
@@ -147,8 +153,8 @@ test('cardDone: a summary that starts with a heading keeps it at the line start,
 });
 
 test('cards: the hints follow the person’s language, the agent’s words stay as they are', () => {
-  const ask = (more: object, buttons = false, lang: 'en' | 'de' = 'de') =>
-    ch.cardAsk({ id: 'a', at: 1, kind: 'ask', question: 'Welche Routinen?', options: [{ label: 'Morgenbriefing' }, { label: 'Abendcheck' }], links: [], commands: [], ...more } as never, buttons, lang);
+  const ask = (more: Partial<AskIn>, buttons = false, lang: 'en' | 'de' = 'de') =>
+    ch.cardAsk(askEv({ question: 'Welche Routinen?', options: [{ label: 'Morgenbriefing' }, { label: 'Abendcheck' }], ...more }), buttons, lang);
   // The footer of a multi-pick card: German, the choices as the agent wrote them (issue #1435).
   const multi = ask({ multi: true });
   assert.match(multi, /1\. Morgenbriefing\n2\. Abendcheck/);
@@ -156,11 +162,11 @@ test('cards: the hints follow the person’s language, the agent’s words stay 
   assert.doesNotMatch(multi, /Answer with/);
   assert.match(ask({ multi: true }, true), /_Tippe auf eine, oder schreib mehrere Zahlen \(z\. B\. 1, 3\)\._$/);
   assert.match(ask({}), /_Antworte mit einer Zahl oder schreib\._$/);
-  assert.match(ask({ input: true }, true), /_Tippe auf eine Auswahl oder antworte in eigenen Worten\._$/);
+  assert.match(ask({ input: {} }, true), /_Tippe auf eine Auswahl oder antworte in eigenen Worten\._$/);
   const fields = ask({ options: [], fields: [{ label: 'USt-IdNr.', placeholder: 'DE123456789' }] });
   assert.match(fields, /✏️ Antworte mit je einer Zeile:\nUSt-IdNr\.: \(z\. B\. DE123456789\)/);
-  assert.match(ask({ approval: { label: 'Die Zahlung' } }), /🔑 Die Zahlung wartet in der Dreamshift-App\./);
-  assert.match(ask({ approval: {} }), /🔑 Eine Passkey-Freigabe wartet in der Dreamshift-App\./);
+  assert.match(ask({ approval: { url: 'https://guard.example/a', label: 'Die Zahlung' } }), /🔑 Die Zahlung wartet in der Dreamshift-App\./);
+  assert.match(ask({ approval: { url: 'https://guard.example/a' } }), /🔑 Eine Passkey-Freigabe wartet in der Dreamshift-App\./);
   assert.match(ask({ links: [{ label: 'Vorschau', url: 'http://localhost:5173/' }] }), /🔗 Vorschau \(in der Dreamshift-App öffnen\)/);
   const done = ch.cardDone({ id: 'd', at: 1, kind: 'done', summary: 'Gebucht.', links: [], nextSteps: [{ label: 'Alice Bescheid geben' }] } as never, false, 'de');
   assert.match(done, /\*\*Weiter:\*\*\n1\. Alice Bescheid geben\n\n_Antworte mit einer Zahl \(oder mehreren\), um weiterzumachen\._/);
@@ -174,7 +180,7 @@ test('picks: "and" between the numbers in each of the app\'s languages', () => {
   assert.deepEqual(ch.picks('1, 2 y 3', 3), [1, 2, 3]);
   // Anything else is a message, and so is a number no choice has.
   for (const t of ['1 o 3', '1 y mañana', 'y 3', '1 et 4']) assert.equal(ch.picks(t, 3), null, t);
-  const ask = { id: 'a', at: 1, kind: 'ask', question: '¿Qué rutinas?', multi: true, options: [{ label: 'Resumen' }, { label: 'Correo' }, { label: 'Cierre' }] } as never;
+  const ask = askEv({ question: '¿Qué rutinas?', multi: true, options: [{ label: 'Resumen' }, { label: 'Correo' }, { label: 'Cierre' }] });
   assert.deepEqual(ch.routeReply([ask], '1 y 3').body, { text: 'Resumen\nCierre', askId: 'a' });
 });
 
@@ -183,12 +189,12 @@ test('picks: full-width digits and commas, as a Japanese or Chinese keyboard typ
   for (const t of ['1，3', '１，３', '１ y ３', '1、3', '１、３。']) assert.deepEqual(ch.picks(t, 3), [1, 3], t);
   // Still a message: a number no choice has, and words.
   for (const t of ['４', '２ please', 'ｏｋ', '1、来週']) assert.equal(ch.picks(t, 3), null, t);
-  const ask = { id: 'a', at: 1, kind: 'ask', question: 'どれにしますか？', options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] } as never;
+  const ask = askEv({ question: 'どれにしますか？', options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] });
   assert.deepEqual(ch.routeReply([ask], '２').body, { text: 'B', askId: 'a' });
 });
 
 test('outgoingMd: a card goes out in the language it is given', () => {
-  const ev = { id: 'm', at: 1, kind: 'ask', question: 'Welche?', options: [{ label: 'A' }, { label: 'B' }], links: [], commands: [], multi: true } as never;
+  const ev = askEv({ id: 'm', question: 'Welche?', options: [{ label: 'A' }, { label: 'B' }], multi: true });
   assert.match(ch.outgoingMd(ev, false, 'de')!.text, /Antworte mit einer oder mehreren Zahlen/);
   assert.match(ch.outgoingMd(ev)!.text, /Answer with one or more numbers/);
 });
@@ -196,7 +202,7 @@ test('outgoingMd: a card goes out in the language it is given', () => {
 test('a question the agent text just asked goes out once: the card adds only its hint and buttons', async () => {
   sent.length = 0;
   store.addEvent(task.id, { kind: 'assistant', text: 'Hi! Which routines should I set up? You can pick several:\n1. Morning briefing\n2. Evening check' } as never);
-  const ask = store.addEvent(task.id, { kind: 'ask', question: 'Which routines should I set up?', multi: true, options: [{ label: 'Morning briefing' }, { label: 'Evening check' }] } as never);
+  const ask = addAsk({ question: 'Which routines should I set up?', multi: true, options: [{ label: 'Morning briefing' }, { label: 'Evening check' }] });
   await settle();
   assert.equal(sent.length, 2);
   assert.equal(sent[1].parts.join(''), '_Tap one, or write several numbers (e.g. 1, 3)._');
@@ -208,7 +214,7 @@ test('a scheduled run whose text stayed in the chat still sends its card with th
   sent.length = 0;
   store.updateTask(task.id, { freshRun: { jobId: 'j1', sessionId: null, lastUuid: null, startedAt: Date.now() } });
   store.addEvent(task.id, { kind: 'assistant', text: 'Your 3 pm meeting moved. Should I reply to Bob that 5 pm works?' } as never);
-  const ask = store.addEvent(task.id, { kind: 'ask', question: 'Reply to Bob that 5 pm works?', options: [{ label: 'Yes, reply' }, { label: 'No, leave it' }] } as never);
+  const ask = addAsk({ question: 'Reply to Bob that 5 pm works?', options: [{ label: 'Yes, reply' }, { label: 'No, leave it' }] });
   try {
     await until('the card', () => sent.length);
     assert.match(sent[0].parts.join(''), /^❓ \*\*Reply to Bob that 5 pm works\?/);
@@ -234,7 +240,7 @@ test('a scheduled run stays silent until the person writes to it: then its text 
 });
 
 test('repeatsAsk: the question or every choice in the text; the repeat hint in the person’s language', () => {
-  const ev = { id: 'q', at: 1, kind: 'ask', question: 'Which routines should I set up?', options: [{ label: 'Morning briefing' }, { label: 'Mail follow-ups' }] } as Parameters<typeof ch.repeatsAsk>[0];
+  const ev = askEv({ id: 'q', question: 'Which routines should I set up?', options: [{ label: 'Morning briefing' }, { label: 'Mail follow-ups' }] });
   assert.equal(ch.repeatsAsk(ev, '**Which routines should I set up?** Pick several.'), true);
   assert.equal(ch.repeatsAsk(ev, 'I can do:\n1. *Morning briefing* (7:30)\n2. Mail follow-ups'), true);
   assert.equal(ch.repeatsAsk(ev, 'Booked your train for Friday.'), false);
@@ -246,7 +252,7 @@ test('repeatsAsk: the question or every choice in the text; the repeat hint in t
 test('Dreamshift’s own replies in the chat follow the person’s language: a command, a closed question, a login notice', async () => {
   const { saveSettings } = await import('./settings.ts');
   const { chatText } = await import('./logins.ts');
-  const closed = store.addEvent(task.id, { kind: 'ask', question: 'Done?', options: [{ label: 'Yes' }] } as never);
+  const closed = addAsk({ question: 'Done?', options: [{ label: 'Yes' }] });
   store.patchEvent(task.id, closed.id, { answered: 'Yes' });
   await settle();
   sent.length = 0;
@@ -290,11 +296,14 @@ test('a command sent as a reply to a message still works', async () => {
 });
 
 test('a mail that answers "2" with "Sent from my iPhone" below picks the second choice', async () => {
-  store.addEvent(task.id, { kind: 'ask', question: 'Book the big room for Friday?', options: [{ label: 'Yes' }, { label: 'No' }], links: [], commands: [] } as never);
+  addAsk({ question: 'Book the big room for Friday?', options: [{ label: 'Yes' }, { label: 'No' }] });
   await ch.inbound(null, 'email', { text: withRest('2', 'Sent from my iPhone'), own: '2' });
   const user = () => store.getEvents(task.id).findLast((e): e is Extract<typeof e, { kind: 'user' }> => e.kind === 'user' && /^(No|\[#\d+\] 2)/.test(e.text));
   await until('the answer to the card', user);
   assert.equal(user()!.text, 'No');
+  // The turn that reads the answer: the test ends only after it, so a throw in it (markAnswered reads the card) fails here.
+  const answer = user()!.id;
+  await until('the turn the answer started is over', () => !isRunning(task.id) && store.getEvents(task.id).findIndex((e) => e.id === answer) < store.getEvents(task.id).length - 1);
 });
 
 test('POST /api/chat/send: a message the messenger refused is an error, not { ok: true }', async () => {
