@@ -220,6 +220,8 @@ async function working(engine: Engine) {
   await until('the engine read the first message', () => reads(engine, unit, 0).some((r) => r.includes('start the long job')));
   // Codex: Stop only after the runner saved the thread, or the next turn has nothing to resume and starts a new one.
   if (engine === 'codex') await until('the runner saved the Codex thread', () => store.getTask(t.id)?.sessionId === `th-${unit}`);
+  // A Stop before the first step is in the chat drops that step, and a test that counts the steps waits for it in vain.
+  await until('the first step is in the chat', () => store.getEvents(t.id).some((e) => e.kind === 'tool'));
   return { id: t.id, unit };
 }
 
