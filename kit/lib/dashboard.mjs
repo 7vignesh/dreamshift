@@ -9,6 +9,7 @@ import path from 'node:path'
 import { port, stateDir, statusFile } from './coordinator.mjs'
 import { currentUsage, threshold, usageItem, usageLine } from './usage.mjs'
 import { KIT, readJson } from './util.mjs'
+import { clip } from './clip.mjs'
 
 const INDEX = path.join(KIT, 'coordinator', 'dashboard', 'index.html')
 const CACHE_MS = 60_000
@@ -18,9 +19,7 @@ const gh = {} // repo → { at, data, busy }
  *  one character earlier). */
 export const errorLine = (errOut, message) => {
   const line = String(errOut || message || '').trim().split('\n').at(-1) ?? ''
-  if (line.length <= 200) return line
-  const c = line.charCodeAt(199)
-  return line.slice(0, c >= 0xd800 && c <= 0xdbff ? 199 : 200)
+  return clip(line, 200)
 }
 const ghJson = args =>
   new Promise(resolve =>

@@ -74,7 +74,6 @@ export function statusOf(state: { name: string; type: string }): IssueStatus {
 export function fromLinear(n: LinearNode, personOf: (email: string) => string | null): ImportedIssue {
   const labelColors: Record<string, string> = {};
   const labels = n.labels.nodes.map((l) => {
-    // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
     const name = clip(l.parent?.name ? `${l.parent.name}: ${l.name}` : l.name, 30);
     if (l.color) labelColors[name] = l.color;
     return name;
@@ -208,7 +207,7 @@ export function priorityFromLabels(labels: string[]): number {
 /** One GitHub issue of `repo` ("owner/name") as ours. */
 export function fromGithub(repo: string, g: GithubIssue, personOf: (login: string) => string | null): ImportedIssue {
   const name = repo.split('/')[1] ?? repo;
-  // clip, not slice (the color is keyed by the same cut name): no label name ends in half an emoji.
+  // The color is keyed by the same cut name.
   const labels = g.labels.map((l) => clip(l.name, 30));
   const labelColors = Object.fromEntries(g.labels.filter((l) => l.color).map((l) => [clip(l.name, 30), l.color!]));
   const assignee = g.assignees.map(personOf).find((p) => p) ?? null;

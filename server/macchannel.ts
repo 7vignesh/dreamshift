@@ -1327,7 +1327,6 @@ export function setPrimaryMac(person: string | null, macId: string) {
 
 /** Give a paired computer a name of the person's own (shown in Environments, the sidebar and Your computer). */
 export function renameMac(person: string | null, macId: string, name: string) {
-  // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
   const clean = clip(name.trim(), 80);
   if (!clean) throw new Error('The name is empty.');
   const d = load();

@@ -9,6 +9,7 @@
 // phonejoin.test.cjs and server/phonejoin.test.ts.
 const crypto = require('node:crypto');
 const claim = require('./setupclaim.cjs');
+const { clip } = require('./clip.cjs');
 
 /** The QR code's link; the phone apps take exactly this (ios Pairing.addComputer, android Pairing.parseAddComputer). */
 const LINK = 'taskdesk://add-computer';
@@ -30,12 +31,8 @@ async function makePair() {
 /** The link in the QR code: the token, the public key and this computer's name (shown on the phone, trusted nowhere). */
 function qrLink(token, pub, name = '') {
   const q = new URLSearchParams({ c: claim.parseToken(token).token, k: pub });
-  const n = String(name || '')
-    .replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, '')
-    .trim()
-    .slice(0, 60);
-  // The 60-character cut can end inside an emoji: its first half is invalid text (web/imagerefs.ts `clip`), so it goes.
-  if (n) q.set('name', /[\uD800-\uDBFF]$/.test(n) ? n.slice(0, -1) : n);
+  const n = clip(String(name || '').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, '').trim(), 60);
+  if (n) q.set('name', n);
   return `${LINK}?${q}`;
 }
 

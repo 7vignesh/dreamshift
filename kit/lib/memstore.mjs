@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fold, foldMap } from './fold.mjs'
 import { slug, writeFileAtomic } from './util.mjs'
+import { clip as clipText } from './clip.mjs'
 
 export const INDEX = 'MEMORY.md'
 export const TYPES = ['user', 'feedback', 'project', 'reference']
@@ -576,7 +577,7 @@ const excerpt = (body, q) => {
   const match = q.map((w) => m.text.indexOf(w)).filter((x) => x >= 0).sort((a, b) => a - b)[0]
   // 60 folded units before the match, at the start of an original character.
   const from = match === undefined ? 0 : m.from[Math.max(0, match - 60)]
-  const shown = cutText(flat.slice(from), 220)
+  const shown = clipText(flat.slice(from), 220)
   return `${from ? '…' : ''}${shown}${from + shown.length < flat.length ? '…' : ''}`
 }
 
@@ -740,8 +741,6 @@ const clip = (body) => {
   }
   return `${body.slice(0, end).trimEnd()}\n\n(shortened)`
 }
-/** `s` cut to `n` UTF-16 units (what `save` counts for a description), never between the two halves of an emoji. */
-const cutText = (s, n) => (s.length <= n ? s : s.slice(0, /[\uD800-\uDBFF]/.test(s[n - 1]) ? n - 1 : n))
 const sectionOf = (text, heading) => {
   const m = new RegExp(`^## ${heading}\\s*$([\\s\\S]*?)(?=^#{1,2} |(?![\\s\\S]))`, 'mi').exec(text)
   return m ? m[1].trim() : ''
@@ -873,7 +872,7 @@ export function importOthers({ home = os.homedir(), store = new Store(storeDir(h
         fs.mkdirSync(trash, { recursive: true })
         fs.copyFileSync(dest, path.join(trash, `${now}-${fname}`))
       }
-      const description = cutText(oneLine(it.description), LIMITS.description)
+      const description = clipText(oneLine(it.description), LIMITS.description)
       writeAtomic(dest, renderNote({ name: it.name, description, type: it.type, updated: today(it.mtime, tz), source: s.source, project: it.project }, clip(it.body.trim())), it.mtime)
       if (stones[fname]) delete stones[fname]
       ;(have ? res.updated : res.imported).push(it.name)

@@ -9,6 +9,5 @@ export * from '../web/worklist.ts';
 export function jobLast(lastText: string, now = Date.now()): JobLast {
   const end: JobLast['end'] = isFailedEnd(lastText) ? 'failed' : isQuietEnd(lastText) ? 'quiet' : 'report';
   const text = endText(lastText.replace(/\s+/g, ' ').trim());
-  // clip, not slice: the last words never end in half an emoji.
   return { at: now, end, text: clipDots(text, 160) };
 }

@@ -248,7 +248,6 @@ export function raisesBudget(prev: Pick<Bot, 'budget'> | null | undefined, next:
  */
 /** `data`: the data folder a new Bot's folder goes under (`botDataDirFor`); a Bot that has a folder keeps it. */
 export function botFrom(body: Record<string, unknown>, prev: Bot | null | undefined, taskId: string, now = Date.now(), existingFaces: string[] = [], data: BotDataDir = '.taskdesk'): Bot | { error: string } {
-  // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
   const str = (v: unknown, max: number) => (typeof v === 'string' ? clip(v.trim(), max) : undefined);
   const name = str(body.name, 40) ?? prev?.name;
   if (!name) return { error: 'Give the Bot a name.' };

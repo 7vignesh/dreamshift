@@ -18,6 +18,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { clip } = require('./clip.cjs');
 
 /** The server's name at the provider (Hetzner adds -2, -3 when the project has one already). */
 const NAME = 'dreamshift';
@@ -245,8 +246,7 @@ function factsOf(provider, device = 'computer') {
 /** An error answer as {kind, text} in plain words: token, scope, ips, quota, stock, payment, rate, or other. */
 function plainError(provider, status, body, device = 'computer') {
   const p = factsOf(provider, device) || { name: 'The provider', tokenUrl: '' };
-  // A cut at 240 never ends on the first half of an emoji (web/imagerefs.ts `clip` is the same rule).
-  const msg = messageOf(body).replace(/\s+/g, ' ').trim().slice(0, 240).replace(/[\uD800-\uDBFF]$/, '');
+  const msg = clip(messageOf(body).replace(/\s+/g, ' ').trim(), 240);
   const code = codeOf(body);
   const said = msg ? ' {provider} said: “{message}”' : '';
   const t = `${msg} ${code}`.toLowerCase();

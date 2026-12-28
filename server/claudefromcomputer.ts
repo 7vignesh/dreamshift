@@ -207,7 +207,6 @@ export function startKeyFlow(person: string, computer: { id: string; name: strin
   proc.onExit((why) => {
     if (!live(f) || f.state === 'saving') return;
     if (noClaude(f.out)) return end(f, 'failed', 'noClaude');
-    // clip, not slice: the line shown in the app never ends in half an emoji.
     if (why && !f.out) return end(f, 'failed', 'refused', clip(why, 300));
     const said = why || lastOutputLine(f.out, f.code);
     end(f, 'failed', 'ended', said ? clip(said, 300) : null);

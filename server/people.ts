@@ -171,7 +171,6 @@ export function reloadPeopleLive(): boolean {
 /** A name as people type it, made one form: Unicode NFKC, no invisible format characters (zero-width, direction
  *  marks), one line, at most 40 characters; '' when nothing is left. Pure. */
 export function cleanName(name: unknown): string {
-  // clip, not slice: half an emoji is invalid text for the phone apps' decoders.
   const n = clip(String(name ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '').trim(), 40).trim();
   return line(n) ? n : '';
 }

@@ -220,7 +220,6 @@ export function readThreads(notes: string, home?: string): string {
     // opened (safefile.ts): the person controls this folder, so the name can change between a check and a read.
     const roots = home ? [fs.realpathSync(home)] : undefined;
     const t = (readTextSafe(path.join(notes, 'threads.md'), roots ? { roots } : {}) ?? '').trim();
-    // clip, not slice: the agent never reads half an emoji.
     return t.length > THREADS_MAX ? `${clip(t, THREADS_MAX)}\n[… cut: keep threads.md under ${THREADS_MAX} characters]` : t;
   } catch {
     return '';

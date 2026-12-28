@@ -358,7 +358,6 @@ export async function startCodexLogin(opts: { provider: Provider; person: string
     f.markExited();
     if (f.state === 'starting' || f.state === 'url') {
       const hint = stderr.trim().split('\n').pop() || `Codex exited (${code ?? 'signal'})`;
-      // clip, not slice: the sign-in dialog never shows half an emoji.
       finish(f, 'failed', clip(hint, 240));
     }
   };

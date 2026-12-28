@@ -42,7 +42,6 @@ export function sidebarOf(value: unknown): Sidebar {
 
 function cleanProject({ id, name, cwd, instructions, icon, color }: SidebarProject): SidebarProject {
   const folder = typeof cwd === 'string' && !/[\x00-\x1f\x7f]/.test(cwd) ? cwd.trim().slice(0, 1024) : '';
-  // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
   const note = typeof instructions === 'string' ? clip(instructions.trim(), 8000) : '';
   return { id, name, ...(folder ? { cwd: folder } : {}), ...(note ? { instructions: note } : {}),
     ...(icon === 'star' || icon === 'code' ? { icon } : {}),

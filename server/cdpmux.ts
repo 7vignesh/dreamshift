@@ -700,7 +700,6 @@ export class CdpMux extends EventEmitter {
         // The live view's agent pointer: where the agent clicks and what it types on this tab.
         const p = m.params ?? {};
         if (m.method === 'Input.dispatchMouseEvent' && typeof p.x === 'number' && typeof p.y === 'number') this.emit('agentInput', { target: t, kind: p.type === 'mousePressed' ? 'press' : 'move', x: p.x, y: p.y });
-        // clip, not slice: the live view's line never holds half an emoji.
         else if (m.method === 'Input.insertText' && typeof p.text === 'string') this.emit('agentInput', { target: t, kind: 'text', text: clip(p.text, 40) });
         else if (m.method === 'Input.dispatchKeyEvent' && p.type === 'keyDown' && typeof p.text === 'string' && p.text) this.emit('agentInput', { target: t, kind: 'text', text: clip(p.text, 40) });
       }

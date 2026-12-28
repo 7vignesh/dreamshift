@@ -68,7 +68,6 @@ export function addJob(taskId: string, args: JobArgs) {
   const next = nextCron(cron, Date.now(), tz)!;
   const gate = args.gate?.trim() || undefined;
   const model = args.model?.trim() || undefined;
-  // clip, not slice: half an emoji is invalid text for the phone apps' decoders.
   const title = clip(args.title?.trim() ?? '', 48) || (old?.prompt === args.prompt ? old?.title : undefined);
   const about = clip(args.about?.replace(/\s+/g, ' ').trim() ?? '', 200) || old?.about;
   const fresh = args.fresh !== false;

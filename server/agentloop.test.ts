@@ -405,8 +405,8 @@ test('guard: a hook without "timeout" may run 600 s, as in Claude Code; its time
   await until("the stopped hook's child to end", childGone);
 });
 
-test('a tool output cut through an emoji still goes out as valid JSON', async () => {
-  // The output limit bisects an emoji in this string of surrogate pairs.
+test('a tool output cut at an emoji keeps whole emojis and goes out as valid JSON', async () => {
+  // The output limit falls inside an emoji in this string of surrogate pairs: the cut keeps whole ones.
   const s = await fakeServer([{ calls: [{ name: 'Bash', args: { command: `"${process.execPath}" -e "process.stdout.write('🎉'.repeat(20000))"` } }] }, { text: 'Seen.' }]);
   const r = await runLoop(base(s.url, 'emoji'), 'Print emoji', 'loop-emoji');
   await s.close();
@@ -414,7 +414,7 @@ test('a tool output cut through an emoji still goes out as valid JSON', async ()
   const out = s.seen[1].req.messages.find((m) => m.role === 'tool') as { content: string };
   assert.match(out.content, /characters cut/);
   assert.doesNotMatch(out.content, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/, 'no half of a surrogate pair in the request');
-  assert.ok(out.content.includes('\uFFFD'));
+  assert.ok(!out.content.includes('\uFFFD'), 'no emoji replaced by a broken character');
 });
 
 test('Bash: a child started in the background does not hold the command; it keeps running', async () => {

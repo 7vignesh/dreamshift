@@ -99,8 +99,6 @@ export function inboxCommands(s: InboxSel | null): InboxCommand[] {
   const out: InboxCommand[] = [];
   if (th) {
     const name = th.subject || th.people.join(", ");
-    // clip, not slice: the hint never holds half an emoji.
-    // clip, not slice: the hint never holds half an emoji.
     const hint = name ? t("The selected conversation: {name}", { name: clip(name, 60) }) : undefined;
     const c = (act: InboxAct, label: string, keys?: string) => out.push({ act, label, keys, hint });
     c("done", th.state === "done" ? t("Back to the Inbox") : t("Done: archive"), "E");

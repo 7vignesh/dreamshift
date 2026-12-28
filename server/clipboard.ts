@@ -64,7 +64,6 @@ export const deviceWords = (on: string) => DEVICE[on] ?? 'your device';
 
 /** The chat's activity row of a clip: what was copied (masked) and where it is. */
 export function clipRow(c: Pick<Clip, 'text' | 'note' | 'target' | 'copied'>): string {
-  // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
   const what = `${c.note?.trim() ? `${clip(c.note.trim(), 80)}: ` : ''}${maskClip(c.text)}`;
   if (c.copied) return `Copied to your clipboard on ${deviceWords(c.copied.on)}: ${what}`;
   if (c.target.kind === 'window' && c.target.device === 'web') return `Clipboard: Copy waits in your browser: ${what}`;

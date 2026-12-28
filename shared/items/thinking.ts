@@ -5,6 +5,7 @@
 // working line already says "Thinking"); liveThought is that check. It folds and hides like every step, and stays out of
 // exports, bug reports and the conversation handed to another engine (isThinking). Pure, tested in thinking.test.ts.
 import { THINKING_TOOL } from './toolitem.ts';
+import { clip } from '../text/clip.ts';
 
 /** The most of a thought a step keeps (the rest is cut, with a note). */
 export const THINK_MAX = 20_000;
@@ -19,8 +20,7 @@ export function capThought(text: string, max = THINK_MAX): string {
   const nl = cut.lastIndexOf('\n');
   const sp = cut.lastIndexOf(' ');
   const at = nl > max * 0.8 ? nl : sp > max * 0.9 ? sp : max;
-  cut = t.slice(0, at);
-  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  cut = clip(t, at);
   return `${cut.trimEnd()}\n…`;
 }
 

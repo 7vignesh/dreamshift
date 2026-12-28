@@ -266,7 +266,6 @@ export class Acp {
   }
 
   private why(code: number | null, signal: NodeJS.Signals | null): string {
-    // clip, not slice: the reason shown in the chat never ends in half an emoji.
     const tail = clip(this.stderr.trim().split('\n').filter(Boolean).slice(-3).join(' '), 500);
     return `${this.name} ended (${signal ?? `exit ${code}`})${tail ? `: ${tail}` : ''}`;
   }
@@ -460,7 +459,6 @@ export type Sink = {
 const ALIVE_UPDATES = new Set(['agent_message_chunk', 'agent_thought_chunk', 'tool_call', 'tool_call_update', 'plan']);
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
-// clip, not slice: a tool summary cut at 160 never ends in half an emoji.
 const oneLine = (s: string) => clip(s.split('\n')[0], 160);
 
 /** The steps of agy's update_steps tool as Dreamshift's TodoWrite (the plan checklist). */
@@ -709,7 +707,6 @@ export class Updates {
         const entries = (Array.isArray(u.entries) ? u.entries : []) as { content?: string; status?: string }[];
         const todos = entries.map((e) => ({ content: str(e.content), status: e.status === 'completed' ? 'completed' : e.status === 'in_progress' ? 'in_progress' : 'pending', activeForm: str(e.content) }));
         this.flush();
-        // clip, not slice: the plan step never holds half an emoji at its cut.
         this.sink.tool('acp-plan', { kind: 'tool', name: 'TodoWrite', summary: `${todos.filter((t) => t.status === 'completed').length}/${todos.length} done`, input: clip(JSON.stringify({ todos }, null, 2), 20000) }, false);
         return;
       }

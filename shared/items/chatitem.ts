@@ -15,6 +15,7 @@ import { foldTurns, type FoldRow } from '../feed/turnfold.ts';
 import { shownRows } from './hiddenrows.ts';
 import { infoSummary } from './infosummary.ts';
 import { THINK_MAX } from './thinking.ts';
+import { clip } from '../text/clip.ts';
 
 /** What toItem reads: any stored (or served) event. Every field is checked before use. */
 export type ItemEvent = { id?: unknown; at?: unknown; kind?: unknown } & Record<string, unknown>;
@@ -62,19 +63,10 @@ function partMap(x: unknown, depth = 0): Record<string, Part> | undefined {
   }
   return Object.keys(out).length ? out : undefined;
 }
-/** Cut a text to `max` UTF-16 units without splitting a surrogate pair. */
-function cutText(s: string, max: number): { text: string; cut: boolean } {
-  if (s.length <= max) return { text: s, cut: false };
-  let end = max;
-  const c = s.charCodeAt(end - 1);
-  if (c >= 0xd800 && c <= 0xdbff) end--;
-  return { text: s.slice(0, end), cut: true };
-}
 const output = (x: unknown, max = ITEM_OUTPUT_MAX): { output?: string; outputCut?: true } => {
   const s = str(x);
   if (s === undefined || s === '') return {};
-  const c = cutText(s, max);
-  return { output: c.text, ...(c.cut ? { outputCut: true } : {}) };
+  return { output: clip(s, max), ...(s.length > max ? { outputCut: true } : {}) };
 };
 const clean = <T extends Record<string, unknown>>(o: T): T => {
   for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
@@ -168,7 +160,7 @@ function toolEventItem(ev: ItemEvent, o: ToItemOptions): ChatItem {
       const ms = num(input.ms);
       const text = str(ev.result);
       const thinkMax = o.thinkMax ?? THINK_MAX;
-      return clean({ ...common, type: 'reasoning' as const, text: text === undefined ? undefined : cutText(text, thinkMax).text, durationMs: ms });
+      return clean({ ...common, type: 'reasoning' as const, text: text === undefined ? undefined : clip(text, thinkMax), durationMs: ms });
     }
     case 'command': {
       const command = toolArgs({ name, input: ev.input }).command ?? str(ev.cmd) ?? pick('command', 'cmd') ?? t.label;
@@ -188,8 +180,8 @@ function toolEventItem(ev: ItemEvent, o: ToItemOptions): ChatItem {
         change,
         added: num(ev.added),
         removed: num(ev.removed),
-        oldText: oldText === undefined ? undefined : cutText(oldText, diffMax).text,
-        newText: newText === undefined ? undefined : cutText(newText, diffMax).text,
+        oldText: oldText === undefined ? undefined : clip(oldText, diffMax),
+        newText: newText === undefined ? undefined : clip(newText, diffMax),
       });
     }
     case 'search':
@@ -207,7 +199,7 @@ function toolEventItem(ev: ItemEvent, o: ToItemOptions): ChatItem {
         description: pick('description', 'prompt'),
         toolUses: num(sub?.toolUses),
         tokens: num(sub?.tokens),
-        result: str(sub?.summary) ?? (str(ev.result) === undefined ? undefined : cutText(str(ev.result)!, max).text),
+        result: str(sub?.summary) ?? (str(ev.result) === undefined ? undefined : clip(str(ev.result)!, max)),
         // A running subagent stays visible even when its turn folds.
         ...(status === 'running' ? { keep: true as const } : {}),
       });
@@ -413,7 +405,7 @@ function itemOf(ev: ItemEvent, o: ToItemOptions): ChatItem | null {
 function request(ev: ItemEvent, requestKind: 'ask' | 'done' | 'stack', requestStatus: RequestStatus, title: string | undefined, closedReason?: string): ChatItem {
   // A question waits for the person; a done report and a stack are finished work whatever was picked on them.
   const status: ItemStatus = requestStatus === 'closed' ? 'cancelled' : requestKind === 'ask' && requestStatus === 'pending' ? 'pending' : 'completed';
-  return clean({ ...base(ev, 'request', status), requestKind, requestStatus, title: cutText(title ?? '', ITEM_TITLE_MAX).text, closedReason });
+  return clean({ ...base(ev, 'request', status), requestKind, requestStatus, title: clip(title ?? '', ITEM_TITLE_MAX), closedReason });
 }
 
 export type WithItemsOptions = ToItemOptions & {

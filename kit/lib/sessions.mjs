@@ -24,6 +24,7 @@ import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import zlib from 'node:zlib'
+import { clipDots } from './clip.mjs'
 
 export const ENGINES = ['claude', 'codex', 'antigravity']
 const MAX_LIST = 300
@@ -56,14 +57,9 @@ const withoutReminders = (text) => text.replace(/^(?:\s*<system-reminder>[\s\S]*
  *  sessions and CI runs, reminders, interrupt notes). */
 const CLAUDE_NOISE = /^\s*(<command-name>|<command-message>|<local-command-stdout>|<local-command-stderr>|<local-command-caveat>|<bash-input>|<bash-stdout>|<bash-stderr>|<task-notification>|<side-sessions-event>|<ci-monitor-event>|<system-reminder>|\[Request interrupted)/
 
-/** `s` cut to `n` UTF-16 units with …, never between the two halves of an emoji: the half shows as a broken character
- *  in the list and the imported chat (inboxsync.mjs `cutText` and web/imagerefs.ts `clip` are the same rule). */
-const clip = (s, n = MAX_TEXT) => {
-  if (s.length <= n) return s
-  const c = s.charCodeAt(n - 1)
-  return `${s.slice(0, c >= 0xd800 && c <= 0xdbff ? n - 1 : n)}…`
-}
-const oneLine = (s, n = 120) => clip(s.replace(/\s+/g, ' ').trim(), n)
+/** `s` cut to MAX_TEXT (one more for the "…" it ends with when cut). */
+const cut = (s, n = MAX_TEXT) => clipDots(s, n + 1)
+const oneLine = (s, n = 120) => cut(s.replace(/\s+/g, ' ').trim(), n)
 
 /** How far the list reads into a session for the person's first words. */
 const MAX_HEAD = 32 * 1024 * 1024
@@ -578,7 +574,7 @@ export async function showSession(engine, id, { home = os.homedir() } = {}) {
   }
   if (!r) return null
   const picked = selectMessages(r.messages, MAX_MESSAGES)
-  const messages = picked.messages.map((m) => ({ ...m, text: clip(m.text) }))
+  const messages = picked.messages.map((m) => ({ ...m, text: cut(m.text) }))
   return { ...r.meta, home, messages, cut: picked.cut, ...(picked.keptFirst ? { keptFirst: true } : {}) }
 }
 

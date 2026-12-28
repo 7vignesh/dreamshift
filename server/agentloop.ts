@@ -17,7 +17,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { Worker } from 'node:worker_threads';
-import { clip, clipDots } from '../shared/text/clip.ts';
+import { clip, clipDots, clipEnd } from '../shared/text/clip.ts';
 import { endProcess } from './capout.ts';
 import { readSafe } from './safefile.ts';
 import { retryAfterMs } from './turnfailure.ts';
@@ -106,7 +106,6 @@ export class LoopHttpError extends Error {
   /** How long the API asked to wait (its Retry-After header), if it said. */
   retryAfterMs?: number;
   constructor(status: number, body: string, retryAfter?: number) {
-    // clip, not slice: a body cut at 500 never ends in half a surrogate pair.
     super(`HTTP ${status}: ${clip(body, 500)}`);
     this.status = status;
     this.body = body;
@@ -185,9 +184,8 @@ type Answer = { content: string; toolCalls: ToolCall[]; usage: LoopUsage | null;
 /** For the request body: a string cut through an emoji (a long command output or file line cut to size) ends in half
  *  of a surrogate pair, which JSON.stringify writes as a lone `\ud83c`. That is not valid JSON for every API (the
  *  Anthropic API refuses the request: "no low surrogate in string"), and the saved session would send it every turn.
- *  The half becomes U+FFFD. */
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-const wellFormed = (_key: string, v: unknown) => (typeof v === 'string' ? v.replace(LONE_SURROGATE, '\uFFFD') : v);
+ *  The half becomes U+FFFD (as toWire does for the apps). */
+const wellFormed = (_key: string, v: unknown) => (typeof v === 'string' ? v.toWellFormed() : v);
 
 /** One streamed chat completion. Network errors (also a stream that drops mid-answer) and 5xx are tried again (3 times); in-stream API errors, invalid JSON and aborts throw at once. */
 export async function complete(o: Pick<LoopOptions, 'baseUrl' | 'apiKey' | 'headers' | 'model' | 'signal' | 'maxTokens' | 'fetch' | 'extraBody' | 'ollamaContext'>, messages: Msg[], tools: { type: 'function'; function: { name: string; description: string; parameters: Record<string, unknown> } }[]): Promise<Answer> {
@@ -571,7 +569,7 @@ const BUILTINS: { name: string; description: string; parameters: Record<string, 
   },
 ];
 
-const cut = (s: string, max = OUT_MAX) => (s.length <= max ? s : `${s.slice(0, max / 2)}\n… [${s.length - max} characters cut] …\n${s.slice(-max / 2)}`);
+const cut = (s: string, max = OUT_MAX) => (s.length <= max ? s : `${clip(s, max / 2)}\n… [${s.length - max} characters cut] …\n${clipEnd(s, max / 2)}`);
 
 /** Leave room for the omission note and any error prefix so delivery to the model never cuts the command a second time. */
 function commandText(out: string, dropped: number, tail = ''): string {
@@ -581,7 +579,7 @@ function commandText(out: string, dropped: number, tail = ''): string {
   const note = (count: number) => `\n… [${count} characters cut] …\n`;
   const keep = Math.min(text.length, budget - note(dropped + text.length).length);
   const split = Math.ceil(keep / 2);
-  return text.slice(0, split) + note(dropped + text.length - keep) + text.slice(text.length - (keep - split)) + tail;
+  return clip(text, split) + note(dropped + text.length - keep) + clipEnd(text, keep - split) + tail;
 }
 const str = (v: unknown) => (typeof v === 'string' ? v : v === undefined || v === null ? '' : String(v));
 
@@ -735,7 +733,6 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
       const shown: string[] = [];
       let size = 0;
       for (const l of lines.slice(from - 1, from - 1 + n)) {
-        // clip, not slice: a very long line never reaches the model with half an emoji at the cut.
         const row = `${String(from + shown.length).padStart(6)}\t${clipDots(l, 2000)}`;
         size += row.length + 1;
         if (size > READ_MAX) break;
@@ -839,7 +836,7 @@ function asText(messages: Msg[], max: number): string {
     return `[${m.role === 'user' ? 'person' : m.role}] ${m.content}`;
   });
   let text = parts.join('\n\n');
-  if (text.length > max) text = `[… earlier part cut …]\n${text.slice(-max)}`;
+  if (text.length > max) text = `[… earlier part cut …]\n${clipEnd(text, max)}`;
   return text;
 }
 

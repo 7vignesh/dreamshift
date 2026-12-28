@@ -15,7 +15,7 @@ import { slashList } from '../web/slash.ts';
 import { shellBlocks } from './phoneterminal.ts';
 import { isPlanTool } from '../web/plan.ts';
 import { THINK_PHONE_MAX } from './thinking.ts';
-import { cut, isThinking, QUIET_TOOLS, toolArgs, toolItem } from '../web/toolitem.ts';
+import { isThinking, QUIET_TOOLS, toolArgs, toolItem } from '../web/toolitem.ts';
 import { DATA_DIR, eventsPage, eventsVersion, getEvents, getTask, isHiddenTask, listTasks, ownerOnlyTask, shownTasks, tasksVersion, type ChatEvent, type Task } from './store.ts';
 import { fixedBotShown } from './fixedbots.ts';
 import { archiveCounts, archivePage, archiveQuery, forPhone, listOf, PHONE_RECENT_ARCHIVE, phoneTask, slimTask, withoutArchive } from './tasklist.ts';
@@ -61,6 +61,7 @@ import type { ChatItem } from '../shared/contracts/chatitem.gen.ts';
 import { foldedPage, foldSteps } from './foldedchat.ts';
 import { ITEM_PARAM, ITEM_SHAPE, itemOnlyEvents } from './phoneitems.ts';
 import { tailParam } from '../web/chattail.ts';
+import { clipDots } from '../shared/text/clip.ts';
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, url: URL, ctx: Ctx) => unknown;
 type ApiHandler = (ctx: Ctx, req: http.IncomingMessage, res: http.ServerResponse, url: URL) => unknown;
@@ -376,14 +377,13 @@ function slimEvent(e: ChatEvent) {
     // A subagent's step: its progress (web/stepsub.ts), the summary already cut.
     ...(e.sub ? { sub: e.sub } : {}),
   };
-  // cut, not slice: half an emoji at the end is invalid text for the phone apps' decoders.
-  if (isPlanTool(e.name)) return { ...slim, args: cut(e.input, 4000), ...(typeof e.result === 'string' ? { result: cut(e.result, 300) } : {}) };
+  if (isPlanTool(e.name)) return { ...slim, args: clipDots(e.input, 4000), ...(typeof e.result === 'string' ? { result: clipDots(e.result, 300) } : {}) };
   const a = toolArgs(e);
   return {
     ...slim,
-    kv: a.args.slice(0, KV_MAX).map((r) => ({ ...r, v: cut(r.v, KV_VALUE_MAX) })),
-    ...(a.command ? { cmd: cut(a.command, 1000) } : {}),
-    ...(typeof e.result === 'string' ? { result: cut(e.result, isThinking(e) ? THINK_PHONE_MAX : RESULT_MAX) } : {}),
+    kv: a.args.slice(0, KV_MAX).map((r) => ({ ...r, v: clipDots(r.v, KV_VALUE_MAX) })),
+    ...(a.command ? { cmd: clipDots(a.command, 1000) } : {}),
+    ...(typeof e.result === 'string' ? { result: clipDots(e.result, isThinking(e) ? THINK_PHONE_MAX : RESULT_MAX) } : {}),
   };
 }
 /** What a phone gets of an opened step: at most this many arguments, each cut, and the start of the output. */

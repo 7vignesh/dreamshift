@@ -8,7 +8,7 @@ import { COPIES, bundle } from './phonesetup-bundle.mjs';
 // The bundle is made from these files (FILES in phonesetup-bundle.mjs); their full paths here make a pull request that
 // changes one of them run this test (scripts/affected-tests.mjs reads paths, not FILES), not only the merge queue:
 // electron/phonesetup.cjs electron/cloudcreate.cjs electron/createflow.cjs electron/createdlist.cjs
-// electron/setupwatch.cjs electron/setupclaim.cjs
+// electron/setupwatch.cjs electron/setupclaim.cjs electron/clip.cjs
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('the phone apps carry the current Create my server files (run: node scripts/phonesetup-bundle.mjs --write)', () => {

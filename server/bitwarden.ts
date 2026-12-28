@@ -61,7 +61,6 @@ export function inScope(it: BwItem, scope: string, n: BwNames): boolean {
 }
 
 const hostsOf = (it: BwItem) => [...new Set(((it.login?.uris ?? []) as { uri?: unknown }[]).map((u) => hostOf(u?.uri)).filter((h): h is string => !!h))];
-// clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
 const title = (it: BwItem) => clip(String(it.name ?? ''), 120) || String(it.id);
 const isLive = (it: BwItem) => it && typeof it.id === 'string' && UUID.test(it.id) && !it.deletedDate;
 

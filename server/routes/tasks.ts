@@ -170,7 +170,6 @@ export async function openSideChat(ctx: Ctx, task: Task, p: { title?: string; br
   if ('error' in m) return m;
   const brief = p.brief?.trim() ?? '';
   const count = listTasks().filter((t) => t.sideOf === main.id).length;
-  // clip, not slice: a cut inside an emoji drops it whole, never leaves half of it (shown as �).
   const title = clip(p.title?.trim() ?? '', 90) || (brief ? '' : `Side chat ${count + 1}`);
   const next = createTask({ prompt: brief, cwd: main.cwd, provider: m.want, model: m.model, title, place: main.place, sideOf: main.id, ...(m.route ? { route: m.route } : {}), ...origin(ctx, main.owner) });
   // The agent hears what it is with its first message, also when the person writes that one.

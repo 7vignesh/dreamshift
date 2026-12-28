@@ -83,7 +83,6 @@ export function devStartTarget(returnedUrl: string | null | undefined, currentUr
 export function shareErrorDetail(body: string | null | undefined): string {
   const text = (body ?? '').replace(/\s+/g, ' ').trim();
   if (!text || text.length > 500 || /^<!doctype\b|^<html\b/i.test(text)) return '';
-  // clip, not slice: the cut never leaves half an emoji before the "…".
   return clipDots(text, 240);
 }
 

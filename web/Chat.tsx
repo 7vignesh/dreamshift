@@ -3803,7 +3803,6 @@ export function stepText(s: { description?: string; kind: string; reply?: string
   if (s.description?.trim()) return s.description.trim();
   const text = (s.kind === 'new' ? s.prompt : s.reply)?.trim() ?? '';
   if (!text || text === s.label) return '';
-  // clip, not slice: the line under a step never ends in half an emoji.
   return clipDots(text, 220);
 }
 

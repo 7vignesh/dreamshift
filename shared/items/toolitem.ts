@@ -9,6 +9,7 @@
 // (shared/items/toolitem.test.ts checks the web, iOS and Android dictionaries).
 // Tests: shared/items/toolitem.test.ts.
 import { stepTime } from './stepsub.ts';
+import { clipDots } from '../text/clip.ts';
 
 export type ToolAct = 'command' | 'read' | 'edit' | 'search' | 'web' | 'browser' | 'computer' | 'agent' | 'skill' | 'plan' | 'think' | 'tool';
 export type ToolIcon = 'terminal' | 'file' | 'pencil' | 'search' | 'globe' | 'cursor' | 'monitor' | 'robot' | 'sparkle' | 'list' | 'plug' | 'wrench';
@@ -105,7 +106,7 @@ export const NOW_KEYS: Record<string, string> = {
 export function nowItem(ev: ToolLike): { text: string; key: string; vars?: Record<string, string>; sub?: LabelPart } {
   const it = toolItem(ev);
   const key = NOW_KEYS[it.labelKey] ?? it.labelKey;
-  return { text: cut(one(labelText({ key, vars: it.labelVars, sub: it.labelSub })), LABEL_MAX), key, ...(it.labelVars ? { vars: it.labelVars } : {}), ...(it.labelSub ? { sub: it.labelSub } : {}) };
+  return { text: clipDots(one(labelText({ key, vars: it.labelVars, sub: it.labelSub })), LABEL_MAX), key, ...(it.labelVars ? { vars: it.labelVars } : {}), ...(it.labelSub ? { sub: it.labelSub } : {}) };
 }
 
 /** Steps that are no step in the chat: the plan's bookkeeping and tool loading (the plan card above the reply box shows
@@ -117,11 +118,6 @@ export const QUIET_TOOLS = new Set(['TodoWrite', 'TaskCreate', 'TaskUpdate', 'Ta
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 
-/** Cut to `max` characters with "…", never through an emoji or a surrogate pair. */
-export function cut(s: string, max: number): string {
-  const chars = Array.from(s);
-  return chars.length <= max ? s : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
-}
 const one = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** A home folder as ~ (macOS /Users/x, Linux /home/x and /root). */
@@ -142,10 +138,10 @@ export function hostOf(url: string): string {
     // "localhost:3000/x" has no scheme: a scheme is never followed by a digit, a port always is.
     const p = new URL(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(u) ? u : `https://${u}`);
     if (p.protocol === 'file:') return baseName(decodeURIComponent(p.pathname));
-    if (p.protocol === 'about:' || p.protocol === 'data:' || p.protocol === 'chrome:') return cut(u, 40);
-    return p.host.replace(/^www\./, '') || cut(u, 60);
+    if (p.protocol === 'about:' || p.protocol === 'data:' || p.protocol === 'chrome:') return clipDots(u, 40);
+    return p.host.replace(/^www\./, '') || clipDots(u, 60);
   } catch {
-    return cut(u, 60);
+    return clipDots(u, 60);
   }
 }
 
@@ -304,7 +300,7 @@ export function labelText(p: LabelPart & { sub?: LabelPart }): string {
 
 function finish(d: Draft): ToolItem {
   const vars = d.vars && Object.keys(d.vars).length ? d.vars : undefined;
-  const label = cut(one(labelText({ key: d.key, vars, sub: d.sub })), LABEL_MAX);
+  const label = clipDots(one(labelText({ key: d.key, vars, sub: d.sub })), LABEL_MAX);
   return {
     act: d.act,
     label,
@@ -317,7 +313,7 @@ function finish(d: Draft): ToolItem {
 }
 
 /** A short value for a label: one line, cut. */
-const v = (s: string, max = 80) => cut(one(s), max);
+const v = (s: string, max = 80) => clipDots(one(s), max);
 
 /** act, label, icon and source of one tool call. Never throws; never JSON. */
 export function toolItem(ev: ToolLike): ToolItem {
@@ -695,9 +691,9 @@ export const ARG_DEPTH_MAX = 3;
 /** A value as one compact text: strings plain (a home folder as ~), numbers and booleans as they are, a list of plain
  *  values joined. Objects and other lists are lines of their own (toolArgs), never JSON. */
 export function argText(val: unknown): string {
-  if (typeof val === 'string') return cut(/^\/(?:Users|home|root)\b/.test(val) ? tildify(val) : val, ARG_MAX);
+  if (typeof val === 'string') return clipDots(/^\/(?:Users|home|root)\b/.test(val) ? tildify(val) : val, ARG_MAX);
   if (typeof val === 'number' || typeof val === 'boolean') return String(val);
-  if (Array.isArray(val) && val.every(plain)) return cut(val.map(String).join(', '), ARG_MAX);
+  if (Array.isArray(val) && val.every(plain)) return clipDots(val.map(String).join(', '), ARG_MAX);
   return '';
 }
 const plain = (x: unknown) => typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean';
@@ -762,7 +758,7 @@ function argRows(parent: string, k: string, val: unknown, d: number, out: ArgRow
     val.forEach((s, i) => {
       const label = subStep(parent, s);
       if (out.length === ARG_ROWS_MAX) out.push({ k: '…', v: '' });
-      if (out.length < ARG_ROWS_MAX && label) out.push({ k: String(i + 1), v: cut(one(labelText(label)), LABEL_MAX), d: d + 1, label });
+      if (out.length < ARG_ROWS_MAX && label) out.push({ k: String(i + 1), v: clipDots(one(labelText(label)), LABEL_MAX), d: d + 1, label });
     });
     return;
   }
@@ -783,7 +779,7 @@ export function toolArgs(ev: { name: string; input?: unknown }): ToolArgs {
       return { args: parsed.slice(0, ARG_ROWS_MAX).map((c) => ({ k: str((c as Record<string, unknown>).kind) || 'change', v: argText((c as Record<string, unknown>).path) })) };
     }
     const out: ArgRow[] = [];
-    if (isStepList(parsed)) parsed.slice(0, ARG_ROWS_MAX).forEach((s, i) => { const label = subStep(name, s); if (label) out.push({ k: String(i + 1), v: cut(one(labelText(label)), LABEL_MAX), label }); });
+    if (isStepList(parsed)) parsed.slice(0, ARG_ROWS_MAX).forEach((s, i) => { const label = subStep(name, s); if (label) out.push({ k: String(i + 1), v: clipDots(one(labelText(label)), LABEL_MAX), label }); });
     else parsed.forEach((x, i) => argRows(name, String(i + 1), x, 0, out));
     return { args: out };
   }
@@ -792,6 +788,6 @@ export function toolArgs(ev: { name: string; input?: unknown }): ToolArgs {
   const command = cmdKey ? (Array.isArray(o[cmdKey]) ? (o[cmdKey] as string[]).join(' ') : (o[cmdKey] as string)) : undefined;
   const args: ArgRow[] = [];
   for (const [k, val] of Object.entries(o)) if (k !== cmdKey) argRows(name, k, val, 0, args);
-  const raw = !Object.keys(o).length && typeof ev.input === 'string' && ev.input.trim() && ev.input.trim() !== '{}' ? cut(ev.input, 4000) : undefined;
-  return { ...(command ? { command: cut(command, 4000) } : {}), args, ...(raw ? { raw } : {}) };
+  const raw = !Object.keys(o).length && typeof ev.input === 'string' && ev.input.trim() && ev.input.trim() !== '{}' ? clipDots(ev.input, 4000) : undefined;
+  return { ...(command ? { command: clipDots(command, 4000) } : {}), args, ...(raw ? { raw } : {}) };
 }

@@ -157,7 +157,6 @@ export function parseMacProgress(text: string | null, since = 0): UpdateFeed | n
   if (at && at < since) return null; // from an earlier update
   const f: UpdateFeed = { where: 'mac', phase, at: at || Date.now() };
   if (typeof raw.percent === 'number' && Number.isFinite(raw.percent)) f.percent = clamp(raw.percent);
-  // clip, not slice: the updater's own words never end in half an emoji.
   if (typeof raw.message === 'string' && raw.message) f.message = clip(raw.message, 300);
   return f;
 }

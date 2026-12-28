@@ -16,6 +16,7 @@ import { ORIGINAL_MESSAGE, outlookHeadAt, quoteHeadAt, sentFromAt } from './quot
 import { getSecret } from './secrets.mjs'
 import { emailOf, googleAccount, tokenFile } from './signin.mjs'
 import { CACHE_DIR, CONFIG_DIR, fill, readJson, writeJson } from './util.mjs'
+import { clip as cutText } from './clip.mjs'
 
 const CACHE = path.join(CACHE_DIR, 'inbox-sync')
 const DAY = 86_400_000
@@ -52,14 +53,6 @@ async function getJson(fetcher, url, token, init = {}) {
 
 /** Plain text for the Inbox: entities decoded, at most MAX_TEXT characters. */
 const clip = s => cutText(String(s ?? '').replace(/\r/g, '').trim(), MAX_TEXT)
-
-/** `s` cut to `n` UTF-16 units, never between the two halves of an emoji: the half is invalid UTF-8 and the mail shows
- *  a broken character (web/imagerefs.ts `clip` is the same rule on the app's side). */
-const cutText = (s, n) => {
-  if (s.length <= n) return s
-  const c = s.charCodeAt(n - 1)
-  return s.slice(0, c >= 0xd800 && c <= 0xdbff ? n - 1 : n)
-}
 
 // ---- Gmail ----
 

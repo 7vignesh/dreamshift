@@ -433,7 +433,7 @@ export function updateProvider(id: string, patch: Partial<Pick<Provider, 'name' 
   const list = loadSaved();
   const i = list.findIndex((p) => p.id === id);
   if (i < 0) throw new Error('Unknown provider.');
-  // clip, not slice: a rename never leaves half an emoji (the same limit as addProvider).
+  // The same limit as addProvider.
   const next: Provider = { ...list[i], ...(patch.name !== undefined ? { name: clip(String(patch.name).trim(), 40) || list[i].name } : {}), ...(patch.models ? { models: patch.models } : {}) };
   if (patch.loop !== undefined) {
     if (patch.loop && !LOOP_KINDS.has(next.kind)) throw new Error(`${next.name} cannot run on Dreamshift's own agent loop.`);
@@ -1267,7 +1267,6 @@ export function antigravityErrorStatus(out: string): string {
   const lines = out.split('\n').map((l) => l.trim()).filter(Boolean);
   if (!lines.length || AGENT_SIGNED_OUT.test(out)) return 'Not signed in: sign in with your Google account';
   const meaningful = lines.find((l) => !/^fetching available models\b/i.test(l)) ?? lines[0];
-  // clip, not slice: the status line never ends in half an emoji.
   return clip(meaningful, 160);
 }
 

@@ -75,7 +75,6 @@ export function trackingJob(goal: Goal | undefined, jobs: WorkflowJob[], _owner:
     tz,
     nextRunAt,
     fresh: true,
-    // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
     title: clip(goal.metric, 48),
     prompt: 'Measure the approved Bot goal. Follow the goal instructions for this run.',
   };

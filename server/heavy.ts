@@ -73,7 +73,6 @@ export const waitFor = (background: boolean) => (background ? 1800 : 120);
 
 /** The command with the slot around it. The command's own text stays as it was (heredocs, comments, `cd`). */
 export function wrapHeavy(command: string, slots: number, wait: number, script = heavyScript()): string {
-  // clip, not slice: the label in the slot lists never holds half an emoji.
   const label = clip(command.trim().split('\n')[0], 80);
   return `. ${sq(script)} ${slots} ${wait} ${sq(label)} && { ${command}\n}; __td_rc=$?; td_heavy_release 2>/dev/null; (exit $__td_rc)`;
 }

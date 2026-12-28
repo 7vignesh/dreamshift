@@ -27,7 +27,6 @@ export function soundName(file: string): string {
   // NFC first (a Mac may name a file with a separate accent, "cafe" + U+0301), and vowel signs (\p{M}: Hindi, Tamil,
   // Thai) belong to their letters: without them "डार्क" read "डरक".
   const base = path.basename(file).normalize('NFC').replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[-_]+/g, ' ').replace(/[^\p{L}\p{M}\p{N} .'!?()]+/gu, '').trim();
-  // clip, not slice: the name goes to the phone apps, and half an emoji is invalid text for their decoders.
   return clip(base || 'My sound', 40);
 }
 

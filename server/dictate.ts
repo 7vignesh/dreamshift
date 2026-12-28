@@ -295,7 +295,6 @@ async function cloudCall(wav: Buffer, language: string, e: Engine, signal?: Abor
     if (!/language/i.test(why)) throw new Error(`${e.name} ${res.status}: ${clip(why, 200)}`);
     res = await send(false);
   }
-  // clip, not slice: the engine's words never end in half an emoji.
   if (!res.ok) throw new Error(`${e.name} ${res.status}: ${clip(await res.text(), 200)}`);
   const text = (((await res.json()) as { text?: string }).text ?? '').replace(/\s+/g, ' ').trim();
   return HALLUCINATIONS.test(text) || text.startsWith('Deutsch und Englisch, oft gemischt') ? '' : text;

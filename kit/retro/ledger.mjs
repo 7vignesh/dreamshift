@@ -3,6 +3,7 @@
 // node kit/retro/ledger.mjs --ledger ~/.claude/retro/ledger.json --episodes episodes.jsonl --labels labels.jsonl --day 2026-11-21 [--metrics metrics.json]
 // labels.jsonl: one line per episode, same order as episodes.jsonl (field "i" = line index), see taxonomy.md.
 import fs from 'node:fs';
+import { clip } from '../lib/clip.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
@@ -25,8 +26,7 @@ labels.forEach((l, n) => {
     remedy_layer: l.remedy_layer, remedy: l.remedy, examples: [] };
   p.count++; p.lastSeen = day;
   if (l.avoidable !== 'no') p.avoidable = (p.avoidable ?? 0) + 1;
-  // A cut never ends on the first half of an emoji (as extract.mjs `short` does).
-  if (p.examples.length < 5) p.examples.push({ day, task: ep.task, q: (ep.question ?? ep.reply ?? '').slice(0, 160).replace(/[\uD800-\uDBFF]$/, ''), reply: (ep.reply ?? '').slice(0, 120).replace(/[\uD800-\uDBFF]$/, '') });
+  if (p.examples.length < 5) p.examples.push({ day, task: ep.task, q: clip(ep.question ?? ep.reply ?? '', 160), reply: clip(ep.reply ?? '', 120) });
   today[l.pattern] = (today[l.pattern] ?? 0) + 1;
   // A fixed pattern that comes back is open again: the fix did not hold.
   if (p.status === 'fixed' && p.fixedOn && day > p.fixedOn) { p.status = 'regressed'; }

@@ -6,6 +6,7 @@
 // - orchestrator: `labelKey` by its action, `act: 'orchestrator'` (it joins the step group), icon `orchestrator`.
 // - command: `labelKey` "You ran: {command}" / "On the computer: {command}" (+ who approved it), icon `terminal`.
 // - compact: `labelKey` "Compacted" / "Auto-compacted", the sizes as `sizeKey` + `sizeVars` (k or M tokens).
+import { clipDots } from '../text/clip.ts';
 
 export type StepNoteIcon = 'orchestrator' | 'terminal' | 'compact';
 export type StepNote = { labelKey: string; labelVars?: Record<string, string>; icon: StepNoteIcon; act?: 'orchestrator'; sizeKey?: string; sizeVars?: Record<string, string> };
@@ -34,15 +35,6 @@ export const CMD_MAX = 120;
 /** A token count as the chat shows it: "12k", "1.2M" (web/md.tsx kTok). */
 export const tokens = (x: number) => (x >= 999_500 ? `${(x / 1_000_000).toFixed(1)}M` : `${Math.round(x / 1000)}k`);
 
-/** Cut a text to `max` UTF-16 units without splitting a surrogate pair, with "…" when cut. */
-function cut(s: string, max: number): string {
-  if (s.length <= max) return s;
-  let end = max - 1;
-  const c = s.charCodeAt(end - 1);
-  if (c >= 0xd800 && c <= 0xdbff) end--;
-  return s.slice(0, end) + '…';
-}
-
 const num = (x: unknown): number | undefined => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined);
 
 /** The item of an orchestrator note, a command or a compaction; undefined for any other kind. Never throws. */
@@ -50,7 +42,7 @@ export function stepNote(ev: In): StepNote | undefined {
   if (ev.kind === 'orchestrator') return { labelKey: ORCH_KEYS[ev.action ?? ''] ?? ORCH_KEYS.escalate, icon: 'orchestrator', act: 'orchestrator' };
   if (ev.kind === 'command') {
     const text = (typeof ev.label === 'string' && ev.label.trim()) || (typeof ev.command === 'string' ? ev.command.trim().split('\n')[0] : '');
-    const command = cut(text, CMD_MAX);
+    const command = clipDots(text, CMD_MAX);
     if (ev.where !== 'mac') return { labelKey: CMD_KEYS.you, labelVars: { command }, icon: 'terminal' };
     const person = typeof ev.approvedBy === 'string' ? ev.approvedBy.trim() : '';
     return person ? { labelKey: CMD_KEYS.macBy, labelVars: { person, command }, icon: 'terminal' } : { labelKey: CMD_KEYS.mac, labelVars: { command }, icon: 'terminal' };

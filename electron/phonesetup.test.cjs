@@ -11,7 +11,7 @@ const vm = require('node:vm');
 const claim = require('./setupclaim.cjs');
 const { until } = require('../server/testuntil.ts');
 
-const FILES = ['phonesetup.cjs', 'cloudcreate.cjs', 'createflow.cjs', 'createdlist.cjs', 'setupwatch.cjs', 'setupclaim.cjs'];
+const FILES = ['phonesetup.cjs', 'cloudcreate.cjs', 'createflow.cjs', 'createdlist.cjs', 'setupwatch.cjs', 'setupclaim.cjs', 'clip.cjs'];
 // Made at run time, so the secret scan does not take a made-up token for a real one.
 const TOKEN = ['hz', 'fake', 'p'.repeat(40), 'SECRET'].join('');
 

@@ -20,6 +20,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { clip } = require('./clip.cjs');
 
 /** Dreamshift Cloud's own address. TASKDESK_CLOUD_URL overrides it for tests and local runs (http only on localhost). */
 const CLOUD_URL = 'https://app.dreamshift.dev';
@@ -127,8 +128,7 @@ async function exchange({ base, fetchImpl = fetch, code, state, verifier, name =
   const r = await call(fetchImpl, `${base}/api/desktop/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    // A cut at 80 never ends on the first half of an emoji (web/imagerefs.ts `clip` is the same rule).
-    body: JSON.stringify({ code, state, code_verifier: verifier, name: String(name).slice(0, 80).replace(/[\uD800-\uDBFF]$/, '') }),
+    body: JSON.stringify({ code, state, code_verifier: verifier, name: clip(String(name), 80) }),
   });
   if (!r.ok) throw new CloudError('exchange', r.status >= 500 ? 'Dreamshift Cloud has a problem right now. Try again in a minute.' : 'The sign-in did not work (the code ran out or was used). Sign in again.', r.status);
   const token = r.body && r.body.token;

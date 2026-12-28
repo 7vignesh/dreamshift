@@ -35,7 +35,7 @@ import { archivedSecretOf } from './pwstore.ts';
 import { readJson, writeJson } from './jsonfile.ts';
 import { getSettings, type Language } from './settings.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
-import { clipDots } from '../shared/text/clip.ts';
+import { clip, clipDots } from '../shared/text/clip.ts';
 import { urlChar, urlEnd } from '../web/urlfind.ts';
 import { plainInput } from '../web/textin.ts';
 
@@ -401,12 +401,6 @@ function openFence(text: string): string | null {
   return open;
 }
 
-/** `at`, or one less when a cut there would split an emoji (a surrogate pair) in two. */
-export function pairSafe(text: string, at: number): number {
-  const c = text.charCodeAt(at - 1);
-  return at > 0 && at < text.length && c >= 0xd800 && c <= 0xdbff ? at - 1 : at;
-}
-
 /** Long text in parts, cut at paragraph or line ends; a code block cut in two stays a code block in both. */
 export function chunks(text: string, max = 3500): string[] {
   const out: string[] = [];
@@ -416,7 +410,7 @@ export function chunks(text: string, max = 3500): string[] {
     let cut = rest.lastIndexOf('\n\n', max);
     if (cut < max / 2) cut = rest.lastIndexOf('\n', max);
     if (cut < max / 2) cut = rest.lastIndexOf(' ', max);
-    if (cut < max / 2) cut = pairSafe(rest, max);
+    if (cut < max / 2) cut = clip(rest, max).length;
     if (cut < 1) cut = rest.length;
     let part = rest.slice(0, cut).trim();
     const fence = openFence(part);
@@ -773,7 +767,6 @@ export async function inbound(person: string | null, ch: ChannelId, m: InMsg): P
   let text = m.text.trim();
   if (m.quoted?.trim()) {
     const qt = m.quoted.trim();
-    // clip, not slice: a cut inside an emoji would leave half a surrogate in the agent's message.
     text = `(Replying to: "${clipDots(qt, 300)}")\n${text}`;
   }
   if (m.files?.length) text = `${text}\n\nAttached files (open them with the Read tool):\n${m.files.map((f) => `- ${f}`).join('\n')}`.trim();

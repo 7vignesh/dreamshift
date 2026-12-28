@@ -24,7 +24,6 @@ import { plainLines } from '../web/headline.ts';
  *  or `_` of the text stays, `rm *.tmp` keeps its star), at most `max` characters. */
 export function oneLine(text: string | undefined, max = 160): string {
   const line = plainLines(text ?? '')[0] ?? '';
-  // clip, not slice: the cut never leaves half an emoji before the "…".
   return clipDots(line, max);
 }
 

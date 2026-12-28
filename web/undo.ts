@@ -145,7 +145,6 @@ export async function undoLast(h: History = history): Promise<UndoOutcome> {
 export function quote(s: string | undefined | null, max = 40): string {
   const t = (s ?? "").replace(/\s+/g, " ").trim();
   if (!t) return "it";
-  // clip, not slice: the toast's quote never holds half an emoji.
   return `“${clipDots(t, max)}”`;
 }
 

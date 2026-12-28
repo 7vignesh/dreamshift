@@ -685,7 +685,6 @@ export function handleChromeBridgeUpgrade(req: http.IncomingMessage, socket: Dup
 export function attachBridgeClient(person: string | null, ws: WebSocket, opts: { taskId?: string; label?: string } = {}) {
   const b = bridgeOf(person);
   const cid = b.nextCid++;
-  // clip, not slice: the label the extension shows never ends in half an emoji.
   const label = clip(opts.label || opts.taskId || `agent #${cid}`, 80);
   const entry: ClientEntry = { cid, ws, label, taskId: opts.taskId, pending: new Map(), sessions: new Map(), tops: new Map(), own: new Set(), via: new Map(), creating: 0, held: [] };
   b.clients.set(cid, entry);

@@ -531,7 +531,6 @@ export function checkResult(status: number, get: (name: string) => string | null
   } catch {
     // not JSON
   }
-  // clip, not slice: the provider's words may hold an emoji at the limit, and half a pair is invalid text.
   message = clip(message.replace(/\s+/g, ' ').trim(), 200);
   // A refused limit that extra usage pays for (overage allowed) is no limit: Claude Code goes on with it.
   const extraPays = /^allowed/.test(get('anthropic-ratelimit-unified-overage-status') ?? '');

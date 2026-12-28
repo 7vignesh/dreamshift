@@ -108,7 +108,6 @@ export function agyRenewal(deps: AgyFreshDeps): RenewAdapter<boolean> {
           (typeof after.mtime === 'number' && after.mtime !== before.mtime));
       if (!fresh) {
         const terminal = AGENT_SIGNED_OUT.test(r.out) || /invalid_grant|token has been expired or revoked/i.test(r.out);
-        // clip, not slice: the reason kept for the sign-in log never ends in half an emoji.
         const hint = !r.ok || terminal ? clip(r.out.trim().split('\n').pop() ?? '', 160) : '';
         throw new RenewError(hint || (r.ok ? 'Antigravity answered, but the token file did not renew' : 'Antigravity did not renew the login'), { terminal });
       }
