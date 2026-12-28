@@ -457,3 +457,11 @@ test('a cloud error cut at 200 keeps a whole emoji', async () => {
     delete process.env.TASKDESK_SECRET_OPENAI_API_KEY
   }
 })
+
+test('clean-up through an endpoint sends what each model accepts', async () => {
+  const { cleanupParams } = await import('./llm.ts');
+  assert.deepEqual(cleanupParams('qwen3-coder', 200), { max_tokens: 200, temperature: 0 });
+  // Claude refuses temperature; up to Opus 5 and Sonnet 5 thinking can be off.
+  for (const m of ['claude-haiku-5-5', 'claude-sonnet-5', 'claude-opus-4-8', 'claude-sonnet-5-20261001']) assert.deepEqual(cleanupParams(m, 200), { max_tokens: 200, thinking: { type: 'disabled' } }, m);
+  for (const m of ['claude-opus-5-6', 'claude-sonnet-5-6', 'anthropic/claude-sonnet-5.5', 'claude-fable-5-2']) assert.deepEqual(cleanupParams(m, 200), { max_tokens: 1224, output_config: { effort: 'low' } }, m);
+});

@@ -57,6 +57,15 @@ async function listedNames(p: Provider, person: string | null | undefined): Prom
   return Object.fromEntries(list.filter((m) => m.id && m.label && m.label !== m.id).map((m) => [m.id, m.label]));
 }
 
+/** The request's per-model part. Claude refuses `temperature` from 4.7 on. Claude 5 thinks by default and the thinking
+ *  would take the whole short budget, so it is off; Opus and Sonnet 5.5 and later, Fable and Mythos refuse that (400):
+ *  there the lowest effort, with room for the little it still thinks. */
+export function cleanupParams(model: string, maxTokens: number) {
+  if (!/claude/i.test(model)) return { max_tokens: maxTokens, temperature: 0 };
+  if (/(opus|sonnet)-5[.-][5-9]|fable|mythos/i.test(model)) return { max_tokens: maxTokens + 1024, output_config: { effort: 'low' } };
+  return { max_tokens: maxTokens, thinking: { type: 'disabled' } };
+}
+
 async function anthropicCompatible(p: Provider, model: string, system: string, user: string, person: string | null | undefined, maxTokens: number): Promise<string> {
   const base = (p.baseUrl || KINDS[p.kind as keyof typeof KINDS]?.baseUrl || '').replace(/\/+$/, '').replace(/\/v1$/i, '');
   if (!base) throw new Error(`${p.name} has no address`);
@@ -64,8 +73,7 @@ async function anthropicCompatible(p: Provider, model: string, system: string, u
   const res = await fetch(`${base}/v1/messages`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...(key ? { authorization: `Bearer ${key}`, 'x-api-key': key } : {}) },
-    // Claude models from 5 on think by default, and the thinking takes the whole short budget: no text comes back.
-    body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0, ...(/claude/i.test(model) ? { thinking: { type: 'disabled' } } : {}), system, messages: [{ role: 'user', content: user }] }),
+    body: JSON.stringify({ model, ...cleanupParams(model, maxTokens), system, messages: [{ role: 'user', content: user }] }),
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`${p.name} ${res.status}: ${(await res.text()).slice(0, 160)}`);

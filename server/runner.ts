@@ -3308,6 +3308,9 @@ async function runClaude(task: Task, run: Run, provider: Provider, message: stri
       // SDK 0.3.333 sends the servers in the initialize request, which needs Claude Code 2.1.326+. The person's Mac and
       // SSH places run their own Claude Code (a Mac had 2.1.278): there the old --mcp-config flag, which every version reads.
       ...(remote || onMac ? { mcpServersDelivery: 'argv' as const } : {}),
+      // Settings stay on the command line, said out loud: the SDK will send them in the initialize request one day, which
+      // a Claude Code below 2.1.327 (a Mac, an SSH place) cannot read and a relay reattach would have to confirm.
+      settingsDelivery: 'argv',
       // On the Mac its own MCP servers (~/.claude.json, the project's) come in too.
       strictMcpConfig: incog ? true : onMac ? false : only ? true : personMcp ? personMcp.strict : true,
       disallowedTools: ['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode', 'CronCreate', 'CronDelete', 'CronList', 'ScheduleWakeup', ...(computerUseOn(getSettings(owner?.id ?? null).features) ? [] : CUA_OFF_TOOLS)],
@@ -6983,7 +6986,7 @@ async function oneShot(task: Task, o: { system: string; prompt: string; readFile
       maxTurns: o.maxTurns,
       persistSession: false,
       env: owner ? sdkEnv() : providerEnv(p, model),
-      ...(settings ? { settings } : {}),
+      ...(settings ? { settings, settingsDelivery: 'argv' as const } : {}),
       ...(o.abort ? { abortController: o.abort } : {}),
     },
   });
@@ -7421,7 +7424,7 @@ async function withSession<T>(task: Task, fn: (q: ReturnType<typeof query>) => P
       strictMcpConfig: true,
       mcpServers: {},
       env: { ...(owner ? sdkEnv() : providerEnv(provider, task.model, login.env)), ...taskCompactEnv(windowOf(task)), TASKDESK_TASK: task.id, TASKDESK_TASK_KEY: mcpTokenFor(task.id), ...botLevelEnv(task), ...sessionZoneEnv(task) },
-      ...(settings ? { settings } : {}),
+      ...(settings ? { settings, settingsDelivery: 'argv' as const } : {}),
       ...(remote ? { spawnClaudeCodeProcess: remoteSpawner(place, cwd, secrets, (d) => /error/i.test(d) && console.error(`[${task.id}@${place.id}] ${d.trim()}`)) } : {}),
       ...(onMac ? { spawnClaudeCodeProcess: macSpawner(owner?.id ?? null, task.id, cwd, provider.kind === 'claude' ? (login.env.CLAUDE_CODE_OAUTH_TOKEN ?? null) : null, login.env.ANTHROPIC_API_KEY ?? null) } : {}),
       ...(spawner ? { spawnClaudeCodeProcess: spawner.spawn } : {}),
