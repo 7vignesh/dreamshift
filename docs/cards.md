@@ -206,8 +206,10 @@ Every card that asks the person something has the decision stack's look (web `we
   prompt; it points at the first empty field when the card comes in. The first empty field takes the focus when the
   card comes in, but only while the person is not typing somewhere else (`isTyping`), so a card never steals keys. ↵ in a
   one-line field keeps the value and moves on; a long field takes ↵ as a new line (⌘↵ sends). Without options the
-  card sends after the last field (and with its Send row, ⌘↵); with options a pick sends the values along, also the
-  text still in the reply box for the field.
+  card sends after the last field (and with its Send row, ⌘↵); with options a pick sends the values along. Either way
+  the text typed in the reply box for the field goes with it. A message that already waited in the reply box when the
+  form came in is no field's value: it stays in the box, no field's value is put over it, and Send sends it as a
+  message (web `fieldText` in `web/cardtarget.ts`, iPhone `CardTarget.fieldText`, Android `ComposerLink.fieldText`).
 
 ## 1. The dock
 

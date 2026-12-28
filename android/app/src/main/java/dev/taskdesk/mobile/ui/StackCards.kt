@@ -98,7 +98,11 @@ class CardTarget(
      *  out as a plain message (a done card's Question or instructions with no step ticked). The target is dropped. */
     val asMessage: () -> Boolean = { false },
     val send: (text: String, done: (Boolean) -> Unit) -> Unit,
-)
+) {
+    /** What the reply box held when the form first pointed it at a field: the person's own message, never a field's
+     *  value (web/cardtarget.ts `had`). Set by ComposerLink.pointField, not by the card. */
+    var had: String? = null
+}
 
 /** The chat's reply box as the stack's card sees it (state kept by the chat screen, in memory only): its target, and its
  *  text, which a pick on the target's card takes along as the note. */
@@ -117,7 +121,37 @@ class ComposerLink(
     val putDraft: (String) -> Unit = {},
     /** The person is writing something in the reply box now: a card that comes in must not take the focus from it. */
     val typing: () -> Boolean = { false },
+    /** The trimmed text in the box, left in it (a form reads it to tell a value typed for a field from the message). */
+    val peek: () -> String,
 ) {
+    /** Points the box at a form's field (`focus`: and gives it the keyboard). The text the box holds when the form first
+     *  points it at a field is the person's own message (web/cardtarget.ts setCardTarget). */
+    fun pointField(t: CardTarget, focus: Boolean) {
+        val prev = target()
+        t.had = if (prev?.card == t.card && prev.field != null) prev.had else peek()
+        if (focus) set(t) else point(t)
+    }
+
+    /** The box's text as the value of the field the target points at: what was typed for it, never the message that
+     *  waited there before the form came in. Null: nothing for the field (web/cardtarget.ts `fieldText`). */
+    fun fieldText(): String? {
+        val t = target() ?: return null
+        val text = peek()
+        return if (t.field != null && text.isNotEmpty() && text != t.had) text else null
+    }
+
+    /** The box holds the person's own message while a form points it at a field: Send sends it as a message, and a
+     *  field's value is not put over it. */
+    fun holdsMessage(): Boolean = target()?.field != null && peek().isNotEmpty() && fieldText() == null
+
+    /** The value typed for the form `card` points at, and which field; it leaves the box (the person's message stays). */
+    fun takeFieldDraft(card: String): Pair<Int, String>? {
+        val t = target() ?: return null
+        val f = t.field ?: return null
+        if (t.card != card || fieldText() == null) return null
+        return f to takeDraft()
+    }
+
     /** Takes the target away (`card`: only when it is still that card's). */
     fun clear(card: String? = null) {
         val t = target() ?: return

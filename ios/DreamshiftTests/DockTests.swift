@@ -111,4 +111,18 @@ final class DockTests: XCTestCase {
         XCTAssertEqual(DockRules.supersededBugOffers([bug, done, bugAfterDone]), ["b1"])
         XCTAssertEqual(DockRules.supersededBugOffers([bug, q, skip]), [])
     }
+
+    /// The reply box and a card's form (CardTarget, web/cardtarget.test.ts, Android CardTargetTest): a value typed for a
+    /// field goes with the form, the message that waited in the box before the form came in never does.
+    @MainActor func testFormNeverTakesTheMessageThatWaitedInTheBox() {
+        func field(_ i: Int) -> CardTarget { CardTarget(label: "Field", card: "form:", field: i) { _ in .taken } }
+        let first = field(0).carried(from: nil, box: "Also export March")
+        XCTAssertNil(first.fieldText("Also export March"))
+        // The next field keeps what the box held when the form came in.
+        let second = field(1).carried(from: first, box: "Also export March")
+        XCTAssertTrue(second.holdsMessage("Also export March"))
+        // Typed for the field since: it is the field's value.
+        XCTAssertEqual(second.fieldText(" 553127 "), "553127")
+        XCTAssertFalse(second.holdsMessage("553127"))
+    }
 }

@@ -336,6 +336,9 @@ struct CardTarget {
     let card: String
     /// A form's field the text goes to (a question card's `fields`, CardForm in Dock.swift).
     var field: Int? = nil
+    /// What the reply box held when the form first pointed it at a field: the person's own message, never a field's
+    /// value (web/cardtarget.ts `had`). Set by `carried`, not by the card.
+    var had: String? = nil
     /// This target: a send that points the box at the next field must not lose the new target (the reply box only
     /// takes away the one it sent to).
     var token = UUID()
@@ -343,6 +346,27 @@ struct CardTarget {
     /// the text goes out as a plain message (a done card's question or instructions with no step ticked; web
     /// cardtarget.ts `"message"`).
     let send: @MainActor (String) async -> CardSent
+
+    /// This target as the reply box takes it: a form's field remembers what the box held when the form first pointed
+    /// it at a field (`prev`: the target until now; its next field keeps what is known).
+    func carried(from prev: CardTarget?, box: String) -> CardTarget {
+        guard field != nil, had == nil else { return self }
+        var t = self
+        t.had = prev?.card == card && prev?.field != nil ? prev?.had : box.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t
+    }
+
+    /// The box's text as the value of this target's field: what was typed for it, never the message that waited there
+    /// before the form came in. Nil: nothing for the field (web/cardtarget.ts `fieldText`).
+    func fieldText(_ box: String) -> String? {
+        let text = box.trimmingCharacters(in: .whitespacesAndNewlines)
+        return field != nil && !text.isEmpty && text != had ? text : nil
+    }
+
+    /// The box holds the person's own message while a form points it at a field: Send sends it as a message.
+    func holdsMessage(_ box: String) -> Bool {
+        field != nil && !box.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && fieldText(box) == nil
+    }
 }
 
 /// What a card did with the reply box's text (CardTarget.send).

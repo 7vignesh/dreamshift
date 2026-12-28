@@ -216,8 +216,12 @@ private fun AskCard(card: ChatEvent, a: CardActions, runSecret: ((Int) -> Unit)?
     // The form field that takes the keyboard next (a field's Enter moves on); null: none asked.
     var focusField by remember(card.id) { mutableStateOf<Int?>(null) }
     fun withFields(reply: String) = CardParts.replyWithFields(labels, values, reply)
-    /** Sends the form: one "label: value" line per field. */
-    fun sendForm(all: List<String> = values) {
+    /** Sends the form: one "label: value" line per field. A value still in the reply box for the field it points at goes
+     *  along (never the message that was there before the form, ComposerLink.fieldText). */
+    fun sendForm(given: List<String> = values) {
+        val typed = link?.takeFieldDraft(key)
+        val all = if (typed == null) given else given.mapIndexed { k, x -> if (k == typed.first) typed.second else x }
+        if (typed != null) values = all
         if (all.none { it.isNotBlank() }) return
         link?.clear(key)
         a.answer(card, CardParts.fieldsReply(labels, all))
@@ -238,7 +242,8 @@ private fun AskCard(card: ChatEvent, a: CardActions, runSecret: ((Int) -> Unit)?
             }
             done(true)
         }
-        if (focus) { l.set(t); l.putDraft(values.getOrElse(i) { "" }) } else l.point(t)
+        l.pointField(t, focus)
+        if (focus && !l.holdsMessage()) l.putDraft(values.getOrElse(i) { "" })
     }
     // The reply box points at the first empty field once the card is there, without taking the focus.
     LaunchedEffect(card.id, link != null) {
@@ -255,9 +260,10 @@ private fun AskCard(card: ChatEvent, a: CardActions, runSecret: ((Int) -> Unit)?
         val l = link
         val t = l?.target()
         if (l != null && t != null && t.card == key && t.field != null) {
-            val v = l.takeDraft()
+            // The person's own message that waited in the box before the form came in stays there.
+            val typed = l.takeFieldDraft(key)
             l.clear(key)
-            val all = values.mapIndexed { k, x -> if (k == t.field && v.isNotEmpty()) v else x }
+            val all = values.mapIndexed { k, x -> if (k == typed?.first) typed.second else x }
             values = all
             a.answer(card, CardParts.replyWithFields(labels, all, reply))
             return

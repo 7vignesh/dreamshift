@@ -489,6 +489,7 @@ fun ChatScreen(
             point = { t -> cardTarget = t },
             putDraft = { text -> draft = text },
             typing = { draft.isNotBlank() },
+            peek = { draft.trim() },
         )
     }
     // The target goes with its card (a stack, a question card): another card at the end of the chat (or none) takes it away.
@@ -941,7 +942,8 @@ fun ChatScreen(
                     boxId = boxId,
                     onSend = send@{
                         // A card's target: the text goes to the card, not as a message; a refusal puts it back in the box.
-                        cardTarget?.let { t ->
+                        // The person's own message that waited in the box before a form came in goes as a message.
+                        cardTarget?.takeUnless { composerLink.holdsMessage() }?.let { t ->
                             val text = draft.trim()
                             // The card takes nothing this time: the text goes on below as a plain message.
                             if (text.isNotEmpty() && t.asMessage()) cardTarget = null

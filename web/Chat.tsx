@@ -83,7 +83,7 @@ import { getLang, serverText, uiLocale, translate, useT, useTN, whenAt } from ".
 import { citedEvent, repliesTo, splitCite } from "./cite.ts";
 import { SLASH_RUN, SlashMenu, type SlashRunDetail } from "./SlashMenu.tsx";
 import { commandText, isAgentCommand, matchSlash, slashAction, slashList, slashQuery, type Slash } from "./slash.ts";
-import { cardTarget, clearCardTarget, registerDraft, useCardTarget } from "./cardtarget.ts";
+import { cardTarget, clearCardTarget, holdsMessage, registerDraft, useCardTarget } from "./cardtarget.ts";
 import { DROP_QUOTE, QUOTE_MSG, QUOTE_SELECTION, excerptOf, isQuotable, sourceOf, splitQuote, whoOf, withQuote, type Quote } from "./quote.ts";
 
 /** Tooltip for an owner-only button: its own text, or (a teammate's task) who may use it. */
@@ -2587,8 +2587,9 @@ export const Chat = memo(function Chat(props: {
     const take = takeWorking(task.id);
     if (take) return sendDictated(take);
     if (!canSend) return;
-    // A card's target (cardtarget.ts): the text goes to the card, not as a message. A refusal keeps it in the box.
-    if (target && draft.trim()) {
+    // A card's target (cardtarget.ts): the text goes to the card, not as a message. A refusal keeps it in the box. The
+    // person's own message that waited in the box before a form came in is no field's value: it goes as a message.
+    if (target && draft.trim() && !holdsMessage(task.id)) {
       const text = draft.trim();
       setDraft("");
       // A card may point the box somewhere new while it takes the text (a form moves on to its next field): keep that one.

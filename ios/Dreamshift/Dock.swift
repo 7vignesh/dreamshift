@@ -168,6 +168,9 @@ struct DockAskCard: View {
     var draft: () -> String = { "" }
     /// The form field the reply box writes now (CardTarget.field), nil without one.
     var targetField: Int? = nil
+    /// The reply box's text as that field's value (CardTarget.fieldText): nil for the person's own message that waited
+    /// there before the form came in.
+    var fieldText: () -> String? = { nil }
     /// Points the reply box at this card without giving it the keyboard (a form's first field when the card comes in).
     var pointTarget: (CardTarget) -> Void = { _ in }
     /// Puts a text into the reply box in place of what it holds (a field's value to edit).
@@ -308,7 +311,14 @@ struct DockAskCard: View {
     }
 
     /// Sends the form: one "label: value" line per field (CardParts.fieldsReply).
-    private func sendFields(_ values: [String]) {
+    private func sendFields(_ given: [String]) {
+        // A value still in the reply box for the field it points at goes along (never the message from before the form).
+        var values = given
+        if target == key, let f = targetField, values.indices.contains(f), let v = fieldText() {
+            values[f] = v
+            fieldValues = values
+            setDraft("")
+        }
         guard let answer, values.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return }
         clearTarget(key)
         answer(CardParts.fieldsReply(fields.map(\.label), values))
@@ -321,9 +331,8 @@ struct DockAskCard: View {
         var all = fieldValues.count == fields.count ? fieldValues : fields.map { $0.value ?? "" }
         var note: String? = nil
         if target == key, let f = targetField, all.indices.contains(f) {
-            let v = draft().trimmingCharacters(in: .whitespacesAndNewlines)
-            if !v.isEmpty { all[f] = v; fieldValues = all }
-            setDraft("")
+            // The person's own message that waited in the box before the form came in stays there.
+            if let v = fieldText() { all[f] = v; fieldValues = all; setDraft("") }
             clearTarget(key)
         } else {
             note = takeNote()

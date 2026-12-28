@@ -107,6 +107,7 @@ class ChatScenarioUiTest {
             restoreDraft = { draft = it },
             point = { target = it },
             putDraft = { draft = it },
+            peek = { draft.trim() },
         )
         /** Send in the reply box: the text goes to the card the box points at (a form may point it at its next field
          *  meanwhile: that one stays, like ChatScreen). */

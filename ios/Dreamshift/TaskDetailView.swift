@@ -1759,14 +1759,15 @@ struct TaskChat: View {
                         answer: { text in if send(text, askId: a.id, note: nil) { decided(tr("Sent")) } },
                         skip: { note in if send("(skipped)", askId: a.id, note: note) { decided(tr("Sent")) } },
                         target: model.cardTarget?.card,
-                        setTarget: { t in withAnimation(.snappy) { model.cardTarget = t }; focused = true },
+                        setTarget: { t in withAnimation(.snappy) { model.cardTarget = t.carried(from: model.cardTarget, box: draft) }; focused = true },
                         clearTarget: { card in
                             guard card == nil || model.cardTarget?.card == card else { return }
                             withAnimation(.snappy) { model.cardTarget = nil }
                         },
                         draft: { draft },
                         targetField: model.cardTarget?.field,
-                        pointTarget: { t in withAnimation(.snappy) { model.cardTarget = t } },
+                        fieldText: { model.cardTarget?.fieldText(draft) },
+                        pointTarget: { t in withAnimation(.snappy) { model.cardTarget = t.carried(from: model.cardTarget, box: draft) } },
                         setDraft: { text in draft = text },
                         pickText: { text, note in HardwareKeyboard.shared.tapped("option"); if send(text, askId: a.id, note: note) { decided(tr("Sent")) } },
                         typing: focused, api: store.api, micShown: store.me?.micShown != false)
@@ -1875,8 +1876,8 @@ struct TaskChat: View {
         if let t = model.cardTarget, t.card == card {
             let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
             if let f = t.field, all.indices.contains(f) {
-                if !text.isEmpty { all[f] = text; CardDrafts.save(a.id, "fields", all) }
-                draft = ""
+                // The person's own message that waited in the box before the form came in stays there.
+                if let v = t.fieldText(draft) { all[f] = v; CardDrafts.save(a.id, "fields", all); draft = "" }
             } else if !text.isEmpty {
                 note = text
             }
@@ -2893,7 +2894,8 @@ struct TaskChat: View {
         }
         // A card's target (CardTarget): the text goes to the card, not as a message. A refusal puts it back in the box;
         // `.message` (a done card with no step ticked) sends it below as a plain message (web Chat.tsx send()).
-        if let target = model.cardTarget {
+        // The person's own message that waited in the box before a form came in is no field's value: it goes as a message.
+        if let target = model.cardTarget, !target.holdsMessage(draft) {
             let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
                 let box = draft
