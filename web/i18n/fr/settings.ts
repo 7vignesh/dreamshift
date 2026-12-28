@@ -713,7 +713,7 @@ export const FR_SETTINGS: Record<string, string> = {
   " or ": " ou ",
   "build {build}": "build {build}",
   "Webhooks": "Webhooks",
-  "Start a chat from CI, Sentry, or a form. A webhook runs with your full agent rights and is as powerful as you are: payloads from public sources (issue titles, alert text) can carry instructions. Off by default; reachable only where you expose Dreamshift (a reverse proxy with a public name).": "Démarrez une discussion depuis la CI, Sentry ou un formulaire. Un webhook s’exécute avec tous vos droits d’agent et a autant de pouvoir que vous : les données de sources publiques (titres d’issues, textes d’alertes) peuvent contenir des instructions. Désactivé par défaut ; accessible uniquement là où vous exposez Dreamshift (un proxy inverse avec un nom public).",
+  "Start a chat from CI, Sentry or any service that posts JSON. A webhook runs with your full agent rights and is as powerful as you are: payloads from public sources (issue titles, alert text) can carry instructions. Off by default; reachable only where you expose Dreamshift (a reverse proxy with a public name).": "Démarrez une discussion depuis la CI, Sentry ou tout service qui envoie du JSON. Un webhook s’exécute avec tous vos droits d’agent et a autant de pouvoir que vous : les données de sources publiques (titres d’issues, textes d’alertes) peuvent contenir des instructions. Désactivé par défaut ; accessible uniquement là où vous exposez Dreamshift (un proxy inverse avec un nom public).",
   "Valid once, until {time}.": "Valable une fois, jusqu’à {time}.",
   "New webhook URL": "Nouvelle URL de webhook",
   "This secret URL is shown once. Copy it now — Dreamshift stores only a hash of the token.": "Cette URL secrète n’est affichée qu’une seule fois. Copiez-la maintenant — Dreamshift ne stocke qu’un hash du jeton.",
@@ -1037,7 +1037,7 @@ export const FR_SETTINGS: Record<string, string> = {
   "These go out the server's own way, and Dreamshift does not warn about them again.": "Ceux-ci sortent par la connexion propre du serveur et Dreamshift ne prévient plus à leur sujet.",
   "Proxy": "Proxy",
   "Sites": "Sites",
-  "This address is reachable only on your private network (the Dreamshift network), so CI, Sentry or a form on the internet cannot reach it. Put a reverse proxy with a public name in front of Dreamshift and add that name to TASKDESK_PUBLIC_HOSTS; the URLs then use it.": "Cette adresse n’est accessible que sur votre réseau privé (le réseau Dreamshift), donc la CI, Sentry ou un formulaire sur Internet ne peuvent pas la joindre. Placez un proxy inverse avec un nom public devant Dreamshift et ajoutez ce nom à TASKDESK_PUBLIC_HOSTS ; les URL l’utiliseront alors.",
+  "This address is reachable only on your private network (the Dreamshift network), so CI or Sentry on the internet cannot reach it. Put a reverse proxy with a public name in front of Dreamshift and add that name to TASKDESK_PUBLIC_HOSTS; the URLs then use it.": "Cette adresse n’est accessible que sur votre réseau privé (le réseau Dreamshift), donc la CI ou Sentry sur Internet ne peuvent pas la joindre. Placez un proxy inverse avec un nom public devant Dreamshift et ajoutez ce nom à TASKDESK_PUBLIC_HOSTS ; les URL l’utiliseront alors.",
   "The phone app needs a Dreamshift server.": "L’app téléphone nécessite un serveur Dreamshift.",
   // Server Security (web/ServerSecurity.tsx)
   "Server security": "Sécurité du serveur",

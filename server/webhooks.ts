@@ -334,7 +334,6 @@ export function parseWebhookPayload(
   ev: WebhookEvent | null = null,
 ): { ok: true; payload: WebhookPayload } | { ok: false; error: string } {
   const ct = contentType.split(';')[0].trim().toLowerCase();
-  raw = raw.replace(/^\uFEFF/, ''); // a file saved on Windows may start with a byte order mark: JSON.parse refuses it
   if (ct === 'text/plain') {
     const text = raw.trim();
     if (!text) return { ok: false, error: 'Webhook text is required.' };
@@ -342,22 +341,13 @@ export function parseWebhookPayload(
     return { ok: true, payload: { text } };
   }
   let parsed: unknown;
-  if (ct === 'application/x-www-form-urlencoded' && !ev) {
-    // A form (an HTML form, a form service, curl --data-urlencode) sends the same fields as the JSON body; `links`
-    // may come once per link.
-    const form = new URLSearchParams(raw);
-    parsed = { ...Object.fromEntries(form), ...(form.getAll('links').length > 1 ? { links: form.getAll('links') } : {}) };
-  } else {
-    // GitHub's default content type: the JSON comes as the form field `payload`.
-    if (ev && ct === 'application/x-www-form-urlencoded') raw = new URLSearchParams(raw).get('payload') ?? '';
-    else if (ct && ct !== 'application/json') {
-      return { ok: false, error: 'Content-Type must be application/json, application/x-www-form-urlencoded or text/plain.' };
-    }
-    try {
-      parsed = raw.trim() ? JSON.parse(raw) : {};
-    } catch {
-      return { ok: false, error: 'Invalid JSON body.' };
-    }
+  // GitHub's default content type: the JSON comes as the form field `payload`.
+  if (ev && ct === 'application/x-www-form-urlencoded') raw = new URLSearchParams(raw).get('payload') ?? '';
+  else if (ct && ct !== 'application/json') return { ok: false, error: 'Content-Type must be application/json or text/plain.' };
+  try {
+    parsed = raw.trim() ? JSON.parse(raw) : {};
+  } catch {
+    return { ok: false, error: 'Invalid JSON body.' };
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, error: 'JSON body must be an object.' };

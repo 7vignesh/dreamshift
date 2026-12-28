@@ -1263,7 +1263,7 @@ internal fun WebhooksPage(call: SettingsCall, offline: Boolean, onBack: () -> Un
         }
     }
     ColumnPage(tr(SettingsTree.section("webhooks").key), onBack) {
-        if (privateBase) NoteRow(Note(false, tr("This address is reachable only on your private network (the Dreamshift network), so CI, Sentry or a form on the internet cannot reach it. Put a reverse proxy with a public name in front of Dreamshift and add that name to TASKDESK_PUBLIC_HOSTS; the URLs then use it.")))
+        if (privateBase) NoteRow(Note(false, tr("This address is reachable only on your private network (the Dreamshift network), so CI or Sentry on the internet cannot reach it. Put a reverse proxy with a public name in front of Dreamshift and add that name to TASKDESK_PUBLIC_HOSTS; the URLs then use it.")))
         NoteRow(note)
         created?.let { (n, url) ->
             Head(tr(W.NEW_URL))
@@ -1307,7 +1307,7 @@ internal fun WebhooksPage(call: SettingsCall, offline: Boolean, onBack: () -> Un
             }
         }
         if (!adding) SettingsRow(tr(W.NEW_WEBHOOK), enabled = !offline) { adding = true }
-        SetFoot(tr("Start a chat from CI, Sentry, or a form. A webhook runs with your full agent rights and is as powerful as you are: payloads from public sources (issue titles, alert text) can carry instructions. Off by default; reachable only where you expose Dreamshift (a reverse proxy with a public name)."))
+        SetFoot(tr("Start a chat from CI, Sentry or any service that posts JSON. A webhook runs with your full agent rights and is as powerful as you are: payloads from public sources (issue titles, alert text) can carry instructions. Off by default; reachable only where you expose Dreamshift (a reverse proxy with a public name)."))
 
         if (adding) {
             Head(tr(W.CREATE))

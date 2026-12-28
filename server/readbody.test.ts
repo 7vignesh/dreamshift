@@ -29,3 +29,13 @@ test('objects, batches (the MCP endpoint) and an empty body are read', async () 
   assert.deepEqual(await read('[{"id":1}]'), [{ id: 1 }]);
   assert.deepEqual(await read(''), {});
 });
+
+test('a broken %-escape in a path part is a 400 in every route', () => {
+  let err: unknown;
+  try {
+    decodeURIComponent('%E0%A4%A');
+  } catch (e) {
+    err = e;
+  }
+  assert.equal(status(err), 400);
+});

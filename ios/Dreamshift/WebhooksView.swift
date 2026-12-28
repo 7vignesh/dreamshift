@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings › Webhooks, as the web's (web/Webhooks.tsx): incoming webhooks that start a task from CI, Sentry or a form.
+/// Settings › Webhooks, as the web's (web/Webhooks.tsx): incoming webhooks that start a task from CI, Sentry or any service that posts JSON.
 /// The new URL is shown once (only a hash of the token stays on the server), the list with replies on or off and Revoke,
 /// and the form for a new one. The same calls as the web (server/routes/webhooks.ts); made on the phone, the URL uses
 /// the server's public name, never the phone's own address (`viaPhoneListener`).
@@ -54,7 +54,7 @@ struct WebhooksView: View {
         Form {
             if privateBase {
                 Section {
-                    Text(tr("This address is reachable only on your private network (the Dreamshift network), so CI, Sentry or a form on the internet cannot reach it. Put a reverse proxy with a public name in front of Dreamshift and add that name to TASKDESK_PUBLIC_HOSTS; the URLs then use it.")).foregroundStyle(.orange)
+                    Text(tr("This address is reachable only on your private network (the Dreamshift network), so CI or Sentry on the internet cannot reach it. Put a reverse proxy with a public name in front of Dreamshift and add that name to TASKDESK_PUBLIC_HOSTS; the URLs then use it.")).foregroundStyle(.orange)
                 }
             }
             if let created {
@@ -97,7 +97,7 @@ struct WebhooksView: View {
                     Button(tr(W.newWebhook)) { adding = true }
                 }
             } header: { Text(tr(W.active)) } footer: {
-                Text(tr("Start a chat from CI, Sentry, or a form. A webhook runs with your full agent rights and is as powerful as you are: payloads from public sources (issue titles, alert text) can carry instructions. Off by default; reachable only where you expose Dreamshift (a reverse proxy with a public name)."))
+                Text(tr("Start a chat from CI, Sentry or any service that posts JSON. A webhook runs with your full agent rights and is as powerful as you are: payloads from public sources (issue titles, alert text) can carry instructions. Off by default; reachable only where you expose Dreamshift (a reverse proxy with a public name)."))
             }
             if adding {
                 Section {

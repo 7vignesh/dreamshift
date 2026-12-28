@@ -27,8 +27,6 @@ export const GOOGLE_PLANS_URL = 'https://one.google.com/about/google-ai-plans/';
 const REFRESH_MS = 12 * 3_600_000;
 /** A list older than this (every refresh failed) is kept and flagged stale. */
 const STALE_MS = 3 * 86_400_000;
-/** The most a price page may be, in bytes; a bigger answer counts as a failed refresh (the Claude page is about 1.5 MB). */
-export const MAX_PAGE_BYTES = 5_000_000;
 
 /** One plan as the pricing page lists it: `id` from its data-plan mark (`max_5x`, `team_premium`), USD a month. */
 export type Plan = { id: string; name: string; monthly: number };
@@ -248,24 +246,7 @@ async function getText(fetcher: typeof fetch, url: string): Promise<string> {
   const host = new URL(url).host;
   const r = await fetcher(url, { headers: UA, signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw new Error(`${host} answered ${r.status}.`);
-  const tooBig = () => new Error(`${host} sent more than ${MAX_PAGE_BYTES / 1_000_000} MB.`);
-  if (Number(r.headers.get('content-length')) > MAX_PAGE_BYTES) throw tooBig();
-  const reader = r.body?.getReader();
-  if (!reader) return r.text();
-  const decoder = new TextDecoder();
-  let text = '';
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.length;
-    if (bytes > MAX_PAGE_BYTES) {
-      void reader.cancel().catch(() => {});
-      throw tooBig();
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-  return text + decoder.decode();
+  return r.text();
 }
 
 /** Each vendor's own way to its price list. */

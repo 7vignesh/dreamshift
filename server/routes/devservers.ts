@@ -14,12 +14,7 @@ export function register(router: Router) {
     const task = getTask(parts[2]);
     if (!task || !can(ctx, task, 'read')) return json(res, 404, { error: 'No such chat' });
     if (!can(ctx, task, 'terminal')) return json(res, 403, { error: 'Only the chat\'s owner can run its dev servers.' });
-    let name: string | undefined;
-    try {
-      name = parts[4] ? decodeURIComponent(parts[4]) : undefined;
-    } catch {
-      return json(res, 400, { error: 'Invalid dev server name' });
-    }
+    const name = parts[4] ? decodeURIComponent(parts[4]) : undefined;
     const action = parts[5];
     try {
       // GET /api/tasks/<id>/devservers: the configured servers of its .taskdesk/launch.json and their state.

@@ -33,14 +33,6 @@ import { allowedHost, expandHome, json, readBody, readCapped, requestHost, route
 import { replyTaskFromWebhook, startTaskFromWebhook } from './tasks.ts';
 
 
-function decodeId(raw: string): string | null {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return null;
-  }
-}
-
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', 'taskdesk.localhost', 'dreamshift.localhost']);
 
 /** A name only a private network reaches: a 100.64/10 address, the server's name on its Dreamshift network, the Dreamshift
@@ -238,8 +230,7 @@ export function register(router: Router) {
 
     if (parts.length === 3 && method === 'PATCH') {
       if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can change an incoming webhook (Settings › Webhooks).' });
-      const id = decodeId(parts[2]);
-      if (id === null) return json(res, 400, { error: 'Invalid webhook id.' });
+      const id = decodeURIComponent(parts[2]);
       const body = await readBody(req);
       if (typeof body.allowReply !== 'boolean') return json(res, 400, { error: 'Field "allowReply" must be true or false.' });
       const webhook = updateWebhook(ctx.person, id, { allowReply: body.allowReply });
@@ -249,8 +240,7 @@ export function register(router: Router) {
 
     if (parts.length === 3 && method === 'DELETE') {
       if (byAgent(ctx)) return json(res, 403, { error: 'Only the person can revoke an incoming webhook (Settings › Webhooks).' });
-      const id = decodeId(parts[2]);
-      if (id === null) return json(res, 400, { error: 'Invalid webhook id.' });
+      const id = decodeURIComponent(parts[2]);
       if (!revokeWebhook(ctx.person, id)) return json(res, 404, { error: 'Webhook not found.' });
       return json(res, 200, { ok: true });
     }

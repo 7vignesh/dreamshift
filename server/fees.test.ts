@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DAYS_A_MONTH, detectPlan, feeFor, feeRows, forgetDetected, googleFeedName, googlePlanOf, loadPicks, MAX_PAGE_BYTES, parseGoogleFeed, parseOpenAIPricing, parsePricingPage, planFromProfile, planPrices, refreshPlanPrices, resetPlanPrices, savePick } from './fees.ts';
+import { DAYS_A_MONTH, detectPlan, feeFor, feeRows, forgetDetected, googleFeedName, googlePlanOf, loadPicks, parseGoogleFeed, parseOpenAIPricing, parsePricingPage, planFromProfile, planPrices, refreshPlanPrices, resetPlanPrices, savePick } from './fees.ts';
 
 // The shape of claude.com/pricing: a plan heading, then its price marked with data-plan; Team has seats.
 const PAGE = `
@@ -119,19 +119,15 @@ test('prices: an HTTP 500, a timeout and an oversized page fail the refresh and 
   const timeout = (async () => {
     throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
   }) as unknown as typeof fetch;
-  const big = (async () => new Response('x'.repeat(MAX_PAGE_BYTES + 1))) as unknown as typeof fetch;
   assert.equal(await refreshPlanPrices(h500, 2000), false);
   assert.ok(signal, 'the request carries a timeout signal');
   assert.equal(await refreshPlanPrices(timeout, 3000), false);
-  assert.equal(await refreshPlanPrices(big, 4000), false);
-  assert.equal(planPrices('claude', 5000).plans?.length, 5, 'the list survives all three');
+  assert.equal(planPrices('claude', 5000).plans?.length, 5, 'the list survives both');
   resetPlanPrices(null);
   assert.equal(await refreshPlanPrices(h500, 1), false);
   assert.match(planPrices('claude', 2).error ?? '', /claude\.com answered 500/);
   assert.equal(await refreshPlanPrices(timeout, 1), false);
   assert.match(planPrices('claude', 2).error ?? '', /timeout/);
-  assert.equal(await refreshPlanPrices(big, 1), false);
-  assert.match(planPrices('claude', 2).error ?? '', /more than 5 MB/);
   resetPlanPrices(null);
 });
 

@@ -307,8 +307,9 @@ const BODY_LIMIT = 1024 * 1024;
 /** The caller's mistake: answered with 400. */
 class BadRequest extends Error {}
 
-/** Answers a route's error. */
-export const failed = (res: http.ServerResponse, err: unknown) => json(res, err instanceof BadRequest ? 400 : 500, { error: err instanceof Error ? err.message : String(err) });
+/** Answers a route's error. A URIError is a broken %-escape in the address (decodeURIComponent of a path part): the
+ *  caller's mistake too, in every route. */
+export const failed = (res: http.ServerResponse, err: unknown) => json(res, err instanceof BadRequest || err instanceof URIError ? 400 : 500, { error: err instanceof Error ? err.message : String(err) });
 
 export async function readBody(req: http.IncomingMessage, limit = BODY_LIMIT): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
