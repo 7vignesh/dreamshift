@@ -982,7 +982,7 @@ struct IssuesView: View {
                     Chip(g.name, on: groupFilter == g.id, lead: .dot(Color(personHex: g.color))) { groupFilter = groupFilter == g.id ? "all" : g.id }
                 }
                 Button { newGroup = true } label: { Label(tr("New group"), systemImage: "plus").labelStyle(.iconOnly).frame(width: 32, height: 32) }
-                Button { tagsOpen = true } label: { Label(tr("Manage tags"), systemImage: "tag").labelStyle(.iconOnly).frame(width: 32, height: 32) }
+                if !simple { Button { tagsOpen = true } label: { Label(tr("Manage tags"), systemImage: "tag").labelStyle(.iconOnly).frame(width: 32, height: 32) } }
             }
             .padding(.horizontal, 16)
         }

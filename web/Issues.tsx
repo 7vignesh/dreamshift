@@ -1311,7 +1311,7 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
             </DropdownMenuTrigger>
             <DropdownMenuContent>
             <DropdownMenuItem onSelect={() => setStyle(simple ? "advanced" : "simple")}>{simple ? tr("Advanced to-dos: board, status, priority") : tr("Simple checklist")}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => { setGroupsOpen(false); setTagsOpen(true); }}>{tr("Manage tags")}</DropdownMenuItem>
+            {!simple && <DropdownMenuItem onSelect={() => { setGroupsOpen(false); setTagsOpen(true); }}>{tr("Manage tags")}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => { setTagsOpen(false); setGroupsOpen(true); }}>{tr("Groups…")}</DropdownMenuItem>
             {/* Import to-dos lives in Settings › To-dos (web/TodoSettings.tsx); the menu opens it there. */}
             <DropdownMenuItem onSelect={() => void (location.hash = "#/settings/todo-import")}>{tr("Import to-dos…")}</DropdownMenuItem>

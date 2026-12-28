@@ -250,7 +250,7 @@ fun IssuesScreen(
                 }
                 if (!offline) {
                     IconButton(onClick = { newGroup = true }) { Icon(Icons.Filled.Add, tr("New group")) }
-                    TextButton(onClick = { tagsOpen = true }) { Text(tr("Manage tags")) }
+                    if (!simple) TextButton(onClick = { tagsOpen = true }) { Text(tr("Manage tags")) }
                 }
             }
             if (offline) Text(tr("Offline · view only"), color = p.inkFaint, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
