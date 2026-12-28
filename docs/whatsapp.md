@@ -22,7 +22,7 @@ Now write to the Dreamshift number from your own WhatsApp.
 
 ## In the chat
 
-- Write or speak as in any chat. Voice notes are transcribed; photos and files reach the agent.
+- Write or speak as in any chat. Voice notes are transcribed; photos and files up to 100 MB reach the agent. When a file or voice note does not load, your text still does, and one line says so.
 - Questions come with numbered choices: answer `2`, or `1, 3` (also `1 and 3`, `1 und 3`, `1 y 3`, `1 et 3`, and full-width digits such as `２` or `１，３`), or in words.
 - `/new` starts a fresh chat, `/stop` stops the agent, `/help` lists the commands.
 - Messages you send while Dreamshift is off, asleep or offline reach the agent once it is back, in the order you sent them. Messages more than 24 hours old do not run, and one line in the chat says so. Commands and numbers follow the same rule.

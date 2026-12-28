@@ -29,6 +29,7 @@ ch.registerChannel({
   linked: () => true,
   format: (md) => md,
   maxLen: 4000,
+  maxFile: 25_000_000,
   buttons: true,
   async send(_p, msg) {
     if (refuse) throw new Error(refuse);
@@ -289,7 +290,7 @@ test('a command sent as a reply to a message still works', async () => {
 });
 
 test('a mail that answers "2" with "Sent from my iPhone" below picks the second choice', async () => {
-  store.addEvent(task.id, { kind: 'ask', question: 'Book the big room for Friday?', options: [{ label: 'Yes' }, { label: 'No' }] } as never);
+  store.addEvent(task.id, { kind: 'ask', question: 'Book the big room for Friday?', options: [{ label: 'Yes' }, { label: 'No' }], links: [], commands: [] } as never);
   await ch.inbound(null, 'email', { text: withRest('2', 'Sent from my iPhone'), own: '2' });
   const user = () => store.getEvents(task.id).findLast((e): e is Extract<typeof e, { kind: 'user' }> => e.kind === 'user' && /^(No|\[#\d+\] 2)/.test(e.text));
   await until('the answer to the card', user);
@@ -382,4 +383,15 @@ test('toChatText: an autolink keeps its address, a type in angle brackets stays,
   assert.equal(ch.toChatText('It returns Promise<void> and a Map<string, number> now'), 'It returns Promise<void> and a Map<string, number> now');
   assert.equal(ch.toChatText('<details><summary>Log</summary>a<br/>b</details> <a href="https://example.com">x</a>'), 'Loga\nb x');
   assert.equal(ch.toChatText('After <b>this</b> and <EM>that</EM>'), 'After this and that');
+});
+
+// Last in the file: what the delivered caption starts in the chat reaches no other test's count.
+test('a voice note that does not convert is a lost file: its caption and quote still arrive, the line names no size; a file over maxFile names it', async () => {
+  sent.length = 0;
+  await ch.inbound(null, 'email', { text: 'See the clip', quoted: 'Send me the notes', audio: Buffer.from('not audio') });
+  await until('the caption in the chat', () => store.getEvents(task.id).some((e) => e.kind === 'user' && e.text.includes('See the clip')));
+  await until('the lost-file line', () => sent.some((m) => m.parts.join('\n') === '⚠️ Dreamshift could not load a file from your message.'));
+  await ch.inbound(null, 'email', { text: 'The scan', lostFile: 'big' });
+  await until('the line with the limit', () => sent.some((m) => m.parts.join('\n') === '⚠️ Dreamshift could not load a file from your message (files up to 25 MB).'));
+  await settle();
 });
