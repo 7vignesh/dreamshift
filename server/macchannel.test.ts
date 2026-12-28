@@ -333,6 +333,7 @@ test('a Mac that stays away: the command fails after the wait, with why', async 
 
 test('a command that restarts the Mac’s service: the result reaches the server first, then the service restarts', async () => {
   await until('connected', () => mc.macConnected('ann'));
+  const before = mc._test.conns.get('ann')!.get('nMac');
   const restarts: string[] = [];
   let resolved = false;
   agent._setRestarter((script) => {
@@ -353,7 +354,8 @@ test('a command that restarts the Mac’s service: the result reaches the server
     // A mark that names no real restart script falls back to the one of this checkout.
     assert.equal(restarts[0], `${path.resolve(import.meta.dirname, '..', 'scripts', 'restart-service.sh')} (result delivered)`);
     assert.equal(fs.existsSync(agent.restartMark()), false, 'the mark is used up');
-    await until('back after the restart', () => mc.macConnected('ann'));
+    // The old connection may still look connected until the server sees its close: wait for the new one.
+    await until('back after the restart', () => mc._test.conns.get('ann')?.get('nMac')?.ready === true && mc._test.conns.get('ann')!.get('nMac') !== before);
     // A plain command afterwards neither restarts nor carries the note.
     const plain = await mc.runOnMac('ann', task.id, { command: 'echo plain' }, 'Ann');
     assert.equal(plain.output.trim(), 'plain');
