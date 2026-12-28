@@ -79,6 +79,10 @@ class StackRuleTest {
                 "filterCountsOf" -> Stacks.filterCounts(cards).let { fc ->
                     buildJsonObject { put("all", fc.all); put("open", fc.open); put("active", fc.active); put("done", fc.done) }
                 }
+                "shownReset" -> {
+                    fun shown(e: JsonElement?) = e!!.jsonObject.let { Stacks.Shown(str(it["id"]), it["rev"]!!.jsonPrimitive.content.toInt()) }
+                    text(Stacks.shownReset(shown(o["seen"]), shown(o["shown"])).name.lowercase())
+                }
                 else -> error("unknown fn $fn")
             }
             assertEquals(name, o["want"], got)

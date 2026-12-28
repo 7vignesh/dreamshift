@@ -20,6 +20,8 @@ type Case = {
   actor?: string | null;
   now?: number;
   filter?: S.StackFilter;
+  seen?: S.Shown;
+  shown?: S.Shown;
   want: unknown;
 };
 const file = JSON.parse(fs.readFileSync(new URL('./stack.cases.json', import.meta.url), 'utf8')) as { stack: StackData; cases: Case[] };
@@ -70,6 +72,8 @@ for (const c of file.cases) {
           return S.filterStackCards(s.cards, c.filter ?? 'all').map((x) => x.id);
         case 'filterCountsOf':
           return S.filterCountsOf(s.cards);
+        case 'shownReset':
+          return S.shownReset(c.seen!, c.shown!);
         default:
           throw new Error(`unknown fn ${c.fn}`);
       }

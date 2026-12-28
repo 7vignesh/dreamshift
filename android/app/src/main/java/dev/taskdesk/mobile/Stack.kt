@@ -16,6 +16,15 @@ object Stacks {
     const val GRACE_MS = 5_000.0
     const val BUNDLE_MAX_MS = 15_000.0
 
+    /** The card on screen and its revision (id null: none, the monitor view). */
+    data class Shown(val id: String?, val rev: Int)
+    enum class ShownReset { NONE, ITEMS, ALL }
+    /** What a change of the card on screen clears (web/stack.ts shownReset): another card starts clean (ALL: every item
+     *  ticked, no error), a newer revision of the same card ticks every item again (ITEMS). A failed pick hands its own
+     *  card as `seen` before it returns there, so the way back is a retry that keeps both (NONE). */
+    fun shownReset(seen: Shown, now: Shown): ShownReset =
+        if (seen.id != now.id) ShownReset.ALL else if (seen.rev != now.rev) ShownReset.ITEMS else ShownReset.NONE
+
     data class Counts(val total: Int, val waiting: Int, val decided: Int, val running: Int, val done: Int, val failed: Int, val withdrawn: Int)
     data class FilterCounts(val all: Int, val open: Int, val active: Int, val done: Int)
 

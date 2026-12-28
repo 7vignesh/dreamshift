@@ -11,6 +11,15 @@ export const SKIP = -1;
 export const GRACE_MS = 5_000;
 export const BUNDLE_MAX_MS = 15_000;
 
+/** The card on screen and its revision (id null: none, the monitor view). */
+export type Shown = { id: string | null; rev: number };
+/** What a change of the card on screen clears: another card starts clean (`all`: every item ticked, no error), a newer
+ *  revision of the same card ticks every item again (`items`). A failed pick hands its own card as `seen` before it
+ *  returns there, so the way back is a retry that keeps both (`none`). */
+export function shownReset(seen: Shown, now: Shown): 'none' | 'items' | 'all' {
+  return seen.id !== now.id ? 'all' : seen.rev !== now.rev ? 'items' : 'none';
+}
+
 /** A card that waits for the person: open, or brought back by the agent. */
 export const waitingCard = (c: Pick<StackCard, 'state'>) => c.state === 'open' || c.state === 'back';
 /** Every card the person sees in the order (not the withdrawn ones). */

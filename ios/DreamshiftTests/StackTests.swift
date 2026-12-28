@@ -17,6 +17,8 @@ final class StackTests: XCTestCase {
         var actor: String?
         var now: Double?
         var filter: String?
+        var seen: Stacks.Shown?
+        var shown: Stacks.Shown?
         var want: Want
     }
     /// `want` is a text, a list of texts, a yes or no, null or an object of numbers.
@@ -77,6 +79,8 @@ final class StackTests: XCTestCase {
             case "filterCountsOf":
                 let fc = Stacks.filterCounts(cards)
                 got = .numbers(["all": fc.all, "open": fc.open, "active": fc.active, "done": fc.done])
+            case "shownReset":
+                got = .text(Stacks.shownReset(seen: try XCTUnwrap(c.seen, c.name), now: try XCTUnwrap(c.shown, c.name)).rawValue)
             default: XCTFail("unknown fn \(c.fn)"); continue
             }
             XCTAssertEqual(got, c.want, c.name)

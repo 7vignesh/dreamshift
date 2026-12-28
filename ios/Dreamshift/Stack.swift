@@ -47,6 +47,16 @@ enum Stacks {
     struct Counts: Equatable { var total = 0, waiting = 0, decided = 0, running = 0, done = 0, failed = 0, withdrawn = 0 }
     struct FilterCounts: Equatable { var all = 0, open = 0, active = 0, done = 0 }
 
+    /// The card on screen and its revision (id nil: none, the monitor view).
+    struct Shown: Equatable, Decodable { var id: String?; var rev: Int }
+    enum ShownReset: String, Equatable { case none, items, all }
+    /// What a change of the card on screen clears (web/stack.ts `shownReset`): another card starts clean (`all`: every
+    /// item ticked, no error), a newer revision of the same card ticks every item again (`items`). A failed pick hands
+    /// its own card as `seen` before it returns there, so the way back is a retry that keeps both (`none`).
+    static func shownReset(seen: Shown, now: Shown) -> ShownReset {
+        seen.id != now.id ? .all : seen.rev != now.rev ? .items : .none
+    }
+
     /// A card that waits for the person: open, or brought back by the agent.
     static func waiting(_ c: StackCard) -> Bool { c.state == "open" || c.state == "back" }
     static func shown(_ cards: [StackCard]) -> [StackCard] { cards.filter { $0.state != "withdrawn" } }
@@ -392,6 +402,8 @@ struct StackDockCard: View {
     @State private var flushing = false
     @State private var leftOut: [Int] = []
     @State private var error: String?
+    /// The card a failed pick returns to (Stacks.shownReset): its unticked items and the error stay.
+    @State private var retry: Stacks.Shown?
     /// Optimistic local picks held while `stack-pick` is in flight so rapid sequential taps never bounce back.
     @State private var pending: [String: Stacks.PendingPick] = [:]
     @State private var inFlight: Set<String> = []
@@ -434,8 +446,13 @@ struct StackDockCard: View {
             guard abs(v.translation.width) > abs(v.translation.height) * 1.4 else { return }
             if v.translation.width < -60 { navigate(1) } else if v.translation.width > 60 { navigate(-1) }
         })
-        .onChange(of: card?.id) { _, _ in leftOut = []; error = nil; pinShown() }
-        .onChange(of: card?.rev) { _, _ in leftOut = [] }
+        .onChange(of: Stacks.Shown(id: card?.id, rev: card?.rev ?? 0)) { old, now in
+            let reset = Stacks.shownReset(seen: retry ?? old, now: now)
+            retry = nil
+            if reset != .none { leftOut = [] }
+            if reset == .all { error = nil }
+            if old.id != now.id { pinShown() }
+        }
         // A target in the reply box belongs to the card it was set on: another card on screen takes it away.
         .onChange(of: shownId) { _, id in
             if let t = target, t.hasPrefix(event.id + ":"), t != key(id) { clearTarget(t) }
@@ -746,6 +763,7 @@ struct StackDockCard: View {
     private func askNow(_ c: StackCard, _ text: String, _ index: Int?) async -> Bool {
         let wasWaiting = Stacks.waiting(c)
         let askedId = c.id
+        let askedOut = leftOut
         error = nil
         // The next card shows at once, before the server answers (it may first let a small model read the text, up to
         // 8 s; web Stack.tsx `ask`). Text on the whole card without a "?" most likely decides it (Skip with the text as
@@ -798,7 +816,7 @@ struct StackDockCard: View {
             if moved {
                 // Back to the card, and the reply box points at it again: the caller puts the text back there.
                 info = nil
-                withAnimation(motion) { at = askedId }
+                withAnimation(motion) { returnTo(c, askedOut) }
                 setTarget(CardTarget(label: tr("Question or instructions · {card}", ["card": askedId]), card: key(askedId)) { t in await askNow(c, t, nil) ? .taken : .kept })
             }
             if moved || card?.id == askedId { self.error = error.localizedDescription }
@@ -860,20 +878,28 @@ struct StackDockCard: View {
                     info = ("", msg)
                 case let .changed(msg):
                     Haptics.error()
-                    at = c.id
-                    restoreDraft(n)
-                    if !out.isEmpty { leftOut = out }
-                    self.error = msg
+                    back(c, n, out, msg)
                 }
             } catch {
                 Haptics.error()
                 pending.removeValue(forKey: c.id)
-                at = c.id
-                restoreDraft(n)
-                if !out.isEmpty { leftOut = out }
-                self.error = error.localizedDescription
+                back(c, n, out, error.localizedDescription)
             }
         }
+    }
+
+    /// Back to a card as a retry with the items it had left out (not the next card's); the error is set next.
+    private func returnTo(_ c: StackCard, _ out: [Int]) {
+        retry = Stacks.Shown(id: c.id, rev: c.rev)
+        at = c.id
+        leftOut = out
+    }
+
+    /// A pick the agent's change or an error refused: back to its card as a retry, the typed note back into the reply box.
+    private func back(_ c: StackCard, _ note: String, _ out: [Int], _ message: String) {
+        returnTo(c, out)
+        restoreDraft(note)
+        error = message
     }
 
     @discardableResult
