@@ -367,7 +367,7 @@ const HEADERS: Record<CsvField, string[]> = {
   notes: ['description', 'notes', 'card description', 'task content', 'content', 'body', 'details'],
   created: ['created', 'created at', 'created date', 'date created', 'created on'],
   group: ['project', 'team', 'board name', 'board', 'project name', 'projects', 'space'],
-  completed: ['completed at', 'completed', 'done', 'closed', 'resolved', 'date done', 'archived'],
+  completed: ['completed at', 'completed', 'done', 'closed', 'resolved', 'date done', 'due complete', 'archived'],
   url: ['url', 'link', 'card url', 'task url', 'issue url'],
 };
 
