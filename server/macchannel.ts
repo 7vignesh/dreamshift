@@ -218,9 +218,15 @@ export type LogEntry = {
   error?: string;
 };
 
+/** Adds one line to the log. Never throws: it also runs when a process on the computer ends or the computer disconnects
+ *  (spawnOnMac), where an error (the disk is full) ended the whole service and every running chat. */
 export function log(e: LogEntry) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.appendFileSync(LOG, `${JSON.stringify(e)}\n`, { mode: 0o600 });
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.appendFileSync(LOG, `${JSON.stringify(e)}\n`, { mode: 0o600 });
+  } catch (err) {
+    console.error(`[mac] the log line of a run could not be saved: ${(err as Error).message}`);
+  }
 }
 
 /** The person's last runs, newest first (with the task's title while the task is there). */
