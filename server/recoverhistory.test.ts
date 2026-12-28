@@ -67,6 +67,7 @@ test('recovery scan populates lastEventAt without loading the full chat', async 
       JSON.stringify({ kind: 'tool', id: 'b', at: 200, name: 'Edit', summary: '', input: '' }),
       JSON.stringify({ patch: 'a', fields: { hidden: 'rewound', at: 777777 } }),
       JSON.stringify({ tone: 'info', icon: 'info', kind: 'note', id: 'n', text: 'done', at: 350 }),
+      JSON.stringify({ patch: 'n', fields: { text: 'done!' } }),
       '{"id":"trunc","at":9999999', // incomplete trailing line from a crash
     ].join('\n') + '\n');
     if (mode === 'sync') store.scanTaskRecovery(t.id, false);

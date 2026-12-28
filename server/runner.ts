@@ -2956,10 +2956,11 @@ function firstUnread(run: Run, started: boolean): Pushed[] {
 function takeLeft(run: Run): Pushed[] {
   // Claude Code's first message is in the inbox until it is read, or until a drain moves it whole to the task's queue.
   const unreadFirst = run.firstUuid ? run.inbox.unread.has(run.firstUuid) : !run.outcome.read;
+  // Before the engine started no session has the first message (firstUnread, as in park); a Stop drops its own note.
   const first = run.loopMessage
     ? firstUnread(run, true)
-    : !run.engineAt && run.first
-      ? (run.first.keep ?? [run.first]).filter((p) => !p.note)
+    : !run.engineAt
+      ? firstUnread(run, false).filter((p) => !p.note)
       : unreadFirst
         ? (run.waited ?? [])
         : [];
