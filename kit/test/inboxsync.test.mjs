@@ -1625,3 +1625,15 @@ test('stripQuoted: the reply line above the earlier mail and the mail app\'s end
   assert.equal(s.stripQuoted('Hola\n\nEnviado desde la oficina de Bob'), 'Hola\n\nEnviado desde la oficina de Bob')
   assert.equal(s.stripQuoted('Sent from my iPhone'), 'Sent from my iPhone')
 })
+
+test('threadReplies: a long thread gives its first message and the newest replies', async () => {
+  const root = { ts: '1700000000.000100', text: 'root' }
+  const all = Array.from({ length: 450 }, (_, i) => ({ ts: `${1700000001 + i}.000100`, text: `reply ${i + 1}` }))
+  const fetcher = async url => {
+    const from = Number(new URL(url).searchParams.get('cursor') ?? 0)
+    const next = from + 200 < all.length ? String(from + 200) : ''
+    return new Response(JSON.stringify({ ok: true, messages: [root, ...all.slice(from, from + 200)], response_metadata: { next_cursor: next } }))
+  }
+  const got = await s.threadReplies(fetcher, 'xoxp-1', 'C1', root.ts, 50)
+  assert.deepEqual([got.length, got[0].text, got[1].text, got.at(-1).text], [50, 'root', 'reply 402', 'reply 450'])
+})

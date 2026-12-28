@@ -22,6 +22,8 @@ export const FIRST_DAYS = 3
 export const MAX_THREADS = 25
 /** A Slack DM reads the sub-thread replies of at most this many of its newest messages. */
 export const DM_THREADS = 3
+/** The sync keeps a thread's first message and its newest replies, this many in all. */
+const SYNC_THREAD_MAX = 50
 const OVERLAP_S = 300
 const MAX_TEXT = 6000
 
@@ -755,6 +757,24 @@ export async function slackCall(fetcher, token, method, params = {}) {
   return j
 }
 
+/** Slack hands a thread over oldest first: at most this many pages of 200 are read to get to the newest replies. */
+const THREAD_PAGES = 20
+
+/** A Slack thread's messages, oldest first: its first message and the newest replies, `max` in all. Every page Slack
+ *  sends can start with the first message again. The view and the sync read every thread through this. */
+export async function threadReplies(fetcher, token, channel, ts, max) {
+  const out = []
+  let cursor
+  let pages = 0
+  do {
+    const r = await slackCall(fetcher, token, 'conversations.replies', { channel, ts, limit: 200, cursor })
+    for (const m of r.messages ?? []) if (m.ts !== ts || !out.length) out.push(m)
+    if (out.length > max) out.splice(1, out.length - max)
+    cursor = r.response_metadata?.next_cursor || undefined
+  } while (cursor && ++pages < THREAD_PAGES)
+  return out
+}
+
 const SLACK_MENTION = /<@([A-Z0-9]+)(\|[^<>]*)?>/g
 
 /** Slack's markup as plain text: mentions, user groups and channels by name, dates by their fallback text, links as "label (url)", email links as the address, entities decoded. */
@@ -900,15 +920,12 @@ export async function syncSlack(src, c, { fetcher = fetch, now = Date.now() } = 
  *  sub-thread replies of its newest messages (Slack's history leaves them out), so an answer given in a thread shows
  *  under its message and the DM counts as answered. */
 async function slackMessages(fetcher, token, cv) {
-  const r = cv.thread
-    ? await slackCall(fetcher, token, 'conversations.replies', { channel: cv.channel.id, ts: cv.thread, limit: 50 })
-    : await slackCall(fetcher, token, 'conversations.history', { channel: cv.channel.id, limit: 20 })
-  const msgs = (r.messages ?? []).filter(m => m.ts && (m.text || m.files || m.attachments?.length))
-  if (!cv.thread)
-    for (const root of msgs.filter(m => Number(m.reply_count) > 0).sort((a, b) => Number(b.ts) - Number(a.ts)).slice(0, DM_THREADS)) {
-      const rr = await slackCall(fetcher, token, 'conversations.replies', { channel: cv.channel.id, ts: root.ts, limit: 50 })
-      for (const m of rr.messages ?? []) if (m.ts && m.ts !== root.ts && (m.text || m.files || m.attachments?.length) && !msgs.some(x => x.ts === m.ts)) msgs.push(m)
-    }
+  const shown = m => m.ts && (m.text || m.files || m.attachments?.length)
+  if (cv.thread) return (await threadReplies(fetcher, token, cv.channel.id, cv.thread, SYNC_THREAD_MAX)).filter(shown)
+  const r = await slackCall(fetcher, token, 'conversations.history', { channel: cv.channel.id, limit: 20 })
+  const msgs = (r.messages ?? []).filter(shown)
+  for (const root of msgs.filter(m => Number(m.reply_count) > 0).sort((a, b) => Number(b.ts) - Number(a.ts)).slice(0, DM_THREADS))
+    for (const m of await threadReplies(fetcher, token, cv.channel.id, root.ts, SYNC_THREAD_MAX)) if (m.ts && m.ts !== root.ts && shown(m) && !msgs.some(x => x.ts === m.ts)) msgs.push(m)
   return msgs
 }
 
