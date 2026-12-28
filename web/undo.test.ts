@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chatWentOn, makeHistory, quiet, quote, record, recordCant, history, undoable, undoLast, UNDO_MAX } from "./undo.ts";
+import { chatWentOn, makeHistory, quiet, quote, record, recordCant, history, undoable, undoLast, undoNewChat, UNDO_MAX } from "./undo.ts";
+import { FORKED_FROM, forkedFromNote } from "../shared/items/noteitem.ts";
 
 test("undo: Z takes steps back newest first, many in a row", async () => {
   const h = makeHistory();
@@ -89,9 +90,32 @@ test("chatWentOn: false for a new or freshly forked chat, true after an answer o
   const copied = [
     { kind: "user" },
     { kind: "assistant" },
-    { kind: "status", text: "Forked from “A” before “b”." },
+    { kind: "status", labelKey: FORKED_FROM },
   ];
+  // A fork of a chat with no title, before a message with no text: the server still sets the key (forkedFromNote).
+  assert.equal(chatWentOn([{ kind: "user" }, { kind: "assistant" }, forkedFromNote("", "")]), false);
   assert.equal(chatWentOn(copied), false);
   assert.equal(chatWentOn([...copied, { kind: "user" }]), true);
   assert.equal(chatWentOn([...copied, { kind: "user" }, { kind: "assistant" }]), true);
+});
+
+test("undoNewChat: Z on a new chat deletes it without new steps, and refuses once it has work", async () => {
+  history.clear();
+  const done: string[] = [];
+  // Like web/api.ts: each call records its own step when it starts (undoapi.ts withUndo).
+  const calls = (chat: { kind: string }[]) => ({
+    events: async () => chat,
+    action: async (id: string, a: "stop" | "delete") => {
+      recordCant(a, "the api's own step");
+      done.push(`${a} ${id}`);
+    },
+  });
+  record("Started the new chat", async () => {
+    await Promise.resolve();
+    await undoNewChat("t1", calls([{ kind: "user" }]));
+  });
+  assert.equal((await undoLast()).ok, true);
+  assert.deepEqual(done, ["stop t1", "delete t1"]);
+  assert.equal(history.size(), 0, "no Stopped the agent or Deleted a chat step");
+  await assert.rejects(undoNewChat("t2", calls([{ kind: "user" }, { kind: "assistant" }])), /has work in it now/);
 });

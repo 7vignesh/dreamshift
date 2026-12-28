@@ -198,7 +198,7 @@ const setupStarts = new Map<string, Promise<unknown>>();
 
 /** Starts the "Set up Dreamshift" task with the open, not skipped items (or only `want`); the open one while it works.
  *  One start at a time per person: a second click waits for the first and gets its task. */
-function startSetupAgent(ctx: Ctx, want: string[] | null): Promise<{ task: Task } | { error: string }> {
+function startSetupAgent(ctx: Ctx, want: string[] | null): Promise<{ task: Task; reused?: true } | { error: string }> {
   const key = ctx.person ?? '';
   const start = (setupStarts.get(key) ?? Promise.resolve()).then(() => startSetupNow(ctx, want));
   const over = start.catch(() => {}).then(() => {
@@ -208,9 +208,10 @@ function startSetupAgent(ctx: Ctx, want: string[] | null): Promise<{ task: Task 
   return start;
 }
 
-async function startSetupNow(ctx: Ctx, want: string[] | null): Promise<{ task: Task } | { error: string }> {
+async function startSetupNow(ctx: Ctx, want: string[] | null): Promise<{ task: Task; reused?: true } | { error: string }> {
   const open = setupTaskOf(ctx.person);
-  if (open && open.status === 'working') return { task: open };
+  // `reused`: no new chat, so Undo in the app has nothing to take back (web/undoapi.ts setupAgent).
+  if (open && open.status === 'working') return { task: open, reused: true };
   const items = itemsFor(platform);
   const states = resolve(items, await detect(ctx), loadStored(ctx.person));
   const left = want ? items.filter((i) => want.includes(i.id) && states.find((s) => s.id === i.id)?.state !== 'na') : openItems(items, states);
@@ -541,7 +542,7 @@ export function register(router: Router) {
       if (parts.length === 3 && parts[2] === 'agent' && method === 'POST') {
         const body = await readBody(req);
         const r = await startSetupAgent(ctx, Array.isArray(body.ids) ? body.ids.map(String) : null);
-        return 'error' in r ? json(res, 400, { error: r.error }) : json(res, 200, r.task);
+        return 'error' in r ? json(res, 400, { error: r.error }) : json(res, 200, r.reused ? { ...r.task, reused: true } : r.task);
       }
       if (parts.length === 3 && method === 'POST') {
         const id = parts[2];

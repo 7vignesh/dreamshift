@@ -181,7 +181,7 @@ import { BrowserNotify, WebPushKinds, WebPushRow, LinkWhere, NameField, ProfileP
 import { closePageForTerm, reopenPageForTerm } from "./termsettings.ts";
 import { appendStream, clearStream, replaceStreams } from "./streamstore.ts";
 import { watchDictationEdits } from "./dictlearn.ts";
-import { chatWentOn, history as undoHistory, isMuted, quiet, quote, record, recordCant, undoLast } from "./undo.ts";
+import { history as undoHistory, isMuted, quote, record, recordCant, undoLast, undoNewChat } from "./undo.ts";
 import { drawerShown, readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, SIDEBAR_GROUP_ROWS, type SideRow } from "./sidehide.ts";
 import { canResume, canStop, KeptUnsent, patches, renameTitle, TaskActions, useOptimisticEvents, useOptimisticTasks } from "./optimistic.ts";
 import { setTasks, useSharedList, useTaskList } from "./taskstore.ts";
@@ -2106,9 +2106,7 @@ export function App() {
       record(tr("Started the new chat {title}", { title: quote(t.title || text) }), async () => {
         await made.catch(() => {});
         if (!tasksRef.current.some((x) => x.id === t.id)) throw new Error(tr("The chat is gone already."));
-        if (chatWentOn(storedChat(t.id))) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
-        await api.action(t.id, "stop").catch(() => {});
-        await api.action(t.id, "delete");
+        await undoNewChat(t.id, api);
         setTasks((l) => l.filter((x) => x.id !== t.id));
         setSelected((s) => (s === t.id ? null : s));
         if (text.trim()) await bringBack();
@@ -2174,9 +2172,7 @@ export function App() {
       record(tr("Forked {title}", { title: quote(from.title) }), async () => {
         await made.catch(() => {});
         if (!tasksRef.current.some((x) => x.id === id)) throw new Error(tr("The chat is gone already."));
-        // Ask the service: with Fold finished turns the stored page folds the "Forked from" line away (as web/Issues.tsx).
-        if (chatWentOn(await api.events(id))) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
-        await quiet(() => api.action(id, "delete"));
+        await undoNewChat(id, api);
         setTasks((l) => l.filter((x) => x.id !== id));
         setSelected((s) => (s === id ? from.id : s));
       });
@@ -3584,11 +3580,7 @@ export function App() {
     });
     // Z: the new Bot's task stops and goes (like a new task's, startTask).
     if (!hasChat(t.id)) storeChat(t.id, []);
-    record(tr("Hired a Bot"), async () => {
-      if (chatWentOn(storedChat(t.id))) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
-      await api.action(t.id, "stop").catch(() => {});
-      await api.action(t.id, "delete");
-    });
+    record(tr("Hired a Bot"), () => undoNewChat(t.id, api));
     setCreating(false);
     go({ page: "home" }, true);
     setSideMode("bots");
@@ -7432,6 +7424,7 @@ export function App() {
       .connectPrompt(e.id, failed)
       .then(({ prompt }) => api.create({ prompt, cwd: "~", model: "" }))
       .then((t) => {
+        record(tr("Started a chat to connect {name}", { name: e.title }), () => undoNewChat(t.id, api));
         leaveForTask();
         setTasks((l) => (l.some((x) => x.id === t.id) ? l : [t, ...l]));
         setTab("working");

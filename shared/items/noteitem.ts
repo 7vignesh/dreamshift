@@ -32,6 +32,12 @@ export const NOTE_ICONS: readonly NoteIcon[] = ['info', 'retry', 'warn', 'danger
 
 type Def = [key: string, tone: NoteTone, icon: NoteIcon, displayKey?: string];
 
+/** The first line of a forked chat (server/routes/tasks.ts fork): what came before it was copied, not new work. */
+export const FORKED_FROM = 'Forked from “{title}” before “{text}”.';
+/** The first line of a forked chat. The key is set here, not matched from the English text, so a fork of a chat with no
+ *  title or of a message with no text (an image only) still has it (web/undo.ts chatWentOn finds the fork by it). */
+export const forkedFromNote = (title: string, text: string) => ({ kind: 'status' as const, ...noteByKey(FORKED_FROM, { title, text }) });
+
 /** Status lines (server/runner.ts, server/routes/tasks.ts, server/streams.ts, server/placement.ts, server/places.ts,
  *  server/macplace.ts). */
 const STATUS: Def[] = [
@@ -87,7 +93,7 @@ const STATUS: Def[] = [
   ['Restored the code to before “{text}”: {code}. The conversation stays.', 'info', 'rewind'],
   ['Rewound the Codex conversation.', 'info', 'rewind'],
   ['Rewound the Codex conversation; {code}.', 'info', 'rewind'],
-  ['Forked from “{title}” before “{text}”.', 'info', 'fork'],
+  [FORKED_FROM, 'info', 'fork'],
   // Restarts (runner.ts recover)
   ['Dreamshift restarted before this voice message reached the agent. Send it again.', 'warn', 'warn'],
   ['Dreamshift restarted while the orchestrator looked at this stop, so it waits for you.', 'warn', 'warn'],

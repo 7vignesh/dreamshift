@@ -33,7 +33,7 @@ import { needsYou } from "./view.ts";
 import { ISSUE_STATUSES, LANES, STATUS_NAMES, whoShown, todoStyleOf, dueSections, othersShown, type TodoStyle, PRIORITY_NAMES, NO_LABEL, ORDER_FIELDS, PROPS, DEFAULT_GROUP, FIXED_KEYS, addBodyFor, byDone, cleanGroupBy, cleanHidden, cleanOrderDir, cleanOrderField, cleanWho, displayChanged, doneLast, dropFields, duplicateLabel, existingGroup, groupingsFor, groupIssues, hasDirection, nextGroupBy, orderSorter, recentEnough, uniqueOrder, DONE_WINDOWS, DEFAULT_DONE_WINDOW, doneWindowMs, doneWindowOf, type DoneWindow, type GroupBy, type Layout, type OrderDir, type OrderField, type Prop, dropInto, issueBack, issueChangeText, laneOf, boardLaneIds, peopleLaneName, matches, nextWho, quickAddHow, shownFor, mineGroupIds, type AddTarget, type LaneId, type Who } from "./issues.ts";
 import { GROUP_COLORS, REMIND_STEPS, dueLabel, hasTime, remindLabel } from "./todos.ts";
 import { NEW_TODO, TODOS_EVENT } from "./Todos.tsx";
-import { chatWentOn, quiet, record, undoable } from "./undo.ts";
+import { record, undoable, undoNewChat } from "./undo.ts";
 import { clip } from "./imagerefs.ts";
 import { serverText, t, useT } from "./i18n.ts";
 import { isTyping, inField, inOverlay, ownEsc } from "./typing.ts";
@@ -443,9 +443,7 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
         tr("Handed “{text}” to an agent", { text: clip(i.text, 40) }),
         () => api.todoTask({ id: i.id }),
         async (t) => {
-          if (chatWentOn(await api.events(t.id))) throw new Error(tr("The chat has work in it now. Delete it from its menu."));
-          await quiet(() => api.action(t.id, "stop")).catch(() => {});
-          await quiet(() => api.action(t.id, "delete"));
+          await undoNewChat(t.id, api);
           reloadTodos();
         },
       )

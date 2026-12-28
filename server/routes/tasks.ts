@@ -77,6 +77,7 @@ import { claudeCodeReply } from '../movedsignin.ts';
 import { clip } from '../../web/imagerefs.ts';
 import { linkedLabels } from '../channels.ts';
 import { foldEventsForWire, itemOptsOf, withItems } from '../../shared/items/chatitem.ts';
+import { forkedFromNote } from '../../shared/items/noteitem.ts';
 import { foldedPage, foldSteps } from '../foldedchat.ts';
 
 /** What a request to /api/tasks/<id>/<action> does, for authz.ts. */
@@ -2321,7 +2322,7 @@ export function register(router: Router) {
           const session = await forkAt(task.id, ev.id);
           const next = createTask({ id: typeof body.id === 'string' ? body.id : undefined, prompt: task.prompt, cwd: task.cwd, provider: task.provider ?? 'claude', model: task.model, title: forkedTitle(task.title), place: task.place, parentTaskId: task.id, ...origin(ctx, task.owner) });
           copyEvents(task.id, next.id, ev.id);
-          addEvent(next.id, { kind: 'status', text: `Forked from “${task.title}” before “${clip(ev.text.split('\n')[0], 80)}”.` });
+          addEvent(next.id, forkedFromNote(task.title, clip(ev.text.split('\n')[0], 80)));
           updateTask(next.id, {
             status: 'input',
             pending: 'reply',

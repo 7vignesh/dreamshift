@@ -6,10 +6,14 @@
 // entry here. Tested in undoapi.test.ts.
 // The texts are thunks (`() => t("…")`): translated at the click in the person's language, never at import time.
 
-import { chatWentOn, recordCant, record, history, pendingWhile, type UndoStep } from "./undo.ts";
+import { recordCant, record, history, pendingWhile, undoNewChat, type UndoStep } from "./undo.ts";
 import { t } from "./i18n.ts";
+import type { plainApi } from "./api.ts";
 
 type Fn = (...a: never[]) => Promise<unknown>;
+/** What an inverse calls: api.ts without the undo wrapper. Loose for the spread calls of the table, typed where a
+ *  helper needs the real calls (undoNewChat). */
+type Calls = Record<string, Fn> & Pick<typeof plainApi, "events" | "action">;
 type Entry = {
   /** What was done, for the toast. */
   what: string | ((args: unknown[]) => string);
@@ -18,7 +22,7 @@ type Entry = {
   /** Calls with these arguments record nothing here (their place of the click records the step itself). */
   skip?: (args: unknown[]) => boolean;
   /** The inverse from the call's arguments and answer; null: this call cannot be taken back (then `why`). */
-  inverse?: (api: Record<string, Fn>, args: unknown[], result: unknown) => (() => unknown) | null;
+  inverse?: (api: Calls, args: unknown[], result: unknown) => (() => unknown) | null;
 };
 
 const MESSAGE = () => t("The agent already has it.");
@@ -33,7 +37,7 @@ export const UNDO_TABLE: Record<string, Entry> = {
     what: (a) => (a[1] === "stop" ? t("Stopped the agent") : a[1] === "unschedule" ? t("Ended the schedule") : t("Deleted a chat")),
     skip: (a) => !["stop", "unschedule", "delete"].includes(String(a[1])),
     why: (a) => (a[1] === "unschedule" ? t("Ask the chat's agent to schedule it again.") : t("The chat is gone.")),
-    inverse: (api, a) => (a[1] === "stop" ? () => api.action(...([a[0], "resume"] as never[])) : null),
+    inverse: (api, a) => (a[1] === "stop" ? () => api.action(String(a[0]), "resume") : null),
   },
   setContext: {
     what: (a) => (a[1] === "full" ? t("Context window 1M") : t("Context window 400k")),
@@ -80,19 +84,20 @@ export const UNDO_TABLE: Record<string, Entry> = {
   replyBugCard: { what: () => t("Answered the bug report card"), why: () => t("The answer is already sent.") },
   bugSend: { what: () => t("Sent a bug report"), why: () => t("The report is already sent.") },
   bugGithub: { what: () => t("Took a bug report to GitHub"), why: () => t("A chat already started on it; stop it with X.") },
+  setupAgent: {
+    // "Opened": a new chat, or the setup chat that was already working (`reused`, nothing to take back then).
+    what: () => t("Opened the setup chat"),
+    why: () => t("It was already working; it stays."),
+    inverse: (api, _a, task) => {
+      const made = task as { id?: string; reused?: true } | null;
+      return made?.id && !made.reused ? () => undoNewChat(made.id!, api) : null;
+    },
+  },
   fixSystem: {
     what: () => t("Started an agent to free up this computer"),
     inverse: (api, _a, task) => {
       const id = (task as { id?: string } | null)?.id;
-      return id
-        ? async () => {
-            if (chatWentOn((await api.events(...([id] as never[]))) as Parameters<typeof chatWentOn>[0])) {
-              throw new Error(t("The chat has work in it now. Delete it from its menu."));
-            }
-            await api.action(...([id, "stop"] as never[])).catch(() => {});
-            await api.action(...([id, "delete"] as never[]));
-          }
-        : null;
+      return id ? () => undoNewChat(id, api) : null;
     },
   },
   // Bots and workflows
@@ -398,7 +403,7 @@ export function withUndo<T extends Record<string, unknown>>(raw: T, table: Recor
       const run = (fn as (...a: unknown[]) => Promise<unknown>)(...args).then(
         (r) => {
           done = true;
-          if (e.inverse) inv = e.inverse(raw as unknown as Record<string, Fn>, args, r);
+          if (e.inverse) inv = e.inverse(raw as unknown as Calls, args, r);
           return r;
         },
         (err) => {
