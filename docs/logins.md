@@ -707,7 +707,8 @@ tokens are sealed for the purpose `keep` and open only as that, never as an on-r
   only when its own list has that slug once, with that name and account. Two vaults of the same name in two accounts
   would share a slug (the server knows vaults by slug): the setup refuses the second one, and a list that has both
   anyway uses neither. The Keychain entry is `<account>/<slug>` (older setups: `<slug>`).
-- **Changes.** `login_change` proposes one change (create, edit, delete or archive, move). The person sees it as old →
+- **Changes.** `login_change` proposes one change (create, edit, delete or archive, move: a copy in the other vault,
+  then the original goes to 1Password's Archive with its files and password history, never deleted). The person sees it as old →
   new (`changeLines`, never a password) and approves it; the phone signs the change itself (`changeText` v2: the
   canonical JSON of the change with a given password and one-time-code secret only as SHA-256 hashes, the item as it
   was (title, website, username), the vaults with their accounts, chat and reason; valid 24 h so a sleeping Mac can
