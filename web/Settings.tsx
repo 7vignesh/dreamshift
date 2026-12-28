@@ -764,10 +764,11 @@ export function WebPushRow({ onEndpoint }: { /** this browser's subscription as 
         setEndpoint(null);
         fail(e);
       });
+  const allowed = canNotify() === "on";
   useEffect(() => {
-    if (canNotify() === "on") void on();
+    if (allowed) void on();
   }, []);
-  if (!webPushPossible() || canNotify() !== "on") return null;
+  if (!webPushPossible() || !allowed) return null;
   const test = () => {
     if (!endpoint) return;
     setNote({ text: tr("Sending…") });

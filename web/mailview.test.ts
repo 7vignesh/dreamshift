@@ -48,6 +48,10 @@ test("isProse: a sentence ends with any script's full stop, a colon ends none", 
   assert.equal(isProse("Bitte bis Freitag!"), true);
   assert.equal(isProse("Kontakt: Jane Doe:"), false);
   assert.equal(isProse("Jane Doe, Head of Sales"), false);
+  // A lower-case word ends with the same stops: "dir。" and "du؟" are words, as "dir." and "du?" are.
+  assert.equal(isProse("Danke dir。"), true);
+  assert.equal(isProse("Und du؟"), true);
+  assert.equal(isProse("Ich melde mich…"), true, "an ellipsis ends it too");
 });
 
 test("trimText folds the tail after the sign-off and drops cid lines", () => {
