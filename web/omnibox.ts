@@ -137,10 +137,12 @@ export function numberLike(q: string): boolean {
 }
 
 /** Does the input look like an address (opens it) rather than words to search for? A host may have letters of any script
- *  (müller.de, пример.рф), as in a browser. */
+ *  (müller.de, пример.рф), as in a browser. A space makes it words, except after the host of a full http(s) address
+ *  (a pasted "https://example.com/?q=a b" opens, as in a browser). */
 export function looksLikeUrl(q: string): boolean {
   const s = q.trim();
-  if (!s || /\s/.test(s) || numberLike(s)) return false;
+  if (!s || numberLike(s)) return false;
+  if (/\s/.test(s) && !/^https?:\/\/[^\s/?#]+[/?#]/i.test(s)) return false;
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(localhost|\[::1\])(:\d+)?(\/|$|\?|#)/i.test(s) || /^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+(:\d+)?(\/|$|\?|#)/u.test(s) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$|\?|#)/.test(s);
 }
 
@@ -151,7 +153,8 @@ export function looksLikeUrl(q: string): boolean {
 export function suggestions(q: string, hist: HistEntry[], tabs: { id: string; url: string; title: string }[], now: number, limit = 8): Suggestion[] {
   const s = q.trim();
   if (!s) return [];
-  const rows: Suggestion[] = [looksLikeUrl(s) ? { kind: 'url', url: s, title: '' } : { kind: 'search', url: s, title: '' }];
+  // The first row is what ↵ does: nothing for a foreign scheme (javascript:, file://), so no row for it.
+  const rows: Suggestion[] = foreignScheme(s) ? [] : [looksLikeUrl(s) ? { kind: 'url', url: s, title: '' } : { kind: 'search', url: s, title: '' }];
   const seen = new Set<string>();
   const tabHits = tabs.filter((t) => remembered(t.url) && score({ url: t.url, title: t.title, visits: 0, typed: 0, last: now }, s, now) > 0).slice(0, 3);
   for (const t of tabHits) {
@@ -167,18 +170,38 @@ export function suggestions(q: string, hist: HistEntry[], tabs: { id: string; ur
   return rows;
 }
 
-/** The Google search page for words typed into an address bar. */
-export function searchUrl(q: string): string {
-  return `https://www.google.com/search?q=${encodeURIComponent(q.trim())}`;
+/** Where words typed into an address bar are searched. The server browser searches DuckDuckGo: Google answers searches
+ *  from a server's address with a captcha. */
+export const SEARCH_ENGINES = { google: 'https://www.google.com/search?q=', duckduckgo: 'https://duckduckgo.com/?q=' } as const;
+export type SearchEngine = keyof typeof SEARCH_ENGINES;
+
+/** The search page for words typed into an address bar. */
+export function searchUrl(q: string, engine: SearchEngine = 'google'): string {
+  return SEARCH_ENGINES[engine] + encodeURIComponent(q.trim());
 }
 
-/** What ↵ in the local browser's address bar opens, like a browser's: an address as it is (http for localhost, its
- *  subdomains (app.localhost, which browsers send to this computer too) and IPs, else https), anything else as a
- *  Google search. The whole host decides: localhost.run or localhosting.com is a site like any other. */
-export function addressOrSearch(q: string): string {
+/** A scheme an address bar here never opens: one with "//" other than http(s) (file://, chrome://), or one of the few
+ *  without (javascript:, data:, mailto:, …). Words with a colon ("TypeError: x", "site:github.com x") are no scheme. */
+export function foreignScheme(q: string): boolean {
   const s = q.trim();
-  if (!looksLikeUrl(s)) return searchUrl(s);
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return s;
+  return (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) && !/^https?:\/\//i.test(s)) || /^(javascript|vbscript|data|blob|file|about|view-source|mailto|tel|sms|intent):/i.test(s);
+}
+
+/** What ↵ in an address bar opens, like a browser's (web, the server browser and both phones; all run
+ *  web/omnibox.cases.json): an address as it is (http for localhost, its subdomains (app.localhost, which browsers send
+ *  to this computer too) and IPs, else https), anything else as a search. The whole host decides: localhost.run or
+ *  localhosting.com is a site like any other. null: nothing typed, or a foreign scheme (`foreignScheme`). */
+export function addressOrSearch(q: string, engine: SearchEngine = 'google'): string | null {
+  const s = q.trim();
+  if (!s || foreignScheme(s)) return null;
+  return addressOf(s) ?? searchUrl(s, engine);
+}
+
+/** The address part of `addressOrSearch`: the address the input opens, or null for words and foreign schemes. */
+export function addressOf(q: string): string | null {
+  const s = q.trim();
+  if (!s || foreignScheme(s) || !looksLikeUrl(s)) return null;
+  if (/^https?:\/\//i.test(s)) return s;
   const host = /^(\[[^\]]*\]|[^:/?#]*)/.exec(s)?.[1] ?? '';
   return /^(?:(?:[\w-]+\.)*localhost|\[::1\]|\d{1,3}(?:\.\d{1,3}){3})$/i.test(host) ? `http://${s}` : `https://${s}`;
 }

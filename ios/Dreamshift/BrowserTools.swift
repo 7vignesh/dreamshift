@@ -2,6 +2,58 @@ import SwiftUI
 import WebKit
 import UniformTypeIdentifiers
 
+/// What ↵ in an address bar opens: the rule of web/omnibox.ts (`addressOrSearch`, `looksLikeUrl`, `numberLike`,
+/// `foreignScheme`); web, iOS and Android all run the cases of web/omnibox.cases.json. nil: nothing, or a foreign scheme.
+enum Omnibox {
+    static func addressOrSearch(_ q: String) -> String? {
+        let s = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty || foreignScheme(s) { return nil }
+        if !looksLikeUrl(s) { return searchUrl(s) }
+        if s.firstMatch(of: #/^[hH][tT][tT][pP][sS]?:\/\//#) != nil { return s }
+        let host = s.firstMatch(of: #/^(\[[^\]]*\]|[^:\/?#]*)/#).map { String($0.1) } ?? ""
+        let local = host.wholeMatch(of: #/(?i)(?:(?:[A-Za-z0-9_-]+\.)*localhost|\[::1\]|[0-9]{1,3}(?:\.[0-9]{1,3}){3})/#) != nil
+        return (local ? "http://" : "https://") + s
+    }
+
+    /// Does the input look like an address rather than words to search for? A host may have letters of any script. A
+    /// space makes it words, except after the host of a full http(s) address.
+    static func looksLikeUrl(_ q: String) -> Bool {
+        let s = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty || numberLike(s) { return false }
+        if s.contains(where: { $0.isWhitespace }) && s.firstMatch(of: #/^(?i)https?:\/\/[^\s\/?#]+[\/?#]/#) == nil { return false }
+        return s.firstMatch(of: #/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//#) != nil
+            || s.firstMatch(of: #/^(?i)(localhost|\[::1\])(:[0-9]+)?([\/?#]|$)/#) != nil
+            || s.firstMatch(of: #/^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+(:[0-9]+)?([\/?#]|$)/#) != nil
+            || s.firstMatch(of: #/^[0-9]{1,3}(\.[0-9]{1,3}){3}(:[0-9]+)?([\/?#]|$)/#) != nil
+    }
+
+    /// A scheme an address bar never opens: one with "//" other than http(s), or one of the few without (javascript:, …).
+    /// Words with a colon ("TypeError: x", "site:github.com x") are no scheme.
+    static func foreignScheme(_ q: String) -> Bool {
+        let s = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.firstMatch(of: #/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//#) != nil && s.firstMatch(of: #/^[hH][tT][tT][pP][sS]?:\/\//#) == nil { return true }
+        return s.firstMatch(of: #/^(?i)(javascript|vbscript|data|blob|file|about|view-source|mailto|tel|sms|intent):/#) != nil
+    }
+
+    /// A number or a version ("3.14", "1.2.3", "v1.2.3"): dotted, its last label digits only, and no four-part IPv4
+    /// address. A site's last label has a letter, so this is words to search for.
+    static func numberLike(_ q: String) -> Bool {
+        let s = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        let host = String(s.prefix { !":/?#".contains($0) })
+        return host.wholeMatch(of: #/[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+/#) != nil
+            && host.wholeMatch(of: #/.*\.[0-9]+/#) != nil
+            && host.wholeMatch(of: #/[0-9]{1,3}(\.[0-9]{1,3}){3}/#) == nil
+    }
+
+    /// The Google search page for the words, encoded like the web's encodeURIComponent.
+    static func searchUrl(_ q: String) -> String {
+        let words = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "https://www.google.com/search?q=" + (words.addingPercentEncoding(withAllowedCharacters: uriComponent) ?? "")
+    }
+
+    private static let uriComponent = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
+}
+
 /// A typed address is resolved like an agent's preview, never handed directly to WebKit as a custom scheme.
 enum PreviewAddress {
     static func parse(_ raw: String) -> String? {
@@ -9,29 +61,11 @@ enum PreviewAddress {
         guard !s.isEmpty else { return nil }
         if s.hasPrefix("taskdesk://netshare/") || s.hasPrefix("/local-browser/") || s.hasPrefix("/preview/") { return s }
         if s.hasPrefix("/") || s.hasPrefix("~/") { return nil }
-        let address: String
-        if s.lowercased().hasPrefix("http://") || s.lowercased().hasPrefix("https://") {
-            address = s
-        } else if s.wholeMatch(of: #/[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?/#) != nil && !numberLike(s) {
-            address = "https://" + s
-        } else {
-            guard s.firstMatch(of: #/^[a-zA-Z][\w+.-]*:/#) == nil else { return nil }
-            var search = URLComponents(string: "https://www.google.com/search")
-            search?.queryItems = [URLQueryItem(name: "q", value: s)]
-            return search?.string?.replacingOccurrences(of: "+", with: "%2B")
-        }
-        guard !address.contains(where: { $0.isWhitespace }), let url = URL(string: address),
-              url.user == nil, url.password == nil, let host = url.host, !host.isEmpty else { return nil }
+        guard let address = Omnibox.addressOrSearch(s) else { return nil }
+        if !Omnibox.looksLikeUrl(s) { return address } // a search page
+        // URL(string:) encodes what a pasted address may hold ("?q=a b": %20), as a browser does (iOS 17).
+        guard let url = URL(string: address), url.user == nil, url.password == nil, let host = url.host, !host.isEmpty else { return nil }
         return url.absoluteString
-    }
-
-    /// A number or a version ("3.14", "1.2.3", "v1.2.3"): dotted, its last label digits only, and no four-part IPv4
-    /// address. A site's last label has a letter, so this is words to search for (`numberLike` in web/omnibox.ts).
-    static func numberLike(_ s: String) -> Bool {
-        let host = String(s.prefix { !":/?#".contains($0) })
-        return host.wholeMatch(of: #/[\w-]+(\.[\w-]+)+/#) != nil
-            && host.wholeMatch(of: #/.*\.[0-9]+/#) != nil
-            && host.wholeMatch(of: #/[0-9]{1,3}(\.[0-9]{1,3}){3}/#) == nil
     }
 }
 

@@ -21,7 +21,13 @@ class BrowserToolsTest {
         assertNull(previewAddress("https://user:pass@example.com/"))
         assertEquals("https://example.com/page", previewAddress("https://example.com/page"))
         assertEquals("https://example.com/docs?q=1", previewAddress("example.com/docs?q=1"))
-        assertEquals("https://www.google.com/search?q=hello+world", previewAddress("hello world"))
+        assertEquals("https://example.com/?q=a%20b", previewAddress("https://example.com/?q=a b"))
+        assertEquals("https://example.com/?q=a%7Cb&p=%25zz&r=%41", previewAddress("https://example.com/?q=a|b&p=%zz&r=%41"))
+        assertEquals("https://a.com/p%5B1%5D#/route%23anchor", previewAddress("https://a.com/p[1]#/route#anchor"))
+        assertEquals("http://[::1]:5173/a", previewAddress("[::1]:5173/a"))
+        assertEquals("https://www.google.com/search?q=hello%20world", previewAddress("hello world"))
+        // Words with a colon are searched, not refused as a scheme.
+        assertEquals("https://www.google.com/search?q=TypeError%3A%20x", previewAddress("TypeError: x"))
         // A host with letters of any script is an address too (web/omnibox.test.ts).
         assertEquals("https://xn--mller-kva.de/kontakt", previewAddress("müller.de/kontakt"))
         assertEquals("https://xn--mller-kva.de", previewAddress("https://müller.de"))
@@ -36,8 +42,8 @@ class BrowserToolsTest {
         assertEquals("https://www.google.com/search?q=1.2.3.4.5", previewAddress("1.2.3.4.5"))
         assertEquals("https://www.google.com/search?q=127.1", previewAddress("127.1"))
         // A four-part IPv4 address and a site whose last label has a letter stay addresses.
-        assertEquals("https://10.0.0.1:3000", previewAddress("10.0.0.1:3000"))
-        assertEquals("https://192.168.1.1/x", previewAddress("192.168.1.1/x"))
+        assertEquals("http://10.0.0.1:3000", previewAddress("10.0.0.1:3000"))
+        assertEquals("http://192.168.1.1/x", previewAddress("192.168.1.1/x"))
         assertEquals("https://example.com", previewAddress("example.com"))
         assertEquals("https://v2.example.com", previewAddress("v2.example.com"))
     }

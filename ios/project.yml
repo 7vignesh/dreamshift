@@ -294,6 +294,8 @@ targets:
         buildPhase: resources
       - path: ../web/cardparts.cases.json  # card parts (links, callouts, fields), the same cases as web/cardparts.test.ts
         buildPhase: resources
+      - path: ../web/omnibox.cases.json  # what an address bar opens, the same cases as web/omnibox.test.ts
+        buildPhase: resources
       - path: ../web/serverinfo.cases.json  # the Server page's words, the same cases as web/serverinfo.test.ts
         buildPhase: resources
       - path: ../web/care.cases.json  # Settings › Maintenance's words, the same cases as web/care.test.ts

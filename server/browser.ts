@@ -30,7 +30,7 @@ import { LiveVideo, NotCapturable, liveVideoArgs } from './livevideo.ts';
 import { ChallengeWatcher, isCloudflareCookie } from './cfsolve.ts';
 import { pinBox, pinValue } from '../web/pin.ts';
 import { blankTab, tabForUrl } from '../web/tabpick.ts';
-import { numberLike } from '../web/omnibox.ts';
+import { addressOf, foreignScheme, searchUrl } from '../web/omnibox.ts';
 import { keepTabs, maxTabs, openerTask, savedWhole, TabActivity, TAB_SWEEP_MS, type TabTaskKind, taskKindOf, watchTabs } from './browsertabs.ts';
 import { getTask, onChange, openSignInCards } from './store.ts';
 import { openApprovalTaskIds } from './taskapprovals.ts';
@@ -1004,20 +1004,14 @@ export function uaOverride(major: number, mobile: boolean, os: 'mac' | 'linux' =
       : { userAgent: desktopUA(major, 'linux'), platform: 'Linux x86_64', userAgentMetadata: { brands, fullVersion: `${major}.0.0.0`, platform: 'Linux', platformVersion: '', architecture: 'x86', model: '', mobile: false } };
 }
 
-/** What the address bar may open: http(s) only (no javascript:, file:, chrome:; webUrl in cdpmux.ts, the rule agents' CDP calls get too). "stripe.com" → https://stripe.com. */
+/** What the server browser opens for an address (the bar, a new tab, a login check): the address bars' rule
+ *  (`addressOf` in web/omnibox.ts: "stripe.com" → https://stripe.com, localhost and IPs http), then the safety check
+ *  webUrl (cdpmux.ts, the rule agents' CDP calls get too: http(s) or about:blank only). null: words or anything else. */
 export function navUrl(input: string): string | null {
   const s = input.trim();
-  if (!s) return null;
-  if (s === 'about:blank' || /^https?:\/\//i.test(s)) return webUrl(s);
-  if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^[a-z0-9.-]+:\d+/i.test(s)) return null;
-  if (/\s/.test(s) || !/^[^/]+\.[^/]+|^(localhost|\[::1\])(:\d+)?(\/|$|\?|#)/i.test(s)) return null;
-  // A number or a version ("3.14", "1.2.3") is words: the URL parser would read it as an IPv4 address.
-  if (numberLike(s)) return null;
-  try {
-    return new URL(`${/^localhost|^127\.|^\[::1\]/i.test(s) ? 'http' : 'https'}://${s}`).href;
-  } catch {
-    return null;
-  }
+  if (s === 'about:blank') return s;
+  const address = addressOf(s);
+  return address ? webUrl(address) : null;
 }
 
 export class LiveView {
@@ -2333,15 +2327,13 @@ export class LiveView {
         return this.cdp.call('Input.dispatchKeyEvent', { type: 'keyUp', key: m.key, code, windowsVirtualKeyCode: vk, modifiers: 2 }, s);
       }
       case 'nav': {
-        // Like Chrome: an address opens, anything else is a Google search.
+        // Every address bar's rule (web/omnibox.ts addressOrSearch, searching DuckDuckGo here): what the list under the
+        // bar shows as an address opens (navUrl), anything else is searched, a foreign scheme (file://, chrome://) is
+        // refused; about:blank opens.
         const raw = typeof m.url === 'string' ? m.url.trim() : '';
-        const direct = navUrl(raw);
-        // Another scheme (javascript:, file:, chrome:) stays refused; only plain words become a search. With a space
-        // right after the colon it is words ("TypeError: x is not a function").
-        if (!direct && /^[a-z][a-z0-9+.-]*:(?!\s)/i.test(raw) && !/^[a-z0-9.-]+:\d+/i.test(raw)) throw new Error('Type a web address (https://…).');
-        // DuckDuckGo: Google answers searches from a server address with a captcha (seen on a server).
-        const url = direct ?? (raw ? `https://duckduckgo.com/?q=${encodeURIComponent(raw)}` : null);
-        if (!url) return;
+        if (!raw) return;
+        const url = navUrl(raw) ?? (foreignScheme(raw) ? null : webUrl(searchUrl(raw, 'duckduckgo')));
+        if (!url) throw new Error('Type a web address (https://…).');
         if (!s) return;
         if (this.target) claimTab(this.profile, this.target, typeof m.task === 'string' ? m.task : null);
         return this.untilDialog(this.cdp.call('Page.navigate', { url }, s));

@@ -15,8 +15,11 @@ final class BrowserToolsTests: XCTestCase {
         XCTAssertNil(PreviewAddress.parse("https://user:pass@example.com/"))
         XCTAssertEqual(PreviewAddress.parse("https://example.com/page"), "https://example.com/page")
         XCTAssertEqual(PreviewAddress.parse("example.com/docs?q=1"), "https://example.com/docs?q=1")
+        XCTAssertEqual(PreviewAddress.parse("https://example.com/?q=a b"), "https://example.com/?q=a%20b")
         XCTAssertEqual(PreviewAddress.parse("hello world"), "https://www.google.com/search?q=hello%20world")
         XCTAssertEqual(PreviewAddress.parse("c++"), "https://www.google.com/search?q=c%2B%2B")
+        // Words with a colon are searched, not refused as a scheme.
+        XCTAssertEqual(PreviewAddress.parse("TypeError: x"), "https://www.google.com/search?q=TypeError%3A%20x")
     }
 
     func testNumbersAndVersionsAreSearchedLikeTheWeb() {
@@ -28,8 +31,8 @@ final class BrowserToolsTests: XCTestCase {
         XCTAssertEqual(PreviewAddress.parse("1.2.3.4.5"), "https://www.google.com/search?q=1.2.3.4.5")
         XCTAssertEqual(PreviewAddress.parse("127.1"), "https://www.google.com/search?q=127.1")
         // A four-part IPv4 address and a site whose last label has a letter stay addresses.
-        XCTAssertEqual(PreviewAddress.parse("10.0.0.1:3000"), "https://10.0.0.1:3000")
-        XCTAssertEqual(PreviewAddress.parse("192.168.1.1/x"), "https://192.168.1.1/x")
+        XCTAssertEqual(PreviewAddress.parse("10.0.0.1:3000"), "http://10.0.0.1:3000")
+        XCTAssertEqual(PreviewAddress.parse("192.168.1.1/x"), "http://192.168.1.1/x")
         XCTAssertEqual(PreviewAddress.parse("example.com"), "https://example.com")
         XCTAssertEqual(PreviewAddress.parse("v2.example.com"), "https://v2.example.com")
     }

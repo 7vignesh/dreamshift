@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import fs from 'node:fs';
 import { addressOrSearch, bare, HISTORY_MAX, siteEntries, inlineFor, looksLikeUrl, matches, recordVisit, setTitle, suggestions, type HistEntry } from './omnibox.ts';
 
 const NOW = 1_800_000_000_000;
@@ -60,8 +61,6 @@ test('an address opens, words search', () => {
   for (const w of ['hello world', 'taskdesk', 'what is 1.5', 'localhosting', 'localhost:abc', '192.0.2.10:abc', '192.0.2.10:8080foo']) assert.ok(!looksLikeUrl(w), w);
   // A number or a version is searched: a site's last label has a letter (3.14 is no address, 10.0.0.1 is).
   for (const w of ['3.14', '1.2.3', 'v1.2.3', '2.0.1-beta.4', '1.2.3.4.5', '3.14/2']) assert.ok(!looksLikeUrl(w), w);
-  assert.equal(addressOrSearch('3.14'), 'https://www.google.com/search?q=3.14');
-  assert.equal(addressOrSearch('192.168.1.1:8080/x'), 'http://192.168.1.1:8080/x');
 });
 
 test('rows: what was typed first, then open tabs, then history without the tabs again', () => {
@@ -71,6 +70,8 @@ test('rows: what was typed first, then open tabs, then history without the tabs 
   assert.deepEqual(rows.map((r) => [r.kind, r.url]), [['search', 'github'], ['tab', 'https://github.com/a'], ['history', 'https://github.com/'], ['history', 'https://github.com/b']]);
   assert.equal(rows[1].tab, 't1');
   assert.equal(suggestions('github.com/b', h, [], NOW)[0].kind, 'url');
+  // ↵ opens nothing for a foreign scheme, so the list offers no first row for it either.
+  assert.equal(suggestions('javascript:alert(1)', h, [], NOW).some((r) => r.kind === 'url' || r.kind === 'search'), false);
   assert.deepEqual(suggestions('  ', h, tabs, NOW), []);
 });
 
@@ -109,25 +110,11 @@ test('www, apex, http and https of one site are one site entry', () => {
   assert.deepEqual(rows.slice(1).map((x) => x.url).sort(), ['http://github.com/c', 'https://github.com/b', 'https://www.github.com/a']);
 });
 
-test('the preview bar opens an address, else searches Google for the words', () => {
-  assert.equal(addressOrSearch('example.com'), 'https://example.com');
-  // A host with letters of any script is an address too.
-  assert.equal(addressOrSearch('müller.de/kontakt'), 'https://müller.de/kontakt');
-  assert.equal(addressOrSearch('пример.рф'), 'https://пример.рф');
-  assert.equal(addressOrSearch('größe 1.5'), 'https://www.google.com/search?q=gr%C3%B6%C3%9Fe%201.5');
-  assert.equal(addressOrSearch('localhost:5173'), 'http://localhost:5173');
-  assert.equal(addressOrSearch('localhost'), 'http://localhost');
-  assert.equal(addressOrSearch('[::1]:5173/a'), 'http://[::1]:5173/a');
-  // A subdomain of localhost is this computer too (a dev server's app.localhost), so it opens over http.
-  assert.equal(addressOrSearch('app.localhost:5173'), 'http://app.localhost:5173');
-  assert.equal(addressOrSearch('api.app.localhost/x'), 'http://api.app.localhost/x');
-  // A site whose name only starts with "localhost" is a site like any other.
-  assert.equal(addressOrSearch('localhost.run'), 'https://localhost.run');
-  assert.equal(addressOrSearch('localhosting.com:8443'), 'https://localhosting.com:8443');
-  assert.equal(addressOrSearch('10.0.0.1:80/x'), 'http://10.0.0.1:80/x');
-  assert.equal(addressOrSearch('https://x.y/z'), 'https://x.y/z');
-  assert.equal(addressOrSearch('what is 1.5'), 'https://www.google.com/search?q=what%20is%201.5');
-  assert.equal(addressOrSearch(' taskdesk '), 'https://www.google.com/search?q=taskdesk');
+test('the address bar opens an address, searches words and refuses a foreign scheme (the cases all apps run)', () => {
+  const { cases } = JSON.parse(fs.readFileSync(new URL('./omnibox.cases.json', import.meta.url), 'utf8')) as { cases: [string, string | null][] };
+  for (const [typed, opens] of cases) assert.equal(addressOrSearch(typed), opens, typed);
+  // The server browser searches DuckDuckGo.
+  assert.equal(addressOrSearch('TypeError: x', 'duckduckgo'), 'https://duckduckgo.com/?q=TypeError%3A%20x');
 });
 
 test('rows preserve ranked history without recreating a removed start page', () => {

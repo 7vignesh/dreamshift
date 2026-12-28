@@ -31,7 +31,8 @@ object Quotes {
     // `\z`: the end of the text only (JavaScript's `$` without the m flag), never before a last line break.
     private val HEAD = Regex("""^\[Replying to ([^\]\n]{1,80})\]\n((?:>[^\n]*(?:\n|\z))+)\n?""")
     // JavaScript's \s (Unicode spaces too), spelled out: the JVM's \s is ASCII only, and Android's ICU refuses `(?U)`.
-    private const val WS = """\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"""
+    // For a regex character class (BrowserTools.kt uses it too).
+    const val WS = """\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"""
     private val SPACES = Regex("[$WS]+")
     private val LAST_WORD = Regex("[$WS]+[^$WS]*\\z")
 

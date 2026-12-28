@@ -88,7 +88,7 @@ export function LocalBrowserList({ task, current, onOpen, onBack }: { task: Task
           searchLabel={(q) => tr("Search Google for “{q}”", { q })}
           onGo={(text) => {
             const url = addressOrSearch(text);
-            if (text.trim()) onOpen({ url, label: "" });
+            if (url) onOpen({ url, label: "" });
           }}
           onForget={forgetPreview}
         />

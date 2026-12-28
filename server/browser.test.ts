@@ -69,7 +69,11 @@ test('address bar: http(s) only', () => {
   assert.equal(navUrl('just words'), null);
   // A number or a version is searched, not opened as an IPv4 address (the URL parser makes 3.14 an IPv4 address).
   for (const w of ['3.14', '1.2.3', 'v1.2.3']) assert.equal(navUrl(w), null, w);
-  assert.equal(navUrl('10.0.0.1:80'), 'https://10.0.0.1:80/');
+  // The address bars' rule (web/omnibox.ts addressOf): an IP opens over http, like localhost.
+  assert.equal(navUrl('10.0.0.1:80'), 'http://10.0.0.1/');
+  assert.equal(navUrl('app.localhost:5173'), 'http://app.localhost:5173/');
+  assert.equal(navUrl('about:blank'), 'about:blank');
+  assert.equal(navUrl('https://example.com/?q=a b'), 'https://example.com/?q=a%20b');
   assert.match(desktopUA(150), /Chrome\/150\.0\.0\.0 Safari/);
   assert.doesNotMatch(desktopUA(150), /Headless/);
   assert.deepEqual(profileNames({ TASKDESK_BROWSER_PROFILES: 'default, Work examplecorp ../x' }), ['default', 'work', 'examplecorp']);
@@ -536,8 +540,8 @@ test('live view: a still page shows at once, also for a second viewer; clicks an
   for (let i = 0; i < 20; i++) v2.send({ t: 'wheel', x: 200, y: 300, dx: 0, dy: 50 });
   assert.ok(await until(async () => (await evalNum('scrollY')) - before >= 19 * step), `wheel steps add up: ${(await evalNum('scrollY')) - before} of ${20 * step}`);
   v2.send({ t: 'viewport', on: false });
-  // The address bar refuses javascript:
-  v2.send({ t: 'nav', url: 'javascript:alert(1)' });
+  // The address bar refuses another scheme
+  v2.send({ t: 'nav', url: 'file:///etc/passwd' });
   assert.ok(await until(() => v2.got.some((x) => x.t === 'error' && /web address/.test(x.text))));
   probe.client.close();
   v1.close();
@@ -1220,14 +1224,22 @@ test('live view touch drag: a screenshot clearing inputK mid-drag does not re-pr
   assert.equal(view.touchK, null);
 });
 
-test('address bar: an error message with a colon is searched', async () => {
+test('address bar: ↵ opens or searches as the list under it shows (looksLikeUrl), another scheme is refused', async () => {
   const view = new LiveView('default', () => null) as any;
   let opened = '';
   view.client = { closed: false };
   view.session = 's1';
   view.cdp = { call: async (_method: string, params: any) => { opened = params.url; return {}; } };
-  await view.input({}, { t: 'nav', url: 'TypeError: x is not a function' });
-  assert.equal(opened, 'https://duckduckgo.com/?q=TypeError%3A%20x%20is%20not%20a%20function');
+  const go = async (url: string) => {
+    opened = '';
+    await view.input({}, { t: 'nav', url });
+    return opened;
+  };
+  assert.equal(await go('TypeError: x is not a function'), 'https://duckduckgo.com/?q=TypeError%3A%20x%20is%20not%20a%20function');
+  assert.equal(await go('site:github.com dreamshift'), 'https://duckduckgo.com/?q=site%3Agithub.com%20dreamshift');
+  assert.equal(await go('localhost:5173'), 'http://localhost:5173/');
+  assert.equal(await go('about:blank'), 'about:blank');
+  await assert.rejects(go('chrome://settings'), /web address/);
 });
 
 test('live view snapshot: a pending initial snapshot does not block pointer input', async () => {
