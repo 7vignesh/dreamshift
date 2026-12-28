@@ -3,7 +3,7 @@ paths:
   - "server/prompts.ts"
 ---
 
-`server/prompts.ts`: all text the agents and the orchestrator read. Change it with care: every session reads it. Chat text is only for the person: `agentAppend` (and `setupAgentPrompt` in `server/setupPrompt.ts`) tells agents never to write internal notes, self-instructions, or tool-call narration (such as Monitor) into chat text (#1334).
+`server/prompts.ts`: all text the agents and the orchestrator read. Change it with care: every session reads it. Chat text is only for the person: `agentAppend` (and `setupAgentPrompt` in `server/setupPrompt.ts`) tells agents never to write internal notes, self-instructions, or tool-call narration (such as Monitor) into chat text.
 
 Engine words: `agentAppend(n, devices, words)` names the engine and its own tools (step list, long commands, questions, recurring work) from an `EngineWords`: `CLAUDE_WORDS` (the default, Claude Code's TaskCreate/ToolSearch/run_in_background) or `engineWords(engine, planTool)` for Codex (`update_plan`), Antigravity (`update_steps`), ACP agents and the loop (`TodoWrite`). No engine's prompt names another engine's tools; `otherEngineNote` only says how to reach the MCP tools. Test: `steplist.test.ts`.
 

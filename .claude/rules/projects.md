@@ -14,7 +14,7 @@ paths:
   - "android/app/src/main/java/dev/taskdesk/mobile/ui/ProjectScreen.kt"
 ---
 
-Projects (issue #1430): the sidebar's own folders are projects (`Sidebar` in `web/api.ts`: `projects` with a stable id, name, default working folder `cwd`, shared `instructions`, icon and color; `taskProjects` puts a chat into one).
+Projects: the sidebar's own folders are projects (`Sidebar` in `web/api.ts`: `projects` with a stable id, name, default working folder `cwd`, shared `instructions`, icon and color; `taskProjects` puts a chat into one).
 
 - Migration: `sidebarOf` in `web/sidesort.ts` reads the old shape (`folders`/`taskFolders`) the same way every time (ids `legacy-<hex of the name>`), so two windows agree and reading changes nothing on disk. The first save in the new shape keeps the old one as `sidebarFolders` in the person's settings file (`legacySidebar` in `server/settings.ts`), per person on a shared server (tests `server/projectmigrate.test.ts`).
 - Desktop: collapsible project headings while the sidebar sorts by projects (folded ones kept per device, `folded-projects` in local storage); the project page `web/ProjectPage.tsx` (`#/projects/<id>`: active and archived chats, C new task in it, J/K/↵, S settings); ⌘K opens a project, starts a task in one, folds or unfolds them all. New task in a project sends `projectId` on `POST /api/tasks`: the project's folder replaces Automatic, an explicit folder wins.
