@@ -104,7 +104,7 @@ export async function readMacFile(person: string | null, taskId: string, macPath
   return { name: p.split('/').pop() || 'export', data: r.out };
 }
 
-/** After a full import (`deleteAfter: true`): the plaintext export file goes to the computer's Trash (macOS ~/.Trash,
+/** After a complete import (`deleteAfter: true`, nothing failed or left out): the plaintext export file goes to the computer's Trash (macOS ~/.Trash,
  *  Linux `gio trash`, Windows the Recycle Bin), so no readable copy of the passwords stays on its disk. Returns why not, or null when it went. */
 async function trashMacFile(person: string | null, taskId: string, macPath: string, mac?: unknown): Promise<string | null> {
   const m = resolveMac(person, typeof mac === 'string' ? mac : null);
@@ -347,21 +347,22 @@ export function register(router: Router) {
           const done = importItems(p, body.slug, r.items, r.format, byAgent(ctx)); // an agent's import only adds
           console.log(`[passwords] ${p || 'single'}: imported ${done.added} new, ${done.updated} updated from ${r.format} into ${String(body.slug)}`);
           changed(p);
-          // The export is the whole password list in plain text: after a full import it goes to the computer's Trash.
+          // The export is the whole password list in plain text: after a complete import it goes to the computer's Trash.
+          // Complete means nothing failed and nothing was left out (no warning): the file may hold the only copy of that.
           let trashed: boolean | undefined;
           let trashNote: string | undefined;
           if (body.deleteAfter === true && typeof body.macPath === 'string') {
-            if (done.failed === 0 && done.added + done.updated > 0) {
+            if (done.failed === 0 && done.added + done.updated > 0 && r.warnings.length === 0) {
               const why = await trashMacFile(isMultiplayer() ? p : null, ctx.actor.kind === 'agent' ? ctx.actor.taskId : ctx.via ?? 'passwords', body.macPath, body.mac).catch((e) => (e as Error).message);
               trashed = why === null;
               trashNote = why === null ? `${body.macPath} is in the Trash now.` : `${body.macPath} stays (${why}): delete it by hand.`;
             } else {
               trashed = false;
-              trashNote = `${body.macPath} stays: the import was not complete.`;
+              trashNote = `${body.macPath} stays: the import was not complete${r.warnings.length ? ' (see warnings)' : ''}.`;
             }
           }
           const suggestions = splitSuggestionsOf(p, body.slug);
-          return json(res, 200, { ...done, skipped: r.skipped, format: r.format, ...(suggestions.length ? { suggestions } : {}), ...(trashed !== undefined ? { trashed, trashNote } : {}) });
+          return json(res, 200, { ...done, skipped: r.skipped, warnings: r.warnings, format: r.format, ...(suggestions.length ? { suggestions } : {}), ...(trashed !== undefined ? { trashed, trashNote } : {}) });
         }
         case 'copy': {
           const r = await copyConnected(p, body.from, body.to, body.sync === true);

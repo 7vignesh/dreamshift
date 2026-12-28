@@ -232,7 +232,7 @@ async function importPasswords(person: string | null, s: Scanned, pick: unknown)
     const r = parseImport(f.name.slice(0, 200), f.data, undefined);
     const done = importItems(pw, vault.slug, r.items, r.format, false);
     broadcast({ type: 'site-logins', ...(pw ? { person: pw } : {}) });
-    return { id: 'passwords', state: done.added || done.updated ? 'done' : 'skipped', detail: `${file.name} into ${vault.name}: ${done.added} added, ${done.updated} updated${done.failed ? `, ${done.failed} failed` : ''}. Delete the file on your computer now.` };
+    return { id: 'passwords', state: done.added || done.updated ? 'done' : 'skipped', detail: `${file.name} into ${vault.name}: ${done.added} added, ${done.updated} updated${done.failed ? `, ${done.failed} failed` : ''}. ${r.warnings.length ? `Keep the file until what was left out is safe elsewhere: ${r.warnings.join(' ')}` : 'Delete the file on your computer now.'}` };
   } catch (e) {
     return fail((e as Error).message.slice(0, 300));
   }

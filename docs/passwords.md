@@ -123,9 +123,13 @@ A login Google Password Manager saved in an Android app (the Chrome, Edge and Br
 `android://<certificate hash>@<package>/`) comes in as `androidapp://<package>`, as Bitwarden reads it, so the Android
 app fills it in that app; the hash is not kept.
 
-A field the export marks as hidden that has no place of its own, such as a bank's telephone PIN, a security answer or
-a card PIN, goes into the item's notes as a `name: value` line after the item's own notes. This holds for Bitwarden
-(JSON), KeePass (XML), Proton Pass (JSON, zip), NordPass and Enpass. Plain text fields stay out.
+Every other field of an item that has no place of its own, hidden or plain, such as a bank's telephone PIN, a security
+answer, a card PIN or a custom text field, goes into the item's notes as a `name: value` line after the item's own
+notes (once, never a copy of the username or password). This holds for every format that has such fields: Bitwarden,
+KeePass (XML), Proton Pass (JSON, zip), NordPass, Enpass, 1Password (1PUX), Keeper and a CSV of another app. A website
+Dreamshift does not open (`ftp://`, `cmd://`) goes there too. What an import cannot bring along (a passkey, attached
+files, 1Password documents, the other files of a Dashlane zip, notes over 10,000 characters, a row with nothing to
+keep) is a warning in the preview.
 
 The additional websites of a KeePass (XML) entry (`KP2A_URL`, `KP2A_URL_1`, …) become websites of the item, after its URL.
 
@@ -137,10 +141,12 @@ at most 30 MB, Mac guard rules apply; a Mac, Windows or Linux computer: on Windo
 the server; its content never passes through the agent's chat. An agent may do it only where the person lets the
 computer run commands without asking (as `run_on_mac` without a card). An export file holds the passwords in plain
 text, so it should not stay on that disk: with `deleteAfter: true` the import moves the file to the computer's Trash
-once it is complete (nothing failed, something added or updated; macOS `~/.Trash`, Linux `gio trash`, Windows the
+once it is complete (nothing failed, something added or updated, nothing left out: no warning, so also not a
+passkey, an identity or the items over the limit; macOS `~/.Trash`, Linux `gio trash`, Windows the
 Recycle Bin) and answers
-`trashed` and `trashNote`; the setup agent always sets it and says so in one line, and asks the person to delete the
-file when it stayed. The setup agent also asks for an export of only the logins agents need, not the whole manager.
+`trashed`, `trashNote` and `warnings`; the setup agent always sets it and says so in one line, and asks the person to
+delete the file when it stayed only because something failed; when something was left out, it passes on the warnings
+and the file stays until the person has those items elsewhere. The setup agent also asks for an export of only the logins agents need, not the whole manager.
 
 ## Copying in a connected vault
 

@@ -78,6 +78,42 @@ test('deleteAfter only touches a file on the computer: an uploaded file has noth
   assert.equal((r.body as { trashed?: boolean }).trashed, undefined);
 });
 
+test('deleteAfter trashes the export only when the import left nothing out (here a Bitwarden passkey)', async () => {
+  const mc = await import('./macchannel.ts');
+  // A paired computer on the channel: it answers the read with the export and counts moves to the Trash.
+  let file = '';
+  let moved = 0;
+  const node = { id: 'nMac', name: 'anns-mac', platform: 'mac' as const };
+  const procs = new Map();
+  const send = (raw: string) => {
+    const m = JSON.parse(raw) as { t: string; id: string; script: string };
+    if (m.t !== 'spawn') return;
+    const trash = m.script.includes('.Trash');
+    if (trash) moved++;
+    setImmediate(() => {
+      if (!trash) procs.get(m.id).stdout.write(file);
+      procs.get(m.id).finish(0, null);
+    });
+  };
+  const conn = { ws: { readyState: 1, OPEN: 1, send }, person: null, node, host: node.name, version: '1', agent: null, ready: true, procs, since: Date.now(), info: { caps: ['spawn'], home: null } };
+  fs.writeFileSync(path.join(dir, 'data', 'mac.json'), JSON.stringify({ multi: true, all: { '': [{ ...node, pairedAt: Date.now() }] }, primary: { '': node.id } }));
+  mc._test.conns.set('', new Map([[node.id, conn as never]]));
+  mc.setMacAuto(null, true);
+  const run = async (id: string, passkeys: object[]) => {
+    file = JSON.stringify({ encrypted: false, folders: [], items: [{ id, type: 1, name: id, login: { username: 'demo', password: 'demo-Pass-1', fido2Credentials: passkeys } }] });
+    const r = await callApi(agent, 'POST', '/api/passwords/import', { slug: 'agents', macPath: '~/bitwarden_export.json', deleteAfter: true });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body as { added: number; trashed: boolean; warnings: string[] };
+  };
+  const kept = await run('withKey', [{ rpId: 'example.com', keyValue: 'fake-key' }]);
+  assert.deepEqual([kept.added, kept.trashed, moved], [1, false, 0]);
+  assert.match(kept.warnings.join(), /1 item came in without its passkey/);
+  const gone = await run('plain', []);
+  assert.deepEqual([gone.added, gone.trashed, moved, gone.warnings], [1, true, 1, []]);
+  mc._test.conns.delete('');
+  mc.setMacAuto(null, false);
+});
+
 test("an item from the API never gets a name Dreamshift keeps for itself: a connector's sign-in, its own services, the kit's own keys", async () => {
   const { findSecret, allSecrets, CRED_SERVICE } = await import('./secrets.ts');
   const { putItem } = await import('./pwstore.ts');

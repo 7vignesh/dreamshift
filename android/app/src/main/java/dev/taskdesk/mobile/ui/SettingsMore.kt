@@ -645,6 +645,10 @@ internal fun VaultActions(vm: VaultModel, web: PwWeb?, reload: () -> Unit) {
                         Text(tr("This file is a {format} export, not {app}. Dreamshift reads it as what it is.", "format" to (pv["label"]?.jsonPrimitive?.contentOrNull ?: format).replace(Regex(" \\(.*\\)$"), ""), "app" to tr(a.name)), style = MaterialTheme.typography.bodySmall, color = p.warn)
                     }
                     Text("${pv["label"]?.jsonPrimitive?.contentOrNull ?: f.first} · ${loginCount(n("logins"))}" + (if (n("cards") > 0) " · " + cardCount(n("cards")) else "") + (if (n("notes") > 0) " · " + noteCount(n("notes")) else "")) // i18n-ignore: its parts go through tr()
+                    // What the import leaves out (as on the web and the iPhone).
+                    pv["warnings"]?.jsonArray.orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }.forEach { w ->
+                        Text(w, style = MaterialTheme.typography.bodySmall, color = p.warn)
+                    }
                     Text(tr("Into vault"), style = MaterialTheme.typography.labelMedium, color = p.inkFaint)
                     web?.vaults.orEmpty().forEach { v ->
                         Row(Modifier.fillMaxWidth().clickable { into = v.slug }, verticalAlignment = Alignment.CenterVertically) {
