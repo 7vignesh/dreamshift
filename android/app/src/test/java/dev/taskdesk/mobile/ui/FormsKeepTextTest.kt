@@ -109,7 +109,7 @@ class FormsKeepTextTest {
     fun aNewProjectKeepsItsNameOverARecreation() {
         val turn = StateRestorationTester(compose)
         turn.setContent {
-            NewTaskScreen(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), {}, false, null, false, false, null, onBack = {}, onDictate = { _, _ -> }, onStart = {},
+            NewTaskScreen(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), {}, false, null, false, false, null, onBack = { _, _ -> }, onDictate = { _, _ -> }, onStart = {},
                 onCreateProject = { _, _, _, _, _ -> null })
         }
         compose.onNodeWithText("No project").performClick()
