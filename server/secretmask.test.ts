@@ -17,3 +17,30 @@ test('a stderr tail hides the same keys as a handover transcript', () => {
   t.add(`Error: invalid token ${['xoxp', '99-zz'].join('-')}\n`);
   assert.equal(t.text(), 'Error: invalid token [hidden]');
 });
+
+test('one mask: passwords in flags, pairs and URLs are hidden in a transcript too, the names stay', () => {
+  const pw = ['hunter', '2xyz'].join('');
+  assert.equal(scrubSecrets(`mysql -u app -p${pw} db`), 'mysql -u app -p[hidden] db');
+  assert.equal(scrubSecrets(`deploy --admin-password ${pw} --max-tokens 4096`), 'deploy --admin-password [hidden] --max-tokens 4096');
+  assert.equal(scrubSecrets(`{"password": "${pw}", "user": "ann"}`), '{"password": "[hidden]", "user": "ann"}');
+  assert.equal(scrubSecrets(`git clone https://ann:${pw}@git.example.com/r.git`), 'git clone https://ann:[hidden]@git.example.com/r.git');
+  assert.equal(scrubSecrets(`gh secret set NPM_TOKEN --body ${pw}`), 'gh secret set NPM_TOKEN --body [hidden]');
+});
+
+test('ordinary chat text and commit ids stay as they are', () => {
+  const text = 'Merged 81e669d14a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d, tests pass: 12 of 12, see server/runner.ts:120.';
+  assert.equal(scrubSecrets(text), text);
+});
+
+test('a bug report masks the same keys, with its own label', async () => {
+  const { mask } = await import('./bugreport.ts');
+  const key = ['ghp', 'Q'.repeat(36)].join('_');
+  assert.equal(mask(`push failed with ${key}`, []), 'push failed with [secret]');
+});
+
+test('a long text without secrets is masked in linear time', () => {
+  const long = `${'a'.repeat(200_000)} ${'b1'.repeat(50_000)} https://example.com/x`;
+  const t = performance.now();
+  assert.equal(scrubSecrets(long), long);
+  assert.ok(performance.now() - t < 500, `took ${Math.round(performance.now() - t)} ms`);
+});

@@ -22,6 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { uploadMayGo } from './routes/media.ts';
 import { readSafe } from './safefile.ts';
+import { maskSecrets } from './secretmask.ts';
 import { DATA_DIR, addEvent, getEvents, getTask, patchEvent, type ChatEvent, type Task } from './store.ts';
 import { isThinking } from '../web/toolitem.ts';
 import { getSettings, saveSettings } from './settings.ts';
@@ -96,33 +97,6 @@ const IPV6 = /(?<![A-Za-z0-9:.])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\w:])|(?<!
  *  seen from Windows (\\wsl.localhost\<distro>\home\<name>, \\wsl$\…): the drive or share goes too, so only ~ is left.
  *  A name may have spaces (a local account made with a full name, "Alice Smith") when a folder follows it. */
 const WINDOWS_HOME = /\b[A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+(?:[^\\/\s'"]+(?: [^\\/\s'":]+){1,3}(?=[\\/])|[^\\/\s'"]+)|\\{2,}wsl(?:\.localhost|\$)\\+[^\\\s'"]+\\+home\\+[^\\\s'"]+/gi;
-const URL_PASSWORD = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:\s/@"']*:)(?!\[secret\])([^\s/@"']+)@/g;
-const AUTH_SCHEME = /\b((?:[Bb]earer|Basic)\s+)(?!\[secret\])([^\s"',;]{8,})/g;
-// A quoted value, here and below, ends at the quote it began with, backslashes included: \"…\" is JSON in JSON. A line
-// that was cut may have none. A name that ends in _PWD / -PWD (MYSQL_PWD) is a password; a plain PWD or OLDPWD is the
-// shell's folder.
-const KEY_VALUE = /\b([A-Za-z0-9_-]*?(?:api[_-]?key|secret[_-]?(?:access[_-]?)?key|private[_-]?key|passphrase|token|secret|password|passwd|pass|[_-]pwd|authorization|cookie|session)(?:\\*["'])?\s*[:=]\s*(?:[^\s\w"',;]*(?:Bearer|Basic|Token|Digest|ApiKey|Api-Key|Negotiate|NTLM)\s+)?)(?:(\\*["'])(?!\2).+?(?:(?<!\\)\2|$)|(?!\\+["'])[^\s"',;]{6,})/gim;
-// A secret flag with a space before its value, as command lines write it ("--password hunter2"; the `=` form is
-// KEY_VALUE's). The flag's name ends in the secret word ("--admin-password", "--github-token"), so "--max-tokens 4096"
-// and "--token-count 5" stay; a next flag is no value. keytool writes one dash ("-storepass", "-srckeypass").
-const SECRET_FLAG = /(?<![\w-])(--(?:[a-z0-9]+-)*(?:password|passwd|passphrase|(?:secret|private)-?key|secret|token|api-?key|apikey)(?![\w-])\s+|-(?:src|dest)?(?:store|key)pass\s+)(?:(\\*["'])(?!\2).+?(?:(?<!\\)\2|$)|(?!\[secret\]|-|\\+["'])[^\s"',;]+)/gim;
-// "gh secret set NAME --body X" (or -b X, --body=X): the secret's value.
-const GH_SECRET = /(\bgh\s+secret\s+set\b[^\r\n]*?\s(?:--body|-b)(?:\s+|=))(?:(\\*["'])(?!\2).+?(?:(?<!\\)\2|$)|(?!\[secret\]|-|\\+["'])[^\s"',;]+)/gm;
-// A .netrc entry, on one line or several: "machine host login name password X" (also "default …").
-const NETRC = /(\b(?:machine\s+\S+|default)(?:\s+(?:login|account|port)\s+\S+)*\s+password\s+)(?!\[secret\])(\S+)/g;
-// curl's "-u name:password" / "--user name:password": the password part. Only after curl: "docker run -u 1000:1000" is ids.
-const CURL_USER = /(\bcurl\b[^\r\n]*?\s(?:-u\s*|--user[\s=]+)(?:\\*["'])?[^\s:"']*:)(?!\[secret\])([^\s"']+)/g;
-// A password flag of a command line that has no long name with the secret word, only inside that command (up to ; & |
-// or the line's end): the MySQL tools' -p written onto the flag ("mysql -u app -pX"; "-p" alone asks for it, "-P 3306"
-// is the port), sshpass -p, docker/podman login -p and redis-cli -a / --pass. "ssh -p 22", "mkdir -p" and
-// "docker run -p 8080:80" stay.
-const CLI_PASS_BEFORE = [
-  String.raw`\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mysqlshow|mysqlcheck|mysqlpump|mariadb(?:-dump|-admin|-import|-show|-check)?)(?![\w-])[^\r\n;&|]*?\s-p(?=\S)`,
-  String.raw`\bsshpass(?:\s+-(?:[fdP]\s*\S+|[ehvV]))*\s+-p\s*`,
-  String.raw`\b(?:docker|podman|nerdctl)\s+login\b[^\r\n;&|]*?\s-p\s*`,
-  String.raw`\bredis-cli\b[^\r\n;&|]*?\s(?:-a|--pass)\s+`,
-].join('|');
-const CLI_PASS = new RegExp(String.raw`((?:${CLI_PASS_BEFORE}))(?:(\\*["'])(?!\2).+?(?:(?<!\\)\2|$)|(?!\[secret\]|-)[^\s"';&|]+)`, 'g');
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The words this install knows that would name someone or something: people, Linux users, homes, hosts. */
@@ -153,9 +127,6 @@ export function knownWords(): string[] {
   return [...words].sort((a, b) => b.length - a.length);
 }
 
-/** A masked value keeps its quotes. */
-const quoted = (_: string, before: string, quote = '') => `${before}${quote}[secret]${quote}`;
-
 /** A text as it may leave: secrets, emails, phone numbers, IPs, old *.ts.net host names and the known words replaced. */
 export function mask(text: string, known: string[] = knownWords()): string {
   let t = text;
@@ -163,17 +134,7 @@ export function mask(text: string, known: string[] = knownWords()): string {
     const label = w.includes('/') ? '~' : w.includes('@') ? '[email]' : '[name]';
     t = t.replace(new RegExp(w.includes('/') ? escape(w) : `(?<![A-Za-z0-9])${escape(w)}(?![A-Za-z0-9])`, 'gi'), label);
   }
-  return t
-    .replace(WINDOWS_HOME, '~')
-    .replace(/\/(?:home|Users)\/[^/\s'"]+/g, '~')
-    .replace(URL_PASSWORD, '$1[secret]@')
-    .replace(SECRET_FLAG, quoted)
-    .replace(GH_SECRET, quoted)
-    .replace(NETRC, '$1[secret]')
-    .replace(CURL_USER, '$1[secret]')
-    .replace(CLI_PASS, quoted)
-    .replace(KEY_VALUE, quoted)
-    .replace(AUTH_SCHEME, '$1[secret]')
+  return maskSecrets(t.replace(WINDOWS_HOME, '~').replace(/\/(?:home|Users)\/[^/\s'"]+/g, '~'), '[secret]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
     .replace(/\b[\w-]+(?:\.[\w-]+)*\.ts\.net\b/gi, '[host].ts.net')
     .replace(TOKEN_RUN, replaceToken)

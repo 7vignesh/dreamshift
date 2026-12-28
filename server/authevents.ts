@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './store.ts';
 import { clip } from '../web/imagerefs.ts';
+import { maskSecrets } from './secretmask.ts';
 
 export type AuthProviderKind = 'claude' | 'codex' | 'antigravity' | 'acp';
 
@@ -64,16 +65,12 @@ function prune(now: number) {
   }
 }
 
-/** Cuts anything that could be a credential out of a text before it is logged. */
+/** Cuts anything that could be a credential out of a text before it is logged: the one mask (secretmask.ts), an OAuth
+ *  code, and long opaque runs. */
 export function redactAuthText(text: string): string {
-  const redacted = text
-    .replace(/sk-ant-[A-Za-z0-9_-]+/g, 'sk-ant-…')
-    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, '<jwt>')
-    .replace(/\b(ya29|1\/\/)[A-Za-z0-9._-]{10,}/g, '<google-token>')
-    .replace(/\bAIza[0-9A-Za-z_-]{30,}/g, '<google-key>')
-    .replace(/\b(gh[pousr]_|github_pat_|xox[abprs]-|sk-)[A-Za-z0-9_-]{16,}/g, '$1…')
-    .replace(/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi, '$1 …')
-    .replace(/\b(access_token|refresh_token|id_token|api[_-]?key|client_secret|secret|password|code|token)(\\?["']?\s*[=:]\s*\\?["']?)[^\s"'\\&,}]{8,}/gi, '$1$2…')
+  const redacted = maskSecrets(text, '…')
+    // An OAuth code is no secret by its name elsewhere; in a sign-in log it is.
+    .replace(/\b(code)(\\?["']?\s*[=:]\s*\\?["']?)[^\s"'\\&,}]{8,}/gi, '$1$2…')
     .replace(/(?=[A-Za-z0-9_\-+/=]*\d)(?=[A-Za-z0-9_\-+/=]*[A-Za-z])[A-Za-z0-9_\-+/=]{32,}/g, '…')
     .replace(/[A-Za-z0-9_\-+/=]{48,}/g, '…');
   return clip(redacted, MAX_TEXT);
