@@ -169,7 +169,7 @@ export type Task = {
    *  `judgeStop`). If the service restarts while this is set and recent, `recover()` runs that check again instead of
    *  leaving the chat waiting. Cleared once the check finishes, or when a turn starts or the task leaves Working. */
   judgingStop?: number | null;
-  /** Dreamshift's notes for the agent's next turn (streams.ts: a part was split off while it was idle). */
+  /** Dreamshift's notes for the agent (overlap.ts `tell`): taken at its next step while it works, else with its next turn. */
   notes?: string[];
   /** Messages no session read: a turn found no usable Claude account (all at their limit), so none started. The next
    *  turn (the one after the limit) hands them to the agent first (runner.ts runTurn). `evIds`: their chat events. */

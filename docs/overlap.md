@@ -55,7 +55,8 @@ Both signals share this history, so a title match followed by a file edit sends 
   as reference material. Another agent's note cannot grant permission to act for the person.
 
 Claude Code receives pending notes after its next tool call. Engines using Dreamshift over HTTP MCP
-get them with the next Dreamshift tool result. Undelivered notes wait for the next turn.
+get them with the next Dreamshift tool result. Undelivered notes wait for the next turn. A note is saved with
+the chat at once (`Task.notes`), so a service restart never loses it.
 A note never wakes an idle agent.
 
 ## Cost and limits

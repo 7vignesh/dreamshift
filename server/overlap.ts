@@ -11,8 +11,8 @@
 //   (`read_chat`) and tell it which part they take (`tell_chat`). Two chats of one person on one branch are a merge
 //   card instead (streams.ts).
 //
-// A note reaches a working Claude Code agent at its next tool call (a PostToolUse hook, `takePending`), else with its
-// next turn (`Task.notes`). Nothing wakes an idle agent. TASKDESK_OVERLAP=off turns all of it off.
+// A note reaches a working Claude Code agent at its next tool call (a PostToolUse hook, `takeNotes`), else with its
+// next turn; either way it waits in the saved `Task.notes`. Nothing wakes an idle agent. TASKDESK_OVERLAP=off turns all of it off.
 import fs from 'node:fs';
 import path from 'node:path';
 import { activity, refOf } from './activity.ts';
@@ -381,31 +381,19 @@ export function reachableFrom(taskId: string, now = Date.now()): Task[] {
   return [...peersOf(taskId, now), ...ownChatsOf(taskId)].filter((t) => !seen.has(t.id) && !!seen.add(t.id));
 }
 
-// Notes waiting for their agent's next step (a working Claude Code session reads them in its PostToolUse hook).
-const pending = new Map<string, string[]>();
-
-/** Gives an agent a note: at its next tool call while it works, else with its next turn. Never wakes it. */
+/** Gives an agent a note: at its next tool call while it works, else with its next turn. Never wakes it. The note goes
+ *  into the task's saved notes at once, so a service restart does not lose it (#6147). */
 export function tell(taskId: string, text: string) {
   const t = getTask(taskId);
-  if (!t) return;
-  if (t.busy) pending.set(taskId, [...(pending.get(taskId) ?? []), text]);
-  else updateTask(taskId, { notes: [...(t.notes ?? []), text] });
+  if (t) updateTask(taskId, { notes: [...(t.notes ?? []), text] });
 }
 
-/** The notes waiting for a working agent (the hook), taken. */
-export function takePending(taskId: string): string {
-  const n = pending.get(taskId);
-  pending.delete(taskId);
-  return n?.join('\n\n') ?? '';
-}
-
-/** At the end of a turn: what its agent did not read yet waits for the next turn. */
-export function flushPending(taskId: string) {
-  const n = pending.get(taskId);
-  if (!n?.length) return;
-  pending.delete(taskId);
-  const t = getTask(taskId);
-  if (t) updateTask(taskId, { notes: [...(t.notes ?? []), ...n] });
+/** The notes waiting for a working agent (its PostToolUse hook), taken. What it does not take goes with its next turn. */
+export function takeNotes(taskId: string): string {
+  const n = getTask(taskId)?.notes;
+  if (!n?.length) return '';
+  updateTask(taskId, { notes: [] });
+  return n.join('\n\n');
 }
 
 // ---- What was told and which peers were named (data/overlap.json) ----
@@ -559,7 +547,6 @@ export function startOverlap() {
 /** For tests: forget what is in memory (the file stays). */
 export function resetOverlap() {
   state = null;
-  pending.clear();
   toldNotes.clear();
   heard.clear();
 }

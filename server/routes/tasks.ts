@@ -53,7 +53,7 @@ import type { ChatEvent as WebChatEvent } from '../../web/api.ts';
 import { purgeBox, purgeTaskTmp, runAs, stopRunAs, tmpKeyForTask, unitForTask, wrapperHasTaskTmp } from '../runas.ts';
 import { boxFor, incognitoAvailable, incognitoEngineProblem, INCOGNITO_ONLY_HERE } from '../incognito.ts';
 import { keepSeparate, keepTogether, mergeMessage, proposeMacMove } from '../streams.ts';
-import { linkPeers } from '../overlap.ts';
+import { linkPeers, tell } from '../overlap.ts';
 import { MAC_PLACE, macAgentProblem } from '../macplace.ts';
 import { AUTO_FOLDER, aboutFolder, defaultFolderOf, facts, makeRepo, mergeFolderCandidates, projectsRoot, promptFolders, readChoice, rules, within, type Candidate, type FolderChoice } from '../folderpick.ts';
 import os from 'node:os';
@@ -624,17 +624,16 @@ function proposeLevel(task: Task, bot: Pick<Bot, 'name' | 'face' | 'level'>, lev
 /**
  * The person's pick on an agent's GitHub card (`offerDraft`): Send starts the task that posts exactly the approved text
  * (with the person's note), Not now drops it. Only the task's owner decides, never an agent: Send posts in public in
- * their name. The agent learns it from a note on its next turn (the pick itself reaches it as the card's answer).
+ * their name. The agent learns it from a note at its next step (the pick itself reaches it as the card's answer).
  */
 const posting = new Set<string>();
 
 export async function answerDraft(ctx: Ctx, task: Task, card: AskEv, post: 'github' | 'email' | false, note: string): Promise<{ status: number; body: unknown }> {
   if (byAgent(ctx) || (isMultiplayer() && (task.owner ?? null) !== ctx.person)) return { status: 403, body: { error: 'Only the owner of this chat approves what goes to the Dreamshift team.' } };
   const s = getStored(card.report!);
-  const notes = getTask(task.id)?.notes ?? [];
   if (!post) {
     if (s && s.status === 'offered') saveStored({ ...s, status: 'declined' });
-    updateTask(task.id, { notes: [...notes, `${ownerName(task)} chose Not now on your GitHub card: nothing was posted. Do not put it up again unless they ask.`] });
+    tell(task.id, `${ownerName(task)} chose Not now on your GitHub card: nothing was posted. Do not put it up again unless they ask.`);
     return { status: 200, body: { ok: true } };
   }
   if (!s?.draft) return { status: 410, body: { error: 'This text is gone (older than 7 days). Ask the agent to put it up again.' } };
@@ -646,14 +645,14 @@ export async function answerDraft(ctx: Ctx, task: Task, card: AskEv, post: 'gith
     const text = [`${s.draft.title}\n\n${s.draft.body}`, mask(note.trim())].filter(Boolean).join('\n\n');
     const sent = await sendReport({ person: s.person, offerId: s.id, kind: s.report.kind, text, task: null, include: { system: true, errors: false, steps: false, screenshot: false } });
     activity(task.id, 'report', sent.status === 'sent' ? `Sent to ${SUPPORT_EMAIL}` : `Kept: Dreamshift sends it to ${SUPPORT_EMAIL} when the team's server answers`);
-    updateTask(task.id, { notes: [...notes, `${ownerName(task)} sent your card's text by email to ${SUPPORT_EMAIL} (${sent.status === 'sent' ? 'sent' : 'kept, Dreamshift retries hourly'}). Nothing goes to GitHub; do not post it yourself.`] });
+    tell(task.id, `${ownerName(task)} sent your card's text by email to ${SUPPORT_EMAIL} (${sent.status === 'sent' ? 'sent' : 'kept, Dreamshift retries hourly'}). Nothing goes to GitHub; do not post it yourself.`);
     return { status: 200, body: { ok: true, report: { id: sent.id, status: sent.status } } };
   }
   // The note is the person's own text, but it goes into a public issue: masked like the draft.
   const g = await startGithubReport(ctx, s.report, task, s.id, mask(note));
   if ('error' in g) return { status: g.status, body: { error: g.error } };
   activity(task.id, 'report', 'Taken to GitHub', { ref: refOf(g.task) });
-  updateTask(task.id, { notes: [...(getTask(task.id)?.notes ?? notes), `${ownerName(task)} approved your GitHub card with Send. Dreamshift started the chat ${g.task} that posts exactly that text${note ? ' with their note' : ''} on GitHub; do not post it yourself.`] });
+  tell(task.id, `${ownerName(task)} approved your GitHub card with Send. Dreamshift started the chat ${g.task} that posts exactly that text${note ? ' with their note' : ''} on GitHub; do not post it yourself.`);
   return { status: 200, body: { ok: true, newTaskId: g.task } };
 }
 
@@ -979,7 +978,7 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   // The agent hears it at once while it works, else with the next message.
   const note = `[Dreamshift: the person split “${p.title}” off into its own chat (${next.id}). Leave that part to it; go on with the rest.]`;
   if (isRunning(task.id)) void send(task.id, note, 'continue', 'system');
-  else updateTask(task.id, { notes: [...(task.notes ?? []), note] });
+  else tell(task.id, note);
   return { status: 200, body: { ok: true, newTaskId: next.id } };
 }
 

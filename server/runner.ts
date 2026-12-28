@@ -163,7 +163,7 @@ import { approvedNote, checkApprovals, POLL_MS, type ApprovalDeps } from './appr
 import { resolveClaude } from './claudebin.ts';
 import { Wakeups, limitWaitUntil, stateFile, triesOf, withTries, withWake, withoutWakes, type Due, type Ladder, type Wake, type WakeReason } from './wakeups.ts';
 import { heavyEngineEnv, heavyHooks, heavyInput, heavyOn, heavyPoll } from './heavy.ts';
-import { flushPending, startNoteFor, takePending, topicNoteFor } from './overlap.ts';
+import { startNoteFor, takeNotes, topicNoteFor } from './overlap.ts';
 
 /** Where a task goes after a turn that answered the person's question (stateBefore). */
 type AnswerState = ReturnType<typeof stateBefore>;
@@ -1617,10 +1617,12 @@ export function sessionHooks(task: Task, fresh: boolean, here: boolean): Options
   return { ...(chat ?? {}), ...(steps ? { UserPromptSubmit: steps, PostToolUse: overlapHooks(task.id) } : {}), ...(pre.length ? { PreToolUse: pre } : {}) };
 }
 
-/** A note waiting for a working agent (overlap.ts `tell`) after its next tool call. */
+/** A note waiting for a working agent (overlap.ts `tell`) after its next tool call. A subagent's tool call (`agent_id`)
+ *  leaves it for the main agent. */
 function overlapHooks(taskId: string): NonNullable<Options['hooks']>['PostToolUse'] {
-  return [{ hooks: [async () => {
-    const note = takePending(taskId);
+  return [{ hooks: [async (input) => {
+    if ((input as { agent_id?: string }).agent_id) return {};
+    const note = takeNotes(taskId);
     return note ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: note } } : {};
   }] }];
 }
@@ -2314,7 +2316,7 @@ async function runTurn(task0: Task, text: string, mode: Mode, by: UserBy, askId?
   const command = !!run.commandOnly;
   const answers = (fromPerson || (by === 'system' && !!askId)) && !redelivered && !explain && !command;
   const note = answers ? markAnswered(task.id, askId, who, by === 'person' ? ownText(task.id, evIds, text) : null, evIds[0]) : '';
-  // Notes Dreamshift kept for this turn (a part split off while the agent was idle).
+  // Notes Dreamshift kept for this turn (overlap.ts `tell`: what the agent did not take at a step of its last turn).
   const kept = command ? [] : getTask(task.id)?.notes ?? [];
   if (kept.length) updateTask(task.id, { notes: [] });
   // A system message (a scheduled run, a reminder) answers no card: the agent hears which card still waits.
@@ -2855,8 +2857,6 @@ async function driveTurn(task: Task, run: Run, provider: Provider, go: () => Pro
     // Only this turn's own entry: a newer turn of the task (started while this one ended) keeps its own.
     if (running.get(task.id) === run) {
       running.delete(task.id);
-      // Overlap notes its agent did not read in this turn (no tool call came after them) go with the next one.
-      flushPending(task.id);
     }
     run.stopCount = stopCount.get(task.id) ?? 0;
     clearTimeout(run.idleTimer);
@@ -5696,7 +5696,7 @@ export async function handleMcp(taskId: string, msg: { jsonrpc?: string; id?: st
       try {
         const result = await t.handler(parsed.data);
         // Engines using HTTP MCP can coordinate during a turn as well. Keep structured results intact.
-        const note = takePending(taskId);
+        const note = takeNotes(taskId);
         return reply(note ? { ...result, content: [...result.content, { type: 'text', text: note }] } : result);
       } catch (e) {
         return reply({ content: [{ type: 'text', text: (e as Error).message }], isError: true });

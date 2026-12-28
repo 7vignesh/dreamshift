@@ -143,11 +143,11 @@ test('two people change the same file on their own branches: both agents hear it
   edit(a.id, path.join(annTree, 'server/vault.ts'));
   edit(b.id, path.join(bobTree, 'server/vault.ts'));
   assert.equal(o.checkOverlaps(), 1);
-  // Ann's agent works: the note waits for its next tool call (the hook); Bob's is idle: it waits in his chat's notes.
-  const forAnn = o.takePending(a.id);
+  // Both notes wait in the chats' saved notes: Ann's working agent takes hers at its next tool call (the hook), Bob's with his next turn.
+  const forAnn = o.takeNotes(a.id);
   assert.match(posix(forAnn), new RegExp(`The chat ${b.id} “Vault token cleanup” \\(Bob's chat\\) also changed server/vault.ts in repo`));
   assert.match(forAnn, /read_chat with taskId/);
-  assert.equal(o.takePending(a.id), '', 'taken once');
+  assert.equal(o.takeNotes(a.id), '', 'taken once');
   assert.match(posix(store.getTask(b.id)?.notes?.[0] ?? ''), new RegExp(`The chat ${a.id} “Login crash fix” \\(Ann's chat\\) also changed server/vault.ts`));
   assert.equal(rows(a.id).length, 1);
   assert.match(posix(rows(a.id)[0].text), /^Changes the same files \(server\/vault.ts\) as$/);
@@ -158,15 +158,16 @@ test('two people change the same file on their own branches: both agents hear it
   assert.equal(o.checkOverlaps(Date.now() + 3600_000), 0);
 });
 
-test('a note the working agent did not read goes with its next turn (flushPending)', () => {
+test('a note to a working agent is saved at once: a service restart keeps it for its next step (#6147)', () => {
   archiveAll();
   o.resetOverlap();
   const a = chat('Busy one', 'ann');
   store.updateTask(a.id, { status: 'working', busy: true });
   o.tell(a.id, 'note one');
-  o.flushPending(a.id);
+  o.resetOverlap(); // the service restarts: nothing in overlap.ts's memory is left
   assert.deepEqual(store.getTask(a.id)?.notes, ['note one']);
-  assert.equal(o.takePending(a.id), '');
+  assert.equal(o.takeNotes(a.id), 'note one');
+  assert.deepEqual(store.getTask(a.id)?.notes, []);
 });
 
 test('one person on one branch is a merge card (streams.ts), no overlap note', () => {
@@ -189,7 +190,7 @@ test('similar titles started about the same time: both told once, also across pe
   store.updateTask(c.id, { incognito: true, status: 'working', busy: true });
   store.updateTask(a.id, { status: 'working', busy: true });
   assert.equal(o.checkOverlaps(), 1);
-  assert.match(o.takePending(a.id), new RegExp(`maybe the same work.[\\s\\S]*The chat ${b.id}`));
+  assert.match(o.takeNotes(a.id), new RegExp(`maybe the same work.[\\s\\S]*The chat ${b.id}`));
   assert.match(store.getTask(b.id)?.notes?.[0] ?? '', new RegExp(`maybe the same work.[\\s\\S]*The chat ${a.id}`));
   assert.equal(rows(a.id)[0].text, 'Looks like the same work as');
   assert.equal(o.checkOverlaps(), 0);
