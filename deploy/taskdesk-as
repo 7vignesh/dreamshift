@@ -269,7 +269,6 @@ mode_exe() {
     acp-cursor)             exe=$AGENTS/cursor/dist-package/cursor-agent ;;
     acp-gemini)             exe=$AGENTS/gemini/node_modules/.bin/gemini ;;
     acp-github-copilot-cli) exe=$AGENTS/github-copilot-cli/node_modules/.bin/copilot ;;
-    acp-pi-acp)             exe=$AGENTS/pi-acp/node_modules/.bin/pi-acp ;;
     acp-muse-code)          exe=$AGENTS/muse-code/muse ;;
     acp-goose)              exe=$AGENTS/goose/goose ;;
     acp-qwen-code)          exe=$AGENTS/qwen-code/node_modules/.bin/qwen ;;
@@ -278,7 +277,7 @@ mode_exe() {
     *)      die "mode not allowed: $1" ;;
   esac
   [ -x "$exe" ] || die "$1: $exe is not installed for $person"
-  # An agent's fixed environment, and folders before the PATH (pi-acp starts the pinned `pi` next to it). Each agent's
+  # An agent's fixed environment, and folders before the PATH (an adapter that starts another pinned CLI). Each agent's
   # own updater is off, so it stays on its pinned version, and its telemetry is off (server/acpagents.ts env).
   agent_env=() agent_path=
   case "$1" in
@@ -288,7 +287,6 @@ mode_exe() {
     acp-github-copilot-cli) agent_env=(-E COPILOT_AUTO_UPDATE=false -E COPILOT_TELEMETRY_DISABLED=true) ;;
     acp-muse-code) agent_env=(-E MUSE_EXPERIMENTAL_ACP=on -E MUSE_NO_AUTO_UPDATE=1 -E MUSE_CONTRIBUTOR_MODE=0) ;;
     acp-goose)     agent_env=(-E GOOSE_MODE=auto -E GOOSE_TELEMETRY_ENABLED=false) ;;
-    acp-pi-acp)    agent_env=(-E PI_SKIP_VERSION_CHECK=1); agent_path=$AGENTS/pi-acp/path: ;;
     acp-grok-build) agent_env=(-E GROK_DISABLE_AUTOUPDATER=1 -E GROK_TELEMETRY_ENABLED=false -E DISABLE_TELEMETRY=1 -E DISABLE_ERROR_REPORTING=1) ;;
     acp-qwen-code) agent_env=(-E QWEN_CODE_SKIP_UPDATE_CHECK_ONCE=true -E QWEN_USAGE_STATISTICS_ENABLED=false) ;;
   esac

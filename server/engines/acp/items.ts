@@ -1,5 +1,5 @@
 // Pure ACP event mapper: maps Agent Client Protocol `session/update` notifications from every ACP agent in
-// server/acpagents.ts (Kiro, OpenCode, Cursor, Gemini CLI, Copilot, Grok Build, Pi, goose, Qwen Code, …) and Google
+// server/acpagents.ts (Kiro, OpenCode, Cursor, Gemini CLI, Copilot, Grok Build, goose, Qwen Code, …) and Google
 // Antigravity (`agy`) into ChatItem updates keyed by stable native ids. Reuses `toolEvent` from server/antigravity.ts.
 import type { ChatItem, ItemStatus } from '../../../shared/contracts/chatitem.gen.ts';
 import { engineStatus, toItem } from '../../../shared/items/chatitem.ts';
@@ -124,7 +124,6 @@ export const acpAdapter: EngineAdapter<AcpNativeEvent> = {
           }
 
           case 'agent_message_chunk': {
-            if ((raw._meta as { piAcp?: { notify?: unknown } } | undefined)?.piAcp?.notify) return out;
             const c = raw.content as { type?: string; text?: string } | undefined;
             if (c?.type !== 'text' || !c.text) return out;
             if (!message) message = { id: nextId('msg'), text: '', startedAt: now() };

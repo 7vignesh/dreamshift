@@ -32,7 +32,6 @@ const UPDATE_SWITCHES: Record<string, Record<string, string> | null> = {
   gemini: { GEMINI_CLI_SYSTEM_DEFAULTS_PATH: `${AGENTS_ROOT}/gemini/system-defaults.json` },
   'github-copilot-cli': { COPILOT_AUTO_UPDATE: 'false' },
   'grok-build': { GROK_DISABLE_AUTOUPDATER: '1' },
-  'pi-acp': { PI_SKIP_VERSION_CHECK: '1' },
   'muse-code': { MUSE_NO_AUTO_UPDATE: '1' },
   // Only `goose update` by hand.
   goose: null,
@@ -203,8 +202,8 @@ test('the acp engine: runs as the owner on a shared server, on other places and 
 });
 
 test('agentEnv: fixed env and PATH folders first', () => {
-  const pi = agentSpec('pi-acp')!;
-  assert.deepEqual(agentEnv(pi, '/usr/bin'), { PI_SKIP_VERSION_CHECK: '1', PATH: `${AGENTS_ROOT}/pi-acp/path:/usr/bin` });
+  const adapter = { ...agentSpec('cursor')!, env: { X_NO_UPDATE: '1' }, path: [`${AGENTS_ROOT}/x/path`] };
+  assert.deepEqual(agentEnv(adapter, '/usr/bin'), { X_NO_UPDATE: '1', PATH: `${AGENTS_ROOT}/x/path:/usr/bin` });
   assert.deepEqual(agentEnv(agentSpec('cursor')!, '/usr/bin'), {});
 });
 
@@ -447,25 +446,25 @@ test('acpSpawn puts the CLI folder first on PATH when a companion node sits besi
   fs.mkdirSync(nvmDir);
   fs.writeFileSync(path.join(brokenDir, 'node'), '#!/bin/sh\necho "broken node" >&2\nexit 134\n', { mode: 0o755 });
   fs.symlinkSync(process.execPath, path.join(nvmDir, 'node'));
-  const bin = path.join(nvmDir, 'pi-acp');
+  const bin = path.join(nvmDir, 'gemini');
   fs.writeFileSync(bin, FAKE, { mode: 0o755 });
 
-  const was = { PATH: process.env.PATH, BIN: process.env.TASKDESK_ACP_PI_ACP_BIN, DATA: process.env.TASKDESK_DATA };
+  const was = { PATH: process.env.PATH, BIN: process.env.TASKDESK_ACP_GEMINI_BIN, DATA: process.env.TASKDESK_DATA };
   try {
     process.env.PATH = `${brokenDir}:${nvmDir}:/usr/bin:/bin`;
-    process.env.TASKDESK_ACP_PI_ACP_BIN = bin;
+    process.env.TASKDESK_ACP_GEMINI_BIN = bin;
     process.env.TASKDESK_DATA = dir;
     const { probe, forgetProbe } = await import('./acpprobe.ts');
-    const spec = agentSpec('pi-acp')!;
-    forgetProbe('pi-acp');
+    const spec = agentSpec('gemini')!;
+    forgetProbe('gemini');
     const r = await probe(spec, null, 10_000);
     assert.equal(r.ok, true, r.error);
     assert.deepEqual(r.models.map((m) => m.id), ['auto', 'claude-sonnet-5.5']);
-    forgetProbe('pi-acp');
+    forgetProbe('gemini');
   } finally {
     process.env.PATH = was.PATH;
-    if (was.BIN === undefined) delete process.env.TASKDESK_ACP_PI_ACP_BIN;
-    else process.env.TASKDESK_ACP_PI_ACP_BIN = was.BIN;
+    if (was.BIN === undefined) delete process.env.TASKDESK_ACP_GEMINI_BIN;
+    else process.env.TASKDESK_ACP_GEMINI_BIN = was.BIN;
     if (was.DATA === undefined) delete process.env.TASKDESK_DATA;
     else process.env.TASKDESK_DATA = was.DATA;
     fs.rmSync(dir, { recursive: true, force: true });

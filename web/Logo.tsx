@@ -23,8 +23,6 @@ const PATHS: Record<string, ReactNode> = {
   gemini: <><path d="M3 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /><path d="M11 19h5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /><path d="M18 2c0 2.2-1.8 4-4 4 2.2 0 4 1.8 4 4 0-2.2 1.8-4 4-4-2.2 0-4-1.8-4-4z"></path></>,
   // GitHub Copilot: the goggles face.
   'github-copilot-cli': <path d="M12 3c-2.4 0-4.4.7-5.6 2C4.7 5.2 3 6.6 3 9.2V12l-1 1.3v3.2c0 .5.3.9.7 1.1C5.3 19.1 8.5 21 12 21s6.7-1.9 9.3-3.4c.4-.2.7-.6.7-1.1v-3.2L21 12V9.2c0-2.6-1.7-4-3.4-4.2C16.4 3.7 14.4 3 12 3zM7.5 7c1.7 0 2.8.5 3 2.2.2 1.6-.6 3.3-2.6 3.3S5.2 11.6 5.4 9.6C5.5 7.9 6.3 7 7.5 7zm9 0c1.2 0 2 .9 2.1 2.6.2 2-.5 2.9-2.5 2.9s-2.8-1.7-2.6-3.3c.2-1.7 1.3-2.2 3-2.2zM9.5 15a1 1 0 011 1v1.5a1 1 0 01-2 0V16a1 1 0 011-1zm5 0a1 1 0 011 1v1.5a1 1 0 01-2 0V16a1 1 0 011-1z"></path>,
-  // Pi: the letter π.
-  'pi-acp': <path d="M3 6.5c0-1.4 1.1-2.5 2.5-2.5H21v3h-3.5v9.5c0 .8.5 1.3 1.2 1.3.4 0 .8-.1 1.3-.3v2.8c-.7.4-1.6.6-2.6.6-2 0-3.1-1.3-3.1-3.6V7h-4v6.3c0 3.3-1.1 5.7-3.3 6.9l-1.6-2.5c1.2-.8 1.7-2.2 1.7-4.4V7H6c-.6 0-1 .4-1 1v.5H3v-2z"></path>,
   // Muse Code: an open loop (infinity).
   'muse-code': <path d="M6.5 7.5C3.9 7.5 2 9.5 2 12s1.9 4.5 4.5 4.5c3.4 0 7.6-9 11-9 2.6 0 4.5 2 4.5 4.5s-1.9 4.5-4.5 4.5c-3.4 0-7.6-9-11-9z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />,
   // goose: a goose's head and long neck.

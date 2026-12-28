@@ -171,7 +171,7 @@ export const KINDS: Record<Kind, KindInfo> = {
     fixedUrl: true,
     keyOptional: true,
     models: [''],
-    hint: 'An agent that speaks the Agent Client Protocol (Kiro, OpenCode, Cursor, Gemini CLI, GitHub Copilot, Grok Build, Pi, goose, Qwen Code, …), signed in with its own account.',
+    hint: 'An agent that speaks the Agent Client Protocol (Kiro, OpenCode, Cursor, Gemini CLI, GitHub Copilot, Grok Build, goose, Qwen Code, …), signed in with its own account.',
   },
   ollama: { label: 'Ollama', engine: 'claude', baseUrl: 'http://127.0.0.1:11434', keyOptional: true, models: [], hint: 'Local models in Ollama (0.14 or newer). Runs on Claude Code, or on Dreamshift\'s own agent loop without it.' },
   lmstudio: { label: 'LM Studio', engine: 'claude', baseUrl: 'http://127.0.0.1:1234', keyOptional: true, models: [], hint: 'Local models in LM Studio (0.4.1 or newer, server on). Runs on Claude Code, or on Dreamshift\'s own agent loop without it.' },

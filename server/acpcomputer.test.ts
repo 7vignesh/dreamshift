@@ -340,6 +340,6 @@ test('after the turn, neither the leaked turn token nor the task token reaches t
 });
 
 test("an agent's own key and settings reach it on the computer, never what decides which programs run", () => {
-  for (const k of ['GEMINI_API_KEY', 'KIRO_API_KEY', 'GOOSE_MODE', 'PI_SKIP_VERSION_CHECK', 'MUSE_EXPERIMENTAL_ACP']) assert.equal(agent.agentEnvOk(k), true, k);
+  for (const k of ['GEMINI_API_KEY', 'KIRO_API_KEY', 'GOOSE_MODE', 'QWEN_CODE_SKIP_UPDATE_CHECK_ONCE', 'MUSE_EXPERIMENTAL_ACP']) assert.equal(agent.agentEnvOk(k), true, k);
   for (const k of ['PATH', 'HOME', 'SHELL', 'NODE_OPTIONS', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'BASH_ENV', 'CLAUDE_CONFIG_DIR', 'TASKDESK_DATA', 'lower_case']) assert.equal(agent.agentEnvOk(k), false, k);
 });

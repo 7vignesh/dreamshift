@@ -18,7 +18,7 @@ object TourModel {
     /** Who makes each ACP agent (web/vendors.ts `AGENT_VENDOR`); an unknown agent counts as open source. */
     val AGENT_VENDOR = mapOf(
         "kiro" to "amazon", "opencode" to "open", "cursor" to "cursor", "gemini" to "google", "github-copilot-cli" to "github", // i18n-ignore: ids
-        "pi-acp" to "open", "muse-code" to "meta", "goose" to "open", "qwen-code" to "alibaba", "grok-build" to "xai", "devin" to "cognition", // i18n-ignore: ids
+        "muse-code" to "meta", "goose" to "open", "qwen-code" to "alibaba", "grok-build" to "xai", "devin" to "cognition", // i18n-ignore: ids
     )
 
     /** The vendors in web/vendors.ts `VENDORS` order, with their labels (brand names; "Open source" is translated where shown). */

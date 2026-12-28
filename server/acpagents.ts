@@ -1,5 +1,5 @@
 // ACP agents: coding agents that speak the Agent Client Protocol (Kiro, OpenCode, Cursor, Gemini CLI, GitHub Copilot,
-// Grok Build, Pi, Muse, goose, Qwen Code, Devin, … from the public ACP registry), run by the generic `acp` engine (engines.ts, `acpTurn`
+// Grok Build, Muse, goose, Qwen Code, Devin, … from the public ACP registry), run by the generic `acp` engine (engines.ts, `acpTurn`
 // in runner.ts) through the same client as Google Antigravity (antigravity.ts `Acp`). One row of AGENTS per agent: what
 // to start, how to sign in, which session settings give it full access (Dreamshift never asks: every task runs without
 // approvals), its vendor for the lists. The ids are the registry's.
@@ -36,7 +36,7 @@ export type AcpAgentSpec = {
    *  with an updater of its own turns it off here, so it stays on the version pinned in deploy/acp-agents.json (#5800;
    *  acpagents.test.ts `UPDATE_SWITCHES`). */
   env?: Record<string, string>;
-  /** Folders before the PATH (an adapter that starts another CLI: pi-acp runs `pi`). The wrapper sets the same. */
+  /** Folders before the PATH (an adapter that starts another CLI). The wrapper sets the same. */
   path?: string[];
   /** Arguments of the sign-in, run in a terminal as the person. */
   login: string[];
@@ -222,26 +222,6 @@ export const AGENTS: AcpAgentSpec[] = [
     keyEnv: 'XAI_API_KEY',
     limitMark: 'none',
     authFiles: ['.grok/auth.json'],
-  },
-  {
-    id: 'pi-acp',
-    label: 'Pi',
-    vendor: 'open',
-    bin: 'pi-acp',
-    system: sys('pi-acp', 'node_modules/.bin/pi-acp'),
-    args: [],
-    // pi-acp starts `pi` itself; the pinned one sits next to it. No update check on every new session. pi-acp's own
-    // update notice (`npm view …` at each session/new) has no switch; it only reads the version, never installs.
-    env: { PI_SKIP_VERSION_CHECK: '1' },
-    // Only `pi` (install-acp-agent.sh makes this folder from the pin's pathBins), never all of node_modules/.bin.
-    path: [`${AGENTS_ROOT}/pi-acp/path`],
-    // pi-acp without arguments is the ACP server itself (a terminal would only wait): --terminal-login starts pi.
-    login: ['--terminal-login'],
-    hint: 'The Pi agent through its ACP adapter (start pi and type /login).',
-    short: 'Bring any model.',
-    docs: 'https://github.com/svkozak/pi-acp',
-    // pi-acp drops the error: the turn ends without a word of it.
-    limitMark: 'none',
   },
   {
     id: 'muse-code',

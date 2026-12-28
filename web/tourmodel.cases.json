@@ -78,13 +78,6 @@
         },
         {
           "kind": "acp",
-          "agent": "pi-acp",
-          "label": "Pi",
-          "installed": false,
-          "installable": true
-        },
-        {
-          "kind": "acp",
           "agent": "muse-code",
           "label": "Muse Code",
           "installed": false,
@@ -141,12 +134,11 @@
           "vendors": [],
           "ids": [
             "acp:goose",
-            "acp:opencode",
-            "acp:pi-acp"
+            "acp:opencode"
           ]
         }
       ],
-      "agentCount": 9
+      "agentCount": 8
     },
     {
       "name": "an installed agent shows even without a pin",

@@ -497,14 +497,8 @@ function acpEditStats(u: Record<string, unknown>, input: Record<string, unknown>
 }
 
 /** One tool call as a Dreamshift tool event; null for the taskdesk tools themselves (they show as their own cards). */
-/** pi-acp's start banner: "pi v1.8.0" and "---", its context and skills sections, or only its line "New version
- *  available: v1.10.0 (installed v1.8.0). Run: `npm i -g …`" (with quietStartup). */
-export function isPiPrelude(text: string): boolean {
-  return /^pi v\d+\.\d+\.\d+\S*\n---\n/.test(text) || /^New version available: v\d[^\n]* \(installed v\d[^\n]*\)\. Run: `npm i -g @earendil-works\/pi-coding-agent`\n?$/.test(text);
-}
-
 /** The note before the next message of a resumed ACP session whose last turn the person stopped. An agent keeps the
- *  stopped request in its session (Pi, OpenCode), and without it the next turn first ran that request again (#5785). */
+ *  stopped request in its session (OpenCode), and without it the next turn first ran that request again (#5785). */
 export const AFTER_STOP_NOTE = '(The person pressed Stop during your previous answer, so that request has ended. Do not go back to it unless the message below asks for it.)';
 
 /** Whether the turn before the current message(s) ended with the person's Stop: reading back from the end, past the
@@ -598,8 +592,6 @@ export class Updates {
   /** Each open tool call as all its updates so far: ACP sends only what changed (Grok Build: a status and the output
    *  without the command), so a later update must not wipe the name and input of the row. */
   private calls = new Map<string, Record<string, unknown>>();
-  /** Whether a text chunk of the answer came already (pi-acp's start banner comes only before it). */
-  private answered = false;
   /** Thinking chunks since the last other update, and when the first came. */
   private thought = '';
   private thoughtFrom = 0;
@@ -665,15 +657,8 @@ export class Updates {
         return;
       }
       case 'agent_message_chunk': {
-        // pi-acp tags extension notifications (`ctx.ui.notify`, extension errors) with `_meta.piAcp.notify`
-        // so ACP clients do not concatenate them into the assistant's reply text.
-        if ((u._meta as { piAcp?: { notify?: unknown } } | undefined)?.piAcp?.notify) return;
         const c = u.content as { type?: string; text?: string } | undefined;
         if (c?.type !== 'text' || !c.text) return;
-        // pi-acp sends its start banner (version, context files, an update notice) untagged as the first chunk of a new
-        // session's first answer (#5785): it is no part of the reply.
-        if (!this.answered && isPiPrelude(c.text)) return;
-        this.answered = true;
         this.text += c.text;
         return;
       }

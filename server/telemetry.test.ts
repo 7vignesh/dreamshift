@@ -66,7 +66,6 @@ const ACP: Record<string, Audit> = {
     // Trace upload follows telemetry; usage metrics and crash reports have their own switches (its built-in docs).
     env: { GROK_TELEMETRY_ENABLED: 'false', DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' },
   },
-  'pi-acp': { docs: 'https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/settings.md', none: 'pi-acp sends nothing; Pi 1.8.0 has only opt-in analytics (enableAnalytics, default false). Its version check is off already.' },
   'muse-code': {
     docs: 'https://dev.meta.ai/docs/muse-code/subscriptions',
     // Contributor mode (training on what is sent) is on by default for subscriptions. Telemetry has only a key in the

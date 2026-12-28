@@ -59,16 +59,6 @@
       "npm": [{ "package": "@github/copilot", "version": "1.0.121", "integrity": "sha512-nvgRx4Er7wKzT8nxNiRkyJJ2yTMkVn3XYDpxaGC8YcU5FfoiehmywtcNlI9/Nf8ozxKgI5ajamC0pGc+HD5aPw==" }],
       "cmd": "node_modules/.bin/copilot"
     },
-    "pi-acp": {
-      "version": "0.0.35",
-      "published": "2026-11-21",
-      "npm": [
-        { "package": "pi-acp", "version": "0.0.35", "integrity": "sha512-JZAhYG9PRJ5HTyfQnkKHDTtzqnuPFMPWoANttrkByN+6l/j8wLSqzE/vUCkGWOdpLzLkFIE1VEyox91zyQinTQ==" },
-        { "package": "@earendil-works/pi-coding-agent", "version": "1.8.0", "integrity": "sha512-0ZsEDc+/Gl/ag6TNpPGecIWfC0DGsaVJonAT/8erGfBbSBwd8y/MQHZ+27uKT6SdWRsNjORQgcOz+dBILLep5g==" }
-      ],
-      "cmd": "node_modules/.bin/pi-acp",
-      "pathBins": ["pi"]
-    },
     "grok-build": {
       "version": "1.0.109",
       "published": "2026-12-09",

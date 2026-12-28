@@ -25,7 +25,6 @@ export const AGENT_VENDOR: Record<string, Vendor> = {
   cursor: 'cursor',
   gemini: 'google',
   'github-copilot-cli': 'github',
-  'pi-acp': 'open',
   'muse-code': 'meta',
   goose: 'open',
   'qwen-code': 'alibaba',

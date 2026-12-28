@@ -17,7 +17,6 @@ object Logos {
         "cursor" to R.drawable.logo_cursor,
         "gemini" to R.drawable.logo_gemini,
         "github-copilot-cli" to R.drawable.logo_github_copilot_cli,
-        "pi-acp" to R.drawable.logo_pi_acp,
         "muse-code" to R.drawable.logo_muse_code,
         "goose" to R.drawable.logo_goose,
         "qwen-code" to R.drawable.logo_qwen_code,
