@@ -240,10 +240,10 @@ struct RepeatPickerSheet: View {
 
 /// Pure rules for `@` folder references in the composer (matches web/folderrefs.ts).
 enum FolderRefRules {
+    /// An "@" (or "＠") just typed at the end, at the start of a word (TextIn.triggerAt: also right after Chinese or
+    /// Japanese text), the same rule as web/folderrefs.ts atTrigger.
     static func atTrigger(_ text: String) -> Bool {
-        guard text.last == "@" else { return false }
-        let before = text.dropLast()
-        return before.isEmpty || before.last?.isWhitespace == true
+        TextIn.triggerAt(text, caret: (text as NSString).length, sign: "@", max: 0) != nil
     }
 
     static func folderLabel(_ path: String) -> String {

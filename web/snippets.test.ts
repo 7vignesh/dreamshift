@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addRecipients, cleanSnippet, fillSnippet, firstNameOf, fullNameOf, insertAt, matchSnippets, nextField, triggerAt, varsFor, varsIn } from "./snippets.ts";
+import { addRecipients, cleanSnippet, fillSnippet, firstNameOf, fullNameOf, insertAt, matchSnippets, nextField, snippetTrigger, varsFor, varsIn } from "./snippets.ts";
 
 test("firstNameOf / fullNameOf: from how a mail names a person", () => {
   assert.equal(firstNameOf("Jane Doe <jane@example.com>"), "Jane");
@@ -45,15 +45,15 @@ test("nextField: forward with wrap-around, back, none left", () => {
   assert.equal(nextField(t, 0, []), null);
 });
 
-test("triggerAt: ';' at a word's start before the cursor", () => {
-  assert.deepEqual(triggerAt(";thx", 4), { start: 0, query: "thx" });
-  assert.deepEqual(triggerAt("Hi ;fo", 6), { start: 3, query: "fo" });
-  assert.deepEqual(triggerAt("Hi ;", 4), { start: 3, query: "" });
-  assert.equal(triggerAt("a;b", 3), null, "inside a word");
-  assert.equal(triggerAt("Hi ;fo bar", 10), null, "a space ended it");
-  assert.equal(triggerAt("Hi ;fo", 5)?.query, "f");
+test("snippetTrigger: ';' at a word's start before the cursor", () => {
+  assert.deepEqual(snippetTrigger(";thx", 4), { start: 0, query: "thx" });
+  assert.deepEqual(snippetTrigger("Hi ;fo", 6), { start: 3, query: "fo" });
+  assert.deepEqual(snippetTrigger("Hi ;", 4), { start: 3, query: "" });
+  assert.equal(snippetTrigger("a;b", 3), null, "inside a word");
+  assert.equal(snippetTrigger("Hi ;fo bar", 10), null, "a space ended it");
+  assert.equal(snippetTrigger("Hi ;fo", 5)?.query, "f");
   // Vowel signs, a separate accent and an invisible joiner are part of the name.
-  for (const name of ["नमस्ते", "ధన్యవాదాలు", "రాజ్\u200cకుమార్", "Gru\u0308ße"]) assert.equal(triggerAt(`Hi ;${name}`, 4 + name.length)?.query, name);
+  for (const name of ["नमस्ते", "ధన్యవాదాలు", "రాజ్\u200cకుమార్", "Gru\u0308ße"]) assert.equal(snippetTrigger(`Hi ;${name}`, 4 + name.length)?.query, name);
 });
 
 test("matchSnippets: name start, word start, fuzzy letters, then the text", () => {

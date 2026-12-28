@@ -13,7 +13,7 @@ import { Button, Dialog, Empty, Highlight, IconButton, SearchEmpty, SearchField,
 import { I } from "./icons.tsx";
 import { useT } from "./i18n.ts";
 import { Page } from "./Page.tsx";
-import { fillSnippet, fillText, insertAt, matchSnippets, nextField, triggerAt, varsFor, varsIn, type Snippet } from "./snippets.ts";
+import { fillSnippet, fillText, insertAt, matchSnippets, nextField, snippetTrigger, varsFor, varsIn, type Snippet } from "./snippets.ts";
 
 // ---- The person's snippets, read once and again after each change ----
 
@@ -140,7 +140,7 @@ export function SnippetBox({ box, text, setText, to, onApply, saveFrom }: {
   useEffect(() => {
     if (!el || document.activeElement !== el) return;
     const caret = el.selectionStart ?? text.length;
-    const trig = el.selectionStart === el.selectionEnd ? triggerAt(text, caret) : null;
+    const trig = el.selectionStart === el.selectionEnd ? snippetTrigger(text, caret) : null;
     if (trig && trig.start !== dismissed.current) setPicker((p) => (p?.mode === "cmd" ? p : { mode: "typed", start: trig.start, end: caret, query: trig.query }));
     else setPicker((p) => (p?.mode === "typed" ? null : p));
     if (!trig) dismissed.current = -1;

@@ -7,6 +7,9 @@ paths:
   - "ios/DreamshiftTests/TextInTests.swift"
   - "android/app/src/main/java/dev/taskdesk/mobile/TextIn.kt"
   - "android/app/src/test/java/dev/taskdesk/mobile/TextInTest.kt"
+  - "web/folderrefs.ts"
+  - "web/snippets.ts"
+  - "web/slash.ts"
 ---
 
 # Chinese, Japanese and Korean keyboards (typed text the app reads)
@@ -34,6 +37,19 @@ Where it runs today (the parse inputs):
 - Number fields: `parseNumber` (usage caps `web/CapForm.tsx`, a Bot's AI limit in `web/BotDetails.tsx`, chats at once
   in `web/Mac.tsx`). New number fields use it instead of `Number(value)`.
 
+Menu triggers (`triggerAt`, `slashDraft`, `wordStart`, `UNSPACED` in `web/textin.ts`; iPhone and Android `TextIn`):
+
+- `@` opens the folder picker and `;` a snippet also as `＠` and `；`, and at the start of a word, which is the start of the
+  text, after a space, after any punctuation sign (`\p{P}`) or after a letter of a script without spaces (`UNSPACED`:
+  Han, Hiragana, Katakana, Thai, Lao, Khmer, Myanmar; so `你好；anrede` opens the snippet `anrede`, `tim@x` stays an
+  address). Korean writes spaces, so Hangul is not in the class. Android names `ー` and `々` itself (Java has scripts,
+  not Script_Extensions).
+- `/` opens the command menu at the start of the reply box also as `／`, and as `・` / `、` (the Japanese and Chinese
+  keyboards' slash key) while only an ASCII name follows (`・項目`, a Japanese list item, opens nothing).
+- The web checks the text before the cursor, not `InputEvent.data`: an `＠` the keyboard commits fires on
+  `compositionend` (`ChatComposer`'s `onCompositionEnd` in the chat and New chat). A pick replaces the sign, so the
+  text ends up with the ASCII one.
+
 Tests: `web/textin.cases.json` runs in `web/textin.test.ts`, the iPhone's `TextInTests` and Android's `TextInTest`
-(change all three together). Each parse input has its own CJK case in its own test (channels, slash, when,
+(change all three together): `plain`, `number`, `trigger` and `slash`. Each parse input has its own CJK case in its own test (channels, slash, when,
 paircode, codexcontext, issueimport).

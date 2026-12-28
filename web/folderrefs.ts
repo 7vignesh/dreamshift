@@ -3,13 +3,13 @@
 // Subfolders are relative to the task's folder (the agent's working folder), other folders are full paths with ~ for
 // the home folder. Pure, tested in folderrefs.test.ts; the picker is FolderRefPicker in FolderRef.tsx.
 import { fold } from './search.ts';
+import { triggerAt } from './textin.ts';
 
-/** Where an "@" just typed starts a folder reference: the index of the "@" when it stands right before `caret` at
- *  the start of the text or after a space or line break, else -1 (an e-mail address or "a@b" opens nothing). */
+/** Where an "@" just typed starts a folder reference: the index of the "@" (or "＠") when it stands right before
+ *  `caret` at the start of a word (textin.ts: after a space, a punctuation sign or Chinese or Japanese text), else -1
+ *  (an e-mail address or "a@b" opens nothing). */
 export function atTrigger(text: string, caret: number): number {
-  const at = caret - 1;
-  if (at < 0 || text[at] !== '@') return -1;
-  return at === 0 || /\s/.test(text[at - 1]) ? at : -1;
+  return triggerAt(text, caret, '@', 0)?.start ?? -1;
 }
 
 /** The label a picked folder puts into the text. */

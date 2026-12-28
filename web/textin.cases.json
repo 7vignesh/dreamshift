@@ -1,5 +1,5 @@
 {
-  "_": "Typed text as the app reads it (web/textin.ts). Run by web/textin.test.ts, iOS TextInTests and Android TextInTest; change them together.",
+  "_": "Typed text as the app reads it (web/textin.ts): the plain form, numbers, trigger signs and the slash draft. Run by web/textin.test.ts, iOS TextInTests and Android TextInTest; change them together.",
   "plain": [
     { "in": "１２３", "out": "123", "why": "full-width digits" },
     { "in": "ＡＢＣｄｅｆ", "out": "ABCdef", "why": "full-width letters" },
@@ -34,5 +34,39 @@
     { "in": "", "out": null },
     { "in": "abc", "out": null },
     { "in": "8 0", "out": null }
+  ],
+  "trigger": [
+    { "text": "@", "sign": "@", "max": 0, "out": { "start": 0, "query": "" }, "why": "at the start" },
+    { "text": "look at @", "sign": "@", "max": 0, "out": { "start": 8, "query": "" }, "why": "after a space" },
+    { "text": "tim@", "sign": "@", "max": 0, "out": null, "why": "inside a word (an e-mail address)" },
+    { "text": "＠", "sign": "@", "max": 0, "out": { "start": 0, "query": "" }, "why": "the full-width sign" },
+    { "text": "看一下＠", "sign": "@", "max": 0, "out": { "start": 3, "query": "" }, "why": "after Chinese text without a space" },
+    { "text": "フォルダ@", "sign": "@", "max": 0, "out": { "start": 4, "query": "" }, "why": "after Japanese text" },
+    { "text": "看看　@", "sign": "@", "max": 0, "out": { "start": 3, "query": "" }, "why": "after the ideographic space" },
+    { "text": "（@", "sign": "@", "max": 0, "out": { "start": 1, "query": "" }, "why": "after a punctuation sign" },
+    { "text": "안녕@", "sign": "@", "max": 0, "out": null, "why": "Korean writes spaces: inside a word" },
+    { "text": "@x", "sign": "@", "max": 0, "out": null, "why": "the folder picker opens only right after the sign" },
+    { "text": ";thx", "sign": ";", "max": 40, "out": { "start": 0, "query": "thx" }, "why": "a snippet name" },
+    { "text": "Hi ;fo", "sign": ";", "max": 40, "out": { "start": 3, "query": "fo" }, "why": "after a space" },
+    { "text": "a;b", "sign": ";", "max": 40, "out": null, "why": "inside a word" },
+    { "text": "你好;anrede", "sign": ";", "max": 40, "out": { "start": 2, "query": "anrede" }, "why": "after Chinese text without a space" },
+    { "text": "你好；称呼", "sign": ";", "max": 40, "out": { "start": 2, "query": "称呼" }, "why": "the full-width sign and a Chinese name" },
+    { "text": "สวัสดี;x", "sign": ";", "max": 40, "out": { "start": 6, "query": "x" }, "why": "after Thai" },
+    { "text": "Hi ;fo bar", "sign": ";", "max": 40, "out": null, "why": "a space ended it" },
+    { "text": "", "sign": ";", "max": 40, "out": null, "why": "empty" }
+  ],
+  "slash": [
+    { "in": "/", "out": "/" },
+    { "in": "/model", "out": "/model" },
+    { "in": "／ｍｏｄｅｌ", "out": "/model", "why": "full-width slash and name" },
+    { "in": "／compact 要点，保留", "out": "/compact 要点，保留", "why": "the rest stays as typed" },
+    { "in": "・", "out": "/", "why": "the Japanese keyboard's slash key" },
+    { "in": "・comp", "out": "/comp" },
+    { "in": "・項目", "out": null, "why": "a Japanese list item is no command" },
+    { "in": "、", "out": "/", "why": "the Chinese keyboard's slash key" },
+    { "in": "、mo", "out": "/mo" },
+    { "in": "、然后", "out": null },
+    { "in": "hello /x", "out": null, "why": "only at the start" },
+    { "in": "", "out": null }
   ]
 }

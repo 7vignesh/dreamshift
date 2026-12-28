@@ -59,6 +59,8 @@ final class ChatHistoryTests: XCTestCase {
         XCTAssertEqual(ChatHistory.matches("/sm", all), [compact])
         XCTAssertEqual(ChatHistory.matches("/request", all), [review])
         XCTAssertEqual(ChatHistory.matches("/", all), all)
+        XCTAssertEqual(ChatHistory.matches("／ｓｍ", all), [compact])
+        XCTAssertEqual(ChatHistory.matches("・sm", all), [compact])
         XCTAssertEqual(ChatHistory.matches("hello", all), [])
         XCTAssertEqual(ChatHistory.local("/compact", all), compact)
         XCTAssertNil(ChatHistory.local("/compact keep this", all))

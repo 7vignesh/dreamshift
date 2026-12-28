@@ -60,6 +60,7 @@ final class ComposerExtrasTests: XCTestCase {
     func testFolderRefRules() {
         XCTAssertTrue(FolderRefRules.atTrigger("@"))
         XCTAssertTrue(FolderRefRules.atTrigger("check @"))
+        XCTAssertTrue(FolderRefRules.atTrigger("看一下＠"))
         XCTAssertFalse(FolderRefRules.atTrigger("a@"))
         XCTAssertEqual(FolderRefRules.folderLabel("src/ui/"), "@src/ui/")
         XCTAssertEqual(FolderRefRules.homePath("/home/alex/project"), "~/project")

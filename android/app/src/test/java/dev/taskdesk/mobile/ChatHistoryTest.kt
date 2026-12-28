@@ -29,6 +29,10 @@ class ChatHistoryTest {
         assertEquals(listOf(cmd), ChatHistory.matches("/sm", all))
         assertEquals(listOf(other), ChatHistory.matches("/request", all))
         assertEquals(cmd, ChatHistory.local("/compact", all))
+        // As a Chinese or Japanese keyboard types the slash and name (TextIn.slashDraft).
+        assertEquals(listOf(cmd), ChatHistory.matches("／ｓｍ", all))
+        assertEquals(listOf(cmd), ChatHistory.matches("・sm", all))
+        assertEquals(cmd, ChatHistory.local("／ｃｏｍｐａｃｔ", all))
         assertNull(ChatHistory.local("/compact keep this", all))
         assertNull(ChatHistory.local("/review", all))
     }

@@ -34,7 +34,10 @@ object ChatHistory {
     @Serializable data class Command(val name: String, val description: String, val aliases: List<String> = emptyList(), val argumentHint: String? = null, val run: Run)
     @Serializable data class Run(val kind: String, val id: String? = null)
     private val query = Regex("^/([\\w:.-]*)$")
-    fun matches(draft: String, list: List<Command>): List<Command> {
+    /** The commands for the draft; the slash and name as a Chinese or Japanese keyboard types them count too
+     *  (TextIn.slashDraft). */
+    fun matches(typed: String, list: List<Command>): List<Command> {
+        val draft = TextIn.slashDraft(typed) ?: return emptyList()
         val q = query.matchEntire(draft)?.groupValues?.get(1)?.lowercase() ?: return emptyList()
         return list.mapNotNull { c ->
             val rank = when {
@@ -48,7 +51,8 @@ object ChatHistory {
         }.sortedBy { it.first }.map { it.second }
     }
 
-    fun local(draft: String, list: List<Command>): Command? {
+    fun local(typed: String, list: List<Command>): Command? {
+        val draft = TextIn.slashDraft(typed.trim()) ?: typed
         val match = Regex("^/([\\w:.-]+)(?:[ \\t]+([\\s\\S]*))?$").matchEntire(draft.trim()) ?: return null
         val name = match.groupValues[1]
         return list.find { it.name == name || name in it.aliases }?.takeUnless {

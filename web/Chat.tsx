@@ -3569,7 +3569,12 @@ export const Chat = memo(function Chat(props: {
               setDraft(e.target.value);
               // "@" at the start of a word opens the folder picker (folderrefs.ts).
               const ne = e.nativeEvent as InputEvent;
-              const at = ne.inputType === "insertText" && ne.data === "@" ? atTrigger(e.target.value, e.target.selectionStart) : -1;
+              const at = ne.inputType === "insertText" ? atTrigger(e.target.value, e.target.selectionStart) : -1;
+              if (at >= 0) setFolderPick({ from: at, to: at + 1 });
+            }}
+            onCompositionEnd={(e) => {
+              // An "＠" a Chinese or Japanese keyboard just committed (textin.ts).
+              const at = atTrigger(e.currentTarget.value, e.currentTarget.selectionStart);
               if (at >= 0) setFolderPick({ from: at, to: at + 1 });
             }}
             onKeyDown={(e) => {

@@ -1,5 +1,5 @@
 // Shared composer box used by open chats (main and side chat), the Inbox starter, and New chat.
-import type { ClipboardEventHandler, FocusEventHandler, KeyboardEventHandler, ReactNode, Ref } from "react";
+import type { ClipboardEventHandler, CompositionEventHandler, FocusEventHandler, KeyboardEventHandler, ReactNode, Ref } from "react";
 import { Textarea } from "./components/ui/textarea.tsx";
 
 export function ChatComposer(props: {
@@ -21,6 +21,8 @@ export function ChatComposer(props: {
   onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   onPaste?: ClipboardEventHandler<HTMLTextAreaElement>;
   onFocus?: FocusEventHandler<HTMLTextAreaElement>;
+  /** A Chinese, Japanese or Korean keyboard committed its text (an "＠" it typed opens the folder picker). */
+  onCompositionEnd?: CompositionEventHandler<HTMLTextAreaElement>;
   placeholder?: string;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -52,6 +54,7 @@ export function ChatComposer(props: {
         rows={props.rows}
         onChange={props.onChange}
         onKeyDown={props.onKeyDown}
+        onCompositionEnd={props.onCompositionEnd}
       />
       {props.afterText}
       <div className="composer-bar">

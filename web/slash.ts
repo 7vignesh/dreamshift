@@ -4,7 +4,7 @@
 // runs it. The list comes from the task's session (`Task.commands`, Claude Code's supportedCommands, kept by
 // server/runner.ts); before a session has one, the built-in list below. Pure, tested in slash.test.ts; shared with
 // the server (`shownCommands`).
-import { plainInput } from "./textin.ts";
+import { plainInput, slashDraft } from "./textin.ts";
 import { clip } from "./imagerefs.ts";
 
 /** One command as Claude Code describes it (the SDK's SlashCommand). */
@@ -85,9 +85,10 @@ export function slashList(session: SessionCommand[] | null | undefined): Slash[]
   return out;
 }
 
-/** The command name being typed: the reply box holds only "/" and a name so far (no space yet), else null. */
+/** The command name being typed: the reply box holds only "/" and a name so far (no space yet), else null. The slash
+ *  and name as a Chinese or Japanese keyboard types them count too ("／ｍｏ", "・mo": textin.ts slashDraft). */
 export function slashQuery(draft: string): string | null {
-  const m = /^\/([\p{L}\p{M}\p{N}_:.-]*)$/u.exec(draft);
+  const m = /^\/([\p{L}\p{M}\p{N}_:.-]*)$/u.exec(slashDraft(draft) ?? "");
   return m ? m[1] : null;
 }
 

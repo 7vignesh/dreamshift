@@ -42,8 +42,10 @@ enum ChatHistory {
         let run: Run
     }
 
-    static func matches(_ draft: String, _ commands: [Command]) -> [Command] {
-        guard draft.range(of: #"^/[\w:.-]*$"#, options: .regularExpression) != nil else { return [] }
+    /// The commands for the draft; the slash and name as a Chinese or Japanese keyboard types them count too
+    /// (TextIn.slashDraft).
+    static func matches(_ typed: String, _ commands: [Command]) -> [Command] {
+        guard let draft = TextIn.slashDraft(typed), draft.range(of: #"^/[\w:.-]*$"#, options: .regularExpression) != nil else { return [] }
         let q = draft.dropFirst().lowercased()
         if q.isEmpty { return commands }
         return commands.compactMap { cmd -> (Int, Command)? in
@@ -55,7 +57,8 @@ enum ChatHistory {
         }.sorted { $0.0 < $1.0 }.map { $0.1 }
     }
 
-    static func local(_ draft: String, _ commands: [Command]) -> Command? {
+    static func local(_ typed: String, _ commands: [Command]) -> Command? {
+        let draft = TextIn.slashDraft(typed.trimmingCharacters(in: .whitespacesAndNewlines)) ?? typed
         let parts = draft.trimmingCharacters(in: .whitespacesAndNewlines).split(maxSplits: 1) { $0 == " " || $0 == "\t" }
         guard let first = parts.first, first.hasPrefix("/") else { return nil }
         let name = String(first.dropFirst())

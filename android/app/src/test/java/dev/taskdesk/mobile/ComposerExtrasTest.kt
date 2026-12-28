@@ -59,6 +59,7 @@ class ComposerExtrasTest {
         assertTrue(FolderRefs.atTrigger("@"))
         assertTrue(FolderRefs.atTrigger("check @"))
         assertFalse(FolderRefs.atTrigger("a@"))
+        assertTrue(FolderRefs.atTrigger("看一下＠"))
         assertEquals("@src/ui/", FolderRefs.folderLabel("src/ui/"))
         assertEquals("~/project", FolderRefs.homePath("/home/alex/project"))
         assertEquals("~/project", FolderRefs.homePath("/Users/alex/project"))

@@ -4,6 +4,7 @@
 // to the next. The rules here are pure and shared with the server (server/snippets.ts checks with `cleanSnippet`);
 // tested in snippets.test.ts. The picker and the page are web/Snippets.tsx.
 import { fold, score, terms } from "./search.ts";
+import { triggerAt } from "./textin.ts";
 import { parseAddrs, formatAddr, splitAddressList } from "./mailview.ts";
 
 export type Snippet = {
@@ -192,13 +193,11 @@ export function nextField(text: string, from: number, fields: string[], back = f
   return hits.find(([a]) => a >= from) ?? hits[0];
 }
 
-/** ";name" typed right before the cursor, at the start of a word: where it starts and what is typed after the ";".
- *  Vowel signs, separate accents and the invisible joiners inside a word belong to the name. */
-export function triggerAt(text: string, caret: number): { start: number; query: string } | null {
-  const before = text.slice(0, caret);
-  const m = /(^|\s);([\p{L}\p{M}\p{N}\u200c\u200d_-]{0,40})$/u.exec(before);
-  if (!m) return null;
-  return { start: caret - m[2].length - 1, query: m[2] };
+/** ";name" typed right before the cursor, at the start of a word (also "；", and after Chinese or Japanese text without a
+ *  space: textin.ts): where it starts and what is typed after the ";". Vowel signs, separate accents and the invisible
+ *  joiners inside a word belong to the name. */
+export function snippetTrigger(text: string, caret: number): { start: number; query: string } | null {
+  return triggerAt(text, caret, ";");
 }
 
 /** How well a snippet fits (0: no match). Shared search ranks name matches first. A single-term

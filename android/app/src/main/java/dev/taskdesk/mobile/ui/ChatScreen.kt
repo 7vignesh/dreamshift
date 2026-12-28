@@ -1,6 +1,7 @@
 package dev.taskdesk.mobile.ui
 
 import dev.taskdesk.mobile.tr
+import dev.taskdesk.mobile.TextIn
 import dev.taskdesk.mobile.Attachments
 import dev.taskdesk.mobile.PreviewSeen
 import dev.taskdesk.mobile.PreviewTap
@@ -526,7 +527,7 @@ fun ChatScreen(
     var choosing by remember(boxId) { mutableStateOf(false) }
     val checkpoints = remember(events, taskProvider) { if (task == null) emptyList() else events.filter { ChatHistory.checkpoint(task, it) }.asReversed() }
     // Follows the text only through this one answer: the chat recomposes when it flips, not on each keystroke.
-    val slash by remember(editable) { derivedStateOf { editable && quoteWho == null && files.isEmpty() && draftBox.text.startsWith("/") } }
+    val slash by remember(editable) { derivedStateOf { editable && quoteWho == null && files.isEmpty() && TextIn.slashDraft(draftBox.text) != null } }
     var commands by remember(boxId) { mutableStateOf<List<ChatHistory.Command>?>(null) }
     var slashError by remember(boxId) { mutableStateOf<String?>(null) }
     LaunchedEffect(slash, boxId) {
@@ -1198,7 +1199,7 @@ fun ChatScreen(
         onDismissClear = { clear = false },
         onConfirmClear = {
             val previous = draft
-            actions.act("clear", emptyMap()) { if (it && previous == draft && previous.startsWith("/")) draft = "" }
+            actions.act("clear", emptyMap()) { if (it && previous == draft && TextIn.slashDraft(previous) != null) draft = "" }
         },
         help = help,
         commands = commands.orEmpty(),
