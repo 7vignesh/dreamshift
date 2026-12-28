@@ -22,7 +22,7 @@ import { query, tool, createSdkMcpServer, forkSession, getSessionMessages, type 
 import { z } from 'zod';
 import { loadLedgerRows, loadRows, observeAntigravityTurn, observeUsage, recordCodexUsage, type UsageKind } from './usagelog.ts';
 import { codexUsageRows, type CodexUsageRow } from '../kit/lib/codexusage.mjs';
-import { aiLimitText, backToBots, botChatNote, botTitle, botNote, budgetLine, familyOf, monthStart, paidSpentOf, spentOf, standingBot, statsOf, subscriptionPctOf, weekStart } from './bots.ts';
+import { aiLimitText, backToBots, botChatNote, botOf, botTitle, botNote, budgetLine, familyOf, monthStart, paidSpentOf, spentOf, standingBot, statsOf, subscriptionPctOf, weekStart } from './bots.ts';
 import { nonBotScheduleNote } from './straycron.ts';
 import { agentAppend, engineWords, type EngineWords, cardNudge, careNightlyNote, careRepairPrompt, claudeMemoryNote, freshRunNote, inboxManagerNote, inboxThreadNote, memoryNote, openStepsNote, orchestratorSystem, otherEngineNote, STEP_LIST_NOTE, stepListReminder, whatsappNote } from './prompts.ts';
 import { planOf } from '../web/plan.ts';
@@ -1813,7 +1813,7 @@ function botPeers(t: Task): string[] {
   const co = (b.company ?? '').trim().toLowerCase();
   return listTasks()
     .filter((o) => o.id !== t.id && o.bot && o.bot.unit?.toLowerCase() === unit && (o.bot.company ?? '').trim().toLowerCase() === co && (o.status !== 'archived' || !!o.workflow?.jobs?.length))
-    .map((o) => botTitle(o.bot!))
+    .map((o) => botTitle(botOf(o)!))
     .sort();
 }
 
@@ -9387,9 +9387,9 @@ function startRun(taskId: string, job: WorkflowJob, gateNote: string) {
     if (t.bot && current) {
       const run = goalRun(current, t.id);
       updateTask(t.id, { bot: { ...t.bot, ...metricFields(goals.map(g => g === current ? run.goal : g)) } });
-      prompt = botNote({ id: t.id, title: t.title, bot: { ...t.bot, job: 'Check the approved goal described below.' } }, ownerName(t), connectors, botNames(t), botPeers(t)) + run.prompt;
+      prompt = botNote({ id: t.id, title: t.title, bot: { ...botOf(t)!, job: 'Check the approved goal described below.' } }, ownerName(t), connectors, botNames(t), botPeers(t)) + run.prompt;
     } else {
-      prompt = (t.bot ? botNote({ id: t.id, title: t.title, bot: t.bot }, ownerName(t), connectors, botNames(t), botPeers(t)) + kept : freshRunNote(t.title, state, ownerName(t), connectors)) + job.prompt + quietNote(ownerName(t), getSettings(t.owner ?? null).quietFyi) + care;
+      prompt = (t.bot ? botNote({ id: t.id, title: t.title, bot: botOf(t, linkedLabels(t.owner ?? null))! }, ownerName(t), connectors, botNames(t), botPeers(t)) + kept : freshRunNote(t.title, state, ownerName(t), connectors)) + job.prompt + quietNote(ownerName(t), getSettings(t.owner ?? null).quietFyi) + care;
     }
   } else if (runModelOf(job, !!t.route)) runModels.set(taskId, runModelOf(job, !!t.route)!);
   void send(taskId, prompt, 'continue', 'system', undefined, { origin: { kind: 'automation', jobId: job.id } });

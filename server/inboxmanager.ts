@@ -28,11 +28,11 @@ import { personHome } from './authz.ts';
 import { getProvider, listProviders, providerModels, tierModelsFor } from './providers.ts';
 import { defaultProvider } from './modelready.ts';
 import { openModel } from './openmodels.ts';
-import { aiLimitState, budgetState, spentThisMonth, stuckReason, type BotStats } from './bots.ts';
+import { aiLimitState, budgetState, fixedBotOf, spentThisMonth, stuckReason, type BotStats } from './bots.ts';
+import { fixedBotDefault } from '../web/botdir.ts';
 import { clip } from '../web/imagerefs.ts';
 
-export const MANAGER_NAME = 'Inbox manager';
-export const MANAGER_FACE = 'g:smile';
+export const MANAGER_NAME = fixedBotDefault('inbox').name;
 
 /** The provider and the cheaper model the Inbox's agents run on: the person's choice, else their default provider's
  *  cheaper model (Sonnet on Claude, the fast model of a Codex or Antigravity subscription, a mini/flash-class model
@@ -174,14 +174,15 @@ export function managerStats(t: Task, d: Pick<ReturnType<typeof readInbox>, 'thr
   const limitState = aiLimitState(t.bot?.aiLimit, aiUsage);
   const spent = t.bot ? spentThisMonth(t.bot, now, tz) : 0;
   const budget = t.bot?.budget ?? 0;
+  const shown = fixedBotOf(t);
   return {
     id: t.id,
     title: t.title,
     bot: {
       ...(t.bot?.goal ? { goal: t.bot.goal, moreGoals: t.bot.moreGoals } : {}),
-      name: t.bot?.name || MANAGER_NAME,
-      face: t.bot?.face || MANAGER_FACE,
-      job: t.bot?.job || 'Goes through every new message of your Inbox: archives what your sorting rules say, writes drafts where a reply makes sense, and sums up what you need to know.',
+      name: shown.name,
+      face: shown.face,
+      job: shown.job,
       budget,
       level: t.bot?.level ?? 1,
       dir: t.bot?.dir ?? '',

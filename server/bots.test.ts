@@ -252,6 +252,24 @@ test('assistantStats: the WhatsApp chat as a read-only Bot (messages this week, 
   assert.equal(off.stuck?.why, 'No messenger is linked');
 });
 
+test('a fixed Bot keeps only what the person changed: renamed with Telegram linked, it still names Telegram', async () => {
+  const { callApi } = await import('./tools.ts');
+  const { LOCAL_CTX } = await import('./ctx.ts');
+  const { registerChannel } = await import('./channels.ts');
+  registerChannel({ id: 'telegram', label: 'Telegram', available: () => true, live: () => true, linked: () => true, format: (md) => md, maxLen: 4000, async send() {} });
+  const t = store.createTask({ prompt: 'p', cwd: dir, model: 'sonnet', channel: 'whatsapp' });
+  const shown = () => bots.assistantStats(store.getTask(t.id)!, [], { linked: true, via: ['Telegram'], state: 'off', number: null, allowed: 0, guests: 0 }, 0).bot;
+  const job = shown().job;
+  assert.match(job, /^Your personal assistant in Telegram:/);
+  // Bot settings sends the description it shows along with the new name.
+  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/bot`, { name: 'Reel', job })).status, 200);
+  assert.equal(shown().name, 'Reel');
+  assert.equal(shown().job, job);
+  const saved = store.getTask(t.id)!.bot!;
+  assert.equal(saved.name, 'Reel');
+  assert.ok(!('job' in saved) && !('face' in saved), 'no copy of the default in task.bot');
+});
+
 test('runJobNow: Run now wakes a Bot at once, skips the gate, keeps the schedule; refuses a busy one', () => {
   const t = store.createTask({ prompt: 'p', cwd: dir, model: 'sonnet' });
   const b = bots.botFrom({ name: 'Now', job: 'j' }, null, t.id);

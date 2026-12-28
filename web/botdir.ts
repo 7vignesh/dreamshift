@@ -22,6 +22,15 @@ export type BotDataDir = '.dreamshift' | '.taskdesk';
 export const botDirOf = (name: string, taskId: string, data: BotDataDir = '.taskdesk') =>
   `~/${data}/bots/${slugOf(name.trim().slice(0, 40))}-${taskId.slice(0, 6)}`;
 
+/** A fixed Bot's default name, face and description (docs/bots.md "Fixed Bots"): the Personal Assistant (`whatsapp`)
+ *  names the messengers linked now (`via`), else the Inbox manager. The one copy: the server shows it under what the
+ *  person changed and never stores it in task.bot (server/bots.ts fixedBotOf), the web until GET /api/bots answers. */
+export function fixedBotDefault(channel: string, via: string[] = []): { name: string; face: string; job: string } {
+  return channel === 'whatsapp'
+    ? { name: 'Personal Assistant', face: 'g:smile', job: `Your personal assistant in ${via.join(', ') || 'WhatsApp'}: travel and bookings, reminders, mails and the daily summary. You talk to it there; it runs there.` } // i18n-ignore: shown through tr (App.tsx)
+    : { name: 'Inbox manager', face: 'g:smile', job: 'Goes through every new message of your Inbox: archives what your sorting rules say, writes drafts where a reply makes sense, and sums up what you need to know.' }; // i18n-ignore: shown through tr (App.tsx)
+}
+
 /** The setup steps after the Bot has its name: bot.md, wake-ups, one look around, one card. */
 const setupSteps = (id: string, dir: string, wake: string, first: number) => [
   `${first}. Write your bot.md in your Bot folder ${dir} (make it if it is missing; GET /api/tasks/${id}/bot gives your settings with the folder as \`dir\`): the outcome you own, how you measure it, your routines, what needs a card first, and your style. Start memory.md, threads.md and journal.md there.`,

@@ -4,7 +4,7 @@
 // This module keeps the pure parts (validation, the run note, budget, stats) and the budget check before a wake-up.
 import type { ChatEvent, Task } from './store.ts';
 import { costOf, paidOf, paidPerUse, tokensOfRow, type LedgerRow, type UsageRow } from './usagelog.ts';
-import { botDirOf, slugOf, type BotDataDir } from '../web/botdir.ts';
+import { botDirOf, fixedBotDefault, slugOf, type BotDataDir } from '../web/botdir.ts';
 import { instantOf, wallOf } from '../web/wallclock.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -198,6 +198,25 @@ export type Bot = {
 export type Spend = { at: number; usd: number; what: string };
 
 export const DEFAULT_BOT_FACE = 'g:smile';
+
+/** A fixed Bot (a channel task: the Personal Assistant or the Inbox manager) as it shows: its default
+ *  (fixedBotDefault in web/botdir.ts, naming the messengers linked now, `via`) under what the person changed. */
+export function fixedBotOf(t: Pick<Task, 'channel' | 'bot' | 'createdAt'>, via: string[] = []): Bot {
+  return { budget: 0, level: 1, dir: '', since: t.createdAt, spends: [], ...fixedBotDefault(t.channel ?? '', via), ...t.bot };
+}
+
+/** What task.bot keeps of a fixed Bot: only what the person changed. A name, face or description equal to the
+ *  default is left out, so the description follows the linked messengers and a later default (fixedBotOf). */
+export function fixedBotOwn(bot: Bot, channel: string, via: string[] = []): Bot {
+  const def = fixedBotDefault(channel, via);
+  const own: Partial<Bot> = { ...bot };
+  for (const k of ['name', 'face', 'job'] as const) if (own[k] === def[k]) delete own[k];
+  return own as Bot; // read through fixedBotOf (botOf)
+}
+
+/** A task's Bot settings as they show: a fixed Bot's through fixedBotOf (a channel task has a Bot only as a fixed one). */
+export const botOf = (t: Pick<Task, 'channel' | 'bot' | 'createdAt'>, via: string[] = []): Bot | null =>
+  t.channel && t.bot ? fixedBotOf(t, via) : (t.bot ?? null);
 
 export function automaticFace(_topic = '', _existing: string[] = []) {
   return DEFAULT_BOT_FACE;
@@ -458,13 +477,12 @@ export function assistantStats(
   const fromYou = week.filter((e) => e.from === 'person').length;
   const fromAssistant = week.length - fromYou;
   const lastAt = chat.length ? Math.max(...chat.map((e) => e.at)) : null;
-  const where = wa.via?.length ? wa.via.join(', ') : 'WhatsApp';
-  const job = `Your personal assistant in ${where}: travel and bookings, reminders, mails and the daily summary. You talk to it there; it runs there.`;
+  const shown = fixedBotOf(t, wa.via);
   const baseBot: Bot = {
     ...(t.bot?.goal ? { goal: t.bot.goal, moreGoals: t.bot.moreGoals } : {}),
-    name: t.bot?.name || 'Personal Assistant',
-    face: t.bot?.face || DEFAULT_BOT_FACE,
-    job: t.bot?.job || job,
+    name: shown.name,
+    face: shown.face,
+    job: shown.job,
     budget: t.bot?.budget ?? 0,
     level: t.bot?.level ?? 1,
     dir: t.bot?.dir ?? '',
