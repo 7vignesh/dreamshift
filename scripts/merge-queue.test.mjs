@@ -2,7 +2,11 @@
 // judged, and the queue's order. Nothing here calls GitHub.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkState, runVerdict, trunkHealth, trunkHealthOf, trunkCapacity, order, forkWait, reviewedHead, canUpdate, headSources, hasMergeQueue, needsWorkflowScope, PR_FIELDS, CORE_CHECKS, TRUNK_JOBS } from './merge-queue/merge-queue.mjs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { checkState, runVerdict, trunkHealth, trunkHealthOf, trunkCapacity, order, forkWait, reviewedHead, canUpdate, headSources, hasMergeQueue, needsWorkflowScope, nextBatch, halvesOf, batchStep, stoppedInside, PR_FIELDS, CORE_CHECKS, TRUNK_JOBS } from './merge-queue/merge-queue.mjs'
 
 const run = (name, status = 'COMPLETED', conclusion = 'SUCCESS', startedAt = '2026-12-10T10:00:00Z') =>
   ({ __typename: 'CheckRun', name, status, conclusion, startedAt })
@@ -233,4 +237,97 @@ test("native mode is on exactly when the trunk has GitHub's merge queue", () => 
 test('the token refusal for workflow files is recognised', () => {
   assert.equal(needsWorkflowScope('enqueue refused: gh: Pull request refusing to allow a Personal Access Token to create or update workflow `.github/workflows/ci.yml` without `workflow` scope'), true)
   assert.equal(needsWorkflowScope('enqueue refused: not mergeable'), false)
+})
+
+const min = 60e3
+const rdy = (number, readyAt = 0, sha = `s${number}`) => ({ number, sha, readyAt })
+const nums = (b) => b && b.prs.map((p) => p.number)
+
+test('a batch starts when the first PR waited long enough or enough are ready, in the queue order', () => {
+  const opt = { wait: 10 * min, max: 3 }
+  const next = (ready, now) => nextBatch(ready, [], ready, now, opt)
+  assert.equal(next([], 99 * min), null)
+  assert.equal(next([rdy(1, 5 * min), rdy(2, 8 * min)], 14 * min), null)
+  assert.deepEqual(nums(next([rdy(1, 5 * min), rdy(2, 8 * min)], 15 * min)), [1, 2])
+  assert.deepEqual(nums(next([rdy(4), rdy(1), rdy(2), rdy(3)], 0)), [4, 1, 2])
+})
+
+test('the halves of a failed batch go first and at once, without PRs that left or changed', () => {
+  const halves = [{ at: 0, prs: [{ number: 1, sha: 's1' }, { number: 2, sha: 'old' }] }, { at: 0, prs: [{ number: 3, sha: 's3' }] }]
+  const all = [rdy(9), rdy(1), rdy(2), rdy(3)]
+  const next = nextBatch(all, halves, all, 0)
+  assert.deepEqual([nums(next), next.split], [[1], true])
+  assert.deepEqual(nums(nextBatch([rdy(3)], halves, [rdy(3)], 0)), [3])
+  assert.equal(nextBatch([rdy(9)], halves, [rdy(9)], 0), null)
+  assert.deepEqual(halvesOf([1, 2, 3, 4, 5]), [[1, 2, 3], [4, 5]])
+  assert.deepEqual(halvesOf([1]), [[1]])
+})
+
+test('a half waits a while for its PRs that are queued but not ready right now, then goes without them', () => {
+  const halves = [{ at: 0, prs: [{ number: 1, sha: 's1' }, { number: 2, sha: 's2' }] }]
+  assert.equal(nextBatch([rdy(1), rdy(9)], halves, [rdy(1), rdy(2), rdy(9)], 9 * min), null)
+  assert.deepEqual(nums(nextBatch([rdy(1), rdy(9)], halves, [rdy(1), rdy(2), rdy(9)], 10 * min)), [1])
+  assert.deepEqual(nums(nextBatch([rdy(1), rdy(9)], halves, [rdy(1), rdy(9)], 0)), [1]) // #2 left the queue
+})
+
+test('a batch lands only when what was tested is what lands', () => {
+  const batch = { base: 'm1', at: 0, prs: [{ number: 1, sha: 's1' }, { number: 2, sha: 's2' }] }
+  const now = { check: 'green', trunk: 'm1', queued: [rdy(1), rdy(2), rdy(3)], ready: [rdy(1), rdy(2)], ahead: 0, now: 5 * min }
+  assert.equal(batchStep(batch, now), 'land')
+  assert.equal(batchStep(batch, { ...now, trunk: 'm2' }), 'drop')
+  assert.equal(batchStep(batch, { ...now, queued: [rdy(1)] }), 'drop') // one left the queue
+  assert.equal(batchStep(batch, { ...now, queued: [rdy(1), rdy(2, 0, 'new')] }), 'drop') // a new commit
+  assert.equal(batchStep(batch, { ...now, ready: [rdy(1)] }), 'wait') // GitHub still computes something about #2
+  assert.equal(batchStep(batch, { ...now, ahead: 1 }), 'wait') // a hotfix is in GitHub's queue
+  assert.equal(batchStep(batch, { ...now, check: 'pending' }), 'wait')
+  // Green, but #2 has not been ready for more than 10 minutes: built again without it, unless something is ahead.
+  const stuck = { ...now, ready: [rdy(1)], now: 16 * min }
+  assert.equal(batchStep({ ...batch, greenAt: 5 * min }, stuck), 'drop')
+  assert.equal(batchStep({ ...batch, greenAt: 7 * min }, stuck), 'wait')
+  assert.equal(batchStep({ ...batch, greenAt: 5 * min }, { ...stuck, ahead: 1 }), 'wait')
+})
+
+test('master is tested again only when it stopped between two PRs of a batch', () => {
+  assert.equal(stoppedInside(['t1', 't2', 't3'], 't2'), true)
+  assert.equal(stoppedInside(['t1', 't2', 't3'], 't3'), false) // the whole batch landed: tested
+  assert.equal(stoppedInside(['t1', 't2', 't3'], 'other'), false) // a full run of GitHub's queue tested it
+  assert.equal(stoppedInside(['t1', 't1'], 't1'), false)
+})
+
+test('a failed batch: a small one goes one by one, a big one in halves; no result in time counts as failed', () => {
+  const of = (n) => ({ base: 'm1', at: 0, prs: Array.from({ length: n }, (_, i) => ({ number: i, sha: `s${i}` })) })
+  const at = (n, check, now) => batchStep(of(n), { check, trunk: 'm1', queued: of(n).prs, ready: of(n).prs, ahead: 0, now })
+  assert.equal(at(4, 'red', 0), 'alone')
+  assert.equal(at(5, 'red', 0), 'halve')
+  assert.equal(at(5, 'pending', 89 * min), 'wait')
+  assert.equal(at(5, 'pending', 91 * min), 'halve')
+  assert.equal(at(9, 'none', 9 * min), 'wait')
+  assert.equal(at(9, 'none', 11 * min), 'alone') // no run started: GitHub's queue tests each one
+})
+
+// batch-covers.sh with a stand-in for gh that answers from a table (path → text, after --jq).
+const covers = (answers) => {
+  const dir = mkdtempSync(join(tmpdir(), 'covers-'))
+  writeFileSync(join(dir, 'gh'), `#!${process.execPath}
+const a = ${JSON.stringify(answers)}
+const k = Object.keys(a).find((k) => process.argv[3].includes(k))
+if (k === undefined) process.exit(1)
+console.log(a[k])
+`, { mode: 0o755 })
+  return spawnSync('bash', ['scripts/merge-queue/batch-covers.sh', 'c1'],
+    { env: { PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: 'o/r' }, encoding: 'utf8' })
+}
+const status = (answers) => covers(answers).status
+
+test('a merge_group skips the core jobs only for exactly the files of a batch that passed', () => {
+  const ok = { 'git/commits/c1': 't2', 'matching-refs': 'h1 refs/heads/queue-batch/1-2', compare: 't1\nt2', 'actions/workflows': 'success' }
+  assert.equal(status(ok), 0)
+  assert.match(covers(ok).stdout, /are the whole batch/)
+  assert.match(covers({ ...ok, compare: 't2\nt3' }).stdout, /are a state inside the batch/) // ci.yml marks the commit
+  assert.equal(status({ ...ok, compare: 't1\nt3' }), 1) // other files
+  assert.equal(status({ ...ok, 'actions/workflows': 'failure' }), 1)
+  assert.equal(status({ ...ok, 'actions/workflows': '' }), 1) // no push run of this repository
+  assert.equal(status({ ...ok, 'matching-refs': '' }), 1) // no batch
+  const { compare, ...noCompare } = ok
+  assert.equal(status(noCompare), 1) // GitHub did not answer
 })

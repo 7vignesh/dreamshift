@@ -46,6 +46,15 @@ export const CORE_CHECKS = ['CI passed', 'Private data scan'];
 export const TRUNK_CI = 'ci.yml';
 export const TRUNK_JOBS = ['CI passed'];
 const PROTECTED = new Set([TRUNK]); // never a PR head (of this repository) the queue updates or merges
+// Batches (native mode; README.md, "Batches"): PRs that are ready are tested together once and then handed over.
+const BATCHES = process.env.MERGE_QUEUE_BATCHES !== 'off';
+const BATCH_WAIT_MS = Number(process.env.MERGE_QUEUE_BATCH_WAIT_MS || 10 * 60e3); // the first ready PR waits this long for others
+const BATCH_MAX = 10; // or until this many are ready
+const BATCH_ALONE = 4; // a failed batch of at most this many: its PRs go to GitHub's queue one by one, side by side
+const BATCH_TIMEOUT_MS = 90 * 60e3; // a batch without a CI result by then counts as failed
+const BATCH_PATIENCE_MS = 10 * 60e3; // how long a batch waits for a run to appear, or for a PR that is not ready right now
+const BATCH_DROPS = 3; // dropped this often in a row (the trunk kept moving): its PRs go one by one
+export const BATCH_PREFIX = 'queue-batch/';
 const QUEUE_MERGE = (head) => `Merge ${TRUNK} into ${head} (merge queue`; // the queue's own merge commits
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -135,6 +144,57 @@ export function order(prs) {
   return [...prs].sort((a, b) => (a.hotfix !== b.hotfix ? (a.hotfix ? -1 : 1) : (a.queuedAt || '').localeCompare(b.queuedAt || '')));
 }
 
+const has = (list, p) => list.some((q) => q.number === p.number && q.sha === p.sha);
+
+/** Which PRs go next, from the ready ones in the queue's order ({ number, sha, readyAt }): null (wait for more), or
+ * { prs, split } with at most `max` PRs. The halves of a batch that failed or was dropped (`halves`, { prs, at }: `at`
+ * is since when it could start) go first; a half waits only for its PRs that are still queued on the same commit
+ * (`queued`) but not ready right now, for `patience` at most. PRs that left the queue or got a new commit fall out. */
+export function nextBatch(ready, halves, queued, now, { wait = BATCH_WAIT_MS, max = BATCH_MAX, patience = BATCH_PATIENCE_MS } = {}) {
+  for (const half of halves) {
+    const left = half.prs.filter((h) => has(queued, h));
+    const prs = left.map((h) => ready.find((p) => p.number === h.number && p.sha === h.sha)).filter(Boolean);
+    if (prs.length < left.length && now - half.at < patience) return null;
+    if (prs.length) return { prs, split: true };
+  }
+  if (!ready.length) return null;
+  if (ready.length < max && now - Math.min(...ready.map((p) => p.readyAt)) < wait) return null;
+  return { prs: ready.slice(0, max), split: false };
+}
+
+/** The two halves of a failed batch: each is tested on its own next. */
+export function halvesOf(prs) {
+  const mid = Math.ceil(prs.length / 2);
+  return [prs.slice(0, mid), prs.slice(mid)].filter((h) => h.length);
+}
+
+/** What to do with the batch under test (`check`: 'green' | 'red' | 'pending' | 'none', no run at all):
+ * 'drop'   build a new one: master moved, or a PR left the queue or got a new commit (`queued`: { number, sha } of the
+ *          PRs that still have the label), so what was tested is not what would land; or it is green, but one of its PRs
+ *          has not been ready for too long;
+ * 'land'   hand its PRs over; only while all are `ready` and nothing is in GitHub's queue ahead of them;
+ * 'halve' | 'alone'  its checks failed: test the halves, or (a small one, or no run ever started) let GitHub's queue
+ *          test each PR;
+ * 'wait'. */
+export function batchStep(batch, { check, trunk, queued, ready, ahead, now }) {
+  const all = (list) => batch.prs.every((b) => has(list, b));
+  if (trunk !== batch.base || !all(queued)) return 'drop';
+  if (check === 'green') {
+    if (ahead) return 'wait';
+    if (all(ready)) return 'land';
+    return now - (batch.greenAt ?? now) > BATCH_PATIENCE_MS ? 'drop' : 'wait';
+  }
+  if (check === 'none' && now - batch.at > BATCH_PATIENCE_MS) return 'alone';
+  if (check === 'red' || now - batch.at > BATCH_TIMEOUT_MS) return batch.prs.length <= BATCH_ALONE ? 'alone' : 'halve';
+  return 'wait';
+}
+
+/** Whether the trunk stopped inside a batch: its files are those of a state between two of the batch's PRs (`trees`, one
+ * per PR), because a later PR was taken out on the way. Only the state with the whole batch was tested. */
+export function stoppedInside(trees, tree) {
+  return tree !== trees.at(-1) && trees.includes(tree);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // gh helpers
 
@@ -172,22 +232,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function hasMergeQueue(data) {
   return !!data?.repository?.mergeQueue?.id;
 }
+let nativeEntries = 0; // PRs in GitHub's queue at the last read
 let lastNative = false; // a failed read keeps the last answer: a hiccup must not switch the mode
 function nativeMode() {
   if (process.env.MERGE_QUEUE_NATIVE === 'off') return false;
-  if (process.env.MERGE_QUEUE_NATIVE === 'on') return true;
+  const on = process.env.MERGE_QUEUE_NATIVE === 'on';
   try {
-    const q = `query($owner:String!,$name:String!,$b:String!){ repository(owner:$owner,name:$name){ mergeQueue(branch:$b){ id } } }`;
-    lastNative = hasMergeQueue(graphql(q, { owner: OWNER, name: NAME, b: TRUNK }));
+    const q = `query($owner:String!,$name:String!,$b:String!){ repository(owner:$owner,name:$name){ mergeQueue(branch:$b){ id entries(first:1){ totalCount } } } }`;
+    const data = graphql(q, { owner: OWNER, name: NAME, b: TRUNK });
+    lastNative = hasMergeQueue(data);
+    nativeEntries = data?.repository?.mergeQueue?.entries?.totalCount ?? 0;
   } catch {}
-  return lastNative;
+  return on || lastNative;
 }
 
 function loadState() {
   try {
-    return { reran: [], blocked: {}, errors: {}, pushed: {}, runsLooked: {}, policyUpdated: {}, enqueued: {}, handOver: {}, ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
+    return { reran: [], blocked: {}, errors: {}, pushed: {}, runsLooked: {}, policyUpdated: {}, enqueued: {}, handOver: {}, ready: {}, halves: [], batch: null, batchErrors: 0, batchDrops: 0, verify: null, ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
   } catch {
-    return { reran: [], blocked: {}, errors: {}, pushed: {}, runsLooked: {}, policyUpdated: {}, enqueued: {}, handOver: {}, statusIssue: null, lastStatus: '' };
+    return { reran: [], blocked: {}, errors: {}, pushed: {}, runsLooked: {}, policyUpdated: {}, enqueued: {}, handOver: {}, ready: {}, halves: [], batch: null, batchErrors: 0, batchDrops: 0, verify: null, statusIssue: null, lastStatus: '' };
   }
 }
 function saveState(s) {
@@ -356,8 +419,8 @@ function identity() {
   return who;
 }
 
-// The bot's own clone (blobless), with the trunk and the PR's head fetched. Returns a git runner for it.
-function fetchFor(pr) {
+// The bot's own clone (blobless), with the trunk fetched. Returns a git runner for it.
+function fetchTrunk() {
   const dir = CLONE_DIR;
   // Pushes sign in with the gh login, whatever the user's own git credential setup is.
   // The queue's merge commits carry the gh login's no-reply address.
@@ -371,6 +434,11 @@ function fetchFor(pr) {
   }
   git('remote', 'set-url', 'origin', `https://github.com/${REPO}.git`);
   git('fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${TRUNK}:refs/remotes/origin/${TRUNK}`);
+  return git;
+}
+// The same with the PR's head as refs/mq/head.
+function fetchFor(pr) {
+  const git = fetchTrunk();
   let first = null;
   for (const { remote, ref } of headSources(pr)) {
     try {
@@ -515,6 +583,7 @@ async function pass(state, { dryRun = false } = {}) {
   // One PR's error (a fetch, a refused merge, a failed label call) never stops the PRs behind it: it is noted, and
   // after MAX_ERRORS passes in a row on the same head commit the PR is taken out with the error.
   const merged = { n: 0 };
+  const ready = []; // native mode with batches: PRs that could be handed over now, in order
   const open = new Set(prs.map((p) => p.number));
   for (const n of Object.keys(state.enqueued)) if (!open.has(Number(n))) delete state.enqueued[n];
   try {
@@ -522,21 +591,13 @@ async function pass(state, { dryRun = false } = {}) {
       const entry = { pr: pr.number, title: pr.title, hotfix: pr.hotfix, step: '' };
       status.queue.push(entry);
       try {
-        step(pr, entry, { state, status, paused, healthUnavailable, capacity, dryRun, merged, native });
-        delete state.errors[pr.number];
+        step(pr, entry, { state, status, paused, healthUnavailable, capacity, dryRun, merged, native, ready });
+        if (ready.at(-1)?.pr !== pr) delete state.errors[pr.number]; // a ready PR's errors come from runBatches
       } catch (err) {
-        const why = err.message.split('\n')[0].slice(0, 300);
-        const e = state.errors[pr.number]?.sha === pr.sha ? state.errors[pr.number] : { sha: pr.sha, n: 0 };
-        e.n++;
-        state.errors[pr.number] = e;
-        entry.step = `error (${e.n}/${MAX_ERRORS}): ${why}`;
-        log(`#${pr.number}: ${entry.step}`);
-        if (e.n >= MAX_ERRORS && !dryRun) {
-          delete state.errors[pr.number];
-          try { block(pr, `The queue failed ${MAX_ERRORS} times on ${pr.sha.slice(0, 8)}: ${why}`, state); } catch {}
-        }
+        failed(pr, entry, err, { state, dryRun });
       }
     }
+    if (native && BATCHES) runBatches(ready, { queued, state, status, dryRun, paused });
   } finally {
     if (!dryRun) updateStatusIssue(state, status);
   }
@@ -544,9 +605,22 @@ async function pass(state, { dryRun = false } = {}) {
 }
 
 const MAX_ERRORS = 3;
+// Notes an error of one PR; after MAX_ERRORS in a row on the same head commit it is taken out with the error.
+function failed(pr, entry, err, { state, dryRun }) {
+  const why = err.message.split('\n')[0].slice(0, 300);
+  const e = state.errors[pr.number]?.sha === pr.sha ? state.errors[pr.number] : { sha: pr.sha, n: 0 };
+  e.n++;
+  state.errors[pr.number] = e;
+  entry.step = `error (${e.n}/${MAX_ERRORS}): ${why}`;
+  log(`#${pr.number}: ${entry.step}`);
+  if (e.n >= MAX_ERRORS && !dryRun) {
+    delete state.errors[pr.number];
+    try { block(pr, `The queue failed ${MAX_ERRORS} times on ${pr.sha.slice(0, 8)}: ${why}`, state); } catch {}
+  }
+}
 const GRACE_MS = 120e3; // GitHub shows a PR in its queue within seconds; a PR missing after this was taken out
 
-function step(pr, entry, { state, status, paused, healthUnavailable, capacity, dryRun, merged, native }) {
+function step(pr, entry, { state, status, paused, healthUnavailable, capacity, dryRun, merged, native, ready }) {
   if (pr.labels.includes(L.blocked)) return (entry.step = 'blocked');
   if (!pr.fork && PROTECTED.has(pr.head)) return (entry.step = 'not handled (protected branch): merge by hand');
   if (native && pr.inQueue) return (entry.step = "in GitHub's merge queue");
@@ -601,23 +675,12 @@ function step(pr, entry, { state, status, paused, healthUnavailable, capacity, d
       }
       return;
     }
-    entry.step = pr.hotfix ? "handing over to GitHub's merge queue (ahead)" : "handing over to GitHub's merge queue";
-    if (dryRun) return;
-    try {
-      enqueue(pr);
-    } catch (err) {
-      // GitHub refuses a token without the `workflow` scope for a PR that changes .github/workflows. The bot's login
-      // may be such a token: a person (or agent) whose login has the scope hands the PR over: `merge-queue.mjs enqueue <pr>`.
-      if (!needsWorkflowScope(err.message)) throw err;
-      entry.step = 'changes workflow files: hand it to the queue with `merge-queue.mjs enqueue <pr>` (a login with the workflow scope)';
-      if (!state.handOver[pr.number] || state.handOver[pr.number] !== pr.sha) {
-        state.handOver[pr.number] = pr.sha;
-        comment(pr.number, `**Merge queue:** this PR changes workflow files, and the bot's GitHub login may not hand those to the merge queue. Someone with the \`workflow\` scope runs \`node scripts/merge-queue/merge-queue.mjs enqueue ${pr.number}\` (the label \`queue\` stays; the bot waits).`);
-      }
+    // A hotfix goes at once; a PR that changes workflow files goes alone (the bot's login may not push those).
+    if (BATCHES && !pr.hotfix && state.handOver[pr.number] !== pr.sha) {
+      ready.push({ pr, entry });
       return;
     }
-    state.enqueued[pr.number] = { sha: pr.sha, at: Date.now() };
-    log(`#${pr.number} handed over to GitHub's merge queue: ${pr.title}`);
+    handOver(pr, entry, { state, dryRun });
     return;
   }
   const { behind, overlap } = overlapWithTrunk(pr);
@@ -655,6 +718,242 @@ function step(pr, entry, { state, status, paused, healthUnavailable, capacity, d
   delete state.policyUpdated[pr.number];
 }
 
+// Native mode: hands one PR to GitHub's merge queue.
+function handOver(pr, entry, { state, dryRun }) {
+  entry.step = pr.hotfix ? "handing over to GitHub's merge queue (ahead)" : "handing over to GitHub's merge queue";
+  if (dryRun) return;
+  try {
+    enqueue(pr);
+  } catch (err) {
+    // GitHub refuses a token without the `workflow` scope for a PR that changes .github/workflows. The bot's login
+    // may be such a token: a person (or agent) whose login has the scope hands the PR over: `merge-queue.mjs enqueue <pr>`.
+    if (!needsWorkflowScope(err.message)) throw err;
+    entry.step = 'changes workflow files: hand it to the queue with `merge-queue.mjs enqueue <pr>` (a login with the workflow scope)';
+    if (!state.handOver[pr.number] || state.handOver[pr.number] !== pr.sha) {
+      state.handOver[pr.number] = pr.sha;
+      comment(pr.number, `**Merge queue:** this PR changes workflow files, and the bot's GitHub login may not hand those to the merge queue. Someone with the \`workflow\` scope runs \`node scripts/merge-queue/merge-queue.mjs enqueue ${pr.number}\` (the label \`queue\` stays; the bot waits).`);
+    }
+    return;
+  }
+  state.enqueued[pr.number] = { sha: pr.sha, at: Date.now() };
+  nativeEntries++; // a batch behind it in the same pass waits for it
+  delete state.errors[pr.number];
+  log(`#${pr.number} handed over to GitHub's merge queue: ${pr.title}`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// batches (native mode)
+//
+// GitHub's merge queue runs the full CI once per PR. So the bot first merges the ready PRs on top of the trunk in its
+// clone, one commit each as GitHub's squash merge makes them, pushes that as queue-batch/<n> and lets ci.yml test it
+// once. Green: it hands the PRs over in the same order, and ci.yml skips the core jobs of a merge_group whose files are
+// exactly one of the batch's states (batch-covers.sh). GitHub still does every merge and needs the required checks; when
+// anything differs, its run is simply a full one.
+
+function runBatches(ready, { queued, state, status, dryRun, paused }) {
+  const now = Date.now();
+  // Since when each PR is ready, per head commit. Kept while it is queued: GitHub computes "mergeable" anew after every
+  // merge, and a PR that waited does not start over for it.
+  const since = {};
+  for (const p of queued) if (state.ready[p.number]?.sha === p.sha) since[p.number] = state.ready[p.number];
+  for (const { pr } of ready) since[pr.number] ??= { sha: pr.sha, at: now };
+  if (!dryRun) state.ready = since;
+  const list = ready.map((r) => ({ ...r, number: r.pr.number, sha: r.pr.sha, readyAt: since[r.pr.number].at }));
+  // The batch's PRs that are ready, in the batch's order.
+  const members = () => (state.batch?.prs || []).map((b) => list.find((r) => r.number === b.number)).filter(Boolean);
+  const show = (rows, text) => { for (const r of rows) r.entry.step = text; };
+  const give = (rows) => {
+    for (const r of rows) {
+      try { handOver(r.pr, r.entry, { state, dryRun }); } catch (err) { failed(r.pr, r.entry, err, { state, dryRun }); }
+    }
+  };
+  show(list, 'ready: waits for the next batch');
+  if (paused) return;
+  if (state.verify && verifying(state, status, now, dryRun)) return show(list, 'held');
+
+  if (state.batch?.landing) {
+    // Handed over: the branch stays until GitHub is done with its PRs, their merge_group runs look it up.
+    if (nativeEntries > 0 || now - state.batch.landing < GRACE_MS) {
+      status.notes.push(`batch ${state.batch.branch} is landing (${state.batch.prs.length} PRs)`);
+      return;
+    }
+    if (dryRun) return;
+    const { trunk, tree } = batchCheck(state.batch.sha);
+    if (stoppedInside(state.batch.trees, tree)) {
+      try {
+        startVerify(state, trunk, state.batch.base);
+        state.batchErrors = 0;
+      } catch (err) {
+        state.batchErrors = (state.batchErrors || 0) + 1;
+        log(`could not test ${TRUNK} on its own (${state.batchErrors}/${MAX_ERRORS}): ${err.message.split('\n')[0]}`);
+        if (state.batchErrors < MAX_ERRORS) return; // the next pass tries again
+        state.batchErrors = 0; // the next batch tests these files too
+      }
+    }
+    dropBatch(state);
+    if (state.verify) return show(list, 'held');
+  }
+  if (state.batch) {
+    const { check, url, trunk } = batchCheck(state.batch.sha);
+    if (check === 'green') state.batch.greenAt ??= now;
+    const todo = batchStep(state.batch, { check, trunk, queued, ready: list, ahead: nativeEntries, now });
+    status.notes.push(`batch ${state.batch.branch} (${state.batch.prs.map((p) => `#${p.number}`).join(', ')}): ${check}${url ? `, ${url}` : ''}`);
+    show(members(), `in batch ${state.batch.branch}: ${['pending', 'none'].includes(check) ? 'being tested' : check}`);
+    if (todo === 'wait' || dryRun) return;
+    log(`batch ${state.batch.branch}: ${check}, ${todo}`);
+    if (todo === 'land') {
+      state.batch.landing = now;
+      saveState(state); // a restart between here and the end of the pass still knows that this batch is landing
+      return give(members());
+    }
+    if (todo === 'halve') state.halves = [...halvesOf(state.batch.prs).map((prs) => ({ prs })), ...state.halves];
+    // A half that was dropped stays a half: with other PRs again, the one that broke it could hide for good.
+    if (todo === 'drop' && state.batch.split) state.halves = [{ prs: state.batch.prs }, ...state.halves];
+    state.batchDrops = todo === 'drop' ? (state.batchDrops || 0) + 1 : 0;
+    const rows = members();
+    dropBatch(state);
+    if (todo === 'alone' || state.batchDrops >= BATCH_DROPS) {
+      state.batchDrops = 0;
+      return give(rows);
+    }
+  }
+
+  // GitHub's queue empties first (a hotfix, a PR that went alone): a batch is built on the trunk it lands on.
+  if (nativeEntries > 0 || dryRun) return;
+  state.halves = state.halves.filter((h) => h.prs.some((p) => has(queued, p)));
+  if (state.halves[0]) state.halves[0].at ??= now;
+  // After a merge GitHub computes "mergeable" for every PR again: without this, the first one done would go alone.
+  const settling = queued.some((p) => since[p.number] && p.mergeable === 'UNKNOWN');
+  state.settling = settling ? state.settling || now : null;
+  if (settling && now - state.settling < BATCH_PATIENCE_MS) return;
+  const next = nextBatch(list, state.halves, queued, now);
+  if (!next) return;
+  const taken = () => { state.halves = state.halves.filter((h) => !next.prs.some((n) => has(h.prs, n))); };
+  if (next.prs.length === 1) return taken(), give(next.prs);
+  try {
+    const built = buildBatch(next.prs, { state, give, split: next.split });
+    taken(); // not before: after an error a half is tried again as that half
+    state.batchErrors = 0;
+    if (!built) return;
+    show(members(), `in batch ${state.batch.branch}: being tested`);
+  } catch (err) {
+    // Never hold the queue for a batch that cannot be built: after MAX_ERRORS tries these PRs go one by one.
+    state.batchErrors = (state.batchErrors || 0) + 1;
+    status.notes.push(`could not build a batch (${state.batchErrors}/${MAX_ERRORS}): ${err.message.split('\n')[0].slice(0, 220)}`);
+    log(status.notes.at(-1));
+    if (state.batchErrors >= MAX_ERRORS) {
+      state.batchErrors = 0;
+      taken();
+      give(next.prs);
+    }
+  }
+}
+
+/** The CI result of a pushed branch, 'green' | 'red' | 'pending' | 'none' (no job at all yet; 'CI passed' only: the
+ * private data scan runs per PR), and the trunk's commit and files (tree) now. */
+function batchCheck(sha) {
+  const q = `query($owner:String!,$name:String!,$sha:GitObjectID!,$ref:String!){ repository(owner:$owner,name:$name){
+    ref(qualifiedName:$ref){ target { oid ... on Commit { tree { oid } } } }
+    object(oid:$sha){ ... on Commit { statusCheckRollup { contexts(first: 100) { nodes {
+      __typename ... on CheckRun { name status conclusion startedAt completedAt detailsUrl } } } } } } } }`;
+  const repo = graphql(q, { owner: OWNER, name: NAME, sha, ref: `refs/heads/${TRUNK}` }).repository;
+  const nodes = repo.object?.statusCheckRollup?.contexts.nodes || [];
+  const check = nodes.length ? checkState(nodes, ['CI passed']).state : 'none';
+  return { check, tree: repo.ref.target.tree.oid, url: nodes.find((n) => n.name === 'CI passed')?.detailsUrl, trunk: repo.ref.target.oid };
+}
+
+/** Merges the PRs one after the other on top of the trunk and pushes the result as a batch branch; true when one is
+ * being tested. A PR that conflicts with the ones before it stays out (the next batch takes it, or the bot updates its
+ * branch once the others landed); one that changes workflow files goes to GitHub's queue alone. */
+function buildBatch(items, { state, give, split }) {
+  const git = fetchFor(items[0].pr);
+  const base = git('rev-parse', `refs/remotes/origin/${TRUNK}`).trim();
+  let tip = base;
+  const took = [];
+  const trees = [];
+  for (const item of items) {
+    const { pr } = item;
+    fetchFor(pr);
+    if (git('rev-parse', 'refs/mq/head').trim() !== pr.sha) continue; // the branch moved: next pass
+    const from = git('merge-base', base, pr.sha).trim();
+    if (git('diff', '--name-only', '--no-renames', from, pr.sha).split('\n').some((f) => f.startsWith('.github/workflows/'))) {
+      give([item]);
+      if (state.enqueued[pr.number]?.sha === pr.sha) return false; // it moves the trunk: the batch is built after it
+      continue;
+    }
+    let tree;
+    try {
+      tree = git('merge-tree', '--write-tree', '--no-messages', tip, pr.sha).trim();
+    } catch (err) {
+      if (err.status === 1) continue; // conflicts with a PR ahead of it
+      throw err;
+    }
+    // One commit per PR. Not with the PR's own messages: a "[skip ci]" in one would leave the batch without a run.
+    tip = git('commit-tree', tree, '-p', tip, '-m', `Batch: #${pr.number}`).trim();
+    took.push(item);
+    trees.push(tree);
+  }
+  if (took.length < 2) {
+    give(took);
+    return false;
+  }
+  // Left over from a bot that stopped halfway: no batch is under test now.
+  for (const { ref } of api(`repos/${REPO}/git/matching-refs/heads/${BATCH_PREFIX}`)) deleteBranch(ref.replace('refs/heads/', ''));
+  const branch = `${BATCH_PREFIX}${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}-${took.length}`;
+  git('push', '--quiet', 'origin', `${tip}:refs/heads/${branch}`);
+  state.batch = { branch, sha: tip, base, trees, split, prs: took.map((t) => ({ number: t.number, sha: t.sha })), at: Date.now() };
+  log(`batch ${branch} (${tip.slice(0, 8)}): ${took.map((t) => `#${t.number}`).join(', ')}`);
+  return true;
+}
+
+function deleteBranch(branch) {
+  gh(['api', '-X', 'DELETE', `repos/${REPO}/git/refs/heads/${branch}`], { allowFail: true });
+}
+function dropBatch(state) {
+  deleteBranch(state.batch.branch);
+  state.batch = null;
+}
+
+/** Tests the trunk as it is now: its files in a new commit (GitHub's checks on the trunk's own commit are the short ones
+ * of its merge_group) on top of the batch's `base`, so ci.yml sees what landed since, on a branch of its own. */
+function startVerify(state, trunk, base) {
+  const git = fetchTrunk();
+  const sha = git('commit-tree', `${trunk}^{tree}`, '-p', base, '-m', `Check ${TRUNK} at ${trunk.slice(0, 8)}`).trim();
+  const branch = `${BATCH_PREFIX}verify-${trunk.slice(0, 12)}`;
+  git('push', '--quiet', '--force', 'origin', `${sha}:refs/heads/${branch}`);
+  state.verify = { branch, sha, trunk, at: Date.now(), reran: false };
+  log(`${TRUNK} (${trunk.slice(0, 8)}) stopped inside a batch: testing it on ${branch}`);
+}
+
+/** Follows that test; true while normal PRs wait for it. Red is re-run once, then it holds until the trunk moves (a
+ * hotfix gets its own full run in GitHub's queue). */
+function verifying(state, status, now, dryRun) {
+  const v = state.verify;
+  const { check, url, trunk } = batchCheck(v.sha);
+  const end = (why) => {
+    log(`${v.branch}: ${why}`);
+    if (!dryRun) {
+      deleteBranch(v.branch);
+      state.verify = null;
+    }
+    return false;
+  };
+  if (trunk !== v.trunk) return end(`${TRUNK} moved on`);
+  if (check === 'green') return end('green');
+  if (check !== 'red' && now - v.at > BATCH_TIMEOUT_MS) return end('no result in time'); // the next batch tests these files too
+  if (check === 'red' && !v.reran && !dryRun) {
+    const run = api(`repos/${REPO}/actions/workflows/${TRUNK_CI}/runs?head_sha=${v.sha}&event=push&per_page=1`).workflow_runs?.[0];
+    if (run?.status === 'completed' && gh(['run', 'rerun', String(run.id), '--failed', '-R', REPO], { allowFail: true }) !== null) {
+      v.reran = true;
+      v.at = now;
+    }
+  }
+  status.hold = check === 'red' && v.reran && now - v.at > GRACE_MS
+    ? `${TRUNK} failed its tests after only a part of a batch landed: ${url}. Fix it with \`${L.hotfix}\``
+    : `testing ${TRUNK} after only a part of a batch landed${url ? `: ${url}` : ''}`;
+  return true;
+}
+
 // Approves the fork's runs that wait for a maintainer ("action_required") on the PR's head commit. Called only after
 // forkWait passed, so that code was reviewed (reviewedHead). One REST list per PR and head commit every 10 minutes at
 // most (the REST quota is shared): runs show up a few seconds after a push, and a later look finds the ones it missed.
@@ -675,8 +974,8 @@ function approveForkRuns(pr, state) {
 export const needsWorkflowScope = (message) => /without `?workflow`? scope/.test(message);
 
 function enqueue(pr) {
-  const q = `mutation($id:ID!,$jump:Boolean!){ enqueuePullRequest(input:{pullRequestId:$id, jump:$jump}){ mergeQueueEntry { position } } }`;
-  const args = ['api', 'graphql', '-f', `query=${q}`, '-f', `id=${pr.id}`, '-F', `jump=${pr.hotfix ? 'true' : 'false'}`];
+  const q = `mutation($id:ID!,$sha:GitObjectID!,$jump:Boolean!){ enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$sha, jump:$jump}){ mergeQueueEntry { position } } }`;
+  const args = ['api', 'graphql', '-f', `query=${q}`, '-f', `id=${pr.id}`, '-f', `sha=${pr.sha}`, '-F', `jump=${pr.hotfix ? 'true' : 'false'}`];
   try {
     gh(args);
   } catch (err) {

@@ -415,3 +415,15 @@ test('the canary gate looks back by time: a green run more than 15 commits back 
   writeFileSync(fixture, JSON.stringify(fx))
   assert.equal(canaryStatus({ commitSha: commits[0].sha }).ok, false)
 })
+
+const { ciOf } = await import('./release-gh.mjs')
+test('a commit between two PRs of a merge queue batch does not count as tested', () => {
+  const passed = [...green, { name: 'CI passed', status: 'completed', conclusion: 'success', started_at: hoursAgo(2) }]
+  const mark = (conclusion) => ({ name: 'Tested only with the PRs behind it', status: 'completed', conclusion, started_at: hoursAgo(2) })
+  const ci = (runs) => {
+    writeFileSync(fixture, JSON.stringify({ [`${R}/commits/${sha('b')}/check-runs?per_page=100`]: runs, [`${R}/commits/${sha('b')}/pulls`]: [] }))
+    return ciOf(sha('b'))
+  }
+  assert.equal(ci([...passed, mark('skipped')]), 'green')
+  assert.equal(ci([...passed, mark('success')]), 'unknown')
+})

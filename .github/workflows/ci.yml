@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master, 'release/*']
+    # queue-batch/*: several queued PRs merged on top of master by the merge queue bot, tested once for all of them
+    # (scripts/merge-queue/README.md, "Batches"). Only people who may push here can make such a branch.
+    branches: [master, 'release/*', 'queue-batch/**']
   pull_request:
   # GitHub's merge queue runs the core checks on the combined state (trunk + the PRs ahead + this PR) before it merges.
   merge_group:
@@ -30,8 +32,11 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read # the CI runs of the queue's batches (scripts/merge-queue/batch-covers.sh)
     outputs:
       core: ${{ steps.files.outputs.core }}
+      base: ${{ steps.files.outputs.base }}
+      inside: ${{ steps.files.outputs.inside }}
       mac_cua: ${{ steps.files.outputs.mac_cua }}
       native: ${{ steps.files.outputs.native }}
       win_import: ${{ steps.files.outputs.win_import }}
@@ -40,6 +45,12 @@ jobs:
       check_shards: ${{ steps.files.outputs.check_shards }}
       server_shards: ${{ steps.files.outputs.server_shards }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'merge_group'
+        with:
+          # master's own script: a PR must not decide with its own version that its tests are skipped.
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/merge-queue
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,7 +82,19 @@ jobs:
               core=false
             fi
           fi
+          # A merge_group whose files are exactly a state inside a batch the queue bot already tested green: the core jobs
+          # ran on them once. Anything else (a PR alone, a batch that master overtook) runs in full.
+          if [ "$EVENT" = merge_group ] && covered="$(scripts/merge-queue/batch-covers.sh "$AFTER")"; then
+            core=false
+            echo "$covered"
+            case "$covered" in *"inside the batch"*) echo "inside=true" >> "$GITHUB_OUTPUT" ;; esac
+          fi
           echo "core=$core" >> "$GITHUB_OUTPUT"
+          # A batch's branch is new, so the push has no commit before it: it is compared with the master it was built on.
+          case "$GITHUB_REF" in
+            refs/heads/queue-batch/*) BEFORE="$(gh api "repos/$GITHUB_REPOSITORY/compare/master...$AFTER" --jq .merge_base_commit.sha)" ;;
+          esac
+          echo "base=$BEFORE" >> "$GITHUB_OUTPUT"
           if [ "${{ vars.RUNNERS }}" = github ]; then
             # GitHub's free public pool caps concurrent jobs at 20 across the organization while merge_group builds up to
             # 4 entries in parallel alongside PRs: 2+2 test shards (5 parallel core VMs per merge_group instead of 9) fit
@@ -134,7 +157,7 @@ jobs:
   lint-build:
     name: Checks, build, server smoke
     needs: changes
-    if: github.event_name != 'push' || needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.core == 'true'
     runs-on: ${{ vars.RUNNERS != 'github' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'depot-ubuntu-24.04' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
@@ -159,7 +182,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Fetch base commit
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE: ${{ needs.changes.outputs.base }}
         run: |
           if [ "$BASE" = 0000000000000000000000000000000000000000 ]; then BASE=""; fi
           if [ -n "$BASE" ]; then git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" || true; fi
@@ -177,7 +200,7 @@ jobs:
       - run: pnpm licenses:check
       - name: Check platform parity and review exceptions
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE: ${{ needs.changes.outputs.base }}
           # Only the maintainer who records individual decisions can add or widen an exception.
           PARITY_MAINTAINER: ${{ github.event_name != 'pull_request' || github.event.pull_request.user.id == 10620257 }}
         run: |
@@ -185,7 +208,7 @@ jobs:
           node scripts/parity.mjs "$BASE"
       - name: Design check
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE: ${{ needs.changes.outputs.base }}
         run: |
           if [ "$BASE" = 0000000000000000000000000000000000000000 ]; then BASE=""; fi
           node scripts/tokens.mjs --check
@@ -233,7 +256,7 @@ jobs:
   check:
     name: Tests (${{ matrix.shard }})
     needs: changes
-    if: github.event_name != 'push' || needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.core == 'true'
     strategy:
       matrix:
         shard: ${{ fromJson(needs.changes.outputs.check_shards) }}
@@ -274,7 +297,7 @@ jobs:
     needs: changes
     # Not on a fork's pull request: the merge queue runs all of it on the combined state before anything lands, and of
     # 1,698 fork runs in a week only 11 failed here or in the chat e2e while the default tests passed.
-    if: (github.event_name != 'push' || needs.changes.outputs.core == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.core == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       matrix:
         shard: ${{ fromJson(needs.changes.outputs.server_shards) }}
@@ -317,7 +340,7 @@ jobs:
     name: Swift helpers (macOS)
     needs: changes
     # Only on master, after the merge, like the desktop jobs: macOS runners are few and PRs wait only for the core.
-    if: github.event_name == 'push' && needs.changes.outputs.native == 'true'
+    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/queue-batch/') && needs.changes.outputs.native == 'true'
     # macOS/long jobs on master: at most one running and one waiting (the newest commit) per job. A started run always
     # finishes; a waiting run of an older commit drops out, since the newer run checks its code too. macOS runners are
     # 5 at a time for the whole organization.
@@ -344,7 +367,7 @@ jobs:
   mac-cua:
     name: Desktop app (Mac) Cua Driver
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.mac_cua == 'true'
+    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/queue-batch/') && needs.changes.outputs.mac_cua == 'true'
     # macOS/long jobs on master: at most one running and one waiting (the newest commit) per job. A started run always
     # finishes; a waiting run of an older commit drops out, since the newer run checks its code too. macOS runners are
     # 5 at a time for the whole organization.
@@ -377,7 +400,7 @@ jobs:
     # Only when those files change; GitHub's own Windows runner (free for a public repository).
     name: Import from a Windows PC
     needs: changes
-    if: needs.changes.outputs.win_import == 'true' && (github.event_name != 'push' || needs.changes.outputs.core == 'true')
+    if: needs.changes.outputs.win_import == 'true' && needs.changes.outputs.core == 'true'
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:
@@ -394,7 +417,7 @@ jobs:
     name: Chat Web UI e2e
     needs: changes
     # Not on a fork's pull request, as Server mode above.
-    if: (github.event_name != 'push' || needs.changes.outputs.core == 'true') && needs.changes.outputs.chat_e2e == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.core == 'true' && needs.changes.outputs.chat_e2e == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # Depot's and GitHub's ubuntu-24.04 images ship google-chrome preinstalled (scripts/headless.mjs); a fork's PR stays on
     # GitHub's runner, Depot takes no fork jobs (#2033).
     runs-on: ${{ vars.RUNNERS != 'github' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'depot-ubuntu-24.04' || 'ubuntu-24.04' }}
@@ -425,7 +448,17 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The one required check of this file: it passes when every blocking job above passed (or was skipped on purpose).
+  # A mark on commits that are a state between two PRs of a batch: only the state with the whole batch was tested, so no
+  # release is made of such a commit (scripts/release-gh.mjs, ciOf).
+  inside:
+    name: Tested only with the PRs behind it
+    needs: changes
+    if: needs.changes.outputs.inside == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo "Tested only together with the PRs behind it in its batch."
+
   server-upgrade:
     name: Server answers after an update
     # A pull request that touches a server's install or update: its base is installed on a fresh VM (systemd, real units),
@@ -466,6 +499,7 @@ jobs:
           sudo systemctl status taskdesk taskdesk.socket --no-pager || true
           sudo journalctl -u taskdesk -u taskdesk.socket -n 60 --no-pager -o cat || true
 
+  # The one required check of this file: it passes when every blocking job above passed (or was skipped on purpose).
   # Post-merge macOS jobs (`native`, `mac-cua`) run on master only and stay out of `needs` so macOS runner queues never
   # hold or turn `CI passed` red. The private data scan has its own workflow (private-scan.yml).
   passed:

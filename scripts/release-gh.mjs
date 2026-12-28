@@ -93,9 +93,13 @@ export function commitsBetween(base, head) {
 
 const checkRuns = (sha) => gh(`repos/${REPO}/commits/${sha}/check-runs?per_page=100`, { jq: '.check_runs[] | {name, status, conclusion, started_at}' }) ?? []
 
-/** A commit's CI state (release-lib.mjs ciState): its own checks, else the ones of the pull request it came from. */
+/**
+ * A commit's CI state (release-lib.mjs ciState): its own checks, else the ones of the pull request it came from.
+ * 'unknown' for a commit the merge queue tested only together with the pull requests behind it (ci.yml, job `inside`).
+ */
 export function ciOf(sha) {
   const own = checkRuns(sha)
+  if (own.some((r) => r.name === 'Tested only with the PRs behind it' && r.conclusion !== 'skipped')) return 'unknown'
   const pr = (gh(`repos/${REPO}/commits/${sha}/pulls`, { jq: '.[] | select(.merged_at != null) | {sha: .head.sha}' }) ?? [])[0]?.sha
   return ciState(own, pr ? checkRuns(pr) : null)
 }
