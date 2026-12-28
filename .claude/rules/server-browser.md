@@ -44,3 +44,5 @@ CDP frames are NUL-delimited UTF-8. Decode per stream on both sides of the host 
 
 WebGL without a GPU: on a Linux host with no render node (`/dev/dri/renderD*`, Xvfb or headless) `ServerBrowser.args()` adds `--use-angle=swiftshader --enable-unsafe-swiftshader` (`webglArgs`, `hasGpu` in `browser.ts`, the same flags as `cfsolve.ts`), else `getContext('webgl')` is null and maps never render; a Mac or a Linux host with a GPU keeps hardware WebGL. Test in `server/browser.test.ts` (the flags only where there is no render node).
 
+
+Live view tests that restart the screencast (a new `size` or zoom) first wait until the tab has loaded (`document.readyState` through `probeTab`): Chrome refuses `Page.startScreencast` while a page loads ("Not attached to an active page"), and the live view does not try again for that. Tests in `server/browser.test.ts`.

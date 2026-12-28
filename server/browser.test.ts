@@ -876,9 +876,15 @@ function jpegWidth(b64: string) {
 }
 
 test('live view: a still page gets one sharp picture; a change brings quick frames, then sharp again', { skip }, async (t) => {
-  await start();
+  const m = await start();
   const view = new LiveView('default', () => browser!.mux);
   const v = await viewer(view, pageUrl);
+  // The size below restarts the screencast; Chrome refuses that while the tab still loads ("Not attached to an active
+  // page"), so it goes to the tab once it has loaded.
+  assert.ok(await until(() => lastState(v)?.url === pageUrl));
+  const tab = await probeTab(m, pageUrl);
+  assert.ok(await until(async () => (await tab.read('document.readyState').catch(() => '')) === 'complete'), 'the tab did not load');
+  tab.close();
   v.send({ t: 'size', ack: true, w: 800, h: 600, dpr: 2 });
   const acked = new Set<unknown>();
   const ack = setInterval(() => { for (const x of v.got) if (x.t === 'frame' && !acked.has(x)) { acked.add(x); v.send({ t: 'ack' }); } }, 20);
