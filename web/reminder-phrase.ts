@@ -26,10 +26,17 @@ const MONTHS: [RegExp, number][] = [
   [/^nov(ember)?$/, 10],
   [/^(dec(ember)?|dez(ember)?)$/, 11],
 ];
-export const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, couple: 2, few: 3 };
+// English and German, each English word with its German counterparts.
+export const NUMBERS: Record<string, number> = {
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, couple: 2, few: 3,
+  ein: 1, eine: 1, einer: 1, einem: 1, einen: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, paar: 2, einige: 3,
+};
+/** The number words for a pattern, longest first: "acht" is no "a" plus "cht". */
+export const NUMBER_WORDS = Object.keys(NUMBERS).sort((a, b) => b.length - a.length).join('|');
 const PARTS: Record<string, [number, number]> = {
-  morning: [9, 0], morgens: [9, 0], noon: [12, 0], mittag: [12, 0], lunch: [12, 0], afternoon: [14, 0], nachmittag: [14, 0],
-  evening: [18, 0], eod: [18, 0], abend: [18, 0], abends: [18, 0], tonight: [18, 0], night: [20, 0],
+  morning: [9, 0], morgens: [9, 0], früh: [9, 0], noon: [12, 0], mittag: [12, 0], mittags: [12, 0], lunch: [12, 0],
+  afternoon: [14, 0], nachmittag: [14, 0], nachmittags: [14, 0],
+  evening: [18, 0], eod: [18, 0], abend: [18, 0], abends: [18, 0], feierabend: [18, 0], tonight: [18, 0], night: [20, 0], nacht: [20, 0], nachts: [20, 0],
   // Midnight ends the day it names, like "tonight at 12": hour 24 is 0:00 of the next day.
   midnight: [24, 0], mitternacht: [24, 0],
 };
@@ -91,6 +98,8 @@ function parseDay(s: string): NamedDay | null {
   const words = s.split(' ');
   const take = (n: number) => words.slice(n).join(' ');
   const [w0, w1 = '', w2 = ''] = words;
+  // A leading "the" changes nothing: "the day after tomorrow", "the weekend", "the next monday".
+  if (w0 === 'the') return parseDay(take(1));
   if (w0 === 'today' || w0 === 'heute') return { day: { kind: 'offset', days: 0 }, rest: take(1) };
   if (/^(tomorrow|tmrw|tmr|tom|morgen)$/.test(w0)) return { day: { kind: 'offset', days: 1 }, rest: take(1) };
   if (w0 === 'übermorgen' || (w0 === 'day' && w1 === 'after' && w2 === 'tomorrow')) return { day: { kind: 'offset', days: 2 }, rest: take(w0 === 'day' ? 3 : 1) };
@@ -101,8 +110,7 @@ function parseDay(s: string): NamedDay | null {
   const word = isNext ? w1 : w0;
   const used = isNext ? 2 : 1;
   if (word === 'week' || word === 'woche') return isNext ? { day: { kind: 'weekday', weekday: 1 }, rest: take(used) } : null;
-  if (word === 'weekend' || word === 'wochenende' || (word === 'the' && w1 === 'weekend'))
-    return { day: { kind: 'weekend', ...(isNext && !isThis ? { next: true } : {}) }, rest: take(word === 'the' ? 2 : used) };
+  if (word === 'weekend' || word === 'wochenende') return { day: { kind: 'weekend', ...(isNext && !isThis ? { next: true } : {}) }, rest: take(used) };
   if (word === 'month' || word === 'monat') {
     if (!isNext) return null;
     return { day: { kind: 'month', months: 1, first: true }, rest: take(used) };
@@ -152,10 +160,10 @@ const unitNames = new Map<string, Unit>();
 for (const unit of REL_UNITS) for (const alias of unit.aliases) unitNames.set(alias, unit.one);
 const aliases = [...unitNames.keys()].sort((a, b) => b.length - a.length).join('|');
 const decimalComma = new RegExp(String.raw`(\d),(\d+)(?=\s*(?:${aliases})\b)`, 'g');
-const quantity = new RegExp(String.raw`^(?:in )?(?:a (?=couple |few ))?(\d+(?:\.\d+)?|${Object.keys(NUMBERS).join('|')})(?: of)? ?(${aliases})(?= |$)`);
+const quantity = new RegExp(String.raw`^(?:in )?(?:a (?=couple |few )|ein (?=paar ))?(\d+(?:\.\d+)?|${NUMBER_WORDS})(?: of)? ?(${aliases})(?= |$)`);
 const unitAliases = (one: Unit) => REL_UNITS.find((u) => u.one === one)!.aliases.join('|');
 // "1h 30m", "2 hours and 20 minutes", "an hour and a half"
-const hoursAndMinutes = new RegExp(String.raw`^(\d+|an|one) ?(?:${unitAliases('hour')})(?: and a (half)|(?: and)? ?(\d+) ?(?:${unitAliases('minute')}))$`);
+const hoursAndMinutes = new RegExp(String.raw`^(\d+|${NUMBER_WORDS}) ?(?:${unitAliases('hour')})(?: and a (half)|(?: and)? ?(\d+) ?(?:${unitAliases('minute')}))$`);
 const unitMs = { minute: 60_000, hour: 3_600_000, day: DAY, week: 7 * DAY };
 
 function relativeReminder({ amount, unit }: Quantity, time?: ClockTime): Reminder | null {
@@ -245,7 +253,8 @@ export function readReminder(text: string): Reminder | null {
         continue;
       }
       const q = (!clockFirst || clock) && s.match(quantity);
-      if (q) {
+      // "einem" is a number word, not "eine" plus "m" (minutes).
+      if (q && !(Object.hasOwn(NUMBERS, q[1] + q[2]) && q[0].includes(q[1] + q[2]))) {
         relative = { amount: NUMBERS[q[1]] ?? Number(q[1]), unit: unitNames.get(q[2])! };
         s = s.slice(q[0].length).trimStart();
         continue;

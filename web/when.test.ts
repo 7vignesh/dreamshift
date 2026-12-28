@@ -472,3 +472,29 @@ test('"at 17h" and "um 17h" are the time 17:00, "17h" and "in 17h" stay a durati
   assert.equal(parseWhen('at 17h tomorrow', now), new Date(2026, 6, 16, 17, 0).getTime());
   for (const s of ['17h', 'in 17h']) assert.equal(parseWhen(s, now), now + 17 * 3600_000, s);
 });
+
+test('a leading "the" and the German counterparts of the number and part-of-day words read like the English ones (#7148, #6098)', () => {
+  for (const [german, english] of [
+    ['the day after tomorrow 4pm', 'day after tomorrow 4pm'],
+    ['the weekend', 'weekend'],
+    ['the next monday', 'next monday'],
+    ['in einer stunde', 'in 1 hour'],
+    ['in einem monat', 'in 1 month'],
+    ['einen tag', '1 day'],
+    ['zwei wochen', 'two weeks'],
+    ['in ein paar tagen', 'in a couple of days'],
+    ['einige stunden', 'a few hours'],
+    ['dienstag früh', 'tuesday morning'],
+    ['morgen nachmittags', 'tomorrow afternoon'],
+    ['freitag nachts 9', 'friday night 9'],
+    ['feierabend', 'eod'],
+    ['eine stunde 30 minuten', '1 hour 30 minutes'],
+    ['twodays', '2 days'],
+  ]) {
+    assert.notEqual(parseWhen(english, NOW), null, english);
+    assert.equal(parseWhen(german, NOW), parseWhen(english, NOW), german);
+  }
+  // The rows offered while typing know the same number words.
+  for (const [typed, row] of [['in einer st', 'In 1 hour'], ['zwei w', 'In 2 weeks'], ['acht', 'In 8 hours'], ['a w', 'In a week']])
+    assert.equal(suggestWhen(typed, NOW)[0]?.label, row, typed);
+});
