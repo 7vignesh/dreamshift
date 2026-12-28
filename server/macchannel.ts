@@ -561,6 +561,16 @@ export function guardCall(person: string | null, msg: Record<string, unknown>, t
 type GrantProvider = (person: string | null, taskId: string, scope: GuardScope, reason: string, macId?: string) => Promise<string | null>;
 let grantProvider: GrantProvider = async () => null;
 export const setGrantProvider = (fn: GrantProvider) => void (grantProvider = fn);
+/**
+ * The guard's grant for a job, then the connection to send it on. The person may take minutes to decide and the Mac
+ * may reconnect meanwhile (a new socket, the old one closed), so every caller sends on the connection this returns,
+ * never on the one from before the wait (undefined: offline now). Throws when the grant is refused.
+ */
+async function granted(person: string | null, taskId: string, scope: GuardScope, reason: string, macId: string): Promise<{ grant: string | null; conn: Conn | undefined }> {
+  const grant = await grantProvider(person, taskId, scope, reason, macId);
+  const conn = connFor(person, macId);
+  return { grant, conn: conn && conn.ws.readyState === conn.ws.OPEN ? conn : undefined };
+}
 /** A guard message to the Mac without an answer (guard-ask, guard-dismiss): only to a Mac that knows it. */
 export function guardNotify(person: string | null, msg: Record<string, unknown>, cap = 'guard-ask', macId?: string | null): boolean {
   const conn = reachable(person, cap, macId);
@@ -1476,35 +1486,41 @@ export async function runOnMac(person: string | null, taskId: string, cmd: MacCo
     const reason = jobReason(base);
     let grant: string | null = null;
     let refused: string | null = null;
+    let to: Conn | undefined = conn;
     if (scope) {
       try {
-        grant = await grantProvider(person, taskId, scope, reason, macId);
+        ({ grant, conn: to } = await granted(person, taskId, scope, reason, macId));
       } catch (e) {
         refused = (e as Error).message;
       }
     }
     // A retry gets a new job id: the Mac keeps each id's first result (a resend of the same id gets that answer).
-    const send = (grant: string | null, id = base.id) => new Promise<MacResult>((resolve) => {
-      const msg = { ...base, ...context, id, ...(grant ? { grant } : {}) };
-      // The Mac stops the command at timeoutMs; a little longer here for the result to arrive (and for a Mac that was
-      // away a moment). Past that, the job ends here.
-      const timer = setTimeout(() => {
-        jobsOf(key, macId).delete(id);
-        const j = job;
-        if (j.away) clearTimeout(j.away);
-        resolve({ exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(conn), error: `No result after ${Math.round(timeoutMs / 1000)} s${j.away ? ' (the computer was offline)' : ''}.` });
-      }, timeoutMs + 15_000);
-      const job: Job = { resolve, timer, away: null, msg, started, timeoutMs, sentTo: conn.agent };
-      jobsOf(key, macId).set(id, job);
-      conn.ws.send(JSON.stringify({ ...msg, timeoutMs }));
-    });
+    const send = (grant: string | null, id = base.id): Promise<MacResult> => {
+      const c = to;
+      if (!c) return Promise.resolve({ exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(conn), error: 'The computer went offline.', offline: true });
+      return new Promise<MacResult>((resolve) => {
+        const msg = { ...base, ...context, id, ...(grant ? { grant } : {}) };
+        // The Mac stops the command at timeoutMs; a little longer here for the result to arrive (and for a Mac that was
+        // away a moment). Past that, the job ends here.
+        const timer = setTimeout(() => {
+          jobsOf(key, macId).delete(id);
+          const j = job;
+          if (j.away) clearTimeout(j.away);
+          resolve({ exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(c), error: `No result after ${Math.round(timeoutMs / 1000)} s${j.away ? ' (the computer was offline)' : ''}.` });
+        }, timeoutMs + 15_000);
+        const job: Job = { resolve, timer, away: null, msg, started, timeoutMs, sentTo: c.agent };
+        jobsOf(key, macId).set(id, job);
+        c.ws.send(JSON.stringify({ ...msg, timeoutMs }));
+      });
+    };
     r = refused ? { exitCode: null, output: '', ms: 0, mac: shownOf(conn), error: refused } : await send(grant);
     // The Mac does not know the grant the server sent (it dropped its grants: a new pairing, a restart before it kept
     // them): that grant is over here too, and the person is asked again (push, the Mac's dialog), once.
     if (grant && scope && !refused && r.exitCode === null && /needs an approval for/.test(r.error ?? '')) {
       grantRefused(person, grant, macId);
       try {
-        const again = await grantProvider(person, taskId, scope, reason, macId);
+        let again: string | null;
+        ({ grant: again, conn: to } = await granted(person, taskId, scope, reason, macId));
         jobsOf(key, macId).delete(id);
         r = await send(again, randomUUID());
       } catch (e) {
@@ -1628,39 +1644,42 @@ export async function updateComputerNow(person: string | null, macId?: string | 
   const label = actionLabel({ name: 'taskdesk.update' });
   const scope = macGuardOf(person, cid)?.on ? scopeOf(msg) : null;
   let grant: string | null = null;
+  let to: Conn | undefined = conn;
   let r: MacResult;
   try {
-    if (scope) grant = await grantProvider(person, 'update', scope, `Settings: ${label}`, cid);
-    if (!conn.ready || conn.ws.readyState !== conn.ws.OPEN) r = { exitCode: null, output: '', ms: Date.now() - started, mac: conn.host, error: 'The computer went offline.', offline: true };
+    if (scope) ({ grant, conn: to } = await granted(person, 'update', scope, `Settings: ${label}`, cid));
+    if (!to?.ready || to.ws.readyState !== to.ws.OPEN) r = { exitCode: null, output: '', ms: Date.now() - started, mac: conn.host, error: 'The computer went offline.', offline: true };
     else {
+      const c = to;
       const sent = { ...msg, ...(grant ? { grant } : {}) };
       // The update's first step shows at once, before the computer's own report.
-      conn.info = { ...conn.info, update: { where: (conn.node.platform ?? 'mac') === 'mac' ? 'mac' : 'windows', phase: 'starting', at: Date.now() } };
+      c.info = { ...c.info, update: { where: (c.node.platform ?? 'mac') === 'mac' ? 'mac' : 'windows', phase: 'starting', at: Date.now() } };
       changed(person);
       r = await new Promise<MacResult>((resolve) => {
         const timer = setTimeout(() => {
           jobsOf(key, cid).delete(id);
-          resolve({ exitCode: null, output: '', ms: Date.now() - started, mac: conn.host, error: `No answer from the computer after ${Math.round(timeoutMs / 1000)} s.` });
+          resolve({ exitCode: null, output: '', ms: Date.now() - started, mac: c.host, error: `No answer from the computer after ${Math.round(timeoutMs / 1000)} s.` });
         }, timeoutMs);
-        const job: Job = { resolve, timer, away: null, msg: sent, started, timeoutMs, sentTo: conn.agent };
+        const job: Job = { resolve, timer, away: null, msg: sent, started, timeoutMs, sentTo: c.agent };
         jobsOf(key, cid).set(id, job);
-        conn.ws.send(JSON.stringify({ ...sent, timeoutMs }));
+        c.ws.send(JSON.stringify({ ...sent, timeoutMs }));
       });
     }
   } catch (e) {
     r = { exitCode: null, output: '', ms: Date.now() - started, mac: conn.host, error: (e as Error).message };
   }
+  const live = to ?? conn;
   log({ at: started, person: key, taskId: 'update', command: label, mac: conn.host, approvedBy: 'the person, in Settings', exitCode: r.exitCode, ms: r.ms || Date.now() - started, ...(r.error ? { error: r.error } : {}) });
   if (r.exitCode !== 0) {
     const error = r.error ?? 'The update did not start on the computer.';
-    conn.info = { ...conn.info, update: { where: conn.info.update?.where ?? 'mac', phase: 'failed', message: error.slice(0, 300), at: Date.now() } };
+    live.info = { ...live.info, update: { where: live.info.update?.where ?? 'mac', phase: 'failed', message: error.slice(0, 300), at: Date.now() } };
     changed(person);
     return { ok: false, error, status: r.offline ? 409 : 400 };
   }
   const state = answerOf(r.output);
   // Nothing to do, or the system's package manager does it: the step says so (the computer may not report one).
-  if (state === 'latest') conn.info = { ...conn.info, update: { where: conn.info.update?.where ?? 'windows', phase: 'latest', at: Date.now() }, available: false };
-  if (state === 'package') conn.info = { ...conn.info, update: null };
+  if (state === 'latest') live.info = { ...live.info, update: { where: live.info.update?.where ?? 'windows', phase: 'latest', at: Date.now() }, available: false };
+  if (state === 'package') live.info = { ...live.info, update: null };
   if (state !== 'started') changed(person);
   return { ok: true, state, mac: conn.host };
 }
@@ -1739,25 +1758,27 @@ export async function macBrowserOnMac(person: string | null, op: MacBrowserOp, a
     const scope = macGuardOf(person, cid)?.on ? scopeOf(msg) : null;
     let grant: string | null = null;
     let refused: string | null = null;
+    let to: Conn | undefined = conn;
     if (scope) {
       try {
-        grant = await grantProvider(person, 'browser', scope, `Settings: ${label}`, cid);
+        ({ grant, conn: to } = await granted(person, 'browser', scope, `Settings: ${label}`, cid));
       } catch (e) {
         refused = (e as Error).message;
       }
     }
     if (refused) r = { exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(conn), error: refused };
-    else if (!conn.ready || conn.ws.readyState !== conn.ws.OPEN) r = { exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(conn), error: 'Your computer went offline.', offline: true };
+    else if (!to?.ready || to.ws.readyState !== to.ws.OPEN) r = { exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(conn), error: 'Your computer went offline.', offline: true };
     else {
+      const c = to;
       const sent = { ...msg, ...(grant ? { grant } : {}) };
       r = await new Promise<MacResult>((resolve) => {
         const timer = setTimeout(() => {
           jobsOf(key, cid).delete(id);
-          resolve({ exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(conn), error: `No answer from the computer after ${Math.round(timeoutMs / 1000)} s.` });
+          resolve({ exitCode: null, output: '', ms: Date.now() - started, mac: shownOf(c), error: `No answer from the computer after ${Math.round(timeoutMs / 1000)} s.` });
         }, timeoutMs);
-        const job: Job = { resolve, timer, away: null, msg: sent, started, timeoutMs, sentTo: conn.agent };
+        const job: Job = { resolve, timer, away: null, msg: sent, started, timeoutMs, sentTo: c.agent };
         jobsOf(key, cid).set(id, job);
-        conn.ws.send(JSON.stringify({ ...sent, timeoutMs }));
+        c.ws.send(JSON.stringify({ ...sent, timeoutMs }));
       });
     }
   }
@@ -2070,7 +2091,8 @@ export class MacProc extends EventEmitter {
   exitCode: number | null = null;
   signalCode: NodeJS.Signals | null = null;
   killed = false;
-  private done = false;
+  /** Ended: its exit, a kill before its start, or the Mac went away. */
+  done = false;
   readonly id: string;
   private readonly ws: WebSocket | null;
   constructor(id: string, ws: WebSocket | null) {
@@ -2100,6 +2122,7 @@ export class MacProc extends EventEmitter {
     for (const [m, cb] of q) this.send(m, cb);
   }
   private send(m: unknown, cb?: () => void) {
+    if (this.done) return cb?.();
     if (this.queue) return void this.queue.push([m, cb]);
     if (!this.ws || this.ws.readyState !== this.ws.OPEN) return cb?.();
     this.ws.send(JSON.stringify(m), () => cb?.());
@@ -2107,13 +2130,18 @@ export class MacProc extends EventEmitter {
   kill(signal: NodeJS.Signals = 'SIGTERM'): boolean {
     if (this.done) return false;
     this.killed = true;
-    this.send({ t: 'kill', id: this.id, signal });
+    // Still waiting for its start (the guard's approval): it never starts, so it ends here.
+    if (this.queue) this.finish(null, signal);
+    else this.send({ t: 'kill', id: this.id, signal });
     return true;
   }
   /** The end: exit code (or signal), or an error when it could not run or the Mac went away. */
   finish(code: number | null, signal: NodeJS.Signals | null, error?: string) {
     if (this.done) return;
     this.done = true;
+    // What waited for the start never goes out; its writers hear it is done.
+    for (const [, cb] of this.queue ?? []) cb?.();
+    this.queue = null;
     this.exitCode = code ?? (error ? 1 : null);
     this.signalCode = signal;
     if (error) this.stderr.write(`${error}\n`);
@@ -2176,15 +2204,19 @@ export function spawnOnMac(person: string | null, o: MacSpawn): MacProc {
   p.hold();
   void (async () => {
     let grant: string | null = null;
-    if (scope) {
-      try {
-        grant = await grantProvider(person, o.taskId, scope, o.label, macId);
-      } catch (e) {
-        conn.procs.delete(id);
-        return p.finish(null, null, (e as Error).message);
-      }
+    let to: Conn | undefined;
+    try {
+      ({ grant, conn: to } = await granted(person, o.taskId, scope, o.label, macId));
+    } catch (e) {
+      conn.procs.delete(id);
+      return p.finish(null, null, (e as Error).message);
     }
-    if (conn.ws.readyState !== conn.ws.OPEN) return p.finish(null, null, 'The computer went offline.');
+    // Stopped while the person decided (killed, or ended with the socket it is bound to): it never starts.
+    if (p.done) return void conn.procs.delete(id);
+    if (to !== conn) {
+      conn.procs.delete(id);
+      return p.finish(null, null, 'The computer went offline.');
+    }
     conn.ws.send(JSON.stringify({ ...msg, ...(grant ? { grant } : {}) }));
     p.release();
   })();

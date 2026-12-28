@@ -932,3 +932,56 @@ test('setAwakeOn toggles keep awake on a paired computer over the channel and up
     mc.unpair('ann');
   }
 });
+
+test('the Mac reconnects while the person approves: the command runs on the new connection', async () => {
+  mc.unpair('ann');
+  agent.startMacAgent();
+  let release!: (g: string | null) => void;
+  mc.setGrantProvider(() => new Promise<string | null>((r) => (release = r)));
+  try {
+    await until('pending', () => mc.macStatus('ann').pending?.id === 'nMac');
+    mc.answerPairing('ann', true, 'nMac');
+    await until('connected', () => mc.macConnected('ann', 'nMac'));
+    const job = mc.runOnMac('ann', task.id, { command: 'echo after-reconnect' }, 'test');
+    await until('approval asked', () => !!release);
+    const before = mc._test.conns.get('ann')!.get('nMac');
+    agent._dropChannel();
+    await until('back on a new connection', () => mc._test.conns.get('ann')?.get('nMac')?.ready === true && mc._test.conns.get('ann')!.get('nMac') !== before);
+    release(null);
+    const r = await job;
+    assert.equal(r.exitCode, 0, r.error);
+    assert.equal(r.output.trim(), 'after-reconnect');
+  } finally {
+    mc.setGrantProvider(async () => null);
+    agent.stopMacAgent();
+    mc.unpair('ann');
+  }
+});
+
+test('a process stopped while the person approves never starts on the Mac', async () => {
+  mc.unpair('ann');
+  agent.startMacAgent();
+  let release!: (g: string | null) => void;
+  mc.setGrantProvider(() => new Promise<string | null>((r) => (release = r)));
+  try {
+    await until('pending', () => mc.macStatus('ann').pending?.id === 'nMac');
+    mc.answerPairing('ann', true, 'nMac');
+    await until('connected', () => mc.macConnected('ann', 'nMac'));
+    const conn = mc._test.conns.get('ann')!.get('nMac')!;
+    conn.info = { ...conn.info, guard: { on: true, paired: true, mac: 'g-mac', grants: [] } };
+    const sent: string[] = [];
+    const send = conn.ws.send.bind(conn.ws);
+    conn.ws.send = ((d: string, ...rest: never[]) => (sent.push(JSON.parse(d).t), send(d, ...rest))) as typeof conn.ws.send;
+    const p = mc.spawnOnMac('ann', { argv: [], script: 'echo should-not-run', cwd: dir, taskId: task.id, label: 'stopped during approval' });
+    await until('approval asked', () => !!release);
+    p.kill('SIGTERM');
+    assert.equal(p.signalCode, 'SIGTERM');
+    release('grant-1');
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(sent.filter((t) => t === 'spawn' || t === 'kill'), []);
+  } finally {
+    mc.setGrantProvider(async () => null);
+    agent.stopMacAgent();
+    mc.unpair('ann');
+  }
+});
