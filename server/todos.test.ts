@@ -53,14 +53,7 @@ test('dueFires: sends what is due once; only the latest of several; a very late 
   assert.deepEqual([r.send.map((f) => f.before), r.skip.map((f) => f.before)], [[0], [60]]);
 });
 
-test('labels and buckets', () => {
-  const now = local(2026, 12, 1, 12);
-  assert.deepEqual(rules.dueLabel('2026-12-01', now), { text: 'Today', tone: 'today' });
-  assert.deepEqual(rules.dueLabel('2026-12-01T10:00', now), { text: 'Today 10:00', tone: 'overdue' });
-  assert.deepEqual(rules.dueLabel('2026-12-02T08:00', now), { text: 'Tomorrow 08:00', tone: 'soon' });
-  assert.deepEqual(rules.dueLabel('2026-11-28', now), { text: '3 days overdue', tone: 'overdue' });
-  assert.equal(rules.dueLabel('2027-01-05', now).text, '5 Jan 2027');
-  assert.equal(rules.bucketOf(null, now), 'No date');
+test('the priority grouping and the list order (due label and heading: web/todos.cases.json)', () => {
   // By priority (the list's other grouping): urgent first, none last; a saved value or the default.
   assert.equal(rules.prioBucketOf(1), 'Urgent');
   assert.equal(rules.prioBucketOf(4), 'Low');
@@ -68,11 +61,6 @@ test('labels and buckets', () => {
   assert.equal(rules.prioBucketOf(undefined), 'No priority');
   assert.equal(rules.cleanGrouping('priority'), 'priority');
   assert.equal(rules.cleanGrouping(null), 'due');
-  assert.equal(rules.bucketOf('2026-12-05', now), 'Next 7 days');
-  assert.equal(rules.bucketOf('2026-12-20', now), 'Later');
-  // By calendar day, like the label: a day is under one heading, whatever its time and the time now.
-  assert.equal(rules.bucketOf('2026-12-07T23:00', now), 'Next 7 days');
-  for (const due of ['2026-12-08T08:00', '2026-12-08T14:00']) assert.equal(rules.bucketOf(due, now), 'Later', due);
   const list = [{ due: null, at: 2 }, { due: '2026-12-05', at: 1 }, { due: '2026-11-30', at: 1 }, { due: null, at: 3 }];
   assert.deepEqual([...list].sort(rules.byDue).map((x) => x.due ?? x.at), ['2026-11-30', '2026-12-05', 3, 2]);
 });

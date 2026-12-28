@@ -9,7 +9,8 @@ enum DateText {
     private static let lock = NSLock()
 
     private static func string(_ d: Date, template: String, locale: Locale) -> String {
-        let zone = TimeZone.current
+        // The zone the day rules count in (Calendar.current: TodoRules, stamp), so a time and its day never disagree.
+        let zone = Calendar.current.timeZone
         let key = "\(locale.identifier)|\(zone.identifier)|\(template)"
         lock.lock(); defer { lock.unlock() }
         let f = formatters[key] ?? {

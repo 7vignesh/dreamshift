@@ -15,6 +15,10 @@ paths:
   - "server/todos.ts"
   - "server/routes/todos.ts"
   - "web/todos.ts"
+  - "web/todos.cases.json"
+  - "web/todos.test.ts"
+  - "ios/Dreamshift/Todos.swift"
+  - "android/app/src/main/java/dev/taskdesk/mobile/TodoRules.kt"
   - "web/Todos.tsx"
   - "server/todos.test.ts"
   - "server/issueblockers.test.ts"
@@ -28,6 +32,8 @@ Every (re)connect reads the to-dos again (`TODOS_EVENT` in `ws.onopen`, `web/App
 
 
 The phone apps port these rules (iPhone `ios/Dreamshift/Issues.swift`, Android `IssueRules.kt` + `ui/IssuesScreen.kt`): the board's lanes (`boardLaneIds`, `peopleLaneName`) and the Display rules are in `web/issues.cases.json`, which `web/issues.test.ts`, iOS `IssueRulesTests` and Android `IssueRulesTest` all run. A rule changed here changes there in the same PR, with a case in that file.
+
+A to-do's due label and heading (`dueLabel` and `bucketOf` in `web/todos.ts`, the iPhone's `TodoRules` in `Todos.swift`, Android's `TodoRules.kt`: Today, Tomorrow, the weekday, the day; Overdue, Today, Next 7 days, Later, No date by calendar day) are in `web/todos.cases.json`, which `web/todos.test.ts`, iOS `TodoRulesTests` and Android `TodoRulesTest` all run. A change to one changes the three in the same PR, with a case in that file.
 
 Waits for (docs/todos.md "Waits for"): `blockedBy` (ids) and `agentWhenReady` on an issue, set through `POST /api/issues/:key` (agents through `api`, also under `agentTodoRefusal`; `agentWhenReady: true` only from the to-do's own person, `remindsWhom`; anyone else who changes its text, notes, `blockedBy` or its person, through `updateIssue` or a done card's `todo` action (`cardTodoEdited`, called before the card changes), clears it with an activity line, `disarmForOthers`, test `server/armedtodoedits.test.ts`); `blockersFrom` in `server/issues.ts` resolves keys and refuses loops. Every `save` queues `checkWaiting`: a waiting to-do with `agentWhenReady` starts once all blockers are Done (`setWaitHooks` in `server/routes/tasks.ts`: `callApi` `POST /api/tasks` with `todo`, the person's scope; `starting` and then `agentTask` keep it to one chat). A blocker that is Won't do: it does not start, nothing else changes; a failed start clears `agentWhenReady` and logs why. The start must set `agentTask` (`startedByAgent`) before it returns, else the next save starts it again. The pure rules `blockState`, `waitsFor`, `canceledBlockers`, `makesLoop`, `blockerChoices` live in `web/issues.ts` with ports in `ios/Dreamshift/Issues.swift` and `IssueRules.kt`, all running `web/issues.cases.json` `blockers`. UI: `web/IssueBlockers.tsx` (`WaitChip`, `BlockedBy`); iPhone `WaitChip`/`waitsPart`, Android `WaitChip`/`WaitsFor`; on every app a ▷ on a waiting to-do toggles `agentWhenReady` instead of starting a chat. Tests `server/issueblockers.test.ts`.
 

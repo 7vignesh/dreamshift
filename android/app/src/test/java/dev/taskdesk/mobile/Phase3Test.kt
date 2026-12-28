@@ -11,7 +11,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.time.LocalDateTime
 
 class Phase3Test {
     @Test fun `attachments use the same text as the web composer and split back`() {
@@ -52,26 +51,8 @@ class Phase3Test {
         assertEquals(1.0, Wav.seconds(wav), 0.0001)
     }
 
-    private val now = LocalDateTime.of(2026, 12, 6, 12, 0) // a Sunday
-
-    @Test fun `to-do labels and buckets match the iPhone`() {
-        assertEquals("Today" to TodoRules.Tone.TODAY, TodoRules.label("2026-12-06", now))
-        assertEquals("Today 10:00" to TodoRules.Tone.OVERDUE, TodoRules.label("2026-12-06T10:00", now))
-        assertEquals("Yesterday" to TodoRules.Tone.OVERDUE, TodoRules.label("2026-12-05", now))
-        assertEquals("3 days overdue", TodoRules.label("2026-12-03", now).first)
-        assertEquals("Tomorrow 08:30" to TodoRules.Tone.SOON, TodoRules.label("2026-12-07T08:30", now))
-        assertEquals("Wed" to TodoRules.Tone.SOON, TodoRules.label("2026-12-09", now))
-        assertEquals("1 Jan 2027", TodoRules.label("2027-01-01", now).first)
-        assertEquals("20 Dec", TodoRules.label("2026-12-20", now).first)
-        assertEquals("Overdue", TodoRules.bucket("2026-12-01", now))
-        assertEquals("Today", TodoRules.bucket("2026-12-06T18:00", now))
-        assertEquals("Next 7 days", TodoRules.bucket("2026-12-10", now))
-        assertEquals("Later", TodoRules.bucket("2026-12-30", now))
-        // By calendar day, like the label: a day is under one heading, whatever its time and the time now.
-        assertEquals("Next 7 days", TodoRules.bucket("2026-12-12T23:00", now))
-        assertEquals("Later", TodoRules.bucket("2026-12-13T08:00", now))
-        assertEquals("Later", TodoRules.bucket("2026-12-13T18:00", now))
-        assertEquals("No date", TodoRules.bucket(null, now))
+    // The due label and heading: web/todos.cases.json (TodoRulesTest).
+    @Test fun `to-do due dates - a day that does not exist is none`() {
         assertEquals(null, TodoRules.date("2026-02-30"))
     }
 
