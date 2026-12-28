@@ -7,7 +7,8 @@ import { ChatGraph, useChatGraph } from "./BotGoal.tsx";
 import { botAlertOf, BotFace, followBotPointer, stopBotPointer } from "./BotFace.tsx";
 import { deferSend, keptKey, RefChips, useAttachments } from "./Attach.tsx";
 import { splitForRestore } from "./restore.ts";
-import { clip, dropRef, goneRefs, keepMessage, refParts, splitAttachments, stripRefs } from "./imagerefs.ts";
+import { dropRef, goneRefs, keepMessage, refParts, splitAttachments, stripRefs } from "./imagerefs.ts";
+import { clipDots } from "../shared/text/clip.ts";
 import { DictationState, HoldBar, useDictationBox, useHoldMark, useVoice, VoiceBar, VoiceError, VoiceHead, VoiceLive, VoiceMic, VOICE_CANCEL, VOICE_RETRY, isVoiceCancelKey, isVoiceRetryKey } from "./Voice.tsx";
 import { around, dictate, takeWorking, type Dictated } from "./voicetext.ts";
 import { cancelableVoice, retryableVoice, type Recording } from "./voice.ts";
@@ -1467,7 +1468,7 @@ export const canRewind = (task: Task, e: ChatEvent): e is UserEv =>
 const bodyOf = (text: string) => splitPicks(splitAttachments(text).body).body;
 const short = (text: string, n = 70) => {
   const one = (bodyOf(text) || text).replace(/\s+/g, " ").trim();
-  return one.length > n ? `${one.slice(0, n - 1)}…` : one;
+  return clipDots(one, n);
 };
 
 const CHOICES = [
@@ -3798,7 +3799,7 @@ export function stepText(s: { description?: string; kind: string; reply?: string
   const text = (s.kind === 'new' ? s.prompt : s.reply)?.trim() ?? '';
   if (!text || text === s.label) return '';
   // clip, not slice: the line under a step never ends in half an emoji.
-  return text.length > 220 ? `${clip(text, 217).trimEnd()}…` : text;
+  return clipDots(text, 220);
 }
 
 /** The agent's streamed text while it writes: the only part of the app that draws on each delta (streamstore.ts). It

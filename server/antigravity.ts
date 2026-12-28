@@ -117,7 +117,7 @@ export const googleUsage = (list: UsageWindow[]): UsageWindow[] => list.filter((
 
 /** agy says it has no sign-in. */
 import { GOOGLE_VERIFICATION } from '../web/tourSignIn.ts';
-import { clip, clipEnd } from '../web/imagerefs.ts';
+import { clip, clipDots, clipEnd } from '../shared/text/clip.ts';
 import { quotaText } from './fallback.ts';
 export { GOOGLE_VERIFICATION };
 
@@ -201,7 +201,7 @@ export function acpErrorMessage(error: { message?: unknown; data?: unknown } | n
   const data = error?.data as { details?: unknown; message?: unknown } | string | null | undefined;
   const details = typeof data === 'string' ? clean(data) : clean(data?.details) || clean(data?.message);
   const text = details && !message.includes(details) && !details.includes(message) ? `${message}: ${details}` : details.includes(message) ? details : message;
-  return text.length > 500 ? `${clip(text, 499)}…` : text;
+  return clipDots(text, 500);
 }
 
 /** An API's error answer passed on as JSON text (Gemini CLI hands over Google's `{"error":{"message":"{\n \"error\":

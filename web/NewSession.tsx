@@ -3,7 +3,8 @@ import { Camera } from "./Camera.tsx";
 import { type Draft, type startFiles, openDraft, read, saveDraft, shownError, write } from './newdraft.ts';
 import { modKey } from './keys.ts';
 import { keptKey, RefChips, useAttachments } from './Attach.tsx';
-import { cutLine, dropRef, goneRefs, plainRefs, promptFirstLine } from './imagerefs.ts';
+import { dropRef, goneRefs, plainRefs, promptFirstLine } from './imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { api, isViewOnly, onViewOnly, VIEW_ONLY, type GitInfo, type RouteMode, type SidebarProject, type Task, type VoiceMeta } from './api.ts';
 import { createModelFields, resolveSessionModel } from './defaultModel.ts';
@@ -385,7 +386,7 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
     const firstLine = promptFirstLine(text);
     const task: Task = {
       id,
-      title: cutLine(firstLine, 80) || tr('New chat'),
+      title: clipDots(firstLine, 80) || tr('New chat'),
       prompt: text,
       cwd: incognito || cwd === AUTO_FOLDER ? '~' : cwd,
       model: useModel?.model ?? '',
@@ -407,7 +408,7 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
     const pickedTraits = shownModel && !isAutoPick(shownModel) ? validTraits(optionsOf(models, providers, shownModel), traits ?? stickyTraits(shownModel)) : {};
     if (Object.keys(pickedTraits).length) Object.assign(modelFields, { traits: pickedTraits });
     if (isAutoPick(useModel) && autoMode) Object.assign(modelFields, { routeMode: autoMode });
-    const about = cutLine(firstLine, 120);
+    const about = clipDots(firstLine, 120);
     const projectId = projects.find((p) => p.name === project)?.id;
     const body = incognito ? { cwd: '', ...modelFields, incognito: true, id } : { cwd, ...modelFields, place: placeId, id, ...(projectId ? { projectId } : {}), ...(cron ? { repeat: { cron, about }, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}) };
     files.clear();

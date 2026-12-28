@@ -12,6 +12,7 @@
 // The cases in quote.cases.json are run by all three: change them together.
 
 import { pickedHeadAt } from "./picker.ts";
+import { clip } from "../shared/text/clip.ts";
 
 export type Quote = {
   /** Whose message: "the agent's message", "my message", "Janik's message". */
@@ -52,10 +53,7 @@ export function excerptOf(text: string): string {
   let out = lines.slice(0, QUOTE_LINES).join("\n");
   let cut = lines.length > QUOTE_LINES;
   if (out.length > QUOTE_CHARS) {
-    // Never half an emoji: a cut right after the first half of a surrogate pair goes one unit earlier (a lone half is
-    // not text, and strict model APIs refuse it).
-    const end = /[\uD800-\uDBFF]/.test(out[QUOTE_CHARS - 1]) ? QUOTE_CHARS - 1 : QUOTE_CHARS;
-    out = out.slice(0, end).replace(/\s+\S*$/, "");
+    out = clip(out, QUOTE_CHARS).replace(/\s+\S*$/, "");
     cut = true;
   }
   return cut ? `${out.trimEnd()} …` : out;

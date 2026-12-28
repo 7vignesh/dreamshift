@@ -4,13 +4,13 @@ import { briefTitlePrompt, cleanTitle, mayRetitle, parseBriefTitle, promptTitle 
 
 test('promptTitle: first line, cut at 80, New task when empty', () => {
   assert.equal(promptTitle('  fix the login\nmore text'), 'fix the login');
-  assert.equal(promptTitle('x'.repeat(100)), `${'x'.repeat(77)}…`);
+  assert.equal(promptTitle('x'.repeat(100)), `${'x'.repeat(79)}…`);
   assert.equal(promptTitle('   \n  '), 'New chat');
 });
 
 test('promptTitle: the cut at 80 never splits an emoji (a lone surrogate failed the phones\' task list)', () => {
-  assert.equal(promptTitle(`${'a'.repeat(76)}😀 and more`), `${'a'.repeat(76)}…`);
-  assert.equal(promptTitle(`${'a'.repeat(75)}😀${'b'.repeat(10)}`), `${'a'.repeat(75)}😀…`);
+  assert.equal(promptTitle(`${'a'.repeat(78)}😀 and more`), `${'a'.repeat(78)}…`);
+  assert.equal(promptTitle(`${'a'.repeat(77)}😀${'b'.repeat(10)}`), `${'a'.repeat(77)}😀…`);
 });
 
 test('promptTitle: strips [image #n] chips and attached-files blocks', () => {

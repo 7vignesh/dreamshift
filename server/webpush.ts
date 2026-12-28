@@ -13,7 +13,7 @@
 import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { clip } from '../web/imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 import { DATA_DIR } from './store.ts';
 import { setAside } from './setaside.ts';
 import { onServer } from './people.ts';
@@ -214,7 +214,7 @@ export function encrypt(plain: Buffer, sub: Pick<WebSub, 'p256dh' | 'auth'>, opt
 /** The text of a notification, cut to what fits one record. Title and body are cut to 120 and 400 characters and fit
  *  alone; a push still over the record loses the recommended answer and its button. */
 export function noteBody(n: WebNote): Buffer {
-  const cut = (s: string | undefined, max: number) => (s && s.length > max ? `${clip(s, max - 1)}…` : s);
+  const cut = (s: string | undefined, max: number) => s && clipDots(s, max);
   const note = { ...n, title: cut(n.title, 120), body: cut(n.body, 400) };
   const out = Buffer.from(JSON.stringify(note));
   if (out.length <= MAX_PLAIN) return out;

@@ -3,7 +3,7 @@
 
 import { asciiFold } from '../kit/lib/letters.mjs';
 import type { Issue, IssueFields } from './api.ts';
-import { clip } from './imagerefs.ts';
+import { clip, clipDots } from '../shared/text/clip.ts';
 import { matches as searchMatches } from './search.ts';
 import { BUCKETS, bucketOf, byDue, cleanGroupName, DAY_TIME, hasTime, type Bucket } from './todos.ts';
 export const ISSUE_STATUSES = ['backlog', 'todo', 'progress', 'review', 'done', 'canceled'] as const;
@@ -469,7 +469,7 @@ const plain: Tr = (k, v) => (v ? k.replace(/\{(\w+)\}/g, (m, x: string) => (x in
 
 /** What a change did, for the toast: "Moved “Buy milk” to Done". */
 export function issueChangeText(i: Issue, f: IssueFields, tr: Tr = plain): string {
-  const q = `“${i.text.length > 40 ? `${clip(i.text, 39)}…` : i.text}”`;
+  const q = `“${clipDots(i.text, 40)}”`;
   if (f.status !== undefined && f.status !== i.status) return tr('Moved {q} to {status}', { q, status: tr(STATUS_NAMES[f.status]) });
   if (f.assignee !== undefined && f.assignee !== i.assignee) return tr('Changed who does {q}', { q });
   if (f.title !== undefined) return tr('Renamed {q}', { q });

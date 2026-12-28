@@ -24,7 +24,7 @@ import path from 'node:path';
 import { createHash, createPrivateKey, sign, type KeyObject } from 'node:crypto';
 import { DATA_DIR, eventsVersion, getEvents, getTask, listTasks, isTakeover, onChange, type Task } from './store.ts';
 import { setAside } from './setaside.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipDots } from '../shared/text/clip.ts';
 import { chatLive } from './channels.ts';
 import { FCM_TOKEN_RE, fcmConfig, fcmData, fcmSend, type FcmConfig } from './fcm.ts';
 import { notifyBrowsers, type WebNote, type WebSub } from './webpush.ts';
@@ -330,7 +330,7 @@ export function message(task: Task, events = getEvents(task.id)): { title: strin
     body = `${n} decision${n === 1 ? '' : 's'} wait${n === 1 ? 's' : ''}: ${stack.title}`;
   }
   body = plain(body).replace(/\s+/g, ' ').trim();
-  return { title: task.title || 'Dreamshift', body: body.length > 240 ? `${clip(body, 239)}…` : body };
+  return { title: task.title || 'Dreamshift', body: clipDots(body, 240) };
 }
 
 /** What a task's notification is about: a reminder that came due, else by why the task waits. */

@@ -13,6 +13,7 @@ import { viewOf } from '../web/view.ts';
 import { notifyPersonTask } from './push.ts';
 import { getPerson, isMultiplayer } from './people.ts';
 import { activity } from './activity.ts';
+import { clipDots } from '../shared/text/clip.ts';
 
 /** The replies of the card's two buttons (web/takeover.ts TEAMMATE_ALLOW, the phones' copies). */
 export const TEAMMATE_ALLOW = 'teammate-allow';
@@ -68,7 +69,7 @@ export function actsAsOwner(person: string, task: Pick<Task, 'owner' | 'bot' | '
 
 const nameOf = (id: string) => getPerson(id)?.name ?? id;
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const cut = (t: string, n = 1500) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+const cut = (t: string, n = 1500) => clipDots(t, n);
 
 /** What the owner reads on the card: the text the teammate sent, or what their click would do. */
 export function heldText(task: Pick<Task, 'id'>, action: string, body: Record<string, unknown>): string {

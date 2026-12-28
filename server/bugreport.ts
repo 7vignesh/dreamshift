@@ -28,7 +28,7 @@ import { getSettings, saveSettings } from './settings.ts';
 import { isMultiplayer, listPeople } from './people.ts';
 import { isServer } from './mode.ts';
 import { getProvider } from './providers.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipDots } from '../shared/text/clip.ts';
 
 export const SCHEMA = 'taskdesk.bug-report/1';
 export const DEFAULT_REPORT_URL = 'https://reports.taskdesk.dev/api/taskdesk-reports';
@@ -584,7 +584,7 @@ export function offerReport(taskId: string, source: Exclude<ReportSource, 'manua
   offered.set(sig, now);
   const report = buildReport({ person, source, summary, task, kind: 'bug' });
   saveStored({ id: report.report_id, person, task: taskId, status: 'offered', at: now, tries: 0, report });
-  const short = summary.length > 220 ? `${clip(summary, 220)}…` : summary;
+  const short = clipDots(summary, 220);
   addEvent(taskId, {
     kind: 'ask',
     question: 'Report this error to the Dreamshift team?',
@@ -688,7 +688,7 @@ const firstLine = (s: string | undefined) => (s ?? '').split('\n').map((x) => x.
 export function issueOf(r: PreviewReport): { title: string; body: string } {
   const idea = r.kind === 'idea';
   const head = firstLine(r.text) || firstLine(r.summary) || (idea ? 'Idea' : 'Bug');
-  const title = head.length > 120 ? `${clip(head, 119)}…` : head;
+  const title = clipDots(head, 120);
   const out: string[] = [];
   const section = (name: string, lines: (string | undefined | null | false)[], code = false) => {
     const l = lines.filter((x): x is string => !!x);

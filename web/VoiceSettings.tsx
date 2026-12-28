@@ -22,6 +22,7 @@ import { downloadPercent, formatSize, shownRole, speechLanguageChoices } from ".
 import { langCursor, langList, suggestLangs, type LangRow } from "./langsearch.ts";
 import { installLive, liveLocale, liveStatus, loadLiveLanguage, localRecognition, readLiveLanguage, saveLiveLanguage, type LiveLanguage, type LiveStatus } from "./livetext.ts";
 import { DEFAULT_MIC, dropEntry, firstMic, loadOrder, mergeOrder, moveEntry, realInputs, saveOrder, type Mic } from "./mics.ts";
+import { clipDots } from "../shared/text/clip.ts";
 
 const GrokMark = () => (
   // design-lint: allow (the Grok brand mark, from lobehub/lobe-icons, MIT)
@@ -1071,7 +1072,7 @@ function Snippets({ p, save }: { p: SpeechPrefs; save: (patch: Partial<SpeechPre
         </span>
       </div>
       {snippets.map((s) => (
-        <SetRow key={s.cue} label={s.cue} status={s.text.length > 80 ? `${s.text.slice(0, 80)}…` : s.text}>
+        <SetRow key={s.cue} label={s.cue} status={clipDots(s.text, 80)}>
           <IconButton size="sm" className="close-x speech-word-x" label={tr("Remove {name}", { name: s.cue })} onClick={() => void save({ snippets: snippets.filter((x) => x.cue !== s.cue) })}>
             <I.close />
           </IconButton>

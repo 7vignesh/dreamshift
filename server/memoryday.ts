@@ -1,13 +1,11 @@
 // What the nightly curator reads to find facts worth keeping (docs/memory.md, kit/retro/NIGHTLY.md "Memory"): the
 // person's own messages of the day across their tasks, each with the agent's text right before it (a correction makes
 // sense only with what it corrects). Pure: the store's tasks and events come in. Tests: memory.test.ts.
-import { clip } from '../web/imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 import type { ChatEvent, Task } from './store.ts';
 
 export type DayMessage = { at: number; text: string; before?: string };
 export type DayTask = { id: string; title: string; folder: string; chat?: boolean; messages: DayMessage[] };
-
-const cut = (s: string, n: number) => (s.length > n ? `${clip(s, n)} …` : s);
 
 /** Tasks of `owner` (null: every task, one user) with person messages since `since`, newest task last. */
 export function dayMessages(tasks: Task[], events: (id: string) => ChatEvent[], owner: string | null, since: number, opts: { max?: number; text?: number } = {}): { tasks: DayTask[]; messages: number } {
@@ -27,7 +25,7 @@ export function dayMessages(tasks: Task[], events: (id: string) => ChatEvent[], 
       else if (e.kind === 'user' && e.by === 'person' && e.at >= since && e.text.trim()) {
         // A teammate's message in this person's task is theirs, not this person's: never into this person's memory.
         if (owner !== null && (e.person ?? t.owner) !== owner) continue;
-        msgs.push({ at: e.at, text: cut(e.text.trim(), len), ...(lastAgent ? { before: cut(lastAgent.trim(), 300) } : {}) });
+        msgs.push({ at: e.at, text: clipDots(e.text.trim(), len), ...(lastAgent ? { before: clipDots(lastAgent.trim(), 300) } : {}) });
         lastAgent = undefined;
       }
     }

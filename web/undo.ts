@@ -6,7 +6,7 @@
 // Pure apart from the shared `history` instance; tested in undo.test.ts.
 
 import { t as tr } from './i18n.ts';
-import { clip } from './imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 
 export const UNDO_MAX = 100;
 
@@ -145,7 +145,7 @@ export function quote(s: string | undefined | null, max = 40): string {
   const t = (s ?? "").replace(/\s+/g, " ").trim();
   if (!t) return "it";
   // clip, not slice: the toast's quote never holds half an emoji.
-  return `“${t.length > max ? `${clip(t, max - 1)}…` : t}”`;
+  return `“${clipDots(t, max)}”`;
 }
 
 /** Whether a chat already has an answer or a second message, so undoing its creation would lose work.

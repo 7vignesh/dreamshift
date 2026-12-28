@@ -1,7 +1,7 @@
 // A Bot's work list (docs/bots.md, "Work list"): the rules live in web/worklist.ts (shared with the web); here only
 // how a routine's run ended, from its end text (the same rules as schedgate.ts).
 import { endText, isFailedEnd, isQuietEnd } from './schedgate.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 import type { JobLast } from '../web/worklist.ts';
 export * from '../web/worklist.ts';
 
@@ -10,5 +10,5 @@ export function jobLast(lastText: string, now = Date.now()): JobLast {
   const end: JobLast['end'] = isFailedEnd(lastText) ? 'failed' : isQuietEnd(lastText) ? 'quiet' : 'report';
   const text = endText(lastText.replace(/\s+/g, ' ').trim());
   // clip, not slice: the last words never end in half an emoji.
-  return { at: now, end, text: text.length > 160 ? `${clip(text, 159)}…` : text };
+  return { at: now, end, text: clipDots(text, 160) };
 }

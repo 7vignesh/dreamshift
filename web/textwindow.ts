@@ -1,3 +1,4 @@
+import { clip, clipEnd } from '../shared/text/clip.ts';
 // The text around an insertion point, for a dictation's clean-up (around in voicetext.ts, boxContext and boxDraftOf
 // in server/dictate.ts). A lone surrogate is not text, and strict model APIs refuse it: a cut at a limit, or a cursor
 // between an emoji's two halves, never leaves half of one.
@@ -14,10 +15,5 @@ export function textWindow(before: string, after: string, max: number): { before
     before = before.slice(0, -1);
     after = after.slice(1);
   }
-  before = before.slice(-max);
-  after = after.slice(0, max);
-  // The window's own cuts.
-  if (low(before.charCodeAt(0))) before = before.slice(1);
-  if (high(after.charCodeAt(after.length - 1))) after = after.slice(0, -1);
-  return { before, after };
+  return { before: clipEnd(before, max), after: clip(after, max) };
 }

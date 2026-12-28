@@ -194,8 +194,8 @@ test('the day keeps the newest messages across tasks with their own context', ()
     { id: 'e1', kind: 'assistant', at: 1, text: 'a'.repeat(299) + '🚀tail' },
     { id: 'e2', kind: 'user', by: 'person', mode: 'continue', at: 2, text: 'b'.repeat(9) + '🚀tail' },
   ], null, 0, { text: 10 });
-  assert.equal(emoji.tasks[0].messages[0].before, 'a'.repeat(299) + ' …');
-  assert.equal(emoji.tasks[0].messages[0].text, 'b'.repeat(9) + ' …');
+  assert.equal(emoji.tasks[0].messages[0].before, 'a'.repeat(299) + '…');
+  assert.equal(emoji.tasks[0].messages[0].text, 'b'.repeat(9) + '…');
 });
 
 test('the retro runs the memory step every night, and existing retro jobs get the new prompt', () => {

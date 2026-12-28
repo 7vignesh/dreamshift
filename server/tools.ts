@@ -75,7 +75,7 @@ const prRefused = new Map<string, Set<string>>();
 const scheduleRefused = new Map<string, string>();
 import { memoryChanged, memoryMode, memoryOp, whoOf } from './memory.ts';
 import { meshNet, notDoneWhilePrOpen, pagesByUrl } from './prompts.ts';
-import { clip, clipEnd } from '../web/imagerefs.ts';
+import { clip, clipDots, clipEnd } from '../shared/text/clip.ts';
 
 /** What a tool call changes of the running turn: the card it showed, or the done report. */
 
@@ -584,7 +584,7 @@ function dreamshiftToolDefs(taskId: string, outcome: () => ToolOutcome): ToolDef
           ? `\nOnly one card is open at a time, so this card replaced your earlier open ${older.length === 1 ? 'card' : 'cards'}:\n${older.map((a) => `- ${a.question}`).join('\n')}\nIf ${n} must still answer one of them and this card does not ask it, call ask_user once more with everything on one card. Else end your turn.`
           : '';
         const selfWatch = [
-          watchCmd ? ` Dreamshift runs your watch \`${watchCmd.length > 120 ? `${watchCmd.slice(0, 120)}…` : watchCmd}\` every few seconds and, once it exits 0, closes the card and sends you a message to go on.` : '',
+          watchCmd ? ` Dreamshift runs your watch \`${clipDots(watchCmd, 120)}\` every few seconds and, once it exits 0, closes the card and sends you a message to go on.` : '',
           login ? ` Dreamshift watches your server-browser tab: once ${n}'s sign-in left the sign-in pages, it closes the card and sends you a message to check it and go on.` : '',
           derived ? ` You gave no \`watch\`, so Dreamshift watches by itself for ${derivedWhat(derived)} and, once it sees that, closes the card and sends you a message to go on. For any other step a command can check, give \`watch\` next time.` : '',
         ].join('');

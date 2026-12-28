@@ -46,6 +46,7 @@ import { Checkbox } from './components/ui/checkbox.tsx';
 import { Label } from './components/ui/label.tsx';
 import { Popover, PopoverContent, PopoverTrigger } from './components/ui/popover.tsx';
 import { ProviderModelsEditor } from './ProviderModelsEditor.tsx';
+import { clipDots } from "../shared/text/clip.ts";
 
 
 /** claude.ai's usage page: extra usage and, when the plan has them, free limit resets (no API has either). */
@@ -96,7 +97,7 @@ function NotReady({ status, onSignIn }: { status: string; onSignIn?: () => void 
       </Button>
     );
   const head = status.split(':')[0].trim();
-  const text = signedOut ? t('Not signed in') : head.length <= 40 ? head : `${head.slice(0, 40)}…`;
+  const text = signedOut ? t('Not signed in') : clipDots(head, 40);
   return (
     <span className="pcard-warn" data-tip={status} aria-label={status}>
       <I.warn />

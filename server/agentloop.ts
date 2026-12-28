@@ -17,7 +17,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { Worker } from 'node:worker_threads';
-import { clip } from '../web/imagerefs.ts';
+import { clip, clipDots } from '../shared/text/clip.ts';
 import { endProcess } from './capout.ts';
 import { readSafe } from './safefile.ts';
 import { retryAfterMs } from './turnfailure.ts';
@@ -736,7 +736,7 @@ export async function runBuiltin(name: string, a: Record<string, unknown>, o: { 
       let size = 0;
       for (const l of lines.slice(from - 1, from - 1 + n)) {
         // clip, not slice: a very long line never reaches the model with half an emoji at the cut.
-        const row = `${String(from + shown.length).padStart(6)}\t${l.length > 2000 ? `${clip(l, 2000)}…` : l}`;
+        const row = `${String(from + shown.length).padStart(6)}\t${clipDots(l, 2000)}`;
         size += row.length + 1;
         if (size > READ_MAX) break;
         shown.push(row);

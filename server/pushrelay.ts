@@ -9,7 +9,7 @@
 // opens it and shows the notification itself, so Google sees no text at all.
 // TASKDESK_PUSH_RELAY: the relay's address (default below), `off` = never use it. Spec: push-relay/README.md.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
-import { clip } from '../web/imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 import { fcmData } from './fcm.ts';
 
 export const DEFAULT_RELAY = 'https://push-relay.taskdesk.dev/api/taskdesk-push/v1';
@@ -103,7 +103,7 @@ function fit(key: Buffer, payload: { aps?: Aps; [k: string]: unknown }, shape: (
   let sealed = seal(key, shape(payload));
   for (const max of [160, 60]) {
     if (sealed.length <= MAX_SEALED) return sealed;
-    const cut = (s?: string) => (s && s.length > max ? `${clip(s, max - 1)}…` : s);
+    const cut = (s?: string) => s && clipDots(s, max);
     const { answer, ...rest } = payload;
     const a = payload.aps?.alert;
     payload = { ...rest, ...(typeof answer === 'string' && answer.length <= max ? { answer } : {}), ...(a ? { aps: { ...payload.aps, alert: { ...a, title: cut(a.title), subtitle: cut(a.subtitle), body: cut(a.body) } } } : {}) };

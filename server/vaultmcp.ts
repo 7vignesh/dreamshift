@@ -13,7 +13,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { getTask } from './store.ts';
 import type { Task } from './store.ts';
 import { kitText } from './kit.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 import { checkHelperHeaders } from './mcpproxy.ts';
 import { gatewayOwned } from './gatewayroute.ts';
 // Sealed connectors link their requests to a key request on the person's devices (its hooks register on import).
@@ -227,13 +227,12 @@ export function toolMode(account: Pick<Account, 'provider'>, tool: string, readO
 }
 
 /** A short, readable line of a tool call for the person's phone: its name and its first arguments. */
-const cut = (s: string, n: number) => (s.length > n ? `${clip(s, n - 1)}…` : s);
 export function callSummary(tool: string, args: unknown): string {
   const parts = Object.entries((args && typeof args === 'object' ? args : {}) as Record<string, unknown>)
     .filter(([k]) => !/^user_google_email$|^account$/.test(k))
     .slice(0, 3)
     // Short enough for a Touch ID sheet or a notification: a list says how many, a long value is cut.
-    .map(([k, v]) => `${k}: ${Array.isArray(v) && v.length > 1 ? `${v.length} items` : typeof v === 'string' ? cut(v, 40) : cut(JSON.stringify(v) ?? '', 40)}`);
+    .map(([k, v]) => `${k}: ${Array.isArray(v) && v.length > 1 ? `${v.length} items` : typeof v === 'string' ? clipDots(v, 40) : clipDots(JSON.stringify(v) ?? '', 40)}`);
   return `${tool}${parts.length ? ` (${parts.join(', ')})` : ''}`;
 }
 

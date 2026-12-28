@@ -24,7 +24,7 @@
 // starts both sign-ins itself right after the move and puts ONE card with the links into the moved session
 // (movedsignin.ts): Claude is one Authorize click and a pasted code, GitHub one Authorize click with a shown code. This file is the pure part (tested in
 // joinhandover.test.ts); routes/joinhandover.ts reads and applies.
-import { clip } from '../web/imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 import { nameGuess } from '../web/tourname.ts';
 import type { ChatEvent } from './store.ts';
 import { isStepId, type StepId, type Tour } from './onboarding.ts';
@@ -70,7 +70,7 @@ const MAX_TEXT = 20_000;
 const MAX_ALL = 600_000;
 
 // clip: a cut never ends on the first half of an emoji (a lone half is not text, and strict model APIs refuse it).
-const cut = (s: unknown, n = MAX_TEXT) => (typeof s === 'string' ? (s.length > n ? `${clip(s, n)}…` : s) : '');
+const cut = (s: unknown, n = MAX_TEXT) => (typeof s === 'string' ? clipDots(s, n) : '');
 
 /** The setup session's chat as it moves: the person's messages, the agent's text, cards (as answered) and done
  *  reports; no tool calls (they name this computer's files), no hidden (rewound) rows, no cards Dreamshift itself made. The newest at most MAX_EVENTS,

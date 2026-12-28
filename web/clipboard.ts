@@ -1,5 +1,5 @@
 // clipboard_set in the window (server/clipboard.ts): which window acts, and what the toast says. Pure, tested.
-import { clip } from './imagerefs.ts';
+import { clip, clipDots } from '../shared/text/clip.ts';
 
 export const CLIP_EVENT = 'taskdesk:clipboard';
 /** How often a used window tells the server (a click or a key starts it; quiet windows send nothing). */
@@ -38,5 +38,5 @@ export function clipLine(c: { text: string; note?: string }): string {
   const note = c.note?.trim();
   if (note) return clip(note, 80);
   const first = c.text.trim().split('\n')[0] ?? '';
-  return first.length > 40 ? `${clip(first, 39)}…` : first;
+  return clipDots(first, 40);
 }

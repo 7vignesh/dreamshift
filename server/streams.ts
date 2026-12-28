@@ -17,7 +17,7 @@ import { isMultiplayer, listPeople } from './people.ts';
 import { getSettings } from './settings.ts';
 import { computerWord } from './macchannel.ts';
 import { standingBot } from './bots.ts';
-import { clip } from '../web/imagerefs.ts';
+import { clipDots } from '../shared/text/clip.ts';
 
 /** One line of text (markdown marks and line breaks out; underscores stay, they belong to names and links), at most `max` characters. */
 export function oneLine(text: string | undefined, max = 160): string {
@@ -26,7 +26,7 @@ export function oneLine(text: string | undefined, max = 160): string {
     .map((l) => l.replace(/^[#>*\-\s]+/, '').replace(/[*`]/g, '').trim())
     .find(Boolean) ?? '';
   // clip, not slice: the cut never leaves half an emoji before the "…".
-  return line.length > max ? `${clip(line, max - 1)}…` : line;
+  return clipDots(line, max);
 }
 
 // ---- Where a task works (pure, tested) ----

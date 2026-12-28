@@ -21,6 +21,7 @@ import { undoable } from "./undo.ts";
 import { Button, Dot, Empty, IconButton, StatusMark } from "./ui.tsx";
 import { TaskPageSkeleton } from "./skeletons.tsx";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "./components/ui/dropdown-menu.tsx";
+import { clipDots } from "../shared/text/clip.ts";
 
 type Common = {
   now: number;
@@ -115,7 +116,7 @@ const lastRun = (j: WorkflowJob, tr: Tr): { icon: ReactNode; label: string; tone
       label: how,
       tone: end === "failed" ? "bad" : end === "quiet" ? "" : "ok",
       when,
-      tip: `${how} · ${when}${text ? `: ${text.length > 400 ? `${text.slice(0, 397)}…` : text}` : ""}`,
+      tip: `${how} · ${when}${text ? `: ${clipDots(text, 400)}` : ""}`,
     };
   }
   if (j.lastRunAt) return { icon: null, label: "", tone: "", when: since(j.lastRunAt), tip: since(j.lastRunAt) };

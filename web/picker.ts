@@ -1,3 +1,4 @@
+import { clipDots } from '../shared/text/clip.ts';
 // Element picker for the preview next to the chat, like the one of the Claude desktop app: the person points at an
 // element of the page, clicks it, and the reply box gets it as an image chip (its screenshot) plus a short description
 // the agent reads (selector, component and source file when the page tells, size, main styles, HTML).
@@ -232,7 +233,7 @@ export function pickInPage(opts: PickOptions = {}): Promise<Picked | null> {
 
   const textOf = (el: Element) => {
     const t = ((el as HTMLElement).innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
-    return t.length > 300 ? `${t.slice(0, 300)}…` : t;
+    return clipDots(t, 300);
   };
 
   const htmlOf = (el: Element) => {
@@ -262,7 +263,7 @@ export function pickInPage(opts: PickOptions = {}): Promise<Picked | null> {
       if (k === 'font-family') v = v.split(',')[0].replace(/["']/g, '').trim();
       if (k === 'opacity' && v === '1') continue;
       if (k === 'z-index' && v === 'auto') continue;
-      if (v.length > 120) v = `${v.slice(0, 120)}…`;
+      v = clipDots(v, 120);
       out[k] = v;
     }
     return out;
@@ -664,16 +665,8 @@ export function pickedHeadAt(text: string): { at: number; head: string } | null 
   return best;
 }
 
-/** `t` cut to `max` units, never between the two halves of an emoji: a lone half is not text, and strict model APIs
- *  refuse it (web/quote.ts cuts the same way; the picked block goes into the agent's message). */
-const cutPoint = (t: string, max: number) => {
-  const c = t.charCodeAt(max - 1);
-  return t.slice(0, c >= 0xd800 && c <= 0xdbff ? max - 1 : max);
-};
-const one = (s: string, max: number) => {
-  const t = s.replace(/\s+/g, ' ').trim();
-  return t.length > max ? `${cutPoint(t, max)}…` : t;
-};
+/** `s` on one line, cut at `max` with "…" (never half an emoji: the picked block goes into the agent's message). */
+const one = (s: string, max: number) => clipDots(s.replace(/\s+/g, ' ').trim(), max);
 
 /** "web/Bots.tsx:120:7", the source of a component, or ''. */
 export function sourceOf(c: Component | undefined): string {
@@ -719,7 +712,7 @@ export function pickBlock(picks: Array<{ pick: Picked; n: number }>): string {
 /** A picked element's short name for a chip: the last step of its selector ("div.card", "button#save"), cut to `max`. */
 export function pickName(selector: string, max = 28): string {
   const last = selector.split('>').pop()!.trim().replace(/:nth-(child|of-type)\(\d+\)/g, '') || selector.trim();
-  return last.length > max ? `${cutPoint(last, max - 1)}…` : last;
+  return clipDots(last, max);
 }
 
 /** One picked element read back from a sent message, for the chat (its first line, the source when there is one). */
