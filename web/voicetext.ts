@@ -8,17 +8,26 @@
 import { api } from "./api.ts";
 import { getLang, translate } from "./i18n.ts";
 import { joinTranscript } from "./imagerefs.ts";
+import { UNSPACED_SCRIPTS } from "./textin.ts";
 import { textWindow } from "./textwindow.ts";
 import { isLost } from "./unsent.ts";
 import type { Recording } from "./voice.ts";
 
 /** The pure parts (tested in voicetext.test.ts). */
 
-/** Text the words follow without a space: whitespace, an opening bracket or quote ("(", "¿", a `"` that starts a word). */
-const JOINS_BEFORE = /(?:\s|[([{¿¡„«‚]|(?:^|[\s([{])["'“‘])$/;
+/** Text the words follow without a space: whitespace, an opening bracket or quote in any script ("(", "「", "„", "¿",
+ *  a `"` that starts a word). */
+const JOINS_BEFORE = /(?:\s|[\p{Ps}¿¡«]|(?:^|[\s([{])["'“‘])$/u;
 /** Text that follows the words without a space: whitespace, or punctuation and closing marks that end there (never the
- *  dot of ".env" or the quote that opens the next word). Chinese and Japanese punctuation has no space after it. */
-const JOINS_AFTER = /^(?:\s|[.,;:!?…)\]}»"'”“’‘]+(?=\s|$)|[，。、；：！？）】」』])/;
+ *  dot of ".env" or the quote that opens the next word). Other punctuation outside ASCII (Chinese and Japanese "，。、！）」",
+ *  the Devanagari danda) has no space before it, except an opening bracket or quote and the Spanish "¿¡". */
+const JOINS_AFTER = /^(?:\s|[.,;:!?…)\]}»"'”“’‘]+(?=\s|$)|(?![\x00-\x7f¿¡])[\p{Po}\p{Pe}])/u;
+
+/** Chinese, Japanese, Thai, … are written without spaces (web/textin.ts): words in one of them that meet a letter of
+ *  one of them, or the punctuation such text ends with ("。", "，", "」"), go in without a space. */
+const UNSPACED_START = new RegExp(`^[${UNSPACED_SCRIPTS}]`, "u");
+const UNSPACED_END = new RegExp(`[${UNSPACED_SCRIPTS}]$`, "u");
+const UNSPACED_OR_SIGN_END = new RegExp(`(?:[${UNSPACED_SCRIPTS}]|(?![\\x00-\\x7f])\\p{P})$`, "u");
 
 /** `said` put into `text` at the cursor, with a space on each side where the text around it needs one. */
 export function insertAt(text: string, at: number, said: string): { text: string; caret: number } {
@@ -27,8 +36,8 @@ export function insertAt(text: string, at: number, said: string): { text: string
   const i = Math.max(0, Math.min(at, text.length));
   const before = text.slice(0, i);
   const after = text.slice(i);
-  const pre = before && !JOINS_BEFORE.test(before) ? " " : "";
-  const post = after && !JOINS_AFTER.test(after) ? " " : "";
+  const pre = before && !JOINS_BEFORE.test(before) && !(UNSPACED_START.test(s) && UNSPACED_OR_SIGN_END.test(before)) ? " " : "";
+  const post = after && !JOINS_AFTER.test(after) && !(UNSPACED_END.test(s) && UNSPACED_START.test(after)) ? " " : "";
   const out = before + pre + s + post + after;
   return { text: out, caret: (before + pre + s).length };
 }

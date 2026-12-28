@@ -482,6 +482,8 @@ test('faithful: any language, also scripts without spaces', async () => {
   // Chinese.
   assert.equal(faithful('嗯那个我们明天下午开会吧', '我们明天下午开会吧。'), '我们明天下午开会吧。');
   assert.equal(faithful('嗯那个我们明天下午开会吧', '好的，这是整理后的文本：我们明天下午开会吧。'), '我们明天下午开会吧。');
+  // Hindi: the danda ends a sentence (Unicode's Sentence_Terminal), so an intro before it is cut off as its own piece.
+  assert.equal(faithful('अं कल सुबह दस बजे मीटिंग है', 'यह रहा साफ़ किया गया पाठ। कल सुबह दस बजे मीटिंग है।'), 'कल सुबह दस बजे मीटिंग है।');
 });
 
 test('cleanup and merge: JSON answers, an intro outside the JSON is dropped', async () => {

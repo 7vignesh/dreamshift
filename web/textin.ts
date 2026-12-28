@@ -26,10 +26,22 @@ export function parseNumber(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Scripts written without spaces between words (Chinese, Japanese, Thai, Lao, Khmer, Burmese): a sign after one of
- *  their letters starts a word as it would after a space. Script_Extensions, so the marks those scripts share (ー, 々)
- *  belong to them. */
-export const UNSPACED = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u;
+/** Scripts written without spaces between words (Chinese, Japanese, Thai, Lao, Khmer, Burmese), as the inside of a
+ *  character class (for `u` and `v` patterns): a sign after one of their letters starts a word as it would after a
+ *  space, and each of their letters counts as a word where words are counted. Script_Extensions, so the marks those
+ *  scripts share (ー, 々) belong to them. */
+export const UNSPACED_SCRIPTS = String.raw`\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}`;
+/** One letter of a script written without spaces (UNSPACED_SCRIPTS). */
+export const UNSPACED = new RegExp(`[${UNSPACED_SCRIPTS}]`, "u");
+
+/** The signs that end a sentence, in any script, and the colon an intro ends with ("Here it is:"), as the inside of a
+ *  character class: Unicode's Sentence_Terminal (. ! ? and 。！？, the Devanagari danda, the Arabic question mark, …)
+ *  and the colon as an ASCII and a Chinese or Japanese keyboard types it. */
+export const SENTENCE_END = String.raw`\p{Sentence_Terminal}:：`;
+
+/** Whether a run of signs is one or more full stops in any script (".", "。", "．", "｡", "..."): what NFKC and plainInput
+ *  read as ".". */
+export const fullStops = (s: string): boolean => /^\.+$/.test(plainInput(s));
 
 /** Whether `text[i]` stands at the start of a word: the start of the text, or after a space, a punctuation sign or a
  *  letter of a script without spaces ("你好;anrede" starts a word at ";"; "name@example.com" does not at "@"). */

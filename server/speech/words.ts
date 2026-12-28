@@ -1,5 +1,6 @@
 // Text fixes after speech to text, without a model: filler words and the person's own words (dictionary).
 // MIT License, Copyright (c) 2026 T3 Tools Inc.
+import { UNSPACED_SCRIPTS } from "../../web/textin.ts";
 
 export type SpeechWord = { term: string; aliases: string[]; learned?: boolean };
 
@@ -61,8 +62,7 @@ export function removeSpeechFillerWords(
 }
 
 
-// These scripts are written without spaces, so a neighbor in one of them still ends a word.
-const UNSPACED_SCRIPTS = "\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}";
+// These scripts are written without spaces (web/textin.ts), so a neighbor in one of them still ends a word.
 const LETTER = `[[\\p{L}\\p{M}\\p{N}]--[${UNSPACED_SCRIPTS}]]`;
 const WORD_CHARACTER = `[[\\p{L}\\p{M}\\p{N}\\p{Pc}]--[${UNSPACED_SCRIPTS}]]`;
 const TOKEN = new RegExp(`${LETTER}(?:[^\\s${UNSPACED_SCRIPTS}]*${LETTER})?`, "gv");

@@ -3,6 +3,7 @@ paths:
   - "web/textin.ts"
   - "web/textin.test.ts"
   - "web/textin.cases.json"
+  - "scripts/textin-lint.mjs"
   - "ios/Dreamshift/TextIn.swift"
   - "ios/DreamshiftTests/TextInTests.swift"
   - "android/app/src/main/java/dev/taskdesk/mobile/TextIn.kt"
@@ -49,6 +50,23 @@ Menu triggers (`triggerAt`, `slashDraft`, `wordStart`, `UNSPACED` in `web/textin
 - The web checks the text before the cursor, not `InputEvent.data`: an `＠` the keyboard commits fires on
   `compositionend` (`ChatComposer`'s `onCompositionEnd` in the chat and New chat). A pick replaces the sign, so the
   text ends up with the ASCII one.
+
+Words and sentences in every script (`UNSPACED_SCRIPTS`, `SENTENCE_END` and `fullStops` in `web/textin.ts`):
+
+- Where words are counted or matched, a script written without spaces counts each letter (`UNSPACED`): the dictation's
+  word count and its faithfulness check (`server/dictate.ts`), the dictionary's word tokens (`server/speech/words.ts`).
+- Dictated text goes into a box without a space between two letters of such a script, or after their punctuation
+  (`insertAt` in `web/voicetext.ts`); punctuation outside ASCII after the cursor (`。`, `」`, the danda `।`) follows
+  without one, except an opening bracket or quote and `¿¡` (`\p{Po}`, `\p{Pe}`, `\p{Ps}`).
+- A sentence ends at Unicode's `Sentence_Terminal` (`.!?` and `。！？`, `।`, `؟`, …) or a colon (`PIECE` in the
+  dictation's faithfulness check); a title loses a final full stop in any script, not a `?` (`cleanTitle` in
+  `server/firsttitle.ts`).
+
+The guard: `scripts/textin-lint.mjs` (run by its test) fails on a CJK sign (U+3001–303F, U+FF00–FFEF, as a character or
+an escape; the ideographic space U+3000 may stay in a list of spaces) in a regex's character class anywhere in web, server, scripts and the phone apps' sources outside
+`web/textin.ts`, `TextIn.swift`, `TextIn.kt` and `web/urlfind.ts`. Match a Unicode class instead, or parse a copy made
+plain. A real exception gets `textin-lint: allow <reason>` on its line or the one above (the half-width voicing marks
+`search.ts` joins to their letter).
 
 Tests: `web/textin.cases.json` runs in `web/textin.test.ts`, the iPhone's `TextInTests` and Android's `TextInTest`
 (change all three together): `plain`, `number`, `trigger` and `slash`. Each parse input has its own CJK case in its own test (channels, slash, when,

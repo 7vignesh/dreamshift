@@ -47,6 +47,19 @@ test('insertAt adds no space before the punctuation after the cursor, nor inside
   assert.equal(at('open |.env', 'the file'), 'open the file .env');
   assert.equal(at('say |"hello"', 'then'), 'say then "hello"');
   assert.equal(at('He said "no"|', 'twice'), 'He said "no" twice');
+  // Punctuation outside ASCII follows without a space too, in any script: Chinese and Japanese, the Devanagari danda.
+  assert.equal(at('明天|。', '开会'), '明天开会。');
+  assert.equal(at('「|」', '東京'), '「東京」');
+  assert.equal(at('मीटिंग |।', 'कल'), 'मीटिंग कल।');
+  // Chinese and Japanese go in without spaces, also after their punctuation; next to Latin text they keep them.
+  assert.equal(at('我们|下午开会', '明天'), '我们明天下午开会');
+  assert.equal(at('好的，|', '明天见'), '好的，明天见');
+  assert.equal(at('会議は|です', '十時から'), '会議は十時からです');
+  assert.equal(at('Meeting |', '明天'), 'Meeting 明天');
+  assert.equal(at('明天|', 'meeting'), '明天 meeting');
+  // An opening bracket or quote, or the Spanish "¿", after the cursor still gets its space.
+  assert.equal(at('Llamo a |¿vienes?', 'Ana'), 'Llamo a Ana ¿vienes?');
+  assert.equal(at('Wort |「引用」', 'dann'), 'Wort dann 「引用」');
   // The cursor lands right after the words, before the punctuation.
   assert.deepEqual(v.insertAt('Send it to.', 10, 'Anna'), { text: 'Send it to Anna.', caret: 15 });
 });
