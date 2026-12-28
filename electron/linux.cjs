@@ -5,7 +5,8 @@
 //     resources/package-type, scripts/build-desktop.mjs), else 'portable' (the zip, a dev run);
 //   - the menu entry with the taskdesk:// handler: a .deb/.rpm ships /usr/share/applications/taskdesk.desktop; the
 //     AppImage writes its own into ~/.local/share/applications (Exec = the AppImage's path, kept current: the file
-//     can move) and its icon into ~/.local/share/icons;
+//     can move) and its icon into ~/.local/share/icons; a .deb/.rpm removes that home entry once its AppImage is
+//     gone, else it hides the package's entry;
 //   - start at sign-in: ~/.config/autostart/taskdesk.desktop (XDG autostart), like the Mac and Windows apps. A person
 //     who turned it off in their desktop's settings (Hidden=true or X-GNOME-Autostart-enabled=false) keeps it off,
 //     and Settings › App › Start at sign-in turns it off and on the same way (`setAutostart`, startatlogin.cjs).
@@ -46,6 +47,12 @@ function execQuote(s) {
   const v = String(s);
   if (/^[A-Za-z0-9_\-./=:+,@]+$/.test(v)) return v;
   return `"${v.replace(/([\\"`$])/g, '\\$1')}"`;
+}
+
+/** The program of a desktop entry's Exec= line (execQuote undone), else null. */
+function execProgram(text) {
+  const m = /^Exec=(?:"((?:\\.|[^"\\])*)"|(\S+))/m.exec(String(text || ''));
+  return m ? (m[1] != null ? m[1].replace(/\\(.)/g, '$1') : m[2]) : null;
 }
 
 /** The text of a desktop entry. `exec`: the program; `autostart`: the sign-in entry (no handler, no %U). */
@@ -175,7 +182,21 @@ function integrate({ kind, icon, env = process.env, home = os.homedir(), log = (
   } catch (err) {
     log('autostart failed', err?.message || err);
   }
-  if (kind !== 'appimage') return;
+  if (kind !== 'appimage') {
+    // A .deb/.rpm after the AppImage (#7690): the AppImage's home entry hides the package's one of the same id, so
+    // once its Exec points at a file that is gone the menu has no Dreamshift. Ours by id and StartupWMClass only.
+    try {
+      const apps = path.join(dirs.data, 'applications');
+      const text = fs.readFileSync(path.join(apps, DESKTOP_ID), 'utf8');
+      const prog = execProgram(text);
+      if (/^StartupWMClass=taskdesk$/m.test(text) && prog && !fs.existsSync(prog)) {
+        fs.rmSync(path.join(apps, DESKTOP_ID));
+        log('dead menu entry removed', path.join(apps, DESKTOP_ID));
+        run('update-desktop-database', [apps], () => {});
+      }
+    } catch {}
+    return;
+  }
   try {
     const apps = path.join(dirs.data, 'applications');
     const iconFile = path.join(dirs.data, 'icons', 'hicolor', '512x512', 'apps', 'taskdesk.png');

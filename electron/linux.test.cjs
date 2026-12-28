@@ -126,6 +126,29 @@ test('integrate writes the sign-in start and, for the AppImage, the menu entry a
   linux.integrate({ kind: 'portable', env: {}, home: home2 });
 });
 
+test('integrate: a .deb/.rpm removes the AppImage menu entry from home once its AppImage is gone', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'td-linux-'));
+  const entry = path.join(home, '.local/share/applications/taskdesk.desktop');
+  const appImage = path.join(home, 'My Apps', 'Dreamshift-x86_64.AppImage');
+  fs.mkdirSync(path.dirname(appImage), { recursive: true });
+  fs.writeFileSync(appImage, '');
+  linux.integrate({ kind: 'appimage', env: { APPIMAGE: appImage }, home, run: () => {} });
+  // The AppImage still there, or an entry that is not ours: kept.
+  linux.integrate({ kind: 'deb', env: {}, home, run: () => {} });
+  assert.equal(fs.existsSync(entry), true);
+  const foreign = linux.desktopEntry({ exec: path.join(home, 'gone') }).replace('StartupWMClass=taskdesk\n', '');
+  fs.writeFileSync(entry, foreign);
+  linux.integrate({ kind: 'rpm', env: {}, home, run: () => {} });
+  assert.equal(fs.readFileSync(entry, 'utf8'), foreign);
+  // Ours and its AppImage deleted: removed, so the package's entry shows.
+  linux.integrate({ kind: 'appimage', env: { APPIMAGE: appImage }, home, run: () => {} });
+  fs.rmSync(appImage);
+  const ran = [];
+  linux.integrate({ kind: 'deb', env: {}, home, run: (cmd) => ran.push(cmd) });
+  assert.equal(fs.existsSync(entry), false);
+  assert.deepEqual(ran, ['update-desktop-database']);
+});
+
 test('restartPlan: an AppImage starts again from its file, a .deb/.rpm from its binary, with the given arguments', () => {
   const argv = ['/tmp/.mount_TaskdeXYZ/taskdesk/taskdesk', '--no-sandbox', 'taskdesk://join?x'];
   const img = linux.restartPlan({ appImage: '/home/a/Downloads/Taskdesk-x86_64.AppImage', execPath: argv[0], argv, args: ['--no-sandbox'], pid: 4242 });
