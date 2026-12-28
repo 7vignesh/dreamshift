@@ -241,7 +241,7 @@
       "leaveDemo"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-20 (demo bar on iOS 26.1+): the iPhone shows Leave the demo as a tab bar accessory; only the phone apps pair with the built-in demo as a server entry and keep its Leave the demo row in Settings › Environments."
+    "review": "2026-12-28 (Duo test fixes): the iPhone now adds its tab bar accessory for Leave the demo only while in the demo, outside it the tab view has no accessory slot at all; the demo is still only in the phone apps, which keep its Leave the demo row in Settings › Environments."
   },
   "settings.care.update-computer": {
     "on": [

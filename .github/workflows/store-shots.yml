@@ -45,6 +45,13 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
       - run: brew install xcodegen
+      - name: Dreamshift network from the cache
+        # The same cache as ios.yml and testflight.yml (same key): a fresh gomobile build of mesh/ failed on the Xcode 27
+        # image (go mod tidy), so the lane takes the one ios.yml saved. A missing cache only means a fresh build.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ios/DreamshiftNet.xcframework
+          key: mesh-ios-${{ runner.os }}-${{ hashFiles('mesh/**/*.go', 'mesh/go.mod', 'mesh/go.sum', 'scripts/mesh-go.sh', 'scripts/mesh-ios.sh') }}
       - name: Build for the simulator
         working-directory: ios
         run: |

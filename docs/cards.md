@@ -446,7 +446,8 @@ alert (iPhone) or a toast (web).
   Duo they were left behind as empty glass circles at the bottom (#464 brought the swap; #546 and #563 patched single
   triggers and it came back). `scripts/duo-poses.sh` (Mac, Duo simulator) folds, unfolds and partly folds around an
   open chat and the ways it closes, and checks that nothing is left behind: run it after every change to the chat
-  pages' navigation or bars.
+  pages' navigation or bars, with an app built with Xcode 27 (an older SDK puts the app into the Duo's narrow
+  compatibility window, and the script stops on it).
 - iPad: the same two columns, and one page in a narrow window (Slide Over, a third of Split View, a small Stage
   Manager window); the same split view collapses and expands as the window crosses the size-class line. The chat
   and its reply box keep a readable width (`Readable.width`, 820 pt) in the middle of a wider column. A keyboard:

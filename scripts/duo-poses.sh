@@ -5,7 +5,10 @@
 #
 # Needs: the Duo simulator (iOS 27.1 runtime, a device named "Duo"), Xcode's Device Hub (the poses have no simctl
 # command: this script presses Device Hub's Closed / Partially Open / Open buttons through System Events, so the
-# calling app needs Accessibility), and the simulator build in ios/build (see .github/workflows/ios.yml).
+# calling app needs Accessibility), and a simulator build made with Xcode 27 (the iOS 27.1 SDK) in ios/build: Actions ›
+# Store screenshots with devices ["iPhone Duo"] uploads one as `duo-simulator-app`. ios.yml builds with Xcode 26: that
+# app runs in the Duo's compatibility window (narrow, upright, an iPhone layout), where none of these checks mean
+# anything, so the first case stops on it.
 # Writes PNGs to ios-shots/duo-poses/; exits 1 when a check finds something left behind.
 # DUO_CASES="1 6" runs only those cases (case 1 makes the reference shot the others compare with). DUO_SERVE=0 uses a demo
 # server that already runs (`SHOTS_ONLY=serve scripts/ios-shots.sh` in a job of its own): a short run per case then
@@ -38,7 +41,9 @@ pose() { "$ROOT/scripts/duo-pose.sh" "$1" || exit 1; }
 launch() {
   # A close request an earlier run left behind would close the task right after the launch.
   rm -f "$(xcrun simctl get_app_container "$DEV" dev.taskdesk.mobile data 2>/dev/null)/tmp/demoCloseNow"
-  SHOTS_DISPLAY=primary "$SHOT" _launch 7 -demoOpen demo-long -demoCloseWatch 1 >/dev/null 2>&1 || true; rm -f "$ROOT/ios-shots/_launch.png"
+  # The in-app demo without its "Leave the demo" bar (-demoInApp 1), as a paired app looks: that bar is a real glass
+  # capsule at the very spot where left-behind glass shows, so with it the checks could not tell the two apart.
+  SHOTS_DISPLAY=primary "$SHOT" _launch 7 -demoInApp 1 -demoOpen demo-long -demoCloseWatch 1 >/dev/null 2>&1 || true; rm -f "$ROOT/ios-shots/_launch.png"
 }
 # The open task closes (as back, archive or "nothing else needs you" close it).
 # Switch the tab as a tap on the tab bar would (tasks, todos, settings).
@@ -120,9 +125,23 @@ same() {
 }
 # The open Duo with a task open: the bottom band of the chat column (reply box), left of the side strip. The list on the
 # left may scroll differently after a pose change, so it is left out; left-behind glass reaches into the chat column.
-# A glass capsule centered on the app can already be in the reference. Its lower rim reaches
-# below Reply into a blank strip, even when the chat and the list have different content.
+# Nothing may sit centered at the bottom of the app, not even in the reference: a glass capsule there (a tab bar slot
+# whose tab bar is in the side strip) lies over the reply box, and its lower rim reaches below Reply into a blank strip.
 clear_chat_rim() { clear "$1" "below Reply on the open Duo" .39 .55 .946 .974; }
+# The app fills the open Duo's inner screen: a compatibility window (an app built without the iOS 27.1 SDK) leaves the
+# screen's left part black (--mask=black), the app's own background is never pure black.
+wide() {
+  local r; r="$(python3 - "$OUT/check.py" "$OUT/$1.png" <<'PY'
+import sys
+png = {}; exec(open(sys.argv[1]).read().split('w, h, bpp, rows = png')[0], png)
+w, h, bpp, rows = png['png'](sys.argv[2])
+px = [rows[y][x * bpp:x * bpp + 3] for y in range(int(h * .3), int(h * .7), 6) for x in range(int(w * .02), int(w * .08), 6)]
+print(f'{sum(1 for q in px if max(q) == 0) / len(px):.4f}')
+PY
+)"
+  if python3 -c "import sys; sys.exit(0 if float('$r') < 0.9 else 1)"; then echo "ok    $1 (the app fills the inner screen)"
+  else echo "FAIL  $1: the app shows in a compatibility window; build it with Xcode 27 (see the top of this script)"; exit 1; fi
+}
 same_bottom() {
   clear_chat_rim "$1"
   same "$1" "$2" "at the bottom of the open Duo" .42 .90 .84 .99
@@ -135,7 +154,7 @@ clear_under_reply() { clear "$1" "under the reply box" .30 .60 .945 .965; }
 # 1. Open: a task closes in the split view.
 case1() {
   # The first launch after unfolding may find the inner screen still dark: the reference is the second.
-  pose Open; launch; launch; inner 1-open-chat; clear_chat_rim 1-open-chat; launch; inner 1-open-chat-again; same_bottom 1-open-chat-again 1-open-chat; close_task; inner 1-closed-task; clear_bottom 1-closed-task
+  pose Open; launch; launch; inner 1-open-chat; wide 1-open-chat; clear_chat_rim 1-open-chat; launch; inner 1-open-chat-again; same_bottom 1-open-chat-again 1-open-chat; close_task; inner 1-closed-task; clear_bottom 1-closed-task
 }
 # 2. Open → Closed → Open → Closed → Open with a task open, then it closes.
 case2() {
