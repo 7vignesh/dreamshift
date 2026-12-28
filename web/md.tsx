@@ -7,7 +7,7 @@ import { calloutOf, linkLine, linkPlace, siteOf } from './cardparts.ts';
 import { t as tr, useLang } from './i18n.ts';
 import { agoShort } from './ago.ts';
 import { appPage } from './links.ts';
-import { FORBID_ATTR, FORBID_TAGS, keptClasses, keptInput } from './mdclean.ts';
+import { FORBID_ATTR, FORBID_TAGS, keptClasses, keptInput, textTags } from './mdclean.ts';
 import { SHARE_HREF } from './netlinks.ts';
 import { OPEN_FILE_EVENT, type OpenFileDetail } from './filetree.ts';
 import { chatPathOf } from './chatpath.ts';
@@ -16,7 +16,7 @@ import { twoTildes } from './strike.ts';
 import { urlEnd } from './mdurl.ts';
 
 marked.setOptions({ gfm: true, breaks: true });
-marked.use(twoTildes, urlEnd);
+marked.use(twoTildes, urlEnd, textTags);
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   // A link to a Dreamshift page (#/settings/…) stays in this window, like a card's link chip; every other one opens apart.
   // An SVG link too: its tagName is "a", lower case, and without a target it would replace the app's page.
