@@ -1,5 +1,5 @@
 {
-  "about": "Markdown marks out of a line of text (web/headline.ts noMarks): emphasis, * and backticks go, an underscore inside a name stays, inline code keeps its signs, a link reads as its text. The web (headline.test.ts), the iPhone (HeadlineTests, String.noMarks) and Android (DockTest, Cards.unmark) run every case; change them together.",
+  "about": "Markdown marks out of a line of text (web/headline.ts noMarks): emphasis and a list's mark go, a * without its pair stays, lone backticks go, an underscore inside a name stays, inline code keeps its signs, a link reads as its text. The web (headline.test.ts), the iPhone (HeadlineTests, String.noMarks) and Android (DockTest, Cards.unmark) run every case; change them together.",
   "noMarks": [
     {
       "name": "a name with underscores keeps them",
@@ -15,6 +15,16 @@
       "name": "emphasis marks go",
       "text": "_Done_, **all** tests __pass__ with `pnpm test`",
       "want": "Done, all tests pass with pnpm test"
+    },
+    {
+      "name": "a * of the text stays, emphasis and a list's mark go",
+      "text": "* Delete *.tmp and *.bak files?\n- Keep src/**/*.ts\nGrant s3:* and run 0 9 * * 1-5?\n***Yes*** or **not *now***",
+      "want": "Delete *.tmp and *.bak files?\nKeep src/**/*.ts\nGrant s3:* and run 0 9 * * 1-5?\nYes or not now"
+    },
+    {
+      "name": "emphasis goes around code, inside a word and nested",
+      "text": "**`npm test`** passes, **3**x faster, the **PR**s, *a **b** c*, 2 * 3",
+      "want": "npm test passes, 3x faster, the PRs, a b c, 2 * 3"
     },
     {
       "name": "inline code keeps its signs, only its backticks go",

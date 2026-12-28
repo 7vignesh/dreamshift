@@ -934,8 +934,9 @@ export function projectPath(encoded, home = os.homedir()) {
 }
 /** A folder under the home as ~/…; others as they are. */
 const homeRelative = (p, home) => (p === home || p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p)
-// Characters, not UTF-16 units (as indexLine's own 150): a cut never leaves half an emoji.
-const firstLine = (body) => [...oneLine(body.split('\n').find((l) => l.trim()) ?? '').replace(/^[#>*-]+\s*/, '')].slice(0, 150).join('')
+// Characters, not UTF-16 units (as indexLine's own 150): a cut never leaves half an emoji. Heading, quote and list
+// marks go only at the start, so "*.tmp cleanup" keeps its star (the kit has no web/headline.ts).
+const firstLine = (body) => [...oneLine(body.split('\n').find((l) => l.trim()) ?? '').replace(/^(?:[#>]+\s*|[*+-]\s+)+/, '')].slice(0, 150).join('')
 
 /**
  * Claude Code outside Dreamshift (a terminal on this computer) uses the store too: ~/.claude/settings.json's

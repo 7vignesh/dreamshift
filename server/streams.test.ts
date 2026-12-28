@@ -46,10 +46,11 @@ const { send, stateFileOf } = await import('./runner.ts');
 const issues = await import('./issues.ts');
 
 // Below the last top-level await: a test above one lets --test-force-exit end the file before the others are registered.
-test('oneLine keeps a whole emoji at its length limit, and the underscores of names and links', () => {
+test('oneLine keeps a whole emoji at its length limit, the underscores of names and a * of the text', () => {
   assert.equal(s.oneLine(`${'a'.repeat(158)}📅tail`), `${'a'.repeat(158)}…`);
   assert.equal(s.oneLine('short'), 'short');
-  assert.equal(s.oneLine('**Renamed** `parse_config` in [the PR](https://example.com/my_branch)'), 'Renamed parse_config in [the PR](https://example.com/my_branch)');
+  assert.equal(s.oneLine('**Renamed** `parse_config` in [the PR](https://example.com/my_branch)'), 'Renamed parse_config in the PR');
+  assert.equal(s.oneLine('- run `rm *.tmp` in *build*'), 'run rm *.tmp in build');
 });
 
 type AskEv = Extract<ChatEvent, { kind: 'ask' }>;

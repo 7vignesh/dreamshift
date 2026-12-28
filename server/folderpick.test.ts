@@ -102,6 +102,8 @@ test('aboutFolder reads package.json, else the README', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-about-'));
   fs.writeFileSync(path.join(dir, 'README.md'), '# Title\n\n![badge](x)\nWelcome to your Lovable project\nforeman start -f Procfile.dev\nA tool that does a useful thing for people.\n');
   assert.equal(aboutFolder(dir), 'A tool that does a useful thing for people.');
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Cleaner\n\nRemoves **old** `*.tmp` files in my_tool and *.bak too.\n');
+  assert.equal(aboutFolder(dir), 'Removes old *.tmp files in my_tool and *.bak too.');
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ description: 'From package.json' }));
   assert.equal(aboutFolder(dir), 'From package.json');
   // Cut at 160: a whole emoji, never half of one.

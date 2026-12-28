@@ -18,13 +18,12 @@ import { getSettings } from './settings.ts';
 import { computerWord } from './macchannel.ts';
 import { standingBot } from './bots.ts';
 import { clipDots } from '../shared/text/clip.ts';
+import { plainLines } from '../web/headline.ts';
 
-/** One line of text (markdown marks and line breaks out; underscores stay, they belong to names and links), at most `max` characters. */
+/** The first line with text, without Markdown marks (`plainLines` of web/headline.ts, as a folded card and a push: a `*`
+ *  or `_` of the text stays, `rm *.tmp` keeps its star), at most `max` characters. */
 export function oneLine(text: string | undefined, max = 160): string {
-  const line = (text ?? '')
-    .split('\n')
-    .map((l) => l.replace(/^[#>*\-\s]+/, '').replace(/[*`]/g, '').trim())
-    .find(Boolean) ?? '';
+  const line = plainLines(text ?? '')[0] ?? '';
   // clip, not slice: the cut never leaves half an emoji before the "…".
   return clipDots(line, max);
 }
