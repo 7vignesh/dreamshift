@@ -432,7 +432,7 @@ export type IssueLabel = { name: string; color: string };
 /** What an import did (server/issueimport.ts): new to-dos, ones that took the status they have there now, the rest. */
 export type IssueImportResult = { added: number; updated: number; skipped: number; groups: string[] };
 /** What a CSV file would bring (the import dialog shows it first). */
-export type CsvPreview = { columns: Record<string, string>; rows: number; open: number; groups: string[]; sample: { key: string; text: string; status: IssueStatus; priority: number; labels: string[]; due?: string; assigned: boolean }[] };
+export type CsvPreview = { columns: Record<string, string>; rows: number; open: number; updates: number; groups: string[]; sample: { key: string; text: string; status: IssueStatus; priority: number; labels: string[]; due?: string; assigned: boolean }[] };
 export type IssueList = { issues: Issue[]; groups: IssueGroup[]; labels: IssueLabel[]; people: { id: string; name: string }[]; me: string };
 export type IssueFields = { title?: string; notes?: string; status?: IssueStatus; priority?: number; labels?: string[]; group?: string | null; assignee?: string | null; due?: string | null; remind?: number[]; order?: number; taskId?: string | null; tidy?: boolean; blockedBy?: string[]; agentWhenReady?: boolean };
 export type TodoFields = { text?: string; notes?: string; group?: string | null; due?: string | null; remind?: number[]; done?: boolean; taskId?: string | null };

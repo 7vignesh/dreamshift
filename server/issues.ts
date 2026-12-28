@@ -1179,6 +1179,17 @@ export function importIssues(person: string | null, list: ImportedIssue[]): { ad
   return { added, updated, skipped, groups: [...groups] };
 }
 
+/** How many of these outside issues are here already and would get another status by `importIssues`. */
+export function importUpdates(person: string | null, list: ImportedIssue[]): number {
+  const me = meOf(person);
+  const f = load();
+  const outside = new Map(list.map((x) => [extKey(x.ext), x.status]));
+  return f.issues.filter((i) => {
+    const status = outside.get(extKey(i.ext));
+    return status !== undefined && sees(f, me, i) && followsOutside(i.ext?.state, status, i.status);
+  }).length;
+}
+
 /** The outside ids of a source's issues this person sees that are still open here (a run again asks for their state). */
 export function openImported(person: string | null, source: 'linear' | 'github' | 'csv'): IssueExt[] {
   const f = load();

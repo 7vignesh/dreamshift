@@ -321,6 +321,20 @@ test('CSV import: a space before quoted notes keeps commas out of the status col
   assert.deepEqual(parseCsv('Title\tNotes\nPlan\t "a\tb"'), [['Title', 'Notes'], ['Plan', 'a\tb']]);
 });
 
+test('CSV import: the preview counts a to-do here that the file closes, also when no row is open (#8220)', () => {
+  const csv = (status: string) => `Title,ID,Status\nPackage release,REL-8220,${status}\n`;
+  const counts = (status: string) => {
+    const p = previewCsv(csv(status), 'Release8220.csv');
+    return [p.open, p.updates];
+  };
+  assert.deepEqual(counts('Done'), [0, 0], 'never imported: nothing to do');
+  importCsv(null, csv('In Progress'), 'Release8220.csv');
+  assert.deepEqual(counts('In Progress'), [1, 0], 'the same file again');
+  assert.deepEqual(counts('Done'), [0, 1]);
+  assert.equal(importCsv(null, csv('Done'), 'Release8220.csv').updated, 1, 'the import does what the preview says');
+  assert.deepEqual(counts('Done'), [0, 0], 'closed here now');
+});
+
 test('CSV: an impossible slash date cannot change the order of other dates in the column', () => {
   const csv = 'Title,Due date\nFirst,16/12/2026\nSecond,05/01/2027\nInvalid,31/13/2026\n';
   assert.deepEqual(previewCsv(csv, 'dates.csv').sample.map((i) => i.due), ['2026-12-16', '2027-01-05', undefined]);

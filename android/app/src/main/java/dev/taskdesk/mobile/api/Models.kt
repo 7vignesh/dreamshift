@@ -846,9 +846,9 @@ data class ChatEvent(
 @Serializable data class GithubRepo(val name: String = "", @kotlinx.serialization.SerialName("private") val isPrivate: Boolean = false, val open: Int = 0)
 @Serializable data class GithubRepos(val repos: List<GithubRepo> = emptyList())
 @Serializable data class CsvSample(val key: String = "", val text: String = "", val status: String = "backlog")
-/** POST /api/issues/import/csv with `preview`: the columns found, the rows, the open ones and the first rows. */
+/** POST /api/issues/import/csv with `preview`: the columns found, the rows, the open ones, the to-dos here it changes and the first rows. */
 @Serializable data class CsvPreview(
-    val columns: Map<String, String> = emptyMap(), val rows: Int = 0, val open: Int = 0,
+    val columns: Map<String, String> = emptyMap(), val rows: Int = 0, val open: Int = 0, val updates: Int = 0,
     val groups: List<String> = emptyList(), val sample: List<CsvSample> = emptyList(),
 )
 @Serializable data class IssueLabel(val name: String = "", val color: String = "")

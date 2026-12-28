@@ -563,8 +563,8 @@ function CsvImport({ onDone, flash }: { onDone: () => void; flash: Flash }) {
               </SetGroup>
             )}
             <Go>
-              <Button variant="primary" busy={busy} disabled={!preview.open} onClick={run}>
-                {busy ? tr("Importing…") : tr(preview.open === 1 ? "Import {n} to-do" : "Import {n} to-dos", { n: preview.open })}
+              <Button variant="primary" busy={busy} disabled={!preview.open && !preview.updates} onClick={run}>
+                {busy ? tr("Importing…") : !preview.open && preview.updates ? tr("Import") : tr(preview.open === 1 ? "Import {n} to-do" : "Import {n} to-dos", { n: preview.open })}
               </Button>
             </Go>
           </>
