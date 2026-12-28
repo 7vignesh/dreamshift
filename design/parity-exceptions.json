@@ -257,7 +257,7 @@
       "Load it now"
     ],
     "decision": "Previously approved in settings.actions.json at 1d3cab0e2",
-    "review": "2026-12-23 (shared chats notice): the watch hit is only web/App.tsx's import from serverinfo.ts; Update Now and Restart to update are unchanged on the desktop app and the web page, the phone apps still update through their store."
+    "review": "2026-12-28 (Linux AppImage download timeouts): only adds idle and overall download timeouts in electron/updater.cjs so stalled Linux AppImage downloads abort and clear busy; Update Now and Restart to update are unchanged on the desktop app and the web page, and the phone apps still update through their store."
   },
   "settings.notifications.system-sound": {
     "on": [

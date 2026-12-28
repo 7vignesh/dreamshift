@@ -23,6 +23,10 @@ const EVERY = 5 * 60 * 1000; // a check every 5 min, like the Mac app's update j
 // check latches its busy flag while it asks GitHub: one such request ended every later check until a restart, though
 // the app says it retries in 5 min. Every request below is bounded (main.cjs bounds its fetches the same way).
 const API_TIMEOUT = 30_000;
+// An AppImage download can take several minutes on a slow link, so it bounds both inactivity (no headers or bytes) and
+// total time rather than using the short API timeout: a stalled stream aborts, removes its .part file and clears busy.
+const DOWNLOAD_IDLE_TIMEOUT = 60_000;
+const DOWNLOAD_TIMEOUT = 30 * 60_000;
 
 // Update channels, the same three as the service's (docs/RELEASING.md, "Update channels"). Every build of
 // desktop-release.yml is on edge: its files replace those of the one rolling pre-release `desktop-edge` (no release per
@@ -986,9 +990,10 @@ const partFile = (appImage) => path.join(path.dirname(appImage), `.${path.basena
 
 /**
  * Download `url` to the AppImage's folder, check its SHA-256 against `want` (and `digest`), then rename it over the
- * AppImage. Throws with a reason in words; on any failure the running AppImage stays as it was.
+ * AppImage. Throws with a reason in words; on any failure (including a stalled or timed-out download) the partial file
+ * is removed and the running AppImage stays as it was.
  */
-async function swapAppImage({ fetch, url, want, digest, appImage, fsx = fs, onProgress = () => {} }) {
+async function swapAppImage({ fetch, url, want, digest, appImage, fsx = fs, onProgress = () => {}, idleTimeout = DOWNLOAD_IDLE_TIMEOUT, timeout = DOWNLOAD_TIMEOUT }) {
   if (!want) throw new Error('the release has no SHA-256 for this file');
   if (digest && digest !== want) throw new Error('SHA256SUMS and GitHub disagree on the file');
   const part = partFile(appImage);
@@ -997,21 +1002,42 @@ async function swapAppImage({ fetch, url, want, digest, appImage, fsx = fs, onPr
   } catch {
     throw new Error(`cannot write to ${path.dirname(appImage)}`);
   }
-  const res = await fetch(url, { headers: { 'user-agent': 'Dreamshift' } });
-  if (!res.ok || !res.body) throw new Error(`download answered ${res.status}`);
-  const hash = crypto.createHash('sha256');
-  const total = Number(res.headers?.get?.('content-length')) || 0;
-  let received = 0;
-  let told = 0;
-  const out = fsx.createWriteStream(part, { mode: 0o755 });
+  const ac = new AbortController();
+  let idleTimer = null;
+  let totalTimer = null;
+  const resetIdle = () => {
+    if (idleTimer !== null) clearTimeout(idleTimer);
+    if (idleTimeout > 0) {
+      idleTimer = setTimeout(() => ac.abort(new Error('download stalled')), idleTimeout);
+      idleTimer.unref?.();
+    }
+  };
+  if (timeout > 0) {
+    totalTimer = setTimeout(() => ac.abort(new Error('download timed out')), timeout);
+    totalTimer.unref?.();
+  }
+  resetIdle();
+  let out = null;
   try {
-    const { Readable } = require('node:stream');
+    const res = await fetch(url, { headers: { 'user-agent': 'Dreamshift' }, signal: ac.signal });
+    if (!res.ok || !res.body) {
+      res?.body?.cancel?.().catch(() => {});
+      throw new Error(`download answered ${res.status}`);
+    }
+    resetIdle();
+    const { Readable, Transform } = require('node:stream');
     const { pipeline } = require('node:stream/promises');
-    const { Transform } = require('node:stream');
+    const source = Readable.fromWeb(res.body);
+    const hash = crypto.createHash('sha256');
+    const total = Number(res.headers?.get?.('content-length')) || 0;
+    let received = 0;
+    let told = 0;
+    out = fsx.createWriteStream(part, { mode: 0o755 });
     await pipeline(
-      Readable.fromWeb(res.body),
+      source,
       new Transform({
         transform(chunk, _enc, cb) {
+          if (chunk.length > 0) resetIdle();
           hash.update(chunk);
           received += chunk.length;
           if (Date.now() - told > 250) {
@@ -1022,16 +1048,22 @@ async function swapAppImage({ fetch, url, want, digest, appImage, fsx = fs, onPr
         },
       }),
       out,
+      { signal: ac.signal },
     );
     const got = hash.digest('hex');
     if (got !== want) throw new Error(`SHA-256 does not match (got ${got.slice(0, 12)}…, want ${want.slice(0, 12)}…)`);
     fsx.chmodSync(part, 0o755);
     fsx.renameSync(part, appImage);
   } catch (err) {
+    if (out && !out.destroyed) out.destroy();
     try {
       fsx.rmSync(part, { force: true });
     } catch {}
+    if (ac.signal.aborted && ac.signal.reason instanceof Error) throw ac.signal.reason;
     throw err;
+  } finally {
+    if (idleTimer !== null) clearTimeout(idleTimer);
+    if (totalTimer !== null) clearTimeout(totalTimer);
   }
 }
 

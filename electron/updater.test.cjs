@@ -440,6 +440,53 @@ test('setupLinux: the AppImage downloads and is ready; a .deb only hears of it',
   assert.equal(setupLinux({ app: fakeApp, net, shell: {}, kind: 'appimage', appImage: path.join(dir, 'gone'), every: 0 }).state(), 'off');
 });
 
+test('setupLinux: a stalled AppImage download aborts, removes .part, clears busy and lets the next check succeed', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-upd-stall-'));
+  const app = path.join(dir, 'Taskdesk-x86_64.AppImage');
+  fs.writeFileSync(app, 'old');
+  const fresh = Buffer.from('v2-recovered');
+  const sum = crypto.createHash('sha256').update(fresh).digest('hex');
+  const arch = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
+  const list = [lrel('desktop-edge', [`Taskdesk-${arch}.AppImage`, 'SHA256SUMS'], { prerelease: true, body: '<!-- desktop: desktop-v0.3.1 -->' })];
+  list[0].assets.forEach((a) => (a.digest = null));
+  let attempts = 0;
+  let onChunk;
+  const chunkSeen = new Promise((r) => { onChunk = r; });
+  const net = {
+    fetch: async (u) => {
+      if (u === 'api') return new Response(JSON.stringify(list), { headers: { etag: 'e1' } });
+      if (u.endsWith('SHA256SUMS')) return new Response(`${sum}  Taskdesk-${arch}.AppImage\n`);
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response(new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(Buffer.from('partial')));
+          },
+        }));
+      }
+      return bodyOf(fresh);
+    },
+  };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const restarted = [];
+  const fakeApp = { getVersion: () => '0.3.0', relaunch: () => {}, exit: () => {} };
+  const u = setupLinux({ app: fakeApp, net, shell: {}, kind: 'appimage', appImage: app, api: 'api', every: 0, channel: () => 'edge', onProgress: () => onChunk(), restart: () => restarted.push('restart') });
+
+  const first = u.check();
+  await chunkSeen;
+  t.mock.timers.tick(60_000);
+  assert.equal(await first, false);
+  assert.equal(u.state(), 'error');
+  assert.equal(fs.readFileSync(app, 'utf8'), 'old');
+  assert.deepEqual(fs.readdirSync(dir), ['Taskdesk-x86_64.AppImage']);
+
+  assert.equal(await u.now(), 'restarting');
+  assert.equal(u.state(), 'ready');
+  assert.equal(attempts, 2);
+  assert.equal(fs.readFileSync(app, 'utf8'), 'v2-recovered');
+  assert.deepEqual(restarted, ['restart']);
+});
+
 test('pickMacRelease: the newest release with this architecture\'s Mac zip and feed', () => {
   const { pickMacRelease, macAssets } = require('./updater.cjs');
   const rel = (tag, names, extra = {}) => ({ tag_name: tag, assets: names.map((name) => ({ name, size: 7 })), ...extra });
