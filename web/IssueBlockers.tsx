@@ -1,6 +1,7 @@
 // Waits for (docs/todos.md "Waits for"): the "Waits for TAS-9" chip on a to-do's row and card, and the Waits for row
 // of its details with the picker. The rules are in web/issues.ts (`blockState`, `waitsFor`, `blockerChoices`), shared with
 // the phone apps through web/issues.cases.json.
+import { escUsed } from "./typing.ts";
 import { useId, useRef, useState } from "react";
 import type { Issue } from "./api.ts";
 import { I } from "./icons.tsx";
@@ -102,7 +103,7 @@ function BlockerPick({ choices, onPick }: { choices: Issue[]; onPick: (i: Issue)
               if (e.key === "ArrowDown") (e.preventDefault(), setHi((h) => Math.min(rows.length - 1, h + 1)));
               else if (e.key === "ArrowUp") (e.preventDefault(), setHi((h) => Math.max(0, h - 1)));
               else if (e.key === "Enter") (e.preventDefault(), rows[hi] && pick(rows[hi]));
-              else if (e.key === "Escape") { e.stopPropagation(); setValue(""); (e.target as HTMLInputElement).blur(); }
+              else if (e.key === "Escape") { escUsed(e); setValue(""); (e.target as HTMLInputElement).blur(); }
             }}
           />
         </span>

@@ -6,6 +6,7 @@
 // /api/connectors/prompt) beside Connect. Data: GET /api/connectors/catalog; Connect: POST /api/connectors/connect.
 // The page (Logins.tsx on a shared server, Connectors.tsx on a computer for one person) follows a sign-in and keeps
 // the notes under the rows. Pure rules: web/connectorBrowse.ts. Nothing here names a service.
+import { escUsed } from "./typing.ts";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { api, ApiError, type ConnectAnswer } from "./api.ts";
 import { takeCatalogPage, useCatalogPage } from "./catalogstore.ts";
@@ -347,7 +348,7 @@ export function ConnectorCatalog({
             onChange={(ev) => setPaste(ev.target.value)}
             onKeyDown={(ev) => {
               if (ev.key === "Enter") (ev.preventDefault(), addAddress());
-              if (ev.key === "Escape") (ev.preventDefault(), ev.stopPropagation(), setPaste(null));
+              if (ev.key === "Escape") (escUsed(ev), setPaste(null));
             }}
             placeholder="https://mcp.example.com/mcp"
             spellCheck={false}
@@ -566,7 +567,7 @@ function CatalogSheet({
         onClose={onClose}
         aria-label={e.title}
         onKeyDown={(ev) => {
-          if (ev.key === "Escape") (ev.preventDefault(), ev.stopPropagation(), onClose());
+          if (ev.key === "Escape") (escUsed(ev), onClose());
         }}
       >
         <div className="cc-sheet-head">

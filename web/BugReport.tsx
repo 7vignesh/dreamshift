@@ -17,7 +17,7 @@ import { Textarea } from "./components/ui/textarea.tsx";
 import { Checkbox } from "./components/ui/checkbox.tsx";
 import { Label } from "./components/ui/label.tsx";
 import { useT, useTN } from "./i18n.ts";
-import { inOverlay } from "./typing.ts";
+import { inOverlay, escUsed } from "./typing.ts";
 
 export type ReportOpen = {
   task: string | null;
@@ -142,8 +142,7 @@ export function BugReport({
     const onKey = (e: KeyboardEvent) => {
       if (inOverlay(e)) return;
       if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
+        escUsed(e);
         onClose();
       } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         // ⌘↵ the main action (GitHub when it is there), ⌘⇧↵ the other one.

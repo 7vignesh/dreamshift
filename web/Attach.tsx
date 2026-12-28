@@ -9,6 +9,7 @@ import { pickBlock, pickName, type Picked } from './picker.ts';
 import { Button, Count, CloseX, IconButton } from "./ui.tsx";
 import { canRetry, sendFile, uploadErrorText } from './uploadfile.ts';
 import { reportError } from './errors.ts';
+import { escUsed } from './typing.ts';
 
 /** `pick`: an element picked in the local browser (picker.ts); the image is its screenshot. */
 type Item = { key: string; name: string; size: number; preview?: string; upload?: Upload; error?: string; retry?: boolean; pick?: Picked; pickOnly?: boolean };
@@ -662,8 +663,7 @@ function useChipDrag(
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !drag) return;
-      e.preventDefault();
-      e.stopPropagation();
+      escUsed(e);
       end(false);
     };
     const down = (e: PointerEvent) => {

@@ -2,6 +2,7 @@
 // Automatic tries them. "Your order": drag a chip (a mouse at once, a finger after a long press) and the others slide
 // aside, the numbers follow live (the grip shows on every chip); or focus a chip and move it with ⌥↑ ⌥↓ (or ⌥← ⌥→). The chips stand in a vertical list, all as wide as the widest. "Most room left": the live order, not
 // draggable. Plain pointer events; prefers-reduced-motion turns the sliding off. Rules in suborder.ts (tested).
+import { escUsed } from "./typing.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { logoKey, type ProviderStatus, type SwitchMode } from "./api.ts";
 import { I } from "./icons.tsx";
@@ -127,7 +128,7 @@ export function SubChips({ ids, names, auto, providers, room, modeOf, onMode, on
     const onMove = (ev: globalThis.PointerEvent) => handlers.current.move(ev);
     const onUp = (ev: globalThis.PointerEvent) => ev.pointerId === pointer && handlers.current.end(true);
     const onCancel = (ev: globalThis.PointerEvent) => ev.pointerId === pointer && handlers.current.end(false);
-    const onKey = (ev: globalThis.KeyboardEvent) => ev.key === "Escape" && (ev.preventDefault(), ev.stopPropagation(), handlers.current.end(false));
+    const onKey = (ev: globalThis.KeyboardEvent) => ev.key === "Escape" && (escUsed(ev), handlers.current.end(false));
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);

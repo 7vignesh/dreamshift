@@ -16,6 +16,7 @@
 //
 // A server for one person (no people.json; the answer has `solo`): the person alone, no Add person, and how an admin
 // makes it a team server: the commands the server gives, as copy lines (soloGuide, the same text on the phones).
+import { escUsed } from "./typing.ts";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api, type PeopleAdmin } from "./api.ts";
 import { SetGroup, SetRow, SetTitle } from "./Settings.tsx";
@@ -241,7 +242,7 @@ export function PeoplePage({ flash }: { flash: (text: string) => void }) {
       )}
       <SetGroup title={tr("People on this server")}>
         {adding && (
-          <div className="mrow set-row person-add" role="group" aria-label={tr("Add person")} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), closeAdd())}>
+          <div className="mrow set-row person-add" role="group" aria-label={tr("Add person")} onKeyDown={(e) => e.key === "Escape" && (escUsed(e), closeAdd())}>
             <Input className="set-input person-add-name" value={name} onChange={(e) => setName(e.target.value)} disabled={sending} spellCheck={false} maxLength={40} placeholder={tr("Name")} aria-label={tr("Name")} autoFocus onKeyDown={(e) => e.key === "Enter" && canAdd && void add()} />
             <Select value={admin ? "admin" : "member"} options={[{ value: "member", label: tr("Member") }, { value: "admin", label: tr("Admin") }]} onChange={(v) => setAdmin(v === "admin")} ariaLabel={tr("Role")} tip={tr("An admin may add people, manage accounts and see other people's chats")} disabled={sending} />
             <Button variant="primary" size="sm" disabled={!canAdd} busy={sending} onClick={() => void add()}>
@@ -261,7 +262,7 @@ export function PeoplePage({ flash }: { flash: (text: string) => void }) {
                 </span>
               </SetRow>
               {confirming === p.id && (
-                <div ref={confirmRef} className="mrow set-row person-confirm" role="group" aria-label={tr("Remove {name} from this server", { name: p.name })} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setConfirming(null))}>
+                <div ref={confirmRef} className="mrow set-row person-confirm" role="group" aria-label={tr("Remove {name} from this server", { name: p.name })} onKeyDown={(e) => e.key === "Escape" && (escUsed(e), setConfirming(null))}>
                   <span className="mrow-fill">{tr("{name} can no longer sign in; their chats and files stay on the server.", { name: p.name })}</span>
                   <Button size="sm" variant="ghost" onClick={() => setConfirming(null)} disabled={acting}>
                     {tr("Cancel")}

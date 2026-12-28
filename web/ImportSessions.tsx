@@ -16,6 +16,7 @@ import { TourChoice } from './TourChoice.tsx';
 import { useT } from './i18n.ts';
 import type { Foot } from './SetupShell.tsx';
 import { ENGINE_LABEL, ago, batches, enginesFound, folderName, grouped, picksOf, rowsOf } from './sessionpick.ts';
+import { escUsed } from './typing.ts';
 
 type Choice = 'all' | 'pick' | 'none';
 
@@ -122,7 +123,7 @@ export function ImportSessions({ tour = false, initialSources, onDone, onSkip, o
       else if ((k === ' ' || k === 'x') && rows[cursor]) toggle(rows[cursor].key);
       else if (k === 'a') allOrNone();
       else if (k === 'Enter' && picked.size) bring(picked);
-      else if (k === 'Escape') setPicking(false);
+      else if (k === 'Escape') (escUsed(e), setPicking(false));
       else return false;
       return true;
     }

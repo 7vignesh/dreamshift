@@ -13,7 +13,7 @@ import { useGithubLogin } from "./GithubSettings.tsx";
 import { Input } from "./components/ui/input.tsx";
 import { Checkbox } from "./components/ui/checkbox.tsx";
 import { Label } from "./components/ui/label.tsx";
-import { inOverlay, isTyping } from "./typing.ts";
+import { inOverlay, isTyping, escUsed } from "./typing.ts";
 import { useT, useTN } from './i18n.ts';
 
 function Chips({ all, on, onToggle }: { all: ConnectorSettings['servers']; on: string[]; onToggle: (name: string) => void }) {
@@ -188,7 +188,7 @@ export function Connectors({
       // The catalog's detail sheet takes its own keys (ConnectorCatalog.tsx).
       if (document.querySelector('.cc-sheet')) return;
       if (e.key === '/' && onConnect && !isTyping(e)) return void (e.preventDefault(), searchRef.current?.focus());
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') (escUsed(e), onClose());
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save();
     };
     window.addEventListener('keydown', onKey);

@@ -1,6 +1,7 @@
 // The priority pop-up: when a priority task (web/priority.ts) needs the person while they look at another task, a
 // small card drops in at the top with its question. ⌘J opens the task, ⌘⌥J writes a quick answer right here (sent
 // like the reply box: to the open card), ⌘⇧J puts it away until the task needs the person again.
+import { escUsed } from "./typing.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type ChatEvent, type Task } from "./api.ts";
 import { CHAT_TAIL } from "./chattail.ts";
@@ -114,7 +115,7 @@ export function Peek({ tasks, selected, now, onOpen, flash }: { tasks: Task[]; s
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") send();
-                else if (e.key === "Escape") input.current?.blur();
+                else if (e.key === "Escape") (escUsed(e), input.current?.blur());
                 e.stopPropagation();
               }}
             />

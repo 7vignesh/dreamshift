@@ -15,7 +15,7 @@ import type { SettingsId } from "./Settings.tsx";
 import { Badge, Button, Highlight, Kbd, Notice, SearchEmpty, SearchField, Segmented, SkeletonRows } from "./ui.tsx";
 import { Input } from "./components/ui/input.tsx";
 import { keyAway } from "./surface.tsx";
-import { inOverlay, isTyping } from "./typing.ts";
+import { inOverlay, isTyping, escUsed } from "./typing.ts";
 import { ago } from "./md.tsx";
 import { NEW_SECRET, OPEN_SECRET, takePendingSecret } from "./secretlink.tsx";
 import { checkNote, matches, partOf, sortSecrets, usedLabel } from "./secretlist.ts";
@@ -156,7 +156,7 @@ export function SecretsPage({ flash, onSection }: { flash: (text: string) => voi
       else if (e.key === "/" || e.key === "f") (e.preventDefault(), filterRef.current?.focus());
       else if (e.key === "j" || e.key === "ArrowDown") move(at < 0 ? 0 : 1);
       else if (e.key === "k" || e.key === "ArrowUp") move(at < 0 ? 0 : -1);
-      else if (e.key === "Escape" && (open || creating)) (e.preventDefault(), e.stopPropagation(), setOpen(null), setCreating(false));
+      else if (e.key === "Escape" && (open || creating)) (escUsed(e), setOpen(null), setCreating(false));
     };
     window.addEventListener("keydown", on, true);
     return () => window.removeEventListener("keydown", on, true);

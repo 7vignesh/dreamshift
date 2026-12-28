@@ -1,6 +1,7 @@
 // Flat hybrid priority list for Settings › AI providers: every Claude account, Codex/Antigravity account, and single
 // provider sits in one reorderable list. Dragging the grip handle (mouse immediately, touch after long press) slides
 // rows live with FLIP; ⌥↑ / ⌥↓ reorders with the keyboard. Disabled in "Most room left" mode (`auto`).
+import { escUsed } from './typing.ts';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { dropIndex, moveTo } from './suborder.ts';
 
@@ -155,7 +156,7 @@ export function FlatProviderList({
     const onMove = (ev: globalThis.PointerEvent) => handlers.current.move(ev);
     const onUp = (ev: globalThis.PointerEvent) => ev.pointerId === pointer && handlers.current.end(true);
     const onCancel = (ev: globalThis.PointerEvent) => ev.pointerId === pointer && handlers.current.end(false);
-    const onKey = (ev: globalThis.KeyboardEvent) => ev.key === 'Escape' && (ev.preventDefault(), ev.stopPropagation(), handlers.current.end(false));
+    const onKey = (ev: globalThis.KeyboardEvent) => ev.key === 'Escape' && (escUsed(ev), handlers.current.end(false));
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);

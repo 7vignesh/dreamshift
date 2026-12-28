@@ -3,7 +3,7 @@
 // ⌘↵ sends it in code (POST /api/inbox/compose, the person's own click only), Esc closes and keeps the draft on this
 // device (`inbox:compose`). The rules are in mailcompose.ts; App.tsx mounts it while the Inbox shows.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { inOverlay } from "./typing.ts";
+import { inOverlay, escUsed } from "./typing.ts";
 import { api } from "./api.ts";
 import { Button, CloseX, IconButton, Select } from "./ui.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "./components/ui/popover.tsx";
@@ -65,7 +65,7 @@ function Recipients({ field, label, value, onChange, contacts, taken, inputRef }
     if (e.key === "ArrowDown") return take(), setActive((i) => Math.min(hits.length - 1, i + 1));
     if (e.key === "ArrowUp") return take(), setActive((i) => Math.max(0, i - 1));
     if ((e.key === "Enter" && !e.metaKey && !e.ctrlKey) || e.key === "Tab") return take(), pick(hits[active] ?? hits[0]);
-    if (e.key === "Escape") return take(), setFocus(false);
+    if (e.key === "Escape") return escUsed(e), setFocus(false);
   };
   const id = `mc-${field}`;
   return (
@@ -190,7 +190,7 @@ export function MailCompose({ sources, flash, onSent }: { sources: InboxSource[]
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey) return e.preventDefault(), e.stopPropagation(), !unsure && setLaterOpen(true);
     if ((e.key === "h" || e.key === "H") && (e.metaKey || e.ctrlKey) && e.shiftKey) return e.preventDefault(), e.stopPropagation(), setRemindOpen((x) => !x);
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) return e.preventDefault(), e.stopPropagation(), send();
-    if (e.key === "Escape") return e.preventDefault(), e.stopPropagation(), close();
+    if (e.key === "Escape") return escUsed(e), close();
   };
   // Esc and ⌘↵ also when the focus is on the panel itself (a click on its background), before the Inbox's own keys.
   useEffect(() => {
@@ -199,7 +199,7 @@ export function MailCompose({ sources, flash, onSent }: { sources: InboxSource[]
       if (!panel.current?.contains(document.activeElement) || inOverlay(e)) return;
       // The snippet picker, Send later's picker and the Remind me menu close themselves first.
       if (snippetPickerOpen() || document.querySelector(".snd-menu") || document.activeElement?.closest(".snd-picker")) return;
-      if (e.key === "Escape" && !document.activeElement?.closest(".mc-field")) (e.preventDefault(), e.stopImmediatePropagation(), close());
+      if (e.key === "Escape" && !document.activeElement?.closest(".mc-field")) (escUsed(e), close());
     };
     window.addEventListener("keydown", on, true);
     return () => window.removeEventListener("keydown", on, true);

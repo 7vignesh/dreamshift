@@ -2,6 +2,7 @@
 // parts: the current match opens its <details>), marks every match with the CSS Custom Highlight API (no DOM
 // changes, so React's tree stays untouched) and scrolls to the current one. It starts at the newest match (the chat
 // opens at its end); ↵ goes up to older matches, ⇧↵ down to newer ones, esc closes.
+import { escUsed } from "./typing.ts";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { I } from "./icons.tsx";
 import { useT } from "./i18n.ts";
@@ -210,7 +211,7 @@ export function ChatFind(props: {
             e.preventDefault();
             step(e.shiftKey ? 1 : -1);
           } else if (e.key === "Escape") {
-            e.preventDefault();
+            escUsed(e);
             props.onClose();
           } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g") {
             e.preventDefault();

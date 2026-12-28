@@ -6,7 +6,7 @@
 // list, + adds one, ⋯ renames, recolours or removes them. Reminders fire on the server (server/todos.ts) as a push to
 // the phones; the open app shows a note (App.tsx `todo-due`).
 import { DatePick, TimePick } from "./DatePick.tsx";
-import { inOverlay, ownEsc } from "./typing.ts";
+import { inOverlay, ownEsc, escUsed } from "./typing.ts";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "./i18n.ts";
 import { undoable } from "./undo.ts";
@@ -416,7 +416,7 @@ function NewGroupInput({ onDone, onError }: { onDone: (g: TodoGroup | null) => v
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Enter") save();
-        if (e.key === "Escape") onDone(null);
+        if (e.key === "Escape") (escUsed(e), onDone(null));
       }}
     />
   );
@@ -431,7 +431,7 @@ function useDialogKeys(onClose: () => void, onSave?: () => void, onAgent?: () =>
       // An open date or time picker in the dialog handles its own keys (arrows, Enter, Escape closes only the picker).
       if (inOverlay(e) || ownEsc(e)) return;
       if (e.key === "Escape") {
-        e.preventDefault();
+        escUsed(e);
         ref.current.onClose();
       } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && ref.current.onAgent) {
         e.preventDefault();
@@ -530,7 +530,7 @@ function TodoEditor({ row, groups, defaultGroup, onGroups, onOpenTask, agentTask
               ]}
             />
           ) : (
-            <Input className="todo-group-input" data-own-esc autoFocus placeholder={tr("Group name")} aria-label={tr("Group name")} value={newGroup} onChange={(e) => setNewGroup(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setNewGroup(null))} />
+            <Input className="todo-group-input" data-own-esc autoFocus placeholder={tr("Group name")} aria-label={tr("Group name")} value={newGroup} onChange={(e) => setNewGroup(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (escUsed(e), setNewGroup(null))} />
           )}
         </div>
       </div>

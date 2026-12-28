@@ -3,6 +3,7 @@
 // key), silence filtering, filler words and your dictionary. Everything else picks itself: the model for your languages
 // (Recommended / Faster / More accurate from the catalog), the language, the hardware, and the clean-up on a cheap
 // model of your main provider. Server side: server/routes/speech.ts; pure rules: web/speech.ts.
+import { escUsed } from "./typing.ts";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, type SpeechCloudId, type SpeechPrefs, type SpeechStatus, type SpeechTestResult } from "./api.ts";
 import { micErrorHere, micProblem, Recorder } from "./voice.ts";
@@ -686,7 +687,7 @@ function KeyDialog({ cloud, url, picking = false, onClose, onDone }: { cloud: Sp
         onClose={() => !busy && onClose()}
         onKeyDown={(e) => {
           if (e.key === "Escape" && !busy) {
-            e.stopPropagation();
+            escUsed(e);
             onClose();
           }
         }}
@@ -934,7 +935,7 @@ function LanguageAdd({ offered, added, nameOf, add }: { offered: string[]; /** a
   };
   const onKey = (e: React.KeyboardEvent) => {
     e.stopPropagation();
-    if (e.key === "Escape" && !query) { e.preventDefault(); close(); }
+    if (e.key === "Escape" && !query) { escUsed(e); close(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setHi(next?.code); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setHi(previous?.code); }
     else if (e.key === "Enter") { e.preventDefault(); pick(current); }

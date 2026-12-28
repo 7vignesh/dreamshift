@@ -20,7 +20,7 @@ import { LiveAccesses } from './LiveAccess.tsx';
 import { ConnectorCatalog, ConnectorLogo, type RowNote } from './ConnectorCatalog.tsx';
 import { accountName, type BriefEntry } from './connectorBrowse.ts';
 import { useCatalogPage } from './catalogstore.ts';
-import { isTyping, inOverlay } from './typing.ts';
+import { isTyping, inOverlay, escUsed } from './typing.ts';
 import { Notice, Dot, Badge, Button, IconButton, Kbd, Segmented, SkeletonRows } from "./ui.tsx";
 import { Input } from "./components/ui/input.tsx";
 import { t, uiLocale, useT } from './i18n.ts';
@@ -521,8 +521,7 @@ export function Logins({
       if (e.key === 'Escape') {
         // The catalog's detail sheet closes itself first (ConnectorCatalog.tsx).
         if (rowMenuOpen() || document.querySelector('.cc-sheet')) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        escUsed(e);
         const t = document.activeElement as HTMLElement | null;
         if (replacing) setReplacing(null);
         else if (renaming) setRenaming(null);

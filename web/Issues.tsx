@@ -36,7 +36,7 @@ import { NEW_TODO, TODOS_EVENT } from "./Todos.tsx";
 import { record, undoable, undoNewChat } from "./undo.ts";
 import { clip } from "./imagerefs.ts";
 import { serverText, t, useT } from "./i18n.ts";
-import { isTyping, inField, inOverlay, ownEsc } from "./typing.ts";
+import { isTyping, inField, inOverlay, ownEsc, escUsed } from "./typing.ts";
 import "./css/todos-simple.css";
 
 /** After an undo: every list of to-dos loads again (this page, the sidebar). */
@@ -153,7 +153,7 @@ function TagPick({ value, onChange, tags, onPick }: { value: string; onChange: (
               if (e.key === "ArrowDown") (e.preventDefault(), setHi((h) => Math.min(rows.length - 1, h + 1)));
               else if (e.key === "ArrowUp") (e.preventDefault(), setHi((h) => Math.max(0, h - 1)));
               else if (e.key === "Enter") (e.preventDefault(), rows[hi] ? pick(rows[hi].name) : value.trim() && pick(value.trim()));
-              else if (e.key === "Escape") { e.stopPropagation(); cancelled.current = true; onChange(""); (e.target as HTMLInputElement).blur(); }
+              else if (e.key === "Escape") { escUsed(e); cancelled.current = true; onChange(""); (e.target as HTMLInputElement).blur(); }
             }}
           />
         </span>
@@ -1509,7 +1509,7 @@ function NewGroup({ groups, onDone, onError, multi }: { groups: IssueGroup[]; on
           save();
         }
         if (e.key === "Escape") {
-          e.stopPropagation();
+          escUsed(e);
           setOn(false);
           setName("");
         }
@@ -1624,8 +1624,7 @@ function InlineAdd({
               submit();
             }
             if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
+              escUsed(e);
               onClose();
             }
           }}
@@ -1793,7 +1792,7 @@ function Detail({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") (e.preventDefault(), (e.target as HTMLInputElement).blur());
                   if (e.key === "Escape") {
-                    e.stopPropagation();
+                    escUsed(e);
                     setNewGroup(false);
                   }
                 }}

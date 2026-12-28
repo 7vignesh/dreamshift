@@ -19,7 +19,7 @@ import { Checkbox } from "./components/ui/checkbox.tsx";
 import { Label } from "./components/ui/label.tsx";
 import { MacLogins, SITE_LOGINS_EVENT } from "./Mac.tsx";
 import { PW_APPS, PwAppLogo, type PwApp } from "./pwapps.tsx";
-import { isTyping, inOverlay } from "./typing.ts";
+import { isTyping, inOverlay, escUsed } from "./typing.ts";
 import { cardExp, cardProblem } from "./pwcard.ts";
 import { computerLabel } from "./device.ts";
 import { needsSwitch } from "./bindswitch.ts";
@@ -423,7 +423,7 @@ export function NewVault({ phone, onDone, flash }: { phone: boolean; onDone: (sl
       .catch((e) => setError((e as Error).message));
   return (
     <div className="pw-form">
-      <Input autoFocus className="plain" placeholder={tr("Vault name, e.g. Work")} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => (e.key === "Enter" ? make() : e.key === "Escape" ? onDone() : undefined)} aria-label={tr("Vault name")} />
+      <Input autoFocus className="plain" placeholder={tr("Vault name, e.g. Work")} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => (e.key === "Enter" ? make() : e.key === "Escape" ? (escUsed(e), onDone()) : undefined)} aria-label={tr("Vault name")} />
       <LevelPick value={level} onChange={setLevel} phone={phone} />
       {!phone && <div className="muted small">{tr("“Asks you” and “Never for agents” need a device that holds their key: set up a computer on the Devices tab, or the phone app.")}</div>}
       <div className="pw-actions">
@@ -454,7 +454,7 @@ function RenameVault({ vault, onDone }: { vault: { slug: string; name: string };
   };
   return (
     <div className="pw-form">
-      <Input autoFocus className="plain" value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => (e.key === "Enter" ? save() : e.key === "Escape" ? (e.stopPropagation(), onDone()) : undefined)} aria-label={tr("New vault name")} />
+      <Input autoFocus className="plain" value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => (e.key === "Enter" ? save() : e.key === "Escape" ? (escUsed(e), onDone()) : undefined)} aria-label={tr("New vault name")} />
       <div className="pw-actions">
         <span className="muted small">{tr("Agents and your phone keep using it under its id {id}.", { id: vault.slug })}</span>
         <span className="mrow-fill" />
@@ -800,7 +800,7 @@ function ItemEditor({ vault, item, all, onClose, flash }: { vault: Vault; item: 
   const [confirmUi, ask] = useConfirm();
   const free = vault.level === "free";
   useEffect(() => {
-    const k = (e: KeyboardEvent) => !keyAway() && !inOverlay(e) && e.key === "Escape" && onClose(false);
+    const k = (e: KeyboardEvent) => !keyAway() && !inOverlay(e) && e.key === "Escape" && (escUsed(e), onClose(false));
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
@@ -1023,8 +1023,7 @@ export function ImportFile({ page, onClose, flash, reload }: { page: Extract<PwP
   // Esc: back to the apps, then closes. Enter in step 2 imports once the file is read.
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
+      escUsed(e);
       if (app) back();
       else onClose();
     } else if (e.key === "Enter" && !app && shown[0] && (e.target as HTMLElement).tagName === "INPUT") {
@@ -1216,8 +1215,7 @@ function GuidedSplit({
       className="pw-form pw-import"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
+          escUsed(e);
           onDone(false);
         }
       }}
@@ -1311,7 +1309,7 @@ export function CopyForm({ page, flash, reload, onDone }: { page: PwOpenPage; fl
       .finally(() => setBusy(false));
   };
   return (
-    <div className="pw-form" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onDone())}>
+    <div className="pw-form" onKeyDown={(e) => e.key === "Escape" && (escUsed(e), onDone())}>
       <p className="muted small pw-lede">{tr("Reads every login of a connected vault that fills at once and stores it in one of your vaults. Kept in sync: copied again every 6 hours. Vaults that ask you each time cannot be read by the server: export them from the app and import the file.")}</p>
       <div className="pw-actions">
         <Select value={from} onChange={setFrom} ariaLabel={tr("From")} options={free.map((c) => ({ value: c.slug, label: `${c.name} (${c.manager})` }))} />

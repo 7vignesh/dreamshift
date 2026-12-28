@@ -1,5 +1,6 @@
 // The reply box's folder picker (folderrefs.ts): the task folder's subfolders, then the other folders; a pick puts
 // "@<path>/" into the text. Opens from the folder button or an "@" typed at the start of a word.
+import { escUsed } from "./typing.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api.ts";
 import { I } from "./icons.tsx";
@@ -95,8 +96,7 @@ export function FolderRefPicker({ base, onPick, onClose }: { base: string; onPic
               e.preventDefault();
               onPick(r.label);
             } else if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
+              escUsed(e);
               onClose();
             }
           }}

@@ -103,6 +103,7 @@ import { useHasStream, useStream } from "./streamstore.ts";
 import { StackRow } from "./Stack.tsx";
 import { QuestionThread } from "./CardQA.tsx";
 import { EmbeddedChat, owns, useOwns } from "./chatowner.ts";
+import { escUsed } from "./typing.ts";
 
 /** An "Explain" click as a short message: only what it asks about, not the whole instruction to the agent. */
 function explainText(text: string): string {
@@ -1537,7 +1538,7 @@ function RewindDialog({ task, events, start, onClose, onRestored }: {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopPropagation();
     if (e.key === "Escape") {
-      e.preventDefault();
+      escUsed(e);
       if (picked && !start) setPicked(null);
       else onClose();
       return;
@@ -3230,7 +3231,7 @@ export const Chat = memo(function Chat(props: {
                   actions.rename(task, e.currentTarget.value);
                   setRenaming(false);
                 }
-                if (e.key === "Escape") setRenaming(false);
+                if (e.key === "Escape") (escUsed(e), setRenaming(false));
               }}
             />
           ) : (
@@ -3587,8 +3588,7 @@ export const Chat = memo(function Chat(props: {
               if (slashItems && !e.altKey && !e.metaKey && !e.ctrlKey) {
                 const n = slashItems.length;
                 if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
+                  escUsed(e);
                   setSlashOff(draft);
                   return;
                 }

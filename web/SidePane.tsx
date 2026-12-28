@@ -1,5 +1,6 @@
 // The task folder's Changes, its Files and the files opened from them: tabs of the right panel (RightPanel.tsx). A
 // markdown file shows rendered or as source; Edit saves by itself while typing. The rules are in sidepane.ts.
+import { escUsed } from "./typing.ts";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { api, type AllFiles, type Changes, type FileHit, type FileList, type FileText } from "./api.ts";
 import { NO_FILES, closeFile, filterPaths, foldersTo, groupHits, openFile, readOpen, readQuery, takeFileLine, type FileLineTarget, type OpenFiles } from "./filetree.ts";
@@ -493,7 +494,7 @@ export function FilesView({ taskId, folder, store = taskId }: { taskId: string; 
             onChange={(e) => setRaw(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape" && raw) {
-                e.stopPropagation();
+                escUsed(e);
                 setRaw("");
               }
             }}

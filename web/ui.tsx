@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { I } from "./icons.tsx";
+import { escUsed } from "./typing.ts";
 import { useT } from "./i18n.ts";
 import { Select as UiSelect, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "./components/ui/select.tsx";
 import { cn } from "./lib/utils.ts";
@@ -35,7 +36,7 @@ export function InfoTip({ children, label, side = "start", warn }: { children: R
     if (!open) return;
     const inside = (t: EventTarget | null) => !!t && (box.current?.contains(t as Node) || card.current?.contains(t as Node));
     const away = (e: PointerEvent) => !inside(e.target) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), setOpen(false));
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (escUsed(e), setOpen(false));
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", esc, true);
     return () => {

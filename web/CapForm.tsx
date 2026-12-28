@@ -1,6 +1,7 @@
 // The usage cap of an account: up to how much of its 5-hour and weekly window Dreamshift uses it, then tasks go on with
 // the next account. The same form for Claude, Codex and Antigravity accounts (ModelsPage.tsx); the server's rule is
 // serveraccounts.ts overCap (Claude) and fallback.ts overWindowCap (Codex, Antigravity).
+import { escUsed } from './typing.ts';
 import { useState, type KeyboardEvent } from 'react';
 import type { UsageCap } from './api.ts';
 import { Button } from './ui.tsx';
@@ -33,7 +34,7 @@ export function CapForm({ a, onSave, onCancel }: { a: { cap?: UsageCap | null };
   const save = () => !invalid && onSave({ fiveHour: num(five), sevenDay: num(week) });
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Enter') (e.preventDefault(), save());
-    if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), onCancel());
+    if (e.key === 'Escape') (escUsed(e), onCancel());
   };
   return (
     <div className="mrow-form cap-form">

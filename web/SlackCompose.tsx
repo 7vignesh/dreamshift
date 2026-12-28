@@ -2,6 +2,7 @@
 // people (↑↓, ↵ or Tab picks, Esc closes; the pick becomes a real mention when it is sent), ⌘B / ⌘I / ⌘⇧X wrap the
 // selection in Slack's markers, a preview shows how formatted text will look, and a thread reply can go to the
 // channel too. The rules are in slackview.ts; the box itself stays InboxPage's textarea.
+import { escUsed } from "./typing.ts";
 import { useEffect, useId, useMemo, useState, type RefObject } from "react";
 import type { SlackView } from "../kit/lib/slackview.mjs";
 import { api } from "./api.ts";
@@ -101,8 +102,7 @@ export function SlackCompose(props: {
           return;
         }
         if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
+          escUsed(e);
           setClosed(query!.start);
           return;
         }

@@ -3,6 +3,7 @@
 // "Sending… Undo (Z)" toast with its countdown, the Send later picker (⌘⇧↵), the "Remind me" control (⇧H, ⌘⇧H while
 // typing), a conversation's "Scheduled for …" line, the Scheduled view and the undo window's row in Settings.
 // The rules are pure in sendlater.ts. Styles: css/inbox-send.css.
+import { escUsed } from "./typing.ts";
 import { ariaKeys } from "./keys.ts";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -321,7 +322,7 @@ export function TimePicker({ remind = false, onPick, onClose }: { remind?: boole
   useEffect(() => input.current?.focus(), []);
   const onKey = (e: React.KeyboardEvent) => {
     const take = () => (e.preventDefault(), e.stopPropagation());
-    if (e.key === "Escape") return take(), q ? setQ("") : onClose();
+    if (e.key === "Escape") return escUsed(e), q ? setQ("") : onClose();
     if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) return take(), setActive(rows.length ? (sel + 1) % rows.length : 0);
     if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) return take(), setActive(rows.length ? (sel - 1 + rows.length) % rows.length : 0);
     if (e.key === "Enter") return take(), rows[sel]?.run();
@@ -389,7 +390,7 @@ export function RemindControl({ value, onChange, open, setOpen, keyHint }: { val
     setAct(0);
     const on = (e: KeyboardEvent) => {
       const take = () => (e.preventDefault(), e.stopImmediatePropagation());
-      if (e.key === "Escape") return take(), setOpen(false);
+      if (e.key === "Escape") return escUsed(e), setOpen(false);
       if (e.key === "ArrowDown" || e.key === "j") return take(), setAct((a) => (a + 1) % choices.length);
       if (e.key === "ArrowUp" || e.key === "k") return take(), setAct((a) => (a - 1 + choices.length) % choices.length);
       if (e.key === "Enter") return take(), setAct((a) => (choices[a]?.run(), a));

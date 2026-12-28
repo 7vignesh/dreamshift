@@ -17,7 +17,7 @@ import { serverText, useT, useTN } from './i18n.ts';
 import { pastedJoin } from './joinpaste.ts';
 import { ProviderLogo } from './providerlogos.tsx';
 import { helpPrompt, setupAgentPrompt, troubleshootProgressPrompt } from './setupprompt.ts';
-import { inOverlay, isTyping } from './typing.ts';
+import { inOverlay, isTyping, escUsed } from './typing.ts';
 import { RENT, KEY_SETUP, company, recommendedHost, inEurope, type Answers, type Ctx, type Flow, type ScreenId } from './setupflow.ts';
 import { setupApp, type CreateView, type PhoneJoin, type SetupModel, type SetupProvider } from './setupapp.ts';
 import { QrCode } from './QrCode.tsx';
@@ -1146,7 +1146,7 @@ export function ServerWizard({ flow, ctx, go, jump, back, leave, preset }: Serve
       if (inOverlay(e)) return;
       e.stopPropagation();
       if (e.key === 'Escape' && isTyping(e)) {
-        e.preventDefault();
+        escUsed(e);
         (document.activeElement as HTMLElement | null)?.blur();
         return;
       }

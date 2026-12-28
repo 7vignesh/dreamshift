@@ -19,7 +19,7 @@ import { useCatalogPage } from "./catalogstore.ts";
 import { catalogEntries, findRow, hitWhere, searchSettings, settingsRows, type SearchCtx } from "./settingssearch.ts";
 import { Badge, Button, InfoTip, StatusMark, Segmented, Switch, Kbd, shortNote, SearchField, SearchEmpty, Highlight } from "./ui.tsx";
 import { IconButton } from "./ui/parts.tsx";
-import { isTyping } from "./typing.ts";
+import { isTyping, escUsed } from "./typing.ts";
 import { Input } from "./components/ui/input.tsx";
 import { Label } from "./components/ui/label.tsx";
 
@@ -308,8 +308,7 @@ export function Settings({
   useLayoutEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.key === "Escape" && document.activeElement === searchRef.current && qRef.current) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        escUsed(e);
         setQ("");
         return;
       }

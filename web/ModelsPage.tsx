@@ -33,7 +33,7 @@ import { AUTO_PICK, isAutoPick, modelName, modelsUseRev, refreshModels, seedMode
 import { AddAccount, Sharing, typing, useKeys } from './Team.tsx';
 import { amAdmin, moveInOrder, myId, personName, sortByRank } from './team.ts';
 import { CloseButton, Embedded, keyAway, Surface } from './surface.tsx';
-import { inOverlay } from './typing.ts';
+import { inOverlay, escUsed } from './typing.ts';
 import { rowMenuOpen, type Item } from './RowMenu.tsx';
 import { t, uiLocale, useT } from './i18n.ts';
 import { NO_PROVIDER, byVendor, providerGroups, providerLimit, providerRank, providerWins } from './vendors.ts';
@@ -246,8 +246,7 @@ export function ModelsPage({ onClose, onSaved, onSignIn }: { onClose: () => void
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || keyAway(importDialogRef.current) || inOverlay(e)) return;
       if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        escUsed(e);
         if (!importKeyRef.current?.(e)) setOfferImport(null);
         return;
       }
@@ -829,7 +828,7 @@ export function ModelsPage({ onClose, onSaved, onSignIn }: { onClose: () => void
               onChange={(e) => setKeyValue(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') (e.preventDefault(), saveKey(p));
-                if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setKeyFor(null));
+                if (e.key === 'Escape') (escUsed(e), setKeyFor(null));
               }}
               placeholder={tr('Your {name} key', { name: p.name })}
               autoComplete="off"

@@ -25,7 +25,7 @@ import { ImportComputer, type ImportControls, type ImportOpen } from './ImportCo
 import { ImportSessions } from './ImportSessions.tsx';
 import { tourButton } from './importcomputer.ts';
 import { rowsOf } from './sessionpick.ts';
-import { inOverlay, isTyping } from './typing.ts';
+import { inOverlay, isTyping, escUsed } from './typing.ts';
 import { useConfirm } from './ConfirmDialog.tsx';
 import { TourChoice } from './TourChoice.tsx';
 import { MascotFace } from './Logo.tsx';
@@ -500,12 +500,12 @@ export function Onboarding({
       if (cur === 'intro' && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'Enter' || e.key === 'Escape')) {
         e.preventDefault();
         if (e.key === 'Enter') launchRef.current();
-        else finish('none');
+        else (escUsed(e), finish('none'));
         return;
       }
       if (e.key === 'Escape' && !isTyping(e)) {
         if (lt) {
-          e.preventDefault();
+          escUsed(e);
           lt();
         }
         return;

@@ -3,6 +3,7 @@
 // none of these clicks. `onDone` gets the rectangle in window coordinates (CSS pixels).
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "./i18n.ts";
+import { escUsed } from "./typing.ts";
 
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -30,8 +31,7 @@ export function AreaSelect({ target, onDone, onCancel }: { target: HTMLElement |
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
+      escUsed(e);
       cancelRef.current();
     };
     window.addEventListener("keydown", onKey, true);

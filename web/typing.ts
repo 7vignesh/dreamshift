@@ -36,6 +36,15 @@ export function ownEsc(e: KeyboardEvent): boolean {
   return e.key === "Escape" && e.target instanceof Element && !!e.target.closest("[data-own-esc]");
 }
 
+/** An Escape a handler acted on (closed, cancelled, cleared, went back) is used up: preventDefault, so Safari does not
+ *  also leave full screen, and no handler further up (App's Escape chain, a page under a sheet) closes a second thing.
+ *  A window or document listener also stops the others on the same target; a React handler stops the bubbling. */
+export function escUsed(e: Event | { preventDefault(): void; stopPropagation(): void }): void {
+  e.preventDefault();
+  if (typeof Event !== "undefined" && e instanceof Event) e.stopImmediatePropagation();
+  else e.stopPropagation();
+}
+
 /** Whether a key now is typing: the event's target or the focused element is a field or an embedded page. */
 export function isTyping(e?: Event | null): boolean {
   return inField(e?.target) || (typeof document !== "undefined" && inField(document.activeElement)) || inOverlay(e);

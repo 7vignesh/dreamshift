@@ -30,7 +30,7 @@ class El {
 (globalThis as any).Element = El;
 const doc = { activeElement: null as El | null, querySelector: () => null };
 (globalThis as any).document = doc;
-const { guardComposing, inField, inOverlay, isTyping, isWebKit, ownEsc } = await import('./typing.ts');
+const { escUsed, guardComposing, inField, inOverlay, isTyping, isWebKit, ownEsc } = await import('./typing.ts');
 
 const body = new El('BODY');
 const key = (target: El) => ({ target }) as unknown as Event;
@@ -139,4 +139,18 @@ test('only WebKit without Blink counts as Safari', () => {
   assert.equal(isWebKit('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1'), true);
   assert.equal(isWebKit('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'), false);
   assert.equal(isWebKit('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Dreamshift Chrome/138.0 Electron/37.0 Safari/537.36'), false);
+});
+
+test('a used Escape is used up: no default (Safari stays in full screen), no other listener, no bubbling past a React handler', () => {
+  const win = new EventTarget();
+  let later = false;
+  win.addEventListener('keydown', (e) => escUsed(e));
+  win.addEventListener('keydown', () => void (later = true));
+  const e = new Event('keydown', { cancelable: true });
+  win.dispatchEvent(e);
+  assert.equal(e.defaultPrevented, true);
+  assert.equal(later, false);
+  const calls: string[] = [];
+  escUsed({ preventDefault: () => calls.push('default'), stopPropagation: () => calls.push('bubble') });
+  assert.deepEqual(calls, ['default', 'bubble']);
 });

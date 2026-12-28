@@ -5,7 +5,7 @@ import { keyAway } from "./surface.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type MemoryMode, type MemoryNote, type MemoryNoteMeta, type MemoryState, type MemoryType } from "./api.ts";
 import { SetAdvanced, SetGroup, SetRow, SetTitle } from "./Settings.tsx";
-import { isTyping } from "./typing.ts";
+import { isTyping, escUsed } from "./typing.ts";
 import { matches } from "./search.ts";
 import { parseDay } from "./calendar.ts";
 import { uiLocale, useT } from "./i18n.ts";
@@ -362,8 +362,7 @@ function NoteEditor({ note, onCancel, onSaved }: { note?: MemoryNote; onCancel: 
       e.preventDefault();
       save();
     } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
+      escUsed(e);
       onCancel();
     }
   };

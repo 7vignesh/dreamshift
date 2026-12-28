@@ -3,6 +3,7 @@
 // (and the + key) opens the launcher with every tool and its key; a panel open without a tab shows the same list in
 // its middle. The tools' bodies are App's children here: they stay mounted while another tab shows (the preview's page,
 // the browser's connection and the terminal's session live on). The rules are in paneltabs.ts.
+import { escUsed } from "./typing.ts";
 import { isValidElement, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useStableHandlers } from "./stable.ts";
 import { api } from "./api.ts";
@@ -260,8 +261,7 @@ const PanelStrip = memo(function PanelStrip({ off, full, tabs, active, items, la
     const onCancel = (ev: globalThis.PointerEvent) => ev.pointerId === pointer && dragHandlers.current.end(false);
     const onEsc = (ev: globalThis.KeyboardEvent) => {
       if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
+        escUsed(ev);
         dragHandlers.current.end(false);
       }
     };

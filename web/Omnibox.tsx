@@ -2,6 +2,7 @@
 // suggestions (what was typed, open tabs, history by how often and how recently it was used), the best address
 // completes inline (Tab or → takes it, Backspace drops it), ↑/↓ pick a row, ↵ opens, Shift+Delete removes a
 // history row, Esc closes the list and then puts the page's address back. The rules are in omnibox.ts.
+import { escUsed } from "./typing.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { cn } from "./lib/utils.ts";
 import { inlineFor, suggestions, type HistEntry, type Suggestion } from "./omnibox.ts";
@@ -159,8 +160,7 @@ export function Omnibox({ value, history, tabs = [], onGo, onForget, onDone, pla
             setHist((h) => h.filter((x) => x.url !== url));
             setSel((s) => Math.min(s, n - 2));
           } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
+            escUsed(e);
             if (open && n) return close();
             reset();
             onDone?.();

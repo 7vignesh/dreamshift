@@ -6,6 +6,7 @@ import { IconButton } from "./ui.tsx";
 import { iconButtonClass } from "./ui/classes.ts";
 import { Button as UiButton } from "./components/ui/button.tsx";
 import { Dialog, DialogContent, DialogPortal, DialogTitle } from "./components/ui/dialog.tsx";
+import { escUsed } from "./typing.ts";
 
 // The glass face of IconButton (web/ui/parts.tsx), for the download link drawn as a button.
 const GLASS = "bg-glass text-on-glass hover:bg-glass-hover hover:text-on-glass aria-pressed:bg-glass-hover aria-pressed:text-on-glass";
@@ -59,7 +60,7 @@ export function Lightbox({ paths, names, start, from, onClose }: { paths: string
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       e.stopImmediatePropagation();
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") (escUsed(e), onClose());
       else if (e.key === "ArrowRight" && many) go(1);
       else if (e.key === "ArrowLeft" && many) go(-1);
       else if (e.key === "+" || e.key === "=") zoomTo(zoom * 1.5);

@@ -1,6 +1,7 @@
 // A Bot's work list in the details panel (web/worklist.ts, docs/bots.md "Work list"): what it does now, what waits,
 // and what runs on a schedule, with a summary and a selectable list. The Bot keeps the list itself through the api
 // tool; its owner and team change it here. Keys: ⇧E adds work (opens the panel on Backlog), ⌘K "Bot work: …" opens a list.
+import { escUsed } from './typing.ts';
 import { useEffect, useRef, useState } from 'react';
 import { history, quiet, record, undoable, type UndoStep } from './undo.ts';
 import { api, type Task, type WorkflowJob } from './api.ts';
@@ -168,7 +169,7 @@ function AddItem({ task, status, focus }: { task: Task; status: WorkStatus; focu
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
-            e.stopPropagation();
+            escUsed(e);
             ref.current?.blur();
           }
         }}

@@ -14,7 +14,7 @@ import { cardTarget, clearCardTarget, restoreTargetDraft, setCardTarget, takeTar
 import { useT } from "./i18n.ts";
 import { safeHref } from "./links.ts";
 import { record } from "./undo.ts";
-import { inOverlay, isTyping } from "./typing.ts";
+import { inOverlay, isTyping, escUsed } from "./typing.ts";
 import { useOwns } from "./chatowner.ts";
 import { myId } from "./team.ts";
 import { flashNote } from "./shot.ts";
@@ -492,8 +492,7 @@ function StackDockView({ task, stack, onClose }: StackDockProps) {
       if (isTyping(e)) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (e.key === "Escape" && keys.current.decidedView) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        escUsed(e);
         keys.current.go(null);
         return;
       }

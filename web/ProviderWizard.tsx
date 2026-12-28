@@ -17,7 +17,7 @@ import { reserveLoginTab } from './tourSignIn.ts';
 import { AddAccount } from './Team.tsx';
 import { CopyBtn } from './Chat.tsx';
 import { keyAway } from './surface.tsx';
-import { isTyping, inOverlay } from './typing.ts';
+import { isTyping, inOverlay, escUsed } from './typing.ts';
 import { serverText, useT } from './i18n.ts';
 import { refreshModels } from './Models.tsx';
 import { StepNumber, Badge, Button, Card, Chip, Dialog, Highlight, Icon, Kbd, Notice, SearchEmpty, SearchField, Segmented, Shimmer, SkeletonRows } from './ui.tsx';
@@ -210,6 +210,7 @@ export function ProviderWizard({ initialKind, initialAgent, existing, onClose, o
         // In the sign-in step a field or the terminal keeps its own Esc.
         if (inField && step === 'signin') return;
         if (e.target === searchRef.current) return;
+        escUsed(e);
         void back();
       } else if (step === 'signin') return;
       else if (e.key === 'Enter' && !e.shiftKey) void forward();

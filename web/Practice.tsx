@@ -2,6 +2,7 @@
 // web/demo.json, answered in the page, nothing leaves the device) with the coach card on top (web/PracticeCoach.tsx).
 // No copy of the app's screens: whatever the app looks like, the practice looks the same. The page tells this frame
 // when the practice is over or skipped (PRACTICE_MESSAGE). Rules: web/practice.ts.
+import { escUsed } from './typing.ts';
 import { useEffect, useRef } from 'react';
 import { useT } from './i18n.ts';
 import { PRACTICE_MESSAGE, type PracticeEnd } from './practice.ts';
@@ -25,7 +26,7 @@ export function Practice({ onDone, onEnd }: { onDone: () => void; onEnd: () => v
   // Esc out here (before the frame has the focus) ends the tour, as on every screen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onEnd();
+      if (e.key === 'Escape') (escUsed(e), onEnd());
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

@@ -23,7 +23,7 @@ import { agoText } from "./ago.ts";
 import { ariaKeys } from "./keys.ts";
 import { keyAway, Embedded, Surface } from "./surface.tsx";
 import { useConfirm } from "./ConfirmDialog.tsx";
-import { isTyping, inOverlay } from "./typing.ts";
+import { isTyping, inOverlay, escUsed } from "./typing.ts";
 import { serverText, useT, useTN } from "./i18n.ts";
 import { Badge, Button, Card, CloseX, Dot, IconButton, Kbd, Notice, Skeleton, SkeletonRows } from "./ui.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogOverlay, DialogPortal, DialogTitle } from "./components/ui/dialog.tsx";
@@ -388,7 +388,7 @@ function SshForm({ onClose, onAdded }: { onClose: () => void; onAdded: (p: Place
     <div
       className="mgroup env-add-box"
       onKeyDown={(e) => {
-        if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), onClose());
+        if (e.key === "Escape") (escUsed(e), onClose());
         else if (e.key === "Enter") (e.preventDefault(), void submit());
       }}
     >
@@ -740,7 +740,7 @@ function EnvMap({ devices, sel, onSel, onFull, full = false }: { devices: EnvDev
       const i = sel ? order.indexOf(sel) : -1;
       onSel(order[Math.min(order.length - 1, Math.max(0, i + step))] ?? null);
     } else if (e.key === "Escape" && sel && !full) {
-      e.stopPropagation();
+      escUsed(e);
       onSel(null);
     } else return;
     e.preventDefault();
@@ -852,8 +852,7 @@ function FullMap({ onClose, children }: { onClose: () => void; children: ReactNo
         tabIndex={-1}
         onKeyDown={(e) => {
           if (e.key === "Escape" && !inOverlay(e.nativeEvent)) {
-            e.preventDefault();
-            e.stopPropagation();
+            escUsed(e);
             onClose();
           }
         }}

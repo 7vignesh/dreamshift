@@ -13,7 +13,7 @@ import { api, type PwComputer } from "./api.ts";
 import { computerLabel } from "./device.ts";
 import { nextRun, phoneTurn, shownSteps, switchDone, switchSteps, type Step } from "./bindswitch.ts";
 import { useT } from "./i18n.ts";
-import { inOverlay } from "./typing.ts";
+import { inOverlay, escUsed } from "./typing.ts";
 
 type Tr = ReturnType<typeof useT>;
 
@@ -124,8 +124,7 @@ export function BindSwitchDialog({ mac, host, label, flow = false, onLater, onCl
     const k = (e: KeyboardEvent) => {
       if (inOverlay(e) && !(e.target as Element | null)?.closest?.(".bind-switch")) return;
       if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        escUsed(e);
         if (!busy) (running ? onClose() : later());
       } else if (e.key === "Enter" && !running && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();

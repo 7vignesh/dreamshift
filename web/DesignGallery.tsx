@@ -4,7 +4,7 @@
 // docs/design-system.md.
 import { ariaKeys } from "./keys.ts";
 import { useEffect, useState } from "react";
-import { inOverlay } from "./typing.ts";
+import { inOverlay, escUsed } from "./typing.ts";
 import { filterBy } from "./search.ts";
 import { Page } from "./Page.tsx";
 import { I } from "./icons.tsx";
@@ -347,8 +347,9 @@ export function DesignGallery({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || inOverlay(e)) return;
-      if (dialog) return setDialog(false);
+      if (dialog) return escUsed(e), setDialog(false);
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+      escUsed(e);
       onBack();
     };
     window.addEventListener("keydown", onKey);

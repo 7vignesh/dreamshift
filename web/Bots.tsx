@@ -6,7 +6,7 @@
 // - HireBot.tsx (⇧N): Hire a Bot, from a blank Bot or a template. BotSettings (⇧G on a Bot): name, face, job, budget, level and people.
 import { expression } from "./botface.ts";
 import { Fragment, useEffect, useRef, useState, type ReactNode, type ComponentProps } from "react";
-import { inOverlay } from "./typing.ts";
+import { inOverlay, escUsed } from "./typing.ts";
 import { t, useT, whenAt } from "./i18n.ts";
 import { api, type BotStats, type Task } from "./api.ts";
 import { record } from "./undo.ts";
@@ -582,8 +582,7 @@ function useEsc(onClose: () => void) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !inOverlay(e)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        escUsed(e);
         onClose();
       }
     };

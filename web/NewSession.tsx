@@ -34,6 +34,7 @@ import { BotFace, followBotPointer, stopBotPointer } from "./BotFace.tsx";
 import type { BotTemplate } from "./Bots.tsx";
 import type { BuildExtra } from "./HireBot.tsx";
 import { lazyPage, PageSkeleton } from "./lazypage.tsx";
+import { escUsed } from "./typing.ts";
 
 const InlineHireBot = lazyPage(() => import("./HireBot.tsx").then((m) => m.HireBot), <PageSkeleton kind="hire" />);
 
@@ -110,8 +111,7 @@ export function FolderPicker({ folders, current, onPick, onClose, loading = fals
             const r = rows[active];
             if (r) onPick(r.path);
           } else if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
+            escUsed(e);
             onClose();
           }
         }}
@@ -495,7 +495,7 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
       onKeyDown={(e) => {
         if (mode === 'bot') return;
         if (e.key === 'Escape') {
-          e.stopPropagation();
+          escUsed(e);
           if (picker) closePicker();
           else onCancel();
         } else if (modKey(e) && e.key.toLowerCase() === 'o') {
@@ -648,7 +648,7 @@ export function NewSession({ onCancel, onStart, waiting, voiceOutbox = [], disca
                   onBlur={() => setNewProject(null)}
                   onKeyDown={(e) => {
                     e.stopPropagation();
-                    if (e.key === 'Escape') setNewProject(null);
+                    if (e.key === 'Escape') (escUsed(e), setNewProject(null));
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       const n = newProject.trim();

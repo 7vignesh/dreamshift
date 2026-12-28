@@ -13,7 +13,7 @@ import { CloseButton, Surface, keyAway } from './surface.tsx';
 import { RowMenu, rowMenuOpen } from './RowMenu.tsx';
 import { clientOs, computerLabel, computerName } from "./device.ts";
 import { approvalWays, approvalKey } from "./approvalways.ts";
-import { inOverlay, isTyping } from './typing.ts';
+import { inOverlay, isTyping, escUsed } from './typing.ts';
 import { Badge, Dot, Notice, Segmented, Select, SetRowsSkeleton, Skeleton, Switch, Kbd, Shimmer } from "./ui.tsx";
 import { getLang, t, useT, useTN } from './i18n.ts';
 import { buttonClass } from './ui/classes.ts';
@@ -1255,6 +1255,7 @@ function UseMacRow({ cw }: { cw: string }) {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                     else if (e.key === "Escape") {
+                      escUsed(e);
                       setDraft(String(max));
                       e.currentTarget.blur();
                     } else if (e.key === "ArrowUp") {

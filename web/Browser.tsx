@@ -11,7 +11,7 @@ import type { Picked as PagePick } from './picker.ts';
 import { CloseButton, Surface } from './surface.tsx';
 import { browserTabsReady, tabForUrl } from './tabpick.ts';
 import { altGrText } from './keys.ts';
-import { isTyping } from './typing.ts';
+import { isTyping, escUsed } from './typing.ts';
 import { recordCant } from './undo.ts';
 import { Count, Button, CloseX, Dot, IconButton, Notice, Skeleton } from "./ui.tsx";
 import { Input } from "./components/ui/input.tsx";
@@ -602,12 +602,12 @@ export function ServerBrowser({
       // Full screen: the app ignores its own shortcuts while the browser is open. Docked: the app keeps its keys,
       // and Escape closes the pane only when the focus is in it.
       if (e.key === 'Escape' && stepViewRef.current) {
-        e.preventDefault();
+        escUsed(e);
         setStepView(null);
         return;
       }
       if (e.key === 'Escape' && dlOpenRef.current) {
-        e.preventDefault();
+        escUsed(e);
         setDlOpen(false);
         return;
       }
@@ -620,7 +620,7 @@ export function ServerBrowser({
           return;
         }
         if (e.key === 'Escape' && t !== addr.current && (!docked || (!!t && !!pane.current?.contains(t)))) {
-          e.preventDefault();
+          escUsed(e);
           onClose();
         }
         return;
@@ -844,8 +844,7 @@ export function ServerBrowser({
         send({ t: 'pick', what: 'off' });
         setPicking(false);
       } else if (e.key === 'Escape' && pickingRef.current) {
-        e.preventDefault();
-        e.stopPropagation();
+        escUsed(e);
         togglePickRef.current(false);
       } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && inPane && notesRef.current.length && !(e.target as HTMLElement).closest('.bp-pickbox')) {
         e.preventDefault();
@@ -1453,8 +1452,7 @@ function PickBox({ picked, stage, canSend, onCancel, onAdd }: { picked: Picked; 
         onChange={(e) => setNote(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
+            escUsed(e);
             onCancel();
           } else if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -1546,7 +1544,7 @@ export function MacBrowserDialog({ onClose, onDone }: { onClose: () => void; onD
         tabIndex={-1}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
-            e.stopPropagation();
+            escUsed(e);
             onClose();
           }
         }}

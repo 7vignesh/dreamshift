@@ -31,7 +31,7 @@ import { SetTitle } from './Settings.tsx';
 import { SubscriptionOrder, type OrderHandle } from './SubscriptionOrder.tsx';
 import { serverText, uiLocale, t, useT, whenAt } from './i18n.ts';
 import { useConfirm } from './ConfirmDialog.tsx';
-import { inOverlay } from './typing.ts';
+import { inOverlay, escUsed } from './typing.ts';
 import { accountLabel, agentIdOf, capHit, statusLoader } from './provideraccount.ts';
 import { inUseFromStatuses, rowInUse, type InUse } from './inuse.ts';
 import { roomOf } from './suborder.ts';
@@ -707,8 +707,7 @@ export function AccountSwitch({
             onChange={(e) => setNewEmail(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
+                escUsed(e);
                 setNewEmail(null);
               }
             }}
@@ -932,7 +931,7 @@ export function AccountSwitch({
             onChange={(e) => setKeyValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.preventDefault(), saveKey());
-              else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setKeyFor(null));
+              else if (e.key === 'Escape') (escUsed(e), setKeyFor(null));
             }}
             placeholder={tr('Your {name} key ({key})', { name: keyFor.name, key: keyFor.key ?? '' })}
             autoComplete="off"
@@ -1204,6 +1203,7 @@ export function RemindDialog({ title, current, onPick, onClear, onClose, heading
       // ⌘ (Ctrl outside the Mac) keys belong to the app; Ctrl+N/P/J/K move the pick only on the Mac, where Ctrl is free.
       if (modKey(e) || e.altKey) return;
       if (e.key === 'Escape') {
+        escUsed(e);
         if (custom) setCustom('');
         else onClose();
       } else if (e.key === 'ArrowDown' || (e.ctrlKey && (e.key === 'n' || e.key === 'j')) || (e.key === 'Tab' && !e.shiftKey))
