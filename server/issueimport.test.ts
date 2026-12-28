@@ -343,11 +343,12 @@ test('CSV: a day without a year names no date', () => {
 });
 
 test('CSV import: unchecked completion flags keep existing to-dos open', () => {
-  const csv = 'Title,ID,Completed\nPlan,FL-1,N\nCall,FL-2,off\nSend,FL-3,Unchecked\nPublish,FL-4,Yes\n';
+  // Jira writes "Unresolved" in its Resolved column, other tools a "-": both stay open; a date is done (#6369).
+  const csv = 'Title,ID,Completed\nPlan,FL-1,N\nCall,FL-2,off\nSend,FL-3,Unchecked\nPublish,FL-4,Yes\nFix,FL-5,Unresolved\nTest,FL-6,-\nShip,FL-7,20/Dec/26 12:00 PM\n';
   const name = 'Flags.csv';
-  assert.equal(importCsv(null, csv.replace(/,(N|off|Unchecked|Yes)\n/g, ',false\n'), name).added, 4);
-  assert.equal(importCsv(null, csv, name).updated, 1);
-  assert.deepEqual(previewCsv(csv, name).sample.map((i) => i.text), ['Plan', 'Call', 'Send']);
+  assert.equal(importCsv(null, csv.replace(/,(N|off|Unchecked|Yes|Unresolved|-|20\/Dec\/26 12:00 PM)\n/g, ',false\n'), name).added, 7);
+  assert.equal(importCsv(null, csv, name).updated, 2);
+  assert.deepEqual(previewCsv(csv, name).sample.map((i) => i.text), ['Plan', 'Call', 'Send', 'Fix', 'Test']);
   assert.equal(issues.listIssues(null).issues.find((i) => i.text === 'Publish')!.status, 'done');
 });
 

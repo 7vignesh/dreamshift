@@ -430,6 +430,16 @@ export function csvStatus(s: string): IssueStatus {
   return Object.hasOwn(STATUSES, v) ? STATUSES[v] : 'todo';
 }
 
+/** A ticked box in a checkbox column: Yes (Notion), TRUE (Excel, Google Sheets), checked (Airtable), 1 (against 0). */
+const TICKS = new Set(['yes', 'true', 'checked', '1']);
+
+/** A completion cell (Completed At, Resolved, Done): done when it is a date, reads as done in STATUSES or is a tick.
+ *  Anything else stays open: Jira's "Unresolved", a "-", "No", an unticked box. */
+function csvDone(s: string): boolean {
+  const v = s.trim();
+  return !!v && (TICKS.has(cellKey(v)) || csvStatus(v) === 'done' || csvDate(v) !== null || csvDate(v, true) !== null);
+}
+
 /** The standard priorities of the same tools → 1 urgent … 4 low (Linear's scale); 0 none for anything else. */
 const PRIORITIES: Record<string, number> = {
   '1': 1, urgent: 1, highest: 1, critical: 1, blocker: 1, p0: 1,
@@ -583,10 +593,7 @@ export function fromCsv(rows: string[][], name: string, personOf: (cell: string)
       if (group) break;
     }
     const groupName = clip(group, 60) || fileGroup;
-    const completed = (col.completed ?? []).some((i) => {
-      const v = (r[i] ?? '').trim();
-      return !!v && !/^(false|no|n|off|unchecked|0)$/i.test(v);
-    });
+    const completed = (col.completed ?? []).some((i) => csvDone(r[i] ?? ''));
     let status = csvStatus(cell(r, 'status'));
     if (completed && status !== 'canceled') status = 'done';
     const email = col.assignee?.[1];
