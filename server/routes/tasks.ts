@@ -142,18 +142,15 @@ async function remindTask(ctx: Ctx, task: Task, until: number, then: Task['remin
   return {};
 }
 
-/** The provider and model for a task started from `task` (a split, a next step, a reminder, a side chat): the same as far as it
- *  still exists. A part of an automatic task is automatic too: the router picks for it. */
-async function sameModel(task: Task): Promise<{ want: string; routed: boolean; model: string } | { error: string }> {
+/** The provider, model and route for a task started from `task` (a split, a next step, a reminder, a side chat): the same
+ *  as far as it still exists. A part of an automatic task is automatic too, in the same mode: the router picks for it. */
+async function sameModel(task: Task): Promise<{ want: string; model: string; route?: NonNullable<Task['route']> } | { error: string }> {
   const want = listProviders().some((x) => x.id === (task.provider ?? 'claude')) ? (task.provider ?? 'claude') : defaultProvider(task.owner ?? currentPerson()).provider;
   const routed = !!task.route && subscriptionOf(getProvider(want), task.owner ?? currentPerson());
   const model = routed ? (getProvider(want).kind === 'claude' ? ROUTE_START : '') : await modelFor(getProvider(want), want === (task.provider ?? 'claude') ? task.model : undefined);
   if (model === null) return { error: `Pick a model for ${getProvider(want).name} first.` };
-  return { want, routed, model };
+  return { want, model, ...(routed ? { route: { pick: 'pending' as const, ...(task.route?.mode ? { mode: task.route.mode } : {}) } } : {}) };
 }
-
-/** Automatic for a next step's new chat, in the mode picked for `task` (none: the person's setting). */
-const routeFrom = (task: Task) => ({ route: { pick: 'pending' as const, ...(task.route?.mode ? { mode: task.route.mode } : {}) } });
 
 /**
  * A side chat (web/sidechats.ts): a session of its own in the same folder that shows as a tab of the main task, not
@@ -173,7 +170,7 @@ export async function openSideChat(ctx: Ctx, task: Task, p: { title?: string; br
   const count = listTasks().filter((t) => t.sideOf === main.id).length;
   // clip, not slice: a cut inside an emoji drops it whole, never leaves half of it (shown as �).
   const title = clip(p.title?.trim() ?? '', 90) || (brief ? '' : `Side chat ${count + 1}`);
-  const next = createTask({ prompt: brief, cwd: main.cwd, provider: m.want, model: m.model, title, place: main.place, sideOf: main.id, ...(m.routed ? { route: { pick: 'pending' } as const } : {}), ...origin(ctx, main.owner) });
+  const next = createTask({ prompt: brief, cwd: main.cwd, provider: m.want, model: m.model, title, place: main.place, sideOf: main.id, ...(m.route ? { route: m.route } : {}), ...origin(ctx, main.owner) });
   // The agent hears what it is with its first message, also when the person writes that one.
   // It starts empty on screen, but its agent gets the main chat's conversation so far (as a task moved to a new session).
   updateTask(next.id, { notes: [sideChatNote(main, transcript(main.id, HANDOVER_CHARS))] });
@@ -230,7 +227,7 @@ async function splitReminder(ctx: Ctx, task: Task, until: number, then: NonNulla
   if (!fs.existsSync(task.cwd)) return { error: 'The folder of this chat does not exist any more.' };
   const m = await sameModel(task);
   if ('error' in m) return m;
-  const { want, routed, model } = m;
+  const { want, model, route } = m;
   const prompt = reminderPrompt(task, then.reply, until, tz);
   // The same reminder (same follow-up, same time) that still waits is the one the person asked for: no second task.
   const twin = listTasks().find((t) => t.parentTaskId === task.id && t.status === 'input' && t.remindAt === until && t.remindThen?.reply === prompt);
@@ -238,7 +235,7 @@ async function splitReminder(ctx: Ctx, task: Task, until: number, then: NonNulla
     if (then.askId) patchEvent(task.id, then.askId, { answered: true });
     return { newTaskId: twin.id };
   }
-  const next = createTask({ prompt, cwd: task.cwd, provider: want, model, title: title || clip(then.reply.split('\n')[0], 80), place: task.place, parentTaskId: task.id, ...(routed ? { route: { pick: 'pending' } as const } : {}), ...origin(ctx, task.owner) });
+  const next = createTask({ prompt, cwd: task.cwd, provider: want, model, title: title || clip(then.reply.split('\n')[0], 80), place: task.place, parentTaskId: task.id, ...(route ? { route } : {}), ...origin(ctx, task.owner) });
   // No turn now: it waits in Later, and when it is due its first message starts the session (fireReminders).
   updateTask(next.id, { status: 'input', pending: null, remindAt: until, remindThen: { reply: prompt, ...(ctx.person ? { by: ctx.person } : {}) } });
   if (then.askId) patchEvent(task.id, then.askId, { answered: true });
@@ -968,12 +965,12 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
     patchEvent(task.id, card.id, { answered: undefined });
     return { status: 400, body: { error: m.error } };
   }
-  const { want, routed, model } = m;
+  const { want, model, route } = m;
   const prompt = `${p.brief}
 
 (Split off from the Dreamshift chat “${task.title}” (${task.id}), which keeps the rest.)`;
   // Same folder, same person: the person's click started it.
-  const next = createTask({ prompt, cwd: task.cwd, provider: want, model, title: p.title, place: task.place, parentTaskId: task.id, ...(routed ? { route: { pick: 'pending' } as const } : {}), ...origin(ctx, task.owner) });
+  const next = createTask({ prompt, cwd: task.cwd, provider: want, model, title: p.title, place: task.place, parentTaskId: task.id, ...(route ? { route } : {}), ...origin(ctx, task.owner) });
   void sendAs(ctx, next.id, prompt, 'continue');
   void summarize(next.id);
   activity(task.id, 'split', 'Split off', { ref: refOf(next.id) });
@@ -1678,7 +1675,7 @@ export function register(router: Router) {
               for (const st of fresh) {
                 const prompt = `${withNote(st.prompt ?? '', freshNote)}\n\n(Follow-up from the Dreamshift chat "${task.title}".)`;
                 // The follow-up runs in the same folder, so it belongs to the same person (whoever picked the step).
-                const next = createTask({ prompt, cwd: task.cwd, provider: m.want, model: m.model, title: st.label, place: task.place, ...(m.routed ? routeFrom(task) : {}), ...origin(ctx, task.owner) });
+                const next = createTask({ prompt, cwd: task.cwd, provider: m.want, model: m.model, title: st.label, place: task.place, ...(m.route ? { route: m.route } : {}), ...origin(ctx, task.owner) });
                 void sendAs(ctx, next.id, prompt, 'continue');
                 void summarize(next.id);
                 newTaskIds.push(next.id);

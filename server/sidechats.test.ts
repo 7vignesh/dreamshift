@@ -52,6 +52,14 @@ test("a side chat's agent gets the main chat's conversation as context; the side
   assert.equal(store.getEvents(id).filter((e) => e.kind === 'user' || e.kind === 'assistant').length, 0);
 });
 
+test('a side chat of a chat on Automatic is on Automatic too, in the same mode', async () => {
+  const main = newTask();
+  store.updateTask(main.id, { route: { pick: 'sonnet', mode: 'quality' } });
+  const r = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, {});
+  // The mode, and a pick of its own.
+  assert.deepEqual(store.getTask((r.body as { newTaskId: string }).newTaskId)!.route, { pick: 'pending', mode: 'quality' });
+});
+
 test('a side chat of a side chat belongs to the main task', async () => {
   const main = newTask();
   const a = await callApi(LOCAL_CTX, 'POST', `/api/tasks/${main.id}/side`, { title: 'A' });
