@@ -10,7 +10,8 @@
 // mail seen) and secret.json (the password and the servers), 0600 in a 0700 folder. Routes: routes/channels.ts.
 import path from 'node:path';
 import dns from 'node:dns/promises';
-import { getDomain, getPublicSuffix } from 'tldts';
+import { getPublicSuffix } from 'tldts';
+import { registrable } from './sitefilter.ts';
 import { internalAddress } from './netaddr.ts';
 import { ORIGINAL_MESSAGE, outlookHeadAt, quoteHeadAt, sentFromAt, WHEN } from '../kit/lib/quotehead.mjs';
 import { clip } from '../web/imagerefs.ts';
@@ -59,7 +60,7 @@ const domainOf = (a: string) => lower(a).split('@')[1] ?? '';
 /** The registrable domain of a host name (imap.example.org → example.org, imap.example.co.uk → example.co.uk), never a
  *  public suffix: the last two labels of imap.example.co.uk are co.uk, and every server under co.uk would then count as
  *  the provider's own. A host with none (an IP address, a suffix itself) stays whole. */
-const baseDomain = (h: string) => getDomain(h.toLowerCase(), { allowPrivateDomains: true }) ?? h.toLowerCase();
+const baseDomain = (h: string) => registrable(h) ?? h.toLowerCase();
 /** A public suffix itself (co.uk, com.au, github.io): no one provider's domain, so its headers never count. */
 const isSuffix = (d: string) => getPublicSuffix(d, { allowPrivateDomains: true }) === d;
 

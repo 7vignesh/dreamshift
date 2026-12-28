@@ -13,11 +13,19 @@ const NEVER_NAMES = ['google', 'gmail', 'youtube', 'yahoo', 'gmx', 'yandex', 'zo
  * group of an IPv6 address without brackets is not a port. */
 export const bareHost = (domain: string) => domain.trim().toLowerCase().replace(/^\./, '').replace(/^([^:]*|\[.*\]):\d+$/, '$1').replace(/\.$/, '');
 
-/** The registrable site of a host by the Public Suffix List, private suffixes included: "app.stripe.com" → "stripe.com",
- * "a.b.example.co.uk" → "example.co.uk", "my-app.europe-west1.run.app" stays whole (every app there has its own owner). */
+/** The registrable domain of a host by the Public Suffix List, private suffixes included: "app.stripe.com" → "stripe.com",
+ * "a.b.example.co.uk" → "example.co.uk", "my-app.europe-west1.run.app" stays whole (vercel.app, github.io, run.app are
+ * suffixes, so each tenant is its own site). Null when there is none: an IP address, localhost, a suffix itself. The one
+ * rule for login handoff, login fill, approvals and the mail provider check; callers that want the host back write
+ * `?? host`. */
+export function registrable(host: string): string | null {
+  return getDomain(host.toLowerCase().replace(/\.$/, ''), { allowPrivateDomains: true }) || null;
+}
+
+/** The registrable site of a cookie domain or host (`registrable`), else the bare host itself. */
 export function siteOf(domain: string): string {
   const host = bareHost(domain);
-  return getDomain(host, { allowPrivateDomains: true }) ?? host; // none: an IP, localhost or a suffix itself
+  return registrable(host) ?? host;
 }
 
 /** A site the person may type: "https://Stripe.com/login" → "stripe.com". Null when it is not a usable site. */

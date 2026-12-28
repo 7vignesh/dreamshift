@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockedSite, cookiesForSite, normSite, onSite, siteOf, sitesOf, storageForSite, type Cookie } from './sitefilter.ts';
+import { blockedSite, cookiesForSite, normSite, onSite, registrable, siteOf, sitesOf, storageForSite, type Cookie } from './sitefilter.ts';
 
 test('siteOf: an IPv6 address stays whole, a port goes', () => {
   assert.equal(siteOf('fe80::1'), 'fe80::1');
@@ -20,6 +20,15 @@ test('siteOf: the registrable site of a host', () => {
   assert.equal(siteOf('preview-123.myapp.vercel.app'), 'myapp.vercel.app');
   assert.equal(siteOf('localhost'), 'localhost');
   assert.equal(siteOf('127.0.0.1'), '127.0.0.1');
+});
+
+test('registrable: null where siteOf gives the host back', () => {
+  assert.equal(registrable('Dashboard.Stripe.com.'), 'stripe.com');
+  assert.equal(registrable('alice.github.io'), 'alice.github.io');
+  for (const h of ['localhost', '127.0.0.1', 'github.io', 'co.uk']) {
+    assert.equal(registrable(h), null, h);
+    assert.equal(siteOf(h), h, h);
+  }
 });
 
 test('siteOf: two apps on a shared host are two sites', () => {
