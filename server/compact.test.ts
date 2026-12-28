@@ -55,6 +55,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   out({ ...m, session_id: sid, isReplay: true });
   // The last request's usage (the panel's "used"): the compaction turn itself says nothing (like the real /compact).
   out({ type: 'assistant', message: { id: 'm1', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: '' }], stop_reason: null, usage: { input_tokens: 300, cache_read_input_tokens: 120000, cache_creation_input_tokens: 0, output_tokens: 20 } }, parent_tool_use_id: null, session_id: sid, uuid: 'a1' });
+  // Too little to compact: Claude Code answers in text and writes no boundary.
+  if (fs.existsSync(L + '/noboundary')) {
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'Not enough messages to compact.', session_id: sid, total_cost_usd: 0, duration_ms: 1, duration_api_ms: 1, num_turns: 1, usage: {}, modelUsage: {}, permission_denials: [], uuid: 'r0' });
+    process.exit(0);
+  }
   out({ type: 'system', subtype: 'compact_boundary', session_id: sid, uuid: 'b1', compact_metadata: { trigger: 'manual', pre_tokens: 120300, post_tokens: 3400, duration_ms: 900 } });
   // What the real Claude Code does: the summary goes into the session transcript (the row is marked transcript-only,
   // the SDK never streams it). The stream message below is only what some versions send: both ways must work.
@@ -205,4 +210,19 @@ test('the API usage of the last request is the "used" number while the session w
   await until('the compaction is in the chat', () => store.getEvents(task.id).some((e) => e.kind === 'compact'));
   const t = store.getTask(task.id)!;
   assert.equal(t.contextUsed, 3400);
+});
+
+test('a /compact that writes no compaction ends with the one error', async () => {
+  const task = newTask();
+  store.updateTask(task.id, { status: 'input', pending: 'reply' });
+  fs.writeFileSync(path.join(log, 'noboundary'), '');
+  try {
+    await send(task.id, '/compact', 'continue', 'person', undefined, { person: 'sam' });
+    await until('the error is in the chat', () => store.getEvents(task.id).some((e) => e.kind === 'error'));
+  } finally {
+    fs.rmSync(path.join(log, 'noboundary'), { force: true });
+  }
+  const err = store.getEvents(task.id).find((e) => e.kind === 'error');
+  assert.ok(err?.kind === 'error' && / could not compact this conversation\.$/.test(err.text), JSON.stringify(err));
+  assert.equal(store.getEvents(task.id).filter((e) => e.kind === 'compact').length, 0);
 });

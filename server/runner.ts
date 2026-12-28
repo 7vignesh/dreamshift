@@ -4208,10 +4208,8 @@ async function compactCodex(task: Task, run: Run, provider: Provider, instructio
   const child = await codexAppServer(task, provider, 'compact', brokered?.selected ?? selected);
   const result = child && await compactCodexThread(child, current.sessionId, run.abort.signal, brokered?.auth);
   if (run.abort.signal.aborted) return;
-  if (!result) {
-    run.outcome.error = 'Codex could not compact this conversation.';
-    return;
-  }
+  // No result: the turn's end says the compaction failed (settleTurn).
+  if (!result) return;
   const before = current.reportedContext?.provider === provider.id ? current.reportedContext.used : 0;
   const after = result.usage?.used;
   updateTask(task.id, { reportedContext: result.usage ? { provider: provider.id, ...result.usage } : undefined });
@@ -4598,7 +4596,6 @@ async function runLoopTurn(task: Task, run: Run, provider: Provider, message: st
     run.outcome.lastText = r.lastText;
     if (r.stopped === 'aborted' || run.abort.signal.aborted) run.outcome.aborted = !run.sendNow;
     else if (r.stopped === 'max_steps') addEvent(task.id, { kind: 'status', text: `Stopped after ${r.steps} model calls in one turn.` });
-    else if (run.compactOnly && !run.compact) run.outcome.error = `${provider.name} could not compact this conversation.`;
   } catch (e) {
     if (run.abort.signal.aborted) {
       run.outcome.aborted = !run.sendNow;
@@ -5210,10 +5207,8 @@ async function acpTurn(task: Task, run: Run, provider: Provider, message: string
       run.outcome.aborted = !run.sendNow;
       return;
     }
-    if (!summary) {
-      run.outcome.error = `${provider.name} returned no summary while compacting.`;
-      return;
-    }
+    // No summary: the turn's end says the compaction failed (settleTurn).
+    if (!summary) return;
     const after = Math.ceil(summary.length / 4);
     const row = addEvent(task.id, { kind: 'compact', before, after, trigger: 'manual', summary });
     run.compact = { before, after, manual: true, summary, row: row.id };
@@ -6272,6 +6267,11 @@ async function settleTurn(taskId: string, run: Run) {
   if (note) {
     const ms = resetsIn(note);
     outcome.limit = { text: note.replace(/^⚠\s*/, '').slice(0, 300), resetsAt: ms ? Date.now() + ms : null };
+  }
+  // A turn that was only the person's /compact and wrote no compaction (Claude Code's "not enough messages", an empty
+  // summary, an engine that ignored it): one error for every engine, so it never ends as if it had worked.
+  if (run.compactOnly && !run.compact && !outcome.error && !outcome.aborted && !outcome.limit && !sentNow) {
+    outcome.error = `${getProvider(task.provider).name} could not compact this conversation.`;
   }
   // Messages that came after the session closed (or that it never read) start the next turn. Not after an error:
   // a session that fails before it reads anything (Claude Code missing, the run-as wrapper refusing) would start
