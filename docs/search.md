@@ -6,7 +6,8 @@ desktop app, the iPhone and iPad, and Android. Change the three apps together.
 
 ## Matching: one rule
 
-The rule lives in `web/search.ts`. `ios/Dreamshift/SearchMatch.swift` and
+The rule lives in `web/search.ts`, its fold in `kit/lib/fold.mjs` (shared with the memory search and the chat-title
+overlap on the server). `ios/Dreamshift/SearchMatch.swift` and
 `android/app/src/main/java/dev/taskdesk/mobile/SearchMatch.kt` are ports of it. The cases are in
 `web/search.cases.json`, and all three apps run every case: `web/search.test.ts`, iOS `SearchMatchTests`, Android
 `SearchMatchTest`. A change to the rule changes the three files and gets a case.

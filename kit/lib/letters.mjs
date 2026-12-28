@@ -1,7 +1,7 @@
 // Latin letters that normalize('NFKD') does not split into a base letter and a mark, so the step that keeps a to z
 // would drop them ("Akıncı" → "ak-nc", "Søren" → "s-ren"). Spelled in ASCII before that step. Every name → id or slug
 // rule folds through asciiFold here (server/addperson.ts, server/folderpick.ts, slug in lib/util.mjs, web/botdir.ts,
-// web/issues.ts, memstore.mjs, accountName): one place to change. Pure, no dependencies.
+// web/issues.ts, web/widget.ts, memstore.mjs, accountName): one place to change. Pure, no dependencies.
 
 const SPELL = {
   ı: 'i', // Turkish, Azerbaijani dotless i (İ already splits into I and a dot)

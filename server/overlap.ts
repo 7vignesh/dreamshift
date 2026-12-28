@@ -23,6 +23,7 @@ import { gitOf, type GitPlace } from './gitplace.ts';
 import { readTextSafe } from './safefile.ts';
 import { fenced } from './projectcontext.ts';
 import { clip } from '../web/imagerefs.ts';
+import { fold } from '../kit/lib/fold.mjs';
 
 export const overlapOn = () => !/^(off|0|false|no)$/i.test(process.env.TASKDESK_OVERLAP ?? '');
 
@@ -116,7 +117,7 @@ const STOP = new Set(('about after again also from have into just make more only
   + 'aber auch beim dass eine einen einer nach noch oder ohne uber und unter wenn wird mach machen bitte mal').split(' '));
 /** The words of a title that say what it is about: 4+ letters, no filler, a plural's "s" off. */
 export function titleWords(title: string): Set<string> {
-  const text = title.toLowerCase().replace(/ß/g, 'ss').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  const text = fold(title);
   // A vowel sign (\p{M}: Hindi, Tamil, Thai) belongs to its word; without it a word falls apart into letters.
   const words = (text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((w) => w.length >= 4 || /[^\x00-\x7F]/.test(w));
   return new Set(words.filter((w) => !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)));

@@ -3,7 +3,7 @@ package dev.taskdesk.mobile
 import java.text.Normalizer
 
 /**
- * One search rule for every list in Dreamshift (docs/search.md), the port of web/search.ts: fold, terms, matches, score
+ * One search rule for every list in Dreamshift (docs/search.md), the port of web/search.ts and its fold (kit/lib/fold.mjs): fold, terms, matches, score
  * and highlight. SearchMatchTest runs every case of web/search.cases.json, the same cases the web and the iPhone run;
  * change the three together. Offsets are UTF-16 units (Kotlin strings), like the web's and the iPhone's.
  */
@@ -14,7 +14,7 @@ object SearchMatch {
     /** A highlight: [start, end) in the original text. */
     data class Hit(val start: Int, val end: Int)
 
-    /** Letters that do not come apart under NFD, the final sigma, the apostrophes ’ and ʼ, and Lao and Thai letters also typed as two (web/search.ts SPECIAL). */
+    /** Letters that do not come apart under NFD, the final sigma, the apostrophes ’ and ʼ, and Lao and Thai letters also typed as two (kit/lib/fold.mjs SPECIAL). */
     private val SPECIAL = mapOf(
         0xDF to "ss", 0x1E9E to "ss", 0xE6 to "ae", 0xC6 to "ae", 0x153 to "oe", 0x152 to "oe", 0xF8 to "o", 0xD8 to "o",
         0x142 to "l", 0x141 to "l", 0x111 to "d", 0x110 to "d", 0xF0 to "d", 0xD0 to "d", 0xFE to "th", 0xDE to "th",
@@ -22,7 +22,7 @@ object SearchMatch {
         0xEB3 to "\u0ECD\u0EB2", 0xEDC to "\u0EAB\u0E99", 0xEDD to "\u0EAB\u0EA1", 0xE33 to "\u0E4D\u0E32",
     )
 
-    /** Lao and Thai "am" with a tone mark: the tone goes before the ring (web/search.ts toneFirst). */
+    /** Lao and Thai "am" with a tone mark: the tone goes before the ring (kit/lib/fold.mjs toneFirst). */
     private val RING_TONE = Regex("([\u0E4D\u0ECD])([\u0E48-\u0E4B\u0EC8-\u0ECB])(?=[\u0E32\u0EB2])")
 
     /** The combining accents NFD splits off Latin, Greek and Cyrillic letters; only these are dropped. */
@@ -37,7 +37,7 @@ object SearchMatch {
     private fun isQuote(c: Char) = c == '"' || c == '“' || c == '”' || c == '„'
 
     /** One character (a code point) folded: accents off, special letters spelled out, lower case. */
-    /** One character (a code point, or a half-width katakana with its voicing mark) folded (web/search.ts foldChar):
+    /** One character (a code point, or a half-width katakana with its voicing mark) folded (kit/lib/fold.mjs foldChar):
      *  compatibility forms as their plain letter (NFKD/NFKC), accents off, special letters spelled out, lower case. */
     private fun foldPiece(one: String): String {
         val cp = one.codePointAt(0)
@@ -66,7 +66,7 @@ object SearchMatch {
         return out.toString()
     }
 
-    /** `fold` with the way back to the original (web/search.ts foldMap). */
+    /** `fold` with the way back to the original (kit/lib/fold.mjs foldMap). */
     fun foldMap(original: String, collapseSpaces: Boolean = false): FoldMap {
         val s = RING_TONE.replace(original, "$2$1")
         val text = StringBuilder()
@@ -113,7 +113,7 @@ object SearchMatch {
         return FoldMap(text.toString(), from.toIntArray(), to.toIntArray())
     }
 
-    /** Case- and accent-insensitive form (web/search.ts fold). */
+    /** Case- and accent-insensitive form (kit/lib/fold.mjs fold). */
     fun fold(s: String): String = foldMap(s).text
 
     /** The query's terms, folded: split on whitespace; a "quoted phrase" (also “…” or „…“) is one term. */

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One search rule for every list in Dreamshift (docs/search.md), the port of web/search.ts: fold, terms, matches, score
+/// One search rule for every list in Dreamshift (docs/search.md), the port of web/search.ts and its fold (kit/lib/fold.mjs): fold, terms, matches, score
 /// and highlight. SearchMatchTests runs every case of web/search.cases.json, the same cases the web and Android run;
 /// change the three together. Offsets are UTF-16 units, like the web's and Android's.
 enum SearchMatch {
@@ -11,7 +11,7 @@ enum SearchMatch {
         var to: [Int] = []
     }
 
-    /// Letters that do not come apart under NFD, the final sigma, the apostrophes ’ and ʼ, and Lao and Thai letters also typed as two (web/search.ts SPECIAL).
+    /// Letters that do not come apart under NFD, the final sigma, the apostrophes ’ and ʼ, and Lao and Thai letters also typed as two (kit/lib/fold.mjs SPECIAL).
     private static let special: [UInt32: String] = [
         0xDF: "ss", 0x1E9E: "ss", 0xE6: "ae", 0xC6: "ae", 0x153: "oe", 0x152: "oe", 0xF8: "o", 0xD8: "o", 0x142: "l", 0x141: "l",
         0x111: "d", 0x110: "d", 0xF0: "d", 0xD0: "d", 0xFE: "th", 0xDE: "th", 0x131: "i", 0x130: "i", 0x3C2: "\u{3C3}",
@@ -19,7 +19,7 @@ enum SearchMatch {
         0xEB3: "\u{ECD}\u{EB2}", 0xEDC: "\u{EAB}\u{E99}", 0xEDD: "\u{EAB}\u{EA1}", 0xE33: "\u{E4D}\u{E32}",
     ]
 
-    /// Lao and Thai "am" with a tone mark: the tone before the ring (web/search.ts toneFirst).
+    /// Lao and Thai "am" with a tone mark: the tone before the ring (kit/lib/fold.mjs toneFirst).
     private static func toneFirst(_ s: String) -> [Unicode.Scalar] {
         var u = Array(s.unicodeScalars)
         for i in u.indices.dropLast(2) where u[i].value == 0xE4D || u[i].value == 0xECD {
@@ -32,7 +32,7 @@ enum SearchMatch {
     /// The combining accents NFD splits off Latin, Greek and Cyrillic letters; only these are dropped.
     private static func isAccent(_ u: UInt32) -> Bool { u >= 0x300 && u <= 0x36F }
 
-    /// Whitespace, the same list on every platform (web/search.ts isSpace).
+    /// Whitespace, the same list on every platform (kit/lib/fold.mjs isSpace).
     static func isSpace(_ u: UInt32) -> Bool {
         u == 0x20 || (0x09...0x0D).contains(u) || u == 0x85 || u == 0xA0 || u == 0x1680 || (0x2000...0x200A).contains(u)
             || u == 0x2028 || u == 0x2029 || u == 0x202F || u == 0x205F || u == 0x3000 || u == 0xFEFF
@@ -47,7 +47,7 @@ enum SearchMatch {
         return String(v)
     }
 
-    /// One character (a code point, or a half-width katakana with its voicing mark) folded (web/search.ts foldChar):
+    /// One character (a code point, or a half-width katakana with its voicing mark) folded (kit/lib/fold.mjs foldChar):
     /// compatibility forms as their plain letter (NFKD/NFKC), accents off, special letters spelled out, lower case.
     private static func foldPiece(_ piece: [Unicode.Scalar]) -> String {
         let s = piece[0]
@@ -67,7 +67,7 @@ enum SearchMatch {
         return out
     }
 
-    /// `fold` with the way back to the original (web/search.ts foldMap).
+    /// `fold` with the way back to the original (kit/lib/fold.mjs foldMap).
     static func foldMap(_ s: String, collapseSpaces: Bool = false) -> FoldMap {
         var m = FoldMap()
         var i = 0
@@ -120,7 +120,7 @@ enum SearchMatch {
         return m
     }
 
-    /// Case- and accent-insensitive form (web/search.ts fold).
+    /// Case- and accent-insensitive form (kit/lib/fold.mjs fold).
     static func fold(_ s: String) -> String { String(decoding: foldMap(s).text, as: UTF16.self) }
 
     private static func units(_ s: String) -> [UInt16] { foldMap(s).text }

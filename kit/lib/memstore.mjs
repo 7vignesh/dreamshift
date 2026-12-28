@@ -12,6 +12,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fold, foldMap } from './fold.mjs'
 import { slug, writeFileAtomic } from './util.mjs'
 
 export const INDEX = 'MEMORY.md'
@@ -194,8 +195,8 @@ export function secretIn(text) {
 // ---------- similarity ----------
 
 const STOP = new Set('the a an and or of to in on for with is are be it this that as at by from not no use when what how into only'.split(' '))
-const foldSearchText = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-const words = (s, min = 3) => new Set(foldSearchText(String(s ?? '')).split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= min && !STOP.has(w)))
+// Folded like every search (fold.mjs): case, accents, ß, ø, full-width forms.
+const words = (s, min = 3) => new Set(fold(String(s ?? '')).split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= min && !STOP.has(w)))
 /** Word overlap of two texts, 0..1 (Jaccard). */
 export function similarity(a, b) {
   const A = words(a)
@@ -567,22 +568,16 @@ const fits = (n, project, home = os.homedir()) => {
   return want === p || want.startsWith(`${p}/`)
 }
 
+/** About 220 characters of the note around the first word of the search that it contains (folded, so "café" finds
+ *  "Café"), with "…" where it was cut. */
 const excerpt = (body, q) => {
   const flat = body.replace(/\s+/g, ' ')
-  // Search uses NFKD and folds accents. Keep a map back to the original UTF-16 offsets so an accented match late in
-  // the note produces an excerpt around the match while displaying the original text.
-  const folded = foldSearchText(flat)
-  const offsets = []
-  for (let pos = 0; pos < flat.length;) {
-    const char = String.fromCodePoint(flat.codePointAt(pos))
-    const part = foldSearchText(char)
-    for (let j = 0; j < part.length; j++) offsets.push(pos)
-    pos += char.length
-  }
-  const match = q.map((w) => folded.indexOf(w)).filter((x) => x >= 0).sort((a, b) => a - b)[0]
-  const i = match === undefined ? 0 : offsets[match]
-  const from = Math.max(0, i - 60)
-  return `${from ? '…' : ''}${flat.slice(from, from + 220)}${from + 220 < flat.length ? '…' : ''}`
+  const m = foldMap(flat)
+  const match = q.map((w) => m.text.indexOf(w)).filter((x) => x >= 0).sort((a, b) => a - b)[0]
+  // 60 folded units before the match, at the start of an original character.
+  const from = match === undefined ? 0 : m.from[Math.max(0, match - 60)]
+  const shown = cutText(flat.slice(from), 220)
+  return `${from ? '…' : ''}${shown}${from + shown.length < flat.length ? '…' : ''}`
 }
 
 export const indexLine = (n) => {

@@ -290,6 +290,10 @@ test('search excerpts find accent-folded matches without losing the original tex
   const [hit] = store.search('cafe')
   assert.ok(hit, 'search finds the accented match')
   assert.match(hit.excerpt, /^….*Café in İstanbul serves coffee/)
+  assert.ok(hit.excerpt.isWellFormed(), 'never cut through an emoji')
+  // The same fold as every search: ß as ss.
+  store.save({ type: 'reference', description: 'Office address', body: 'Hauptstraße 5', new: true })
+  assert.deepEqual(store.search('hauptstrasse').map((h) => h.excerpt), ['Hauptstraße 5'])
 })
 
 test('lint finds duplicates, missing types, index drift and paths that are gone', () => {

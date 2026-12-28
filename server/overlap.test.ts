@@ -96,8 +96,8 @@ test('similar titles: two shared words that say what it is about, more than half
   assert.deepEqual(o.similarTitles('Straße kaputt', 'Strasse kaputt')?.sort(), ['kaputt', 'strasse']);
   assert.deepEqual(o.similarTitles('東京 渋谷', '東京 渋谷')?.sort(), ['東京', '渋谷']);
   assert.ok(o.titleWords('Straße æther øre').has('strasse'));
-  assert.ok(o.titleWords('Straße æther øre').has('æther'));
-  assert.ok(o.titleWords('Straße æther øre').has('øre'));
+  // Folded like every search (kit/lib/fold.mjs): æ, ø and full-width letters as their plain ones.
+  assert.deepEqual([...o.titleWords('Straße æther Øresund ＬＯＧＩＮ')].sort(), ['aether', 'login', 'oresund', 'strasse']);
   const now = 10 * 3600_000;
   const a = live('a', [], { title: 'iPhone smooth scrolling', createdAt: now, busy: true });
   const b = live('b', [], { title: 'Smooth scrolling on the iPhone', createdAt: now + 5 * 60_000 });

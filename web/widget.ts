@@ -9,6 +9,7 @@
 
 import { pinBox, pinValue } from './pin.ts';
 import { clip } from './imagerefs.ts';
+import { asciiFold } from '../kit/lib/letters.mjs';
 
 export const WIDGET_MAX_H = 640;
 
@@ -114,7 +115,7 @@ export function commentsText(title: string, comments: WidgetComment[]): string {
 
 /** A file name for the download: the title in lowercase words. */
 export function fileName(title: string): string {
-  const s = title.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const s = asciiFold(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   return `${s || 'visual'}.html`;
 }
 
