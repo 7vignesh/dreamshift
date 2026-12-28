@@ -282,6 +282,11 @@ test('gmailThread: a long attachment name cut at 200 keeps a whole emoji', () =>
   assert.equal(s.gmailThread(th, 'me@example.com').messages[0].files[0], 'f'.repeat(199))
 })
 
+test('decodeEntities: a code point that is no character is dropped with invalid (the XML readers), else stays', () => {
+  assert.equal(s.decodeEntities('&#0;&#xD800;&#55296;&#x110000;'), '&#0;&#xD800;&#55296;&#x110000;')
+  assert.equal(s.decodeEntities('&#xD800;&#55296;ok&amp;&lt;&#x26;', { invalid: '' }), 'ok&<&')
+})
+
 test('decodeEntities: a capital letter stays capital, an all-caps name still reads', () => {
   assert.equal(s.decodeEntities('&Eacute;cole, &Egrave;re, &Agrave; bient&ocirc;t'), 'École, Ère, À bientôt')
   assert.equal(s.decodeEntities('&eacute;t&eacute;'), 'été')

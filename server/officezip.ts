@@ -3,7 +3,7 @@
 // agent opens in the local browser, so they refuse what is too big instead of trying (zip bombs, huge sheets).
 
 import zlib from 'node:zlib';
-import { decodeEntities } from '../web/entities.ts';
+import { decodeEntities } from '../kit/lib/mailtext.mjs';
 
 const MAX_ENTRY = 100 * 1024 * 1024;
 const MAX_TOTAL = 300 * 1024 * 1024;

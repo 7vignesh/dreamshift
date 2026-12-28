@@ -114,12 +114,8 @@ export function keepMessage(taskId: string, raw: string) {
   }
 }
 
-/** Whether the queued message the service stored is the one just sent: when files were still uploading at Send, the
- *  stored text has the composer's picked-elements and attached-files blocks after the typed text. */
-export function sentQueuedText(eventText: string, typed: string): boolean {
-  const { body } = splitAttachments(eventText);
-  return splitPicks(body).body.trim() === typed.trim();
-}
+/** The typed text of a message, without the composer's picked-elements and attached-files blocks after it. */
+export const messageBody = (text: string) => splitPicks(splitAttachments(text).body).body;
 
 /** Takes a sent message back into the reply box (Undo / Z): puts its text in front of any stored draft, keeps its quote,
  *  and appends its files to `files:<task>` with image labels numbered after the images already kept. */

@@ -16,7 +16,7 @@ import path from 'node:path';
 import type { ItemMeta, ItemSecrets } from './onepass.ts';
 import { hostOf } from './onepass.ts';
 import { type Manager, decodeToken, findBin, firstErrorLine, runCli } from './pwmanagers.ts';
-import { decodeEntities } from '../web/entities.ts';
+import { decodeEntities } from '../kit/lib/mailtext.mjs';
 
 /** keepassxc-cli output: a reference to no character is dropped, not kept as text. */
 const DROP_INVALID = { invalid: '' };

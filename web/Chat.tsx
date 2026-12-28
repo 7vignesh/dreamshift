@@ -7,7 +7,7 @@ import { ChatGraph, useChatGraph } from "./BotGoal.tsx";
 import { botAlertOf, BotFace, followBotPointer, stopBotPointer } from "./BotFace.tsx";
 import { deferSend, keptKey, RefChips, useAttachments } from "./Attach.tsx";
 import { splitForRestore } from "./restore.ts";
-import { dropRef, goneRefs, keepMessage, refParts, splitAttachments, stripRefs } from "./imagerefs.ts";
+import { dropRef, goneRefs, keepMessage, messageBody, refParts, splitAttachments, stripRefs } from "./imagerefs.ts";
 import { clipDots } from "../shared/text/clip.ts";
 import { DictationState, HoldBar, useDictationBox, useHoldMark, useVoice, VoiceBar, VoiceError, VoiceHead, VoiceLive, VoiceMic, VOICE_CANCEL, VOICE_RETRY, isVoiceCancelKey, isVoiceRetryKey } from "./Voice.tsx";
 import { around, dictate, takeWorking, type Dictated } from "./voicetext.ts";
@@ -1466,9 +1466,8 @@ export const canRewind = (task: Task, e: ChatEvent): e is UserEv =>
   (!!e.uuid || (!!task.provider && task.provider !== "claude") || (!!e.codexPosition?.turnId && e.codexPosition.threadId === task.sessionId));
 
 /** The text of a person's message without the attachment list or the picked elements. */
-const bodyOf = (text: string) => splitPicks(splitAttachments(text).body).body;
 const short = (text: string, n = 70) => {
-  const one = (bodyOf(text) || text).replace(/\s+/g, " ").trim();
+  const one = (messageBody(text) || text).replace(/\s+/g, " ").trim();
   return clipDots(one, n);
 };
 
@@ -2974,7 +2973,7 @@ export const Chat = memo(function Chat(props: {
             <IconButton size="sm" className="msg-act" onClick={() => stable.editQueued(ev)} tip={tr("Edit: back into the reply box, out of the queue")} label={tr("Edit")}>
               <I.pencil />
             </IconButton>
-            {splitQuote(bodyOf(ev.text)).body.trim() && <CopyBtn text={splitQuote(bodyOf(ev.text)).body.trim()} />}
+            {splitQuote(messageBody(ev.text)).body.trim() && <CopyBtn text={splitQuote(messageBody(ev.text)).body.trim()} />}
             <IconButton size="sm" className="msg-act" onClick={() => stable.cancelQueued(ev.id)} tip={tr("Delete: take this message back before the agent reads it")} label={tr("Delete")}>
               <I.close />
             </IconButton>
@@ -3052,7 +3051,7 @@ export const Chat = memo(function Chat(props: {
               <I.reply />
             </IconButton>
           )}
-          {splitQuote(bodyOf(ev.text)).body.trim() && <CopyBtn text={splitQuote(bodyOf(ev.text)).body.trim()} />}
+          {splitQuote(messageBody(ev.text)).body.trim() && <CopyBtn text={splitQuote(messageBody(ev.text)).body.trim()} />}
           {live && canRewind(task, ev) && (
             <IconButton size="sm" className="msg-act" onClick={() => setRewindAt(ev.id)} tip={tr("Rewind to before this message (⇧R)")} label={tr("Rewind")}>
               <I.rewind />

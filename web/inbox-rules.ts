@@ -5,7 +5,7 @@
 // The Inbox's pure rules (docs/inbox.md), shared by the service (server/inbox.ts) and the page (web/InboxPage.tsx).
 // Not web/inbox.ts: that one is the "Up next" rule of the task list.
 import { emojify } from "./slackview.ts";
-import { decodeEntities } from "./entities.ts";
+import { decodeEntities, tidyText } from "../kit/lib/mailtext.mjs";
 
 export type ThreadState = "needs" | "draft" | "handled" | "fyi" | "done";
 export const THREAD_STATES: ThreadState[] = ["needs", "draft", "handled", "fyi", "done"];
@@ -410,24 +410,10 @@ export function styleStudyPrompt(s: Pick<InboxSource, "id" | "channel" | "accoun
  *  is left in half. Pure. */
 export const previewText = (text: string, emoji: Record<string, string> | null = null, max = 200): string => emojify(readable(text), emoji).replace(/\s+/g, " ").slice(0, max);
 
-/** Named HTML entities mail text uses besides the XML ones. */
-const HTML_EXTRA: Record<string, string> = { nbsp: " ", zwnj: "\u200c", zwj: "\u200d", shy: "" };
-
-/** Text as a person reads it: character references decoded, invisible filler (mail preheaders) gone,
- * no runs of blank lines or layout indentation. The sync stores mail this way (kit/lib/inboxsync.mjs `tidyText`); this
- * also cleans what was stored before and what other sources post. A ZWNJ/ZWJ between two real characters is part of
- * the text (emoji sequences, Persian words), as in `tidyText`; between spaces, filler or the edges it is padding. */
-export function readable(t: string): string {
-  const real = (c: string | undefined) => c !== undefined && !/\s/.test(c) && !/[\u200b-\u200f\u00ad\ufeff\u034f\u2060-\u2064\u180e]/.test(c);
-  return decodeEntities(t, { extra: HTML_EXTRA })
-    .replace(/[\u200b-\u200f\u00ad\ufeff\u034f\u2060-\u2064\u180e]/g, (m, off: number, s: string) => ((m === "\u200c" || m === "\u200d") && real(s[off - 1]) && real(s[off + 1]) ? m : ""))
-    .replace(/[\u00a0\t ]+/g, " ")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
+/** Text as a person reads it: character references decoded (every HTML name), invisible filler (mail preheaders)
+ * gone, no runs of blank lines or layout indentation. The sync stores mail this way; the same rules
+ * (kit/lib/mailtext.mjs) also clean what was stored before and what other sources post. */
+export const readable = (t: string): string => tidyText(decodeEntities(t));
 
 /** A first message can fail while a different conversation's composer is open. */
 export type FirstMessage = { draft: string; sent: string | null };

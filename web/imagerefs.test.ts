@@ -43,10 +43,9 @@ test('a fork puts the message into the new chat\'s reply box: text as draft, fil
 test('a queued message matches the typed text though uploads added picked elements and files after Send', () => {
   const typed = 'Make it blue [image #1]';
   const withFiles = `${typed}\n\n${R.ATTACHED}\n${fileLine('/up/blue.png', 1)}`;
-  assert.equal(R.sentQueuedText(withFiles, typed), true);
-  assert.equal(R.sentQueuedText(withFiles, 'Make it green [image #1]'), false);
+  assert.equal(R.messageBody(withFiles).trim(), typed);
   const withPicks = `${typed}\n\nElements picked in the local browser (each one's screenshot is the image named):\n- [image #1]: button\n\n${R.ATTACHED}\n${fileLine('/up/blue.png', 1)}`;
-  assert.equal(R.sentQueuedText(withPicks, typed), true);
+  assert.equal(R.messageBody(withPicks).trim(), typed);
 });
 
 test('Undo of a sent message puts its text into the box and its files back as tiles', () => {

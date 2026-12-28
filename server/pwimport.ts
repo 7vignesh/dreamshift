@@ -4,7 +4,7 @@
 import zlib from 'node:zlib';
 import { csvText } from '../web/csvtext.ts';
 import { csvSeparator } from './csvsep.ts';
-import { decodeEntities } from '../web/entities.ts';
+import { decodeEntities } from '../kit/lib/mailtext.mjs';
 import { findEocd } from './officezip.ts';
 
 export type ImportFormat =

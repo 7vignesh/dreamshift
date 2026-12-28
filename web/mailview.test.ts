@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fileSize, firstName, formatAddr, linkify, matchLabels, proxyCss, parseAddrs, recipientsLine, replyRecipients, styledHtml, trimText } from "./mailview.ts";
+import { fileSize, firstName, formatAddr, isProse, linkify, matchLabels, proxyCss, parseAddrs, recipientsLine, replyRecipients, styledHtml, trimText } from "./mailview.ts";
 
 test("parseAddrs keeps quoted commas and bare addresses", () => {
   assert.deepEqual(parseAddrs('"Stecher, Stefanie - LBV" <s@example.com>, jakob@example.com'), [
@@ -41,6 +41,13 @@ test("recipientsLine: a title or degree is no first name, as in a snippet's {fir
   assert.equal(firstName({ name: "Doe, Jane", email: "j@example.com" }), "Jane");
   assert.equal(firstName({ name: "Jane (Sales)", email: "j@example.com" }), "Jane");
   assert.equal(firstName({ name: "", email: "noreply@example.com" }), "Noreply");
+});
+
+test("isProse: a sentence ends with any script's full stop, a colon ends none", () => {
+  assert.equal(isProse("Ուղարկեք մինչև Ուրբաթ։"), true, "the Armenian full stop");
+  assert.equal(isProse("Bitte bis Freitag!"), true);
+  assert.equal(isProse("Kontakt: Jane Doe:"), false);
+  assert.equal(isProse("Jane Doe, Head of Sales"), false);
 });
 
 test("trimText folds the tail after the sign-off and drops cid lines", () => {

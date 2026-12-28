@@ -98,8 +98,11 @@ test("readable: mail text without entities, invisible filler or blank runs", () 
   );
   assert.equal(
     readable("A&NBSP;&AMP;&NBSP;&LT;B&GT;&NBSP;&QUOT;C&QUOT;&NBSP;&APOS;D&APOS;&ZWNJ;&ZWJ;&SHY;&Amp;"),
-    "A & <B> \"C\" 'D'&",
+    "A & <B> \"C\" 'D'&Amp;",
+    "all caps reads as the name; a name in mixed case is no HTML name and stays (kit/lib/mailtext.mjs)",
   );
+  // Every HTML name, as the sync decodes new mail: mail stored before shows arrows and Greek letters too.
+  assert.equal(readable("View your order &rarr; &Delta;&delta;"), "View your order → Δδ");
 });
 
 test("foldThread: the newest and the unanswered messages open, older ones one line, a long run folded", () => {

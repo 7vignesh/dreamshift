@@ -10,7 +10,7 @@ import { api, type ProfilePicture } from "./api.ts";
 import { Avatar } from "./Team.tsx";
 import { firstChar, isMultiplayer, myId, personColor } from "./team.ts";
 import { forgetLinkChoice, linkChoice, rememberLinkChoice, type LinkHow } from "./links.ts";
-import { canNotify, readNotifyPermission } from "./notify.ts";
+import { canNotify } from "./notify.ts";
 import { ensureWebPush, stopWebPush, webPushPossible } from "./webpush.ts";
 import { NOTIFY_KINDS, withKind } from "./notifykinds.ts";
 import { I } from "./icons.tsx";
@@ -712,22 +712,11 @@ export function LinkWhere() {
 }
 
 /** Browser notifications of this browser (the Mac app has none; the iPhone has its own switch). */
-export function BrowserNotify({ onChange }: { onChange: (on: boolean) => void }) {
+/** `state`: the app's reading of the permission (App.tsx, again on focus); `onRead` reads it again. */
+export function BrowserNotify({ state, onRead }: { state: ReturnType<typeof canNotify>; onRead: () => void }) {
   const tr = useT();
-  const [state, setState] = useState(() => canNotify());
-  const ask = () =>
-    void Notification.requestPermission().then(() => {
-      setState(readNotifyPermission(onChange));
-    });
-  // The browser says nothing when the person changes it in the site settings: read it again on demand and on return.
-  const recheck = () => {
-    setState(readNotifyPermission(onChange));
-  };
-  useEffect(() => {
-    const on = () => setState(readNotifyPermission(onChange));
-    window.addEventListener("focus", on);
-    return () => window.removeEventListener("focus", on);
-  }, [onChange]);
+  const ask = () => void Notification.requestPermission().then(onRead);
+  const recheck = onRead;
   return (
     <SetRow label={tr("This browser")} tip={tr("A system notification when a chat needs you and this tab is in the background")}>
       {state === "on" ? (

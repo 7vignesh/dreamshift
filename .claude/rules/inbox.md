@@ -6,6 +6,7 @@ paths:
   - "web/public/channels/**"
   - "server/inboxsync.ts"
   - "kit/lib/inboxsync.mjs"
+  - "kit/lib/mailtext.mjs"
   - "server/inbox.ts"
   - "server/inboxsend.ts"
   - "server/inboxsend.test.ts"

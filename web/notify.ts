@@ -9,14 +9,6 @@ export function canNotify(): 'on' | 'ask' | 'off' {
   return Notification.permission === 'granted' ? 'on' : Notification.permission === 'default' ? 'ask' : 'off';
 }
 
-/** Reads the browser's notification permission again for Settings: the row's state and App's "notifications on"
- *  together, so allowing or blocking the site keeps Web Push and the notification kinds in step. */
-export function readNotifyPermission(onChange: (on: boolean) => void): ReturnType<typeof canNotify> {
-  const now = canNotify();
-  onChange(now === 'on');
-  return now;
-}
-
 let seen: Set<string> | null = null;
 
 const WHY: Record<string, string> = {
@@ -42,12 +34,7 @@ export function notifyNew(input: Task[], open?: (id: string) => void): Task[] {
   if (!fresh.length || canNotify() !== 'on' || !document.hidden) return fresh;
   const t = fresh[0];
   const more = fresh.length > 1 ? tr(' (+{n} more)', { n: fresh.length - 1 }) : '';
-  const n = new Notification(`${t.title}${more}`, { body: tr('Needs you: {why}', { why: tr(WHY[t.pending ?? ''] ?? 'needs you') }), tag: `taskdesk-${t.id}` });
-  n.onclick = () => {
-    window.focus();
-    open?.(t.id);
-    n.close();
-  };
+  showChat(`${t.title}${more}`, { body: tr('Needs you: {why}', { why: tr(WHY[t.pending ?? ''] ?? 'needs you') }), tag: `taskdesk-${t.id}` }, t.id, open);
   return fresh;
 }
 
@@ -56,11 +43,16 @@ export function notifyNew(input: Task[], open?: (id: string) => void): Task[] {
  *  that task (`open`). */
 export function notifyTeammate(text: string, taskId: string, open?: (id: string) => void): boolean {
   if (canNotify() !== 'on' || !document.hidden) return false;
-  const n = new Notification(text, { tag: `taskdesk-mate-${taskId}` });
+  showChat(text, { tag: `taskdesk-mate-${taskId}` }, taskId, open);
+  return true;
+}
+
+/** A system notification about a chat: a click brings the tab forward and opens it (`open`). */
+export function showChat(title: string, opts: NotificationOptions, taskId: string, open?: (id: string) => void) {
+  const n = new Notification(title, opts);
   n.onclick = () => {
     window.focus();
     open?.(taskId);
     n.close();
   };
-  return true;
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Task } from './api.ts';
-import { newInNeedsInput, notifyTeammate, readNotifyPermission } from './notify.ts';
+import { newInNeedsInput, showChat } from './notify.ts';
 
 const t = (id: string) => ({ id }) as Task;
 
@@ -14,53 +14,26 @@ test('only tasks that newly land in Needs input count; the first list is remembe
   assert.deepEqual(newInNeedsInput([t('c'), t('a')]).map((x) => x.id), ['a']);
 });
 
-test('clicking a teammate notification opens that task, like clicking a Needs you notification', () => {
-  const g = globalThis as unknown as Record<string, unknown>;
-  const keys = ['Notification', 'window', 'document'];
-  const saved = Object.fromEntries(keys.map((k) => [k, g[k]]));
-  const made: { n: { onclick: (() => void) | null } | null } = { n: null };
-  class FakeNotification {
-    static permission = 'granted';
+test('a notification about a chat opens it on a click (Needs you and a teammate\'s reply alike)', () => {
+  const g = globalThis as Record<string, unknown>;
+  const saved = { Notification: g.Notification, window: g.window };
+  let made: { onclick: (() => void) | null } | null = null;
+  g.Notification = class {
     onclick: (() => void) | null = null;
-    title: string;
-    opts: Record<string, unknown>;
-    constructor(title: string, opts: Record<string, unknown>) {
-      this.title = title;
-      this.opts = opts;
-      made.n = this;
+    constructor() {
+      made = this;
     }
     close() {}
-  }
-  g.Notification = FakeNotification;
-  g.window = { isSecureContext: true, focus() {} };
-  g.document = { hidden: true };
+  };
+  g.window = { focus() {} };
   try {
     const opened: string[] = [];
-    assert.equal(notifyTeammate('Alice replied on "Plan"', 't1', (id) => opened.push(id)), true);
-    assert.ok(made.n);
-    made.n!.onclick?.();
+    showChat('Alice replied on "Plan"', {}, 't1', (id) => opened.push(id));
+    made!.onclick?.();
     assert.deepEqual(opened, ['t1']);
   } finally {
-    for (const k of keys) if (saved[k] === undefined) delete g[k];
-    else g[k] = saved[k];
-  }
-});
-
-test('re-reading the browser permission updates App when notifications are allowed or blocked', () => {
-  const g = globalThis as unknown as Record<string, unknown>;
-  const keys = ['Notification', 'window'];
-  const saved = Object.fromEntries(keys.map((k) => [k, g[k]]));
-  g.window = { isSecureContext: true };
-  try {
-    for (const [permission, state, expected] of [['granted', 'on', true], ['denied', 'off', false], ['default', 'ask', false]] as const) {
-      g.Notification = { permission };
-      const got: boolean[] = [];
-      assert.equal(readNotifyPermission((on) => got.push(on)), state);
-      assert.deepEqual(got, [expected]);
-    }
-  } finally {
-    for (const k of keys) if (saved[k] === undefined) delete g[k];
-    else g[k] = saved[k];
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete g[k];
+    else g[k] = v;
   }
 });
 
