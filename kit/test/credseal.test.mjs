@@ -168,6 +168,22 @@ test('back to "Fills at once": the encrypted Microsoft cache gets the refresh to
   assert.equal(fs.readFileSync(cacheFile, 'utf8'), content)
 })
 
+test('back to "Fills at once": the kit writes the rotated refresh token only where the old one was', () => {
+  const dir = fs.mkdtempSync(path.join(root, 'krot2-'))
+  const me = { ...ms, email: 'me@outlook.example', env: { ...ms.env, MS365_MCP_EXPECTED_USERNAME: 'me@outlook.example' } }
+  const cache = {
+    Account: { a: { home_account_id: 'u1', username: 'me@outlook.example' }, b: { home_account_id: 'u2', username: 'other@outlook.example' } },
+    RefreshToken: { r1: { home_account_id: 'u1', client_id: 'msid', secret: 'OLD' }, r2: { home_account_id: 'u2', client_id: 'msid', secret: 'OTHER' } },
+  }
+  // The devices change only the mint part of the bundle.
+  cs.importCred('ms', me, { v: 1, files: [{ env: 'MS365_MCP_TOKEN_CACHE_PATH', content: JSON.stringify(cache) }], mint: { kind: 'oauth', clientId: 'msid', refreshToken: 'NEW' } }, { dir })
+  const back = JSON.parse(fs.readFileSync(path.join(dir, 'ms365', 'token-cache.json'), 'utf8')).RefreshToken
+  assert.deepEqual([back.r1.secret, back.r2.secret], ['NEW', 'OTHER'], "a second account's token stays")
+  const remote = { type: 'http', url: 'https://mcp.example.com/mcp' }
+  cs.importCred('remote', remote, { v: 1, logins: { accessToken: 'A', refreshToken: 'OLD', clientId: 'c', tokenEndpoint: 'https://auth.example.com/token' }, mint: { kind: 'oauth', refreshToken: 'NEW' } }, { dir })
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'gateway-logins.json'), 'utf8')).remote.refreshToken, 'NEW')
+})
+
 test('shared legacy MS365 cache: sealing one connector only drops its own account and leaves siblings intact', () => {
   const dir = fs.mkdtempSync(path.join(root, 'kshared-'))
   const work = { ...ms, email: 'work@outlook.example', env: { ...ms.env, MS365_MCP_EXPECTED_USERNAME: 'work@outlook.example' } }

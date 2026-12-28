@@ -27,6 +27,56 @@ final class ConnMintTests: XCTestCase {
         SealedToken(v: 2, epk: "AAAA", box: "BBBB", kid: "0000-0000-0000-0000")
     }
 
+    // web/connmint.cases.json: the same cases as electron/connmint.test.cjs and Android's ConnMintTest.
+    private func cases() throws -> [String: Any] {
+        let url = try XCTUnwrap(Bundle(for: ConnMintTests.self).url(forResource: "connmint.cases", withExtension: "json"))
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    private func asJson(_ b: [String: Any]) -> NSDictionary {
+        var out = b
+        out["files"] = (b["files"] as? [[String: Any]] ?? []).map { f -> [String: Any] in
+            var g = f
+            if let c = f["content"] as? String { g["content"] = (try? JSONSerialization.jsonObject(with: Data(c.utf8))) ?? c }
+            return g
+        }
+        return out as NSDictionary
+    }
+
+    func testCasesCompatDateAndClearRotate() throws {
+        let c = try cases()
+        let iso = ISO8601DateFormatter()
+        XCTAssertEqual(ConnMint.claimMintCompatUntil, try XCTUnwrap(iso.date(from: c["compatUntil"] as! String)).timeIntervalSince1970 * 1000)
+        for k in c["clearRotate"] as! [[String: Any]] {
+            let at = try XCTUnwrap(iso.date(from: k["at"] as! String)).timeIntervalSince1970 * 1000
+            XCTAssertEqual(ConnMint.clearRotate(oldServer: k["oldServer"] as! Bool, now: at), k["expect"] as! Bool, k["name"] as! String)
+        }
+    }
+
+    func testCasesRotate() throws {
+        for k in try cases()["rotate"] as! [[String: Any]] {
+            let got = ConnMint.RefreshResult(accessToken: "AT", expiresAt: 1, scope: nil, refreshToken: k["refreshToken"] as? String)
+            let next = ConnMint.rotate(k["bundle"] as! [String: Any], got: got, clear: k["clear"] as! Bool)
+            XCTAssertEqual(asJson(next), asJson(k["expect"] as! [String: Any]), k["name"] as! String)
+        }
+    }
+
+    func testCasesClaimed() throws {
+        for k in try cases()["claimed"] as! [[String: Any]] {
+            let dec = { (o: Any) throws -> LoginMint in try JSONDecoder().decode(LoginMint.self, from: JSONSerialization.data(withJSONObject: o)) }
+            let shown = try dec(k["shown"]!)
+            let fresh = try (k["fresh"] is NSNull ? nil : dec(k["fresh"]!))
+            if let e = k["expect"] as? [String: Any] {
+                let at = try ConnMint.claimed(shown: shown, fresh: fresh)
+                XCTAssertEqual(at.mint.vault, e["vault"] as? String, k["name"] as! String)
+                XCTAssertEqual(at.mint.item, e["item"] as? String, k["name"] as! String)
+                XCTAssertEqual(at.moved, e["moved"] as? Bool, k["name"] as! String)
+            } else {
+                XCTAssertThrowsError(try ConnMint.claimed(shown: shown, fresh: fresh), k["name"] as! String)
+            }
+        }
+    }
+
     func testVaultKeyParsesAndRejectsInvalid() throws {
         let v = makeVault(person: "alice", slug: "connector-sign-ins")
         let parsed = try ConnMint.vaultKey(v.token)
@@ -41,6 +91,46 @@ final class ConnMintTests: XCTestCase {
         XCTAssertNil(ConnMint.httpsUrl("http://oauth2.googleapis.com/token"))
         XCTAssertNil(ConnMint.httpsUrl("https://user:pass@example.com/token"))
         XCTAssertNil(ConnMint.httpsUrl("ftp://example.com/token"))
+    }
+
+    func testOlderServerWritesTheTokenFileTooAndKeepsItOnRemint() async throws {
+        let v = makeVault(person: "alice", slug: "connector-sign-ins")
+        let item = "aaaaaaaaaaaaaaaaaaaaaaaaaa"
+        let bundle: [String: Any] = [
+            "v": 1,
+            "files": [["env": "WORKSPACE_MCP_CREDENTIALS_DIR", "content": "{\"refresh_token\":\"RT-1\",\"token\":\"OLD\"}"]],
+            "mint": ["kind": "oauth", "tokenUrl": "https://login.provider.example/token", "clientId": "cid-1", "refreshToken": "RT-1"],
+        ]
+        let box = try sealBundle(bundle, pub: v.pub, person: "alice", vault: "connector-sign-ins", item: item)
+        let mint = LoginMint(vault: "connector-sign-ins", item: item, box: box, keep: dummyKeep(), name: "Google (alice)")
+        final class Counter: @unchecked Sendable { var n = 0 }
+        let counter = Counter()
+        // The provider rotates the refresh token at every refresh.
+        let fetch: ConnMint.Fetch = { _ in
+            counter.n += 1
+            return (try JSONSerialization.data(withJSONObject: ["access_token": "AT-\(counter.n)", "expires_in": 3600, "refresh_token": "RT-\(counter.n + 1)"]), 200, nil)
+        }
+        let opened = { (a: [String: Any]) throws -> [String: Any] in
+            let r = try XCTUnwrap(a["resealed"] as? [String: Any])
+            let d = try Sealing.openRaw(v: r["v"] as? Int ?? 0, epk: r["epk"] as? String ?? "", box: r["box"] as? String ?? "", recipient: v.priv.publicKey.x963Representation, aad: try PwCrypto.fieldAad(person: "alice", vault: "connector-sign-ins", item: item, field: "value")) { try v.priv.sharedSecretFromKeyAgreement(with: $0) }
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: d) as? [String: Any])
+        }
+        let fileRt = { (b: [String: Any]) -> String? in
+            let c = ((b["files"] as? [[String: Any]])?.first?["content"] as? String) ?? ""
+            return (try? JSONSerialization.jsonObject(with: Data(c.utf8)) as? [String: Any])?["refresh_token"] as? String
+        }
+        // The claim brought no sign-in (an older server), before CLAIM_MINT_COMPAT_UNTIL.
+        let clear = ConnMint.clearRotate(oldServer: true, now: 1_798_761_600_000)
+        XCTAssertTrue(clear)
+        let res = try await ConnMint.mintFromAsk(person: "alice", mint: mint, vaultToken: v.token, clear: clear, fetch: fetch, now: 1_000_000)
+        let first = try opened(res.answer)
+        XCTAssertEqual((first["mint"] as? [String: Any])?["refreshToken"] as? String, "RT-2")
+        XCTAssertEqual(fileRt(first), "RT-2")
+        let held = try XCTUnwrap(res.held)
+        XCTAssertTrue(held.clear)
+        let second = try opened(try await ConnMint.mintHeld(held, fetch: fetch, now: 2_000_000))
+        XCTAssertEqual((second["mint"] as? [String: Any])?["refreshToken"] as? String, "RT-3")
+        XCTAssertEqual(fileRt(second), "RT-3", "the remint makes the same choice")
     }
 
     func testMintRefreshRotationAndRemint() async throws {
@@ -97,7 +187,8 @@ final class ConnMintTests: XCTestCase {
         ) { try v.priv.sharedSecretFromKeyAgreement(with: $0) }
         let again = try XCTUnwrap(JSONSerialization.jsonObject(with: opened) as? [String: Any])
         XCTAssertEqual((again["mint"] as? [String: Any])?["refreshToken"] as? String, "RT-2")
-        XCTAssertEqual((again["logins"] as? [String: Any])?["refreshToken"] as? String, "RT-2")
+        // A newer server: only the mint part changes, the kit writes the sign-in when it goes back in the clear.
+        XCTAssertEqual((again["logins"] as? [String: Any])?["refreshToken"] as? String, "RT-1")
 
         // Remint uses the rotated refresh token without resealing again when provider doesn't rotate.
         let held = try XCTUnwrap(res.held)
@@ -247,28 +338,5 @@ final class ConnMintTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains("sign the connector in again"))
         }
         XCTAssertEqual(gone.n, 1)
-    }
-
-    func testActiveIdsKeepsLinkedActiveConnectorGrant() throws {
-        let data = Data("""
-        {
-          "providers": [], "accounts": [],
-          "grants": [
-            {"id":"g1","taskId":"","taskTitle":"","account":"","reason":"","minutes":120,"state":"active","linked":"login_1","calls":[]},
-            {"id":"g2","taskId":"","taskTitle":"","account":"","reason":"","minutes":120,"state":"ended","linked":"login_2","calls":[]}
-          ],
-          "logins": {
-            "person": "p", "minutes": 120, "vaults": [],
-            "grants": [
-              {"id":"login_1","taskTitle":"","reason":"","sites":[],"items":[],"vaults":[],"minutes":120,"state":"ended","fills":[]},
-              {"id":"login_2","taskTitle":"","reason":"","sites":[],"items":[],"vaults":[],"minutes":120,"state":"ended","fills":[]},
-              {"id":"login_3","taskTitle":"","reason":"","sites":[],"items":[],"vaults":[],"minutes":120,"state":"approving","fills":[]}
-            ]
-          }
-        }
-        """.utf8)
-        let page = try JSONDecoder().decode(VaultPage.self, from: data)
-        let logins = try XCTUnwrap(try JSONDecoder().decode(LoginsEnvelope.self, from: data).logins)
-        XCTAssertEqual(MintHolder.activeIds(logins: logins.grants, grants: page.grants), ["login_1", "login_3"])
     }
 }

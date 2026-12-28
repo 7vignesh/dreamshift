@@ -43,7 +43,8 @@ import { readableConnectorError } from './vaulterrors.ts';
 import { kitText } from './kit.ts';
 import { isSealed } from './sealed.ts';
 import { deleteItem, isOwnVault, itemView, phoneVaultsOf, putSealedItem, resealForPhone, restoreItem, setLevel, setKeepMac, macKeepNeeds } from './pwstore.ts';
-import { macSignedKey, failLogin, retryLogin, approveLogin, answerRemint, claimLogin, checkFreeToken, checkOneVault, phoneKeyOf, slugOf, vaultsOf, denyLogin, endLogin, macKeyOf, notePairing, phoneView, putVault, removeMacKey, removeVault, setMacKey, setPhoneKey, setPhoneList, setPhoneToken, vaultInfo } from './sitelogins.ts';
+import { mintHolds } from './connseal.ts';
+import { macSignedKey, failLogin, retryLogin, approveLogin, answerRemint, claimMint, checkFreeToken, checkOneVault, phoneKeyOf, slugOf, vaultsOf, denyLogin, endLogin, macKeyOf, notePairing, phoneView, putVault, removeMacKey, removeVault, setMacKey, setPhoneKey, setPhoneList, setPhoneToken, vaultInfo } from './sitelogins.ts';
 import { dismissAllOnMac } from './loginsonmac.ts';
 /** The channel id of the person's default computer (the one the phone pairs with), or null. */
 const defaultNode = (person: string | null) => {
@@ -748,7 +749,7 @@ export async function vaultRoute(ctx: Ctx, req: http.IncomingMessage, res: http.
       const queued = unpairQueued(ctx.person);
       const platform = new URL(req.url ?? '/', 'http://x').searchParams.get('platform') === 'android' ? 'android' : 'ios';
       // With an ETag (router.ts jsonCached): the approval popup polls it while the app is open, mostly unchanged (a 304).
-      return jsonCached(req, res, { providers: providers(process.env, platform), accounts: allAccountsOf(person), grants: grantsOf(person).filter((x) => !(x.linked && x.state === 'pending')), logins: isServer() ? { ...phoneView(person), macKeep: macKeepNeeds(person) } : null, sms: isServer() ? smsView(person) : [], mac: { connected: macStatus(ctx.person).online, paired: (g?.paired ?? false) && !(queued && !g?.live), on: g?.on ?? false, phone: g?.phone ?? null, unpairQueued: queued, setOnMac: macHasCap(ctx.person, 'guard-set'), id: g?.mac ?? null, grants: macGrantsOf(ctx.person), pair2: macHasCap(ctx.person, 'guard-pair2'), loginsMac: isServer() ? macSignedKey(person) : null, platform: computerPlatform(ctx.person) ?? 'mac' } });
+      return jsonCached(req, res, { providers: providers(process.env, platform), accounts: allAccountsOf(person), grants: grantsOf(person).filter((x) => !(x.linked && x.state === 'pending')), logins: isServer() ? { ...phoneView(person), hold: mintHolds(person), macKeep: macKeepNeeds(person) } : null, sms: isServer() ? smsView(person) : [], mac: { connected: macStatus(ctx.person).online, paired: (g?.paired ?? false) && !(queued && !g?.live), on: g?.on ?? false, phone: g?.phone ?? null, unpairQueued: queued, setOnMac: macHasCap(ctx.person, 'guard-set'), id: g?.mac ?? null, grants: macGrantsOf(ctx.person), pair2: macHasCap(ctx.person, 'guard-pair2'), loginsMac: isServer() ? macSignedKey(person) : null, platform: computerPlatform(ctx.person) ?? 'mac' } });
     }
     // Dreamshift's own vaults (pwstore.ts): the phone reads them itself (its keep copy of each vault's key, Face ID).
     if (parts.length === 3 && parts[2] === 'passwords' && method === 'GET') return json(res, 200, { person, vaults: phoneVaultsOf(person) });
@@ -872,8 +873,8 @@ export async function vaultRoute(ctx: Ctx, req: http.IncomingMessage, res: http.
       // A sealed connector's sign-in (docs/security-model.md "Connector sign-ins: the device mints the access token"):
       // the claim after Face ID, before the phone refreshes; later in the approval a refresh the server asked for.
       if (parts.length === 5 && parts[4] === 'claim') {
-        const g = claimLogin(person, parts[3], body.rev, 'phone', 'phone');
-        return json(res, 200, { grant: { id: g.id, state: g.state } });
+        const { grant: g, mint } = await claimMint(person, parts[3], body.rev, 'phone', 'phone', 'phone');
+        return json(res, 200, { grant: { id: g.id, state: g.state }, ...(mint ? { mint } : {}) });
       }
       if (parts.length === 5 && parts[4] === 'minted') return json(res, 200, { ok: answerRemint(person, parts[3], 'phone', body) });
       // Face ID passed but the phone could not do it (1Password, the network, the app): ended with why, never denied.

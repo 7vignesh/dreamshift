@@ -344,7 +344,6 @@ struct VaultGrant: Codable, Identifiable {
     var mode: String?
     var state: String
     var until: Double?
-    var linked: String?
     var calls: [VaultCall]
 }
 

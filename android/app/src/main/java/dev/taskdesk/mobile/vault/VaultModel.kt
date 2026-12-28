@@ -132,7 +132,7 @@ class VaultModel(private val app: Application, private val scope: CoroutineScope
             p.logins?.let { l ->
                 ItemVaults.add(app, l.person, l.vaults.filter { it.tier == "item" }.map { it.slug } + l.listTokens.orEmpty().keys + l.grants.flatMap { it.itemTokens.orEmpty().keys })
                 // Sealed connector approvals held on this phone: answer any remint ask and drop ended ones.
-                MintHolder.prune(MintHolder.activeIds(l.grants, p.grants))
+                l.hold?.let { MintHolder.prune(it.toSet()) }
                 l.grants.filter { it.remint == true }.forEach { g -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { MintHolder.remint(g.id, a) } }
             }
             source = server

@@ -218,6 +218,8 @@ targets:
       - DreamshiftTests
       - path: ../web/view.cases.json  # the same cases as web/view.test.ts
         buildPhase: resources
+      - path: ../web/connmint.cases.json  # a sealed sign-in's rotate and claim rules (ConnMint.swift), the same cases as electron/connmint.test.cjs
+        buildPhase: resources
       - path: ../web/tourmodel.cases.json  # the tour's AI account picker (TourModel.swift), the same cases as web/tourmodel.test.ts
         buildPhase: resources
       - path: ../web/search.cases.json  # the one search rule (SearchMatch.swift), the same cases as web/search.test.ts

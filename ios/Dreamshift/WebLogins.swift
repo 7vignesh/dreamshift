@@ -269,6 +269,9 @@ struct WebLoginsPage: Codable {
     /// This iPhone's keep copy of each Dreamshift vault the linked computer has none of yet: sealed to the computer here,
     /// so both devices show and open the same vaults (MacView.swift addMacLogins, server/pwstore.ts macKeepNeeds).
     var macKeep: [String: SealedToken?]?
+    /// The approvals whose opened connector sign-in this phone keeps for a refresh later (server connseal.ts
+    /// mintHolds): MintHolder drops everything else it holds. nil from a server before it sent the list.
+    var hold: [String]?
     var vaults: [LoginVaultInfo]
     var grants: [LoginGrantItem]
     var fills: [LoginFill]?

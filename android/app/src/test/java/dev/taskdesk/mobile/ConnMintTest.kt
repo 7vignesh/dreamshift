@@ -50,6 +50,53 @@ class ConnMintTest {
 
     private val dummyKeep = Sealed(2, "AAAA", "BBBB", "0000-0000-0000-0000")
 
+    // web/connmint.cases.json (the test resources include web/): the same cases as electron/connmint.test.cjs and the
+    // iPhone's ConnMintTests.
+    private val cases = json.parseToJsonElement(javaClass.classLoader!!.getResource("connmint.cases.json")!!.readText()).jsonObject
+    private fun list(k: String) = cases[k]!!.jsonArray.map { it.jsonObject }
+    private fun asJson(b: JsonObject) = JsonObject(b + ("files" to JsonArray((b["files"] as? JsonArray ?: JsonArray(emptyList())).map { f ->
+        val o = f.jsonObject
+        JsonObject(o + ("content" to json.parseToJsonElement(o["content"]!!.jsonPrimitive.content)))
+    })))
+
+    @Test
+    fun casesCompatDateAndClearRotate() {
+        assertEquals(java.time.Instant.parse(cases["compatUntil"]!!.jsonPrimitive.content).toEpochMilli(), ConnMint.CLAIM_MINT_COMPAT_UNTIL)
+        for (c in list("clearRotate")) {
+            val at = java.time.Instant.parse(c["at"]!!.jsonPrimitive.content).toEpochMilli()
+            assertEquals(c["name"]!!.jsonPrimitive.content, c["expect"]!!.jsonPrimitive.booleanOrNull, ConnMint.clearRotate(c["oldServer"]!!.jsonPrimitive.booleanOrNull!!, at))
+        }
+    }
+
+    @Test
+    fun casesRotate() {
+        for (c in list("rotate")) {
+            val next = ConnMint.rotate(c["bundle"]!!.jsonObject, ConnMint.RefreshResult("AT", 1, null, c["refreshToken"]!!.jsonPrimitive.content), c["clear"]!!.jsonPrimitive.booleanOrNull!!)
+            assertEquals(c["name"]!!.jsonPrimitive.content, asJson(c["expect"]!!.jsonObject), asJson(next))
+        }
+    }
+
+    @Test
+    fun casesClaimed() {
+        for (c in list("claimed")) {
+            val name = c["name"]!!.jsonPrimitive.content
+            val shown = json.decodeFromJsonElement(LoginMint.serializer(), c["shown"]!!)
+            val fresh = c["fresh"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.let { json.decodeFromJsonElement(LoginMint.serializer(), it) }
+            val e = c["expect"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.jsonObject
+            if (e == null) {
+                try {
+                    ConnMint.claimed(shown, fresh)
+                    fail(name)
+                } catch (_: IllegalStateException) {}
+            } else {
+                val (mint, moved) = ConnMint.claimed(shown, fresh)
+                assertEquals(name, e["vault"]!!.jsonPrimitive.content, mint.vault)
+                assertEquals(name, e["item"]!!.jsonPrimitive.content, mint.item)
+                assertEquals(name, e["moved"]!!.jsonPrimitive.booleanOrNull, moved)
+            }
+        }
+    }
+
     @Test
     fun publicKeyFromPrivateMatchesKeyPairGenerator() {
         val (_, priv, expectedPub) = makeVault("alice", "connector-sign-ins")
@@ -62,6 +109,40 @@ class ConnMintTest {
         assertNull(ConnMint.httpsUrl("http://oauth2.googleapis.com/token"))
         assertNull(ConnMint.httpsUrl("https://user:pass@example.com/token"))
         assertNull(ConnMint.httpsUrl("ftp://example.com/token"))
+    }
+
+    @Test
+    fun olderServerWritesTheTokenFileTooAndKeepsItOnRemint() = runBlocking {
+        val (token, _, pub) = makeVault("alice", "connector-sign-ins")
+        val item = "aaaaaaaaaaaaaaaaaaaaaaaaaa"
+        val file = JsonPrimitive("""{"refresh_token":"RT-1","token":"OLD"}""")
+        val bundle = json.parseToJsonElement(
+            """{"v":1,"files":[{"env":"WORKSPACE_MCP_CREDENTIALS_DIR","content":$file}],"mint":{"kind":"oauth","tokenUrl":"https://login.provider.example/token","clientId":"cid-1","refreshToken":"RT-1"}}""",
+        ).jsonObject
+        val box = PwKeys.sealField(pub, "alice", "connector-sign-ins", item, "value", bundle.toString())
+        val mint = LoginMint("connector-sign-ins", item, box, dummyKeep, "Google (alice)")
+        var n = 0
+        // The provider rotates the refresh token at every refresh.
+        val fetch: MintFetch = { _, _ -> n++; MintAnswer(200, """{"access_token":"AT-$n","expires_in":3600,"refresh_token":"RT-${n + 1}"}""") }
+        fun opened(a: Map<String, Any?>): JsonObject {
+            @Suppress("UNCHECKED_CAST")
+            val r = a["resealed"] as Map<String, Any?>
+            val s = Sealed((r["v"] as Number).toInt(), r["epk"] as String, r["box"] as String, r["kid"] as String)
+            return json.parseToJsonElement(PwKeys.openField(PwKeys.parse(token), pub, item, "value", s)).jsonObject
+        }
+        fun fileRt(b: JsonObject) = json.parseToJsonElement(b["files"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content).jsonObject["refresh_token"]?.jsonPrimitive?.content
+        // The claim brought no sign-in (an older server), before CLAIM_MINT_COMPAT_UNTIL.
+        val clear = ConnMint.clearRotate(true, 1_798_761_600_000L)
+        assertTrue(clear)
+        val res = ConnMint.mintFromAsk("alice", mint, token, clear = clear, fetch = fetch, now = 1_000_000L)
+        val first = opened(res.answer)
+        assertEquals("RT-2", first["mint"]!!.jsonObject["refreshToken"]!!.jsonPrimitive.content)
+        assertEquals("RT-2", fileRt(first))
+        val held = res.held!!
+        assertTrue(held.clear)
+        val second = opened(ConnMint.mintHeld(held, fetch = fetch, now = 2_000_000L))
+        assertEquals("RT-3", second["mint"]!!.jsonObject["refreshToken"]!!.jsonPrimitive.content)
+        assertEquals("the remint makes the same choice", "RT-3", fileRt(second))
     }
 
     @Test
@@ -124,7 +205,8 @@ class ConnMintTest {
         )
         val again = json.parseToJsonElement(PwKeys.openField(PwKeys.parse(token), pub, item, "value", resealed)).jsonObject
         assertEquals("RT-2", again["mint"]?.jsonObject?.get("refreshToken")?.jsonPrimitive?.content)
-        assertEquals("RT-2", again["logins"]?.jsonObject?.get("refreshToken")?.jsonPrimitive?.content)
+        // A newer server: only the mint part changes, the kit writes the sign-in when it goes back in the clear.
+        assertEquals("RT-1", again["logins"]?.jsonObject?.get("refreshToken")?.jsonPrimitive?.content)
 
         // Remint uses the rotated refresh token and does not reseal when provider doesn't rotate again.
         val held = res.held!!
@@ -303,14 +385,5 @@ class ConnMintTest {
             assertTrue(e.message!!.contains("sign the connector in again"))
         }
         assertEquals(1, calls)
-    }
-
-    @Test
-    fun activeIdsKeepsLinkedActiveConnectorGrant() {
-        val page = json.decodeFromString(
-            VaultPage.serializer(),
-            """{"grants":[{"id":"g1","state":"active","linked":"login_1"},{"id":"g2","state":"ended","linked":"login_2"}],"logins":{"grants":[{"id":"login_1","state":"ended"},{"id":"login_2","state":"ended"},{"id":"login_3","state":"approving"}]}}""",
-        )
-        assertEquals(setOf("login_1", "login_3"), MintHolder.activeIds(page.logins!!.grants, page.grants))
     }
 }

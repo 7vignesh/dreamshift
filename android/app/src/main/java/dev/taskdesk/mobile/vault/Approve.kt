@@ -255,12 +255,15 @@ object Approve {
                 val targetToken = g.mint.moveTo?.let { mv -> LoginsKey.open(mv.keep, SealPurpose.KEEP, page.person, mv.vault, mv.vault) }
                 // Claim before refreshing so only one device uses a rotating refresh token. If another device claimed it
                 // first, return without calling /fail (which would abort the other device's approval).
-                try {
+                val claim = try {
                     api.call("$path/claim", "POST", mapOf("rev" to (g.rev ?: 1)))
                 } catch (e: Exception) {
                     return Note(false, e.message ?: tr("Approved on another device."))
                 }
-                val minted = ConnMint.mintFromAsk(page.person, g.mint, vaultToken, targetToken)
+                // The sign-in as it is now: an approval of it just before may have rotated its refresh token.
+                val fresh = ConnMint.claimAnswer(obj(claim))
+                val (mint, moved) = ConnMint.claimed(g.mint, fresh)
+                val minted = ConnMint.mintFromAsk(page.person, mint, if (moved) targetToken ?: "" else vaultToken, if (moved) null else targetToken, ConnMint.clearRotate(fresh == null))
                 if (minted.held != null) MintHolder.hold(g.id, minted.held, g.minutes)
                 body["tokens"] = tokens
                 body["mint"] = minted.answer

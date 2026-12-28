@@ -80,7 +80,7 @@
       "Use {sites}?"
     ],
     "decision": "Main interface review 2026-12-16, exc-phone-keys / approval.connector",
-    "review": "2026-12-21 (several accounts for every connector): Rename on connector rows and one rule for a second account on web, iPhone and Android alike; unlinked grants and the shared approval of sealed credentials are unchanged."
+    "review": "2026-12-28 (sealed sign-ins, one refresh per sign-in): the claim of a sealed connector sign-in now waits for another approval of the same sign-in and brings its current boxes, on the desktop app, iPhone and Android alike; the phones keep a held sign-in by the server's hold list; unlinked grants and which devices approve sealed credentials are unchanged."
   },
   "interface.approval.sms": {
     "on": [

@@ -1008,5 +1008,6 @@
   "Rename…": "Umbenennen…",
   "Account name, like work": "Account-Name, z. B. work",
   "Becomes {name}": "Wird zu {name}",
-  "{name} is now {to}.": "{name} heißt jetzt {to}."
+  "{name} is now {to}.": "{name} heißt jetzt {to}.",
+  "The sign-in changed since it was shown. Look at it again.": "Die Anmeldung hat sich geändert, seit sie angezeigt wurde. Sieh sie dir noch einmal an."
 }

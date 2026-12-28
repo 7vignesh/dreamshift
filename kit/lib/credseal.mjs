@@ -223,8 +223,14 @@ export function importCred(name, c, bundle, { dir = CONFIG_DIR, connectors } = {
   const place = f => files.find(x => x.env === f.env && (x.name ?? null) === (f.name ?? null))
   const lost = (bundle.files ?? []).filter(f => !place(f) || typeof f.content !== 'string')
   if (lost.length) throw new Error(`${name} changed since its sign-in was sealed (${lost.map(f => f.env).join(', ')})`)
+  // The refresh token a device rotated is in the mint part (electron/connmint.cjs rotate; one that talked to an older
+  // server wrote it into the clear files as well, `clearRotate`): it replaces the one the sign-in was made from, in the
+  // OAuth entry and the token files, and no other (a second account in the same cache keeps its own).
+  const old = mintOf(c, bundle, { dir })?.refreshToken
+  const rt = bundle.mint?.refreshToken
+  const rotated = typeof old === 'string' && old && typeof rt === 'string' && rt && rt !== old ? { old, rt } : null
   for (const sealed of bundle.files ?? []) {
-    const f = { ...sealed, content: withRotated(sealed, c, bundle, dir) }
+    const f = { ...sealed, content: withRotated(sealed, c, rotated, dir) }
     const to = place(f)
     fs.mkdirSync(path.dirname(to.path), { recursive: true, mode: 0o700 })
     if (f.env === 'MS365_MCP_TOKEN_CACHE_PATH' && isSharedPath(name, to.path, dir, connectors) && fs.existsSync(to.path)) {
@@ -241,7 +247,8 @@ export function importCred(name, c, bundle, { dir = CONFIG_DIR, connectors } = {
   }
   if (bundle.logins) {
     const all = readJson(loginsFile(dir), {})
-    all[name] = { ...all[name], ...bundle.logins }
+    const l = rotated && bundle.logins.refreshToken === rotated.old ? { ...bundle.logins, refreshToken: rotated.rt } : bundle.logins
+    all[name] = { ...all[name], ...l }
     writeJson(loginsFile(dir), all)
   }
 }
@@ -311,19 +318,26 @@ function writeMs365(file, data, c, purpose, dir, sealed) {
 }
 
 /**
- * A bundle's file with the refresh token of its mint part. An approving device rotates the token but cannot open an
- * encrypted Microsoft cache (its key stays here), so only `mint` has the new one (#6776). Only the entry the mint was
- * made from changes. Without the key, or with nothing rotated, the content is as it was sealed.
+ * A bundle's file with the refresh token a device rotated (`rotated`: { old, rt }, see importCred): a Google token
+ * file that holds the old one, and in a Microsoft cache (encrypted or not) only the entry with the old one, never
+ * another account's. Without the cache's key, or with nothing rotated, the content is as it was sealed.
  */
-function withRotated(f, c, bundle, dir) {
-  const rt = bundle.mint?.refreshToken
-  if (f.env !== 'MS365_MCP_TOKEN_CACHE_PATH' || !rt) return f.content
+function withRotated(f, c, rotated, dir) {
+  if (!rotated) return f.content
+  if (f.env === 'WORKSPACE_MCP_CREDENTIALS_DIR') {
+    try {
+      const j = JSON.parse(f.content)
+      return j?.refresh_token === rotated.old ? JSON.stringify({ ...j, refresh_token: rotated.rt }) : f.content
+    } catch {
+      return f.content
+    }
+  }
+  if (f.env !== 'MS365_MCP_TOKEN_CACHE_PATH') return f.content
   const cache = readMs365(f.content, c, 'token-cache', dir)
-  if (!cache?.sealed || !cache.json.RefreshToken) return f.content
-  const old = mintOf(c, bundle, { dir })?.refreshToken
-  if (!old || old === rt) return f.content
-  for (const e of Object.values(cache.json.RefreshToken)) if (e?.secret === old) e.secret = rt
-  return sealMs365(cache.json, ms365Key(c, dir), 'token-cache')
+  const hits = Object.values(cache?.json.RefreshToken ?? {}).filter(e => e?.secret === rotated.old)
+  if (!hits.length) return f.content
+  for (const e of hits) e.secret = rotated.rt
+  return cache.sealed ? sealMs365(cache.json, ms365Key(c, dir), 'token-cache') : JSON.stringify(cache.json)
 }
 
 /**

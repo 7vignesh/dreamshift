@@ -456,7 +456,8 @@ test('a sealed connector: the computer claims, refreshes the sign-in itself and 
   const fakeFetch = async (url, init) => {
     const b = new URLSearchParams(init.body);
     calls.push({ url, rt: b.get('refresh_token') });
-    return { ok: true, status: 200, json: async () => ({ access_token: `AT-${calls.length}`, expires_in: 3600, ...(calls.length === 1 ? { refresh_token: 'RT-2' } : {}) }) };
+    // The provider rotates the refresh token at every refresh.
+    return { ok: true, status: 200, json: async () => ({ access_token: `AT-${calls.length}`, expires_in: 3600, refresh_token: `RT-${calls.length + 1}` }) };
   };
   const dir = tmp();
   const asked = [];
@@ -467,6 +468,8 @@ test('a sealed connector: the computer claims, refreshes the sign-in itself and 
     presence: dk.createPresence({ platform: 'linux', dialog: async (o) => (asked.push(o), true) }),
     pairFile: path.join(dir, 'p.json'),
     fetch: fakeFetch,
+    // Before CLAIM_MINT_COMPAT_UNTIL: a server whose claim brings no sign-in gets the rotated token in the clear files too.
+    now: () => Date.parse('2027-01-01T00:00:00Z'),
   });
   const reg = await d.register();
   // The vault "Connector sign-ins": its key only in this computer's keep box.
@@ -475,7 +478,8 @@ test('a sealed connector: the computer claims, refreshes the sign-in itself and 
   v.priv.copy(vk, 32 - v.priv.length);
   const token = `tdv_${Buffer.from(JSON.stringify({ p: 'alice', v: 'connector-sign-ins', k: vk.toString('base64url') })).toString('base64url')}`;
   const item = 'a'.repeat(26);
-  const bundle = { v: 1, def: 'abcd1234', mint: { kind: 'oauth', tokenUrl: 'https://login.provider.example/token', clientId: 'cid', refreshToken: 'RT-1', account: 'alice@example.com' } };
+  const google = (rt) => JSON.stringify({ token: 'AT-0', refresh_token: rt, client_id: 'cid' });
+  const bundle = { v: 1, def: 'abcd1234', files: [{ env: 'WORKSPACE_MCP_CREDENTIALS_DIR', name: 'alice@example.com.json', content: google('RT-1') }], mint: { kind: 'oauth', tokenUrl: 'https://login.provider.example/token', clientId: 'cid', refreshToken: 'RT-1', account: 'alice@example.com' } };
   const ask = (id) => ({ id, rev: 1, person: 'alice', taskTitle: 'Mail triage', reason: 'search_mail', sites: ['gmail (read only)'], items: [], minutes: 30, sealed: {}, vaultNames: {}, kind: 'secret', mint: { vault: 'connector-sign-ins', item, name: 'gmail sign-in', box: dk.seal(v.pub, JSON.stringify(bundle), cm.fieldAad('alice', 'connector-sign-ins', item, 'value')), keep: dk.seal(reg.publicKey, token, dk.aadFor('keep', 'alice', 'connector-sign-ins')) } });
   const sent = [];
   const send = (m) => sent.push(m);
@@ -499,12 +503,18 @@ test('a sealed connector: the computer claims, refreshes the sign-in itself and 
   // The rotated refresh token is sealed again to the vault, for every device.
   const again = JSON.parse(dk.open(vk, v.pub, local.mint.resealed, cm.fieldAad('alice', 'connector-sign-ins', item, 'value')));
   assert.equal(again.mint.refreshToken, 'RT-2');
+  // The claim brought no sign-in (an older server, which writes the bundle back as it came): the token file too.
+  assert.equal(JSON.parse(again.files[0].content).refresh_token, 'RT-2');
   assert.ok(!JSON.stringify(local).includes('RT-'), 'no refresh token in the clear');
   // Later in the approval: a new access token with the newest refresh token.
   d.mintMessage({ t: 'logins-remint', id: 'login_aaaaaaaaaaaa' }, send);
   const re = await until('the refresh', () => sent.find((m) => m.t === 'logins-minted'));
   assert.equal(re.minted.accessToken, 'AT-2');
   assert.equal(calls[1].rt, 'RT-2');
+  // It rotated again: the same choice as at the approval, the token file follows.
+  const again2 = JSON.parse(dk.open(vk, v.pub, re.resealed, cm.fieldAad('alice', 'connector-sign-ins', item, 'value')));
+  assert.equal(again2.mint.refreshToken, 'RT-3');
+  assert.equal(JSON.parse(again2.files[0].content).refresh_token, 'RT-3');
   // The end: it holds nothing; a late ask gets an empty answer and nothing is refreshed.
   d.mintMessage({ t: 'logins-forget', id: 'login_aaaaaaaaaaaa' }, send);
   d.mintMessage({ t: 'logins-remint', id: 'login_aaaaaaaaaaaa' }, send);

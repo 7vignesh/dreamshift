@@ -1,0 +1,502 @@
+{
+  "about": "A sealed connector's sign-in on the approving device (electron/connmint.cjs, the reference; ConnMint.swift and ConnMint.kt run the same cases): `rotate` puts a refresh token the provider rotated into the bundle, only into its mint part with a newer server (the kit writes the sign-in's files, kit/lib/credseal.mjs importCred), and with `clear` (a server from before the claim brought the sign-in, until compatUntil) also wherever the old one was in the clear, an encrypted Microsoft cache stays; file contents compare as JSON. `claimed`: which sign-in the device opens after its claim, the fresh one from the claim's answer when it is the request shown (the same item or the one it moved to, the same reveal), else refused (expect null).",
+  "compatUntil": "2027-06-30T00:00:00Z",
+  "clearRotate": [
+    {
+      "name": "older server, before the date",
+      "oldServer": true,
+      "at": "2027-01-01T00:00:00Z",
+      "expect": true
+    },
+    {
+      "name": "older server, exactly at the date",
+      "oldServer": true,
+      "at": "2027-06-30T00:00:00Z",
+      "expect": false
+    },
+    {
+      "name": "older server, after the date",
+      "oldServer": true,
+      "at": "2027-07-01T00:00:00Z",
+      "expect": false
+    },
+    {
+      "name": "newer server",
+      "oldServer": false,
+      "at": "2027-01-01T00:00:00Z",
+      "expect": false
+    }
+  ],
+  "rotate": [
+    {
+      "name": "newer server: only the mint part",
+      "clear": false,
+      "bundle": {
+        "v": 1,
+        "def": "d",
+        "files": [
+          {
+            "env": "WORKSPACE_MCP_CREDENTIALS_DIR",
+            "name": "ann.json",
+            "content": "{\"token\":\"AT\",\"refresh_token\":\"RT-1\",\"client_id\":\"cid\"}"
+          },
+          {
+            "env": "MS365_MCP_TOKEN_CACHE_PATH",
+            "content": "{\"RefreshToken\":{\"a\":{\"secret\":\"RT-1\",\"home_account_id\":\"ann\"},\"b\":{\"secret\":\"RT-OTHER\",\"home_account_id\":\"bob\"}}}"
+          }
+        ],
+        "mint": {
+          "kind": "oauth",
+          "tokenUrl": "https://oauth2.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-1"
+        },
+        "logins": {
+          "tokenEndpoint": "https://x.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-1"
+        }
+      },
+      "refreshToken": "RT-2",
+      "expect": {
+        "v": 1,
+        "def": "d",
+        "files": [
+          {
+            "env": "WORKSPACE_MCP_CREDENTIALS_DIR",
+            "name": "ann.json",
+            "content": "{\"token\":\"AT\",\"refresh_token\":\"RT-1\",\"client_id\":\"cid\"}"
+          },
+          {
+            "env": "MS365_MCP_TOKEN_CACHE_PATH",
+            "content": "{\"RefreshToken\":{\"a\":{\"secret\":\"RT-1\",\"home_account_id\":\"ann\"},\"b\":{\"secret\":\"RT-OTHER\",\"home_account_id\":\"bob\"}}}"
+          }
+        ],
+        "mint": {
+          "kind": "oauth",
+          "tokenUrl": "https://oauth2.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-2"
+        },
+        "logins": {
+          "tokenEndpoint": "https://x.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-1"
+        }
+      }
+    },
+    {
+      "name": "older server: where the old one was in the clear, a second account keeps its own",
+      "clear": true,
+      "bundle": {
+        "v": 1,
+        "def": "d",
+        "files": [
+          {
+            "env": "WORKSPACE_MCP_CREDENTIALS_DIR",
+            "name": "ann.json",
+            "content": "{\"token\":\"AT\",\"refresh_token\":\"RT-1\",\"client_id\":\"cid\"}"
+          },
+          {
+            "env": "MS365_MCP_TOKEN_CACHE_PATH",
+            "content": "{\"RefreshToken\":{\"a\":{\"secret\":\"RT-1\",\"home_account_id\":\"ann\"},\"b\":{\"secret\":\"RT-OTHER\",\"home_account_id\":\"bob\"}}}"
+          }
+        ],
+        "mint": {
+          "kind": "oauth",
+          "tokenUrl": "https://oauth2.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-1"
+        },
+        "logins": {
+          "tokenEndpoint": "https://x.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-1"
+        }
+      },
+      "refreshToken": "RT-2",
+      "expect": {
+        "v": 1,
+        "def": "d",
+        "files": [
+          {
+            "env": "WORKSPACE_MCP_CREDENTIALS_DIR",
+            "name": "ann.json",
+            "content": "{\"token\":\"AT\",\"refresh_token\":\"RT-2\",\"client_id\":\"cid\"}"
+          },
+          {
+            "env": "MS365_MCP_TOKEN_CACHE_PATH",
+            "content": "{\"RefreshToken\":{\"a\":{\"secret\":\"RT-2\",\"home_account_id\":\"ann\"},\"b\":{\"secret\":\"RT-OTHER\",\"home_account_id\":\"bob\"}}}"
+          }
+        ],
+        "mint": {
+          "kind": "oauth",
+          "tokenUrl": "https://oauth2.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-2"
+        },
+        "logins": {
+          "tokenEndpoint": "https://x.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-2"
+        }
+      }
+    },
+    {
+      "name": "older server: an encrypted Microsoft cache stays as it is",
+      "clear": true,
+      "bundle": {
+        "v": 1,
+        "def": "d",
+        "files": [
+          {
+            "env": "MS365_MCP_TOKEN_CACHE_PATH",
+            "content": "{\"v\":1,\"iv\":\"x\",\"data\":\"sealed-RT-1\"}"
+          }
+        ],
+        "mint": {
+          "kind": "oauth",
+          "tokenUrl": "https://oauth2.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-1"
+        }
+      },
+      "refreshToken": "RT-2",
+      "expect": {
+        "v": 1,
+        "def": "d",
+        "files": [
+          {
+            "env": "MS365_MCP_TOKEN_CACHE_PATH",
+            "content": "{\"v\":1,\"iv\":\"x\",\"data\":\"sealed-RT-1\"}"
+          }
+        ],
+        "mint": {
+          "kind": "oauth",
+          "tokenUrl": "https://oauth2.example.com/token",
+          "clientId": "cid",
+          "refreshToken": "RT-2"
+        }
+      }
+    }
+  ],
+  "claimed": [
+    {
+      "name": "no fresh one (an older server): the one shown",
+      "shown": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        }
+      },
+      "fresh": null,
+      "expect": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "moved": false
+      }
+    },
+    {
+      "name": "the same item",
+      "shown": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        }
+      },
+      "fresh": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        }
+      },
+      "expect": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "moved": false
+      }
+    },
+    {
+      "name": "the same item and move",
+      "shown": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "moveTo": {
+          "vault": "connector-sign-ins",
+          "item": "3333cccc4444dddd5555eeee66",
+          "keep": {
+            "v": 2,
+            "epk": "AAAA",
+            "box": "BBBB",
+            "kid": "0000-0000-0000-0000"
+          }
+        }
+      },
+      "fresh": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "moveTo": {
+          "vault": "connector-sign-ins",
+          "item": "3333cccc4444dddd5555eeee66",
+          "keep": {
+            "v": 2,
+            "epk": "AAAA",
+            "box": "BBBB",
+            "kid": "0000-0000-0000-0000"
+          }
+        }
+      },
+      "expect": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "moved": false
+      }
+    },
+    {
+      "name": "moved since to the item shown as its move",
+      "shown": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "moveTo": {
+          "vault": "connector-sign-ins",
+          "item": "3333cccc4444dddd5555eeee66",
+          "keep": {
+            "v": 2,
+            "epk": "AAAA",
+            "box": "BBBB",
+            "kid": "0000-0000-0000-0000"
+          }
+        }
+      },
+      "fresh": {
+        "vault": "connector-sign-ins",
+        "item": "3333cccc4444dddd5555eeee66",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        }
+      },
+      "expect": {
+        "vault": "connector-sign-ins",
+        "item": "3333cccc4444dddd5555eeee66",
+        "moved": true
+      }
+    },
+    {
+      "name": "another item: refused",
+      "shown": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        }
+      },
+      "fresh": {
+        "vault": "asks-you",
+        "item": "5555eeee6666ffff7777gggg88",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "another move: refused",
+      "shown": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "moveTo": {
+          "vault": "connector-sign-ins",
+          "item": "3333cccc4444dddd5555eeee66",
+          "keep": {
+            "v": 2,
+            "epk": "AAAA",
+            "box": "BBBB",
+            "kid": "0000-0000-0000-0000"
+          }
+        }
+      },
+      "fresh": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "moveTo": {
+          "vault": "asks-you",
+          "item": "5555eeee6666ffff7777gggg88",
+          "keep": {
+            "v": 2,
+            "epk": "AAAA",
+            "box": "BBBB",
+            "kid": "0000-0000-0000-0000"
+          }
+        }
+      },
+      "expect": null
+    },
+    {
+      "name": "reveal flipped: refused",
+      "shown": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        }
+      },
+      "fresh": {
+        "vault": "asks-you",
+        "item": "1111aaaa2222bbbb3333cccc44",
+        "name": "gmail sign-in",
+        "box": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "keep": {
+          "v": 2,
+          "epk": "AAAA",
+          "box": "BBBB",
+          "kid": "0000-0000-0000-0000"
+        },
+        "reveal": true
+      },
+      "expect": null
+    }
+  ]
+}

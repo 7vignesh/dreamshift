@@ -1010,5 +1010,6 @@
   "Rename…": "Renombrar…",
   "Account name, like work": "Nombre de cuenta, como work",
   "Becomes {name}": "Pasa a ser {name}",
-  "{name} is now {to}.": "{name} ahora es {to}."
+  "{name} is now {to}.": "{name} ahora es {to}.",
+  "The sign-in changed since it was shown. Look at it again.": "El inicio de sesión cambió desde que se mostró. Vuelve a mirarlo."
 }

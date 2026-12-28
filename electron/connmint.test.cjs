@@ -2,7 +2,8 @@
 // provider's blip is tried again, a refused sign-in is not, and the words say which it was.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readMint, refresh } = require('./connmint.cjs');
+const { readMint, refresh, rotate, claimedMint, clearRotate, CLAIM_MINT_COMPAT_UNTIL } = require('./connmint.cjs');
+const cases = require('../web/connmint.cases.json');
 
 const mint = { kind: 'oauth', tokenUrl: 'https://oauth2.example.com/token', clientId: 'cid', refreshToken: 'RT-1' };
 const answer = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers });
@@ -58,4 +59,24 @@ test('a mint request name cut at 120 keeps a whole emoji', () => {
   const box = { v: 2, epk: 'epk', box: 'sealed' };
   const got = readMint({ vault: 'work', item: 'a'.repeat(26), box, keep: box, name: `${'n'.repeat(119)}📅tail` });
   assert.equal(got.name, `${'n'.repeat(119)}📅`);
+});
+
+// The cases the phones run too (web/connmint.cases.json): file contents compare as JSON.
+const asJson = (b) => ({ ...b, files: (b.files ?? []).map((f) => ({ ...f, content: JSON.parse(f.content) })) });
+test('connmint cases: the compat date and clearRotate', () => {
+  assert.equal(CLAIM_MINT_COMPAT_UNTIL, Date.parse(cases.compatUntil));
+  for (const c of cases.clearRotate) assert.equal(clearRotate(c.oldServer, Date.parse(c.at)), c.expect, c.name);
+});
+test('connmint cases: rotate', () => {
+  for (const c of cases.rotate) assert.deepEqual(asJson(rotate(c.bundle, { refreshToken: c.refreshToken }, c.clear)), asJson(c.expect), c.name);
+});
+test('connmint cases: claimed', () => {
+  for (const c of cases.claimed) {
+    const shown = readMint(c.shown);
+    if (c.expect === null) assert.throws(() => claimedMint(shown, c.fresh), /changed since it was shown/, c.name);
+    else {
+      const at = claimedMint(shown, c.fresh);
+      assert.deepEqual({ vault: at.mint.vault, item: at.mint.item, moved: at.moved }, c.expect, c.name);
+    }
+  }
 });
